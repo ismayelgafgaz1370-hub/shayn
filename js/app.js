@@ -163,17 +163,26 @@
     settingsDrawer.style.display = 'none';
     settingsDrawer.hidden = true;
   };
-  $('settingsBtn')?.addEventListener('click', (event) => {
+  // Handle settings from the document capture phase so sidebar/scrim handlers cannot swallow the tap.
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('#settingsBtn');
+    if (!trigger || !settingsDrawer) return;
     event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
     closeSidebar();
-    if (settingsDrawer) {
-      settingsDrawer.hidden = false;
-      settingsDrawer.style.display = 'flex';
-      settingsDrawer.style.visibility = 'visible';
-      settingsDrawer.style.transform = 'translateX(0)';
-      settingsDrawer.classList.add('open');
+    if (settingsDrawer.parentElement !== document.body) {
+      document.body.appendChild(settingsDrawer);
     }
-  });
+    settingsDrawer.hidden = false;
+    settingsDrawer.style.display = 'flex';
+    settingsDrawer.style.visibility = 'visible';
+    settingsDrawer.style.transform = 'translateX(0)';
+    settingsDrawer.style.position = 'fixed';
+    settingsDrawer.style.inset = '0 0 0 auto';
+    settingsDrawer.style.zIndex = '99999';
+    settingsDrawer.classList.add('open');
+  }, true);
   settingsDrawer?.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeSettings));
 
   $('darkToggle')?.addEventListener('change', event => {
