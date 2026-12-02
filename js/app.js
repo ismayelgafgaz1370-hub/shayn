@@ -157,8 +157,18 @@
   scrim?.addEventListener('click', closeSidebar);
 
   const settingsDrawer = $('settingsDrawer');
-  const closeSettings = () => { if (settingsDrawer) settingsDrawer.hidden = true; };
-  $('settingsBtn')?.addEventListener('click', () => { closeSidebar(); if (settingsDrawer) settingsDrawer.hidden = false; });
+  const closeSettings = () => {
+    if (!settingsDrawer) return;
+    settingsDrawer.classList.remove('open');
+    settingsDrawer.hidden = true;
+  };
+  $('settingsBtn')?.addEventListener('click', () => {
+    closeSidebar();
+    if (settingsDrawer) {
+      settingsDrawer.hidden = false;
+      settingsDrawer.classList.add('open');
+    }
+  });
   settingsDrawer?.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeSettings));
 
   $('darkToggle')?.addEventListener('change', event => {
