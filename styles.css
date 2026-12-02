@@ -1231,3 +1231,8 @@ ul {
 .sidebar.open {
   transform: translateX(0);
 }
+
+
+/* Ensure the settings panel respects its hidden state and opens above the chat. */
+.settings-drawer[hidden] { display: none !important; }
+.settings-drawer:not([hidden]) { display: flex !important; position: fixed !important; inset: 0 0 0 auto !important; z-index: 9999 !important; transform: translateX(0) !important; visibility: visible !important; }
