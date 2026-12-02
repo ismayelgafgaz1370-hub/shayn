@@ -1236,3 +1236,12 @@ ul {
 /* Ensure the settings panel respects its hidden state and opens above the chat. */
 .settings-drawer[hidden] { display: none !important; }
 .settings-drawer:not([hidden]) { display: flex !important; position: fixed !important; inset: 0 0 0 auto !important; z-index: 9999 !important; transform: translateX(0) !important; visibility: visible !important; }
+
+/* Shayn power toggle */
+.topbar__left{display:flex;align-items:center;gap:6px;direction:ltr}
+.power-toggle{width:34px;height:34px;border:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative}
+.power-toggle::before{content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:50%;box-sizing:border-box}
+.power-toggle::after{content:"";position:absolute;width:2px;height:9px;border-radius:2px;background:currentColor;top:7px;left:16px}
+.power-toggle.is-on{color:#22c55e}
+.power-toggle:not(.is-on){color:#ef4444;opacity:.72}
+.power-toggle:active{transform:scale(.94)}
