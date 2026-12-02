@@ -142,6 +142,7 @@
       if (!key) return setNote('کلید API را وارد کنید.', true);
       if (!key.startsWith('gsk_')) return setNote('فرمت کلید Groq معتبر نیست؛ باید با gsk_ شروع شود.', true);
       localStorage.setItem(API_KEY, key);
+      localStorage.setItem('shayn.api.groq', key);
       window.GROQ_API_KEY = key;
       apiKeyInput.value = '';
       setNote('کلید API با موفقیت ذخیره شد.');
