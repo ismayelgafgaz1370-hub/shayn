@@ -210,6 +210,28 @@
     applyFont();
   }
 
+
+  // Centralized Luna/Shayn service-key storage. Keys are local to this device.
+  const serviceKeyMap = {
+    search: $('searchApiKey'),
+    image: $('imageApiKey'),
+    realtime: $('realtimeApiKey'),
+    communication: $('communicationApiKey'),
+    shopping: $('shoppingApiKey'),
+    travel: $('travelApiKey'),
+    finance: $('financeApiKey'),
+    iot: $('iotApiKey')
+  };
+  Object.entries(serviceKeyMap).forEach(([name, el]) => {
+    if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
+  });
+  $('saveServiceKeys')?.addEventListener('click', () => {
+    Object.entries(serviceKeyMap).forEach(([name, el]) => {
+      if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
+    });
+    setNote('کلیدهای سرویس‌های شاین ذخیره شدند.');
+  });
+
   $('clearHistory')?.addEventListener('click', () => {
     history = [];
     saveHistory();
