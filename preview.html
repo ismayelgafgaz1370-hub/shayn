@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preview — شاین</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --panel: rgba(255, 255, 255, 0.06);
+      --line: rgba(255, 255, 255, 0.12);
+      --text: #f2f2f7;
+      --muted: #9aa0ab;
+      --accent: #10a37f;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ---------- نوار ابزار ---------- */
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+      flex: 0 0 auto;
+    }
+
+    .bar__title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0 0 0 auto;
+      white-space: nowrap;
+    }
+
+    .bar__hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      width: 100%;
+      margin: 0;
+    }
+
+    button {
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 11px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+      touch-action: manipulation;
+    }
+
+    button:hover { background: rgba(255, 255, 255, 0.13); }
+    button:active { transform: scale(0.96); }
+
+    button[aria-pressed="true"] {
+      background: rgba(16, 163, 127, 0.22);
+      border-color: rgba(16, 163, 127, 0.6);
+      color: #7ff0cd;
+    }
+
+    a.link {
+      font-size: 0.8rem;
+      color: #7ff0cd;
+      text-decoration: none;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 11px;
+    }
+
+    /* ---------- ناحیه پیش‌نمایش ---------- */
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      padding: 10px;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(16, 163, 127, 0.12), transparent 70%),
+        var(--bg);
+    }
+
+    .device {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100%;
+      background: #fff;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--line);
+      transition: max-width 0.2s ease, border-radius 0.2s ease;
+    }
+
+    .device.is-desktop {
+      max-width: 1024px;
+      border-radius: 14px;
+    }
+
+    .device iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+
+    .device.is-loading::after {
+      content: "در حال بارگذاری…";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(11, 13, 18, 0.72);
+    }
+
+    @media (max-width: 520px) {
+      .stage { padding: 0; }
+      .device { max-width: none; border-radius: 0; border: 0; }
+      .bar__hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1 class="bar__title">پیش‌نمایش شاین</h1>
+    <button type="button" id="btnReload">بازخوانی</button>
+    <button type="button" id="btnSize" aria-pressed="false">نمای دسکتاپ</button>
+    <button type="button" id="btnAuto" aria-pressed="false">بازخوانی خودکار</button>
+    <a class="link" href="index.html" target="_blank" rel="noopener">تب جدید</a>
+    <p class="bar__hint">این صفحه همیشه آخرین نسخه‌ی پروژه را نشان می‌دهد؛ کافی است فایل‌ها ذخیره شوند.</p>
+  </div>
+
+  <div class="stage">
+    <div class="device is-loading" id="device">
+      <iframe id="frame" src="about:blank" title="پیش‌نمایش شاین"></iframe>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var frame = document.getElementById('frame');
+      var device = document.getElementById('device');
+      var btnReload = document.getElementById('btnReload');
+      var btnSize = document.getElementById('btnSize');
+      var btnAuto = document.getElementById('btnAuto');
+
+      var AUTO_MS = 15000;
+      var autoTimer = null;
+
+      function attachFrame() {
+        frame.addEventListener('load', function () {
+          device.classList.remove('is-loading');
+        });
+      }
+
+      function reload() {
+        device.classList.add('is-loading');
+        // ساخت-complete فریم جدید => تمام منابع (css/js) از سرور دریافت می‌شوند، کش نیشانه نمی‌گیرد
+        var newFrame = document.createElement('iframe');
+        newFrame.id = 'frame';
+        newFrame.title = 'پیش‌نمایش شاین';
+        newFrame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#fff;';
+        frame.parentNode.replaceChild(newFrame, frame);
+        frame = newFrame;
+        attachFrame();
+        frame.src = 'index.html?ts=' + Date.now();
+      }
+
+      reload();
+
+      btnReload.addEventListener('click', reload);
+
+      btnSize.addEventListener('click', function () {
+        var desktop = device.classList.toggle('is-desktop');
+        btnSize.setAttribute('aria-pressed', desktop ? 'true' : 'false');
+        btnSize.textContent = desktop ? 'نمای موبایل' : 'نمای دسکتاپ';
+      });
+
+      function setAuto(on) {
+        btnAuto.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+        if (on) { autoTimer = setInterval(reload, AUTO_MS); }
+      }
+
+      btnAuto.addEventListener('click', function () {
+        setAuto(btnAuto.getAttribute('aria-pressed') !== 'true');
+      });
+
+      // با بازگشت کاربر به برنامه، تازه‌ترین نسخه بارگذاری می‌شود
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { reload(); }
+      });
+    })();
+  </script>
+</body>
+</html>
