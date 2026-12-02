@@ -288,6 +288,38 @@ export class MultiAgentOrchestrator {
       }
     });
 
+    // --- Vision Agent (requires Groq API - Qwen model) ---
+    this.registerAgent('Vision', {
+      async execute(requestData, capability) {
+        const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
+        if (!apiKey) {
+          throw new Error('GROQ_API_KEY is required for Vision/Image Analysis. Please configure it in Settings.');
+        }
+
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'qwen/qwen3.8-27b',
+            messages: [{ role: 'user', content: requestData.text || requestData || 'Analyze this image' }],
+            temperature: 0.7,
+            max_tokens: 1000
+          })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Groq API error (${response.status}): ${errorText}`);
+        }
+
+        const data = await response.json();
+        return data.choices?.[0]?.message?.content || 'No response from Groq Vision API.';
+      }
+    });
+
     // --- Voice Agent (client-side, no API key) ---
     this.registerAgent('Voice', {
       async execute(requestData, capability) {
@@ -311,6 +343,17 @@ export class MultiAgentOrchestrator {
           navigator.geolocation.getCurrentPosition(resolve, reject);
         });
         return `Location: ${position.coords.latitude}, ${position.coords.longitude}`;
+      }
+    });
+
+    // --- Web Search Agent (requires External Search API key) ---
+    this.registerAgent('WebSearch', {
+      async execute(requestData, capability) {
+        const apiKey = localStorage.getItem('shayn.web_search_api_key');
+        if (!apiKey) {
+          throw new Error('Web Search API key is required. Please configure it in Settings.');
+        }
+        throw new Error('Web Search service is not yet integrated. Please configure an external search API key and implement the search endpoint.');
       }
     });
 
