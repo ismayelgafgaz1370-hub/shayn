@@ -1245,3 +1245,8 @@ ul {
 .power-toggle.is-on{color:#22c55e}
 .power-toggle:not(.is-on){color:#ef4444;opacity:.72}
 .power-toggle:active{transform:scale(.94)}
+
+
+/* Always-visible Shayn power control */
+.topbar .topbar__left { display:flex !important; align-items:center !important; gap:8px !important; }
+.topbar .power-toggle { display:inline-flex !important; visibility:visible !important; opacity:1 !important; position:relative !important; z-index:20 !important; flex:0 0 auto !important; }
