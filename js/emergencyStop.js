@@ -11,8 +11,10 @@ class EmergencyStop {
     return true;
   }
   releaseEmergencyStop() {
+    // Turning Shayn back on only clears the stop state; it never resumes old work.
     this.stopped = false;
     localStorage.setItem(this.key, '0');
+    localStorage.setItem('shayn.resume_blocked', '1');
     window.dispatchEvent(new Event('shayn:emergency-release'));
     return true;
   }
