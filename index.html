@@ -57,9 +57,14 @@
     <!-- ناحیه اصلی چت -->
     <main class="chat" id="chat">
       <header class="topbar">
-        <button class="icon-btn" id="menuBtn" aria-label="باز کردن منو">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
+        <div class="topbar__left">
+          <button class="icon-btn" id="menuBtn" aria-label="باز کردن منو">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <button class="power-toggle is-on" id="powerToggle" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" title="روشن/خاموش">
+            <span class="power-toggle__dot"></span>
+          </button>
+        </div>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
         <button class="icon-btn" id="newChatBtnTop" aria-label="چت جدید">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
