@@ -209,7 +209,7 @@ export class MultiAgentOrchestrator {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: 'llama-3.1-8b-instant',
+            model: 'openai/gpt-oss-20b',
             messages: [{ role: 'user', content: requestData.text || requestData }],
             temperature: 0.7,
             max_tokens: 1000
@@ -241,7 +241,7 @@ export class MultiAgentOrchestrator {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: 'llama-3.1-8b-instant',
+            model: 'openai/gpt-oss-20b',
             messages: [{ role: 'user', content: `Translate the following text: "${requestData.text || requestData}"` }],
             temperature: 0.3,
             max_tokens: 1000
@@ -272,7 +272,7 @@ export class MultiAgentOrchestrator {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: 'llama-3.1-8b-instant',
+            model: 'openai/gpt-oss-20b',
             messages: [{ role: 'user', content: `Write/rewrite/correct the following: "${requestData.text || requestData}"` }],
             temperature: 0.7,
             max_tokens: 1000
