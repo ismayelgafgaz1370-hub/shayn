@@ -90,7 +90,7 @@
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
+          model: 'openai/gpt-oss-20b',
           messages: history.map(item => ({ role: item.role, content: item.content })),
           temperature: 0.7,
           max_tokens: 1200
