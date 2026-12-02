@@ -14,6 +14,7 @@
   const DEFAULT_NOTE = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. برای شروع، کلید API را در تنظیمات وارد کنید.';
   let history = [];
   let sending = false;
+  let activeRequestController = null;
 
   function setNote(message, isError = false) {
     if (!composerNote) return;
@@ -60,6 +61,13 @@
     }
   }
 
+  function hardStopShayn() {
+    sending = false;
+    if (activeRequestController) { activeRequestController.abort(); activeRequestController = null; }
+    updateSendButton();
+    setNote('شاین خاموش است؛ تمام اجرای فعال متوقف شد.');
+  }
+
   function updateSendButton() {
     if (sendBtn) sendBtn.disabled = sending || !input.value.trim();
   }
@@ -85,6 +93,7 @@
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
+        signal: (activeRequestController = new AbortController()).signal,
         headers: {
           'Authorization': 'Bearer ' + apiKey,
           'Content-Type': 'application/json'
@@ -115,6 +124,7 @@
       setNote(message, true);
     } finally {
       sending = false;
+      activeRequestController = null;
       updateSendButton();
       input.focus();
     }
@@ -165,7 +175,17 @@
   powerToggle?.addEventListener('click', () => {
     shaynPoweredOn = !shaynPoweredOn;
     localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
+    if (!shaynPoweredOn) hardStopShayn();
     applyPowerState();
+  });
+
+  window.addEventListener('shayn:emergency-stop', hardStopShayn);
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'shayn.power' && event.newValue === '0') {
+      shaynPoweredOn = false;
+      hardStopShayn();
+      applyPowerState();
+    }
   });
 
   const sidebar = $('sidebar');
