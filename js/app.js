@@ -160,12 +160,17 @@
   const closeSettings = () => {
     if (!settingsDrawer) return;
     settingsDrawer.classList.remove('open');
+    settingsDrawer.style.display = 'none';
     settingsDrawer.hidden = true;
   };
-  $('settingsBtn')?.addEventListener('click', () => {
+  $('settingsBtn')?.addEventListener('click', (event) => {
+    event.preventDefault();
     closeSidebar();
     if (settingsDrawer) {
       settingsDrawer.hidden = false;
+      settingsDrawer.style.display = 'flex';
+      settingsDrawer.style.visibility = 'visible';
+      settingsDrawer.style.transform = 'translateX(0)';
       settingsDrawer.classList.add('open');
     }
   });
