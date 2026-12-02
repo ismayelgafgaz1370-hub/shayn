@@ -1,10 +1,23 @@
-// EmergencyStop: Centralized control for halting all active operations immediately upon user command.
-import { taskManager } from './taskManager.js';
-import { priorityResourceManager } from './priorityResourceManager.js';
-import { activityMonitor } from './activityMonitor.js';
-
+// Central emergency stop shared by every Shayn/Luna operation.
 class EmergencyStop {
-  // Methods: activateEmergencyStop, releaseEmergencyStop, isEmergencyStopped, stopActivity, getEmergencyStopStatus
+  constructor() {
+    this.key = 'shayn.emergency_stop';
+    this.stopped = localStorage.getItem(this.key) === '1';
+  }
+  activateEmergencyStop(reason = 'user') {
+    this.stopped = true;
+    localStorage.setItem(this.key, '1');
+    window.dispatchEvent(new CustomEvent('shayn:emergency-stop', { detail: { reason } }));
+    return true;
+  }
+  releaseEmergencyStop() {
+    this.stopped = false;
+    localStorage.setItem(this.key, '0');
+    window.dispatchEvent(new Event('shayn:emergency-release'));
+    return true;
+  }
+  isEmergencyStopped() { return this.stopped || localStorage.getItem(this.key) === '1'; }
+  stopActivity() { return this.activateEmergencyStop('activity-stop'); }
+  getEmergencyStopStatus() { return { stopped: this.isEmergencyStopped(), timestamp: Date.now() }; }
 }
-
 export const emergencyStop = new EmergencyStop();
