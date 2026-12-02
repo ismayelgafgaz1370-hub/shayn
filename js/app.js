@@ -66,7 +66,7 @@
 
   async function sendMessage() {
     const text = input.value.trim();
-    if (!text || sending) return;
+    if (!text || sending || !shaynPoweredOn) return;
     const apiKey = getApiKey();
     if (!apiKey) {
       setNote('ابتدا کلید معتبر Groq را از بخش تنظیمات وارد و ذخیره کنید.', true);
@@ -148,6 +148,25 @@
       setNote('کلید API با موفقیت ذخیره شد.');
     });
   }
+
+  // Main power toggle: pauses Shayn operations without changing stored settings.
+  const powerToggle = $('powerToggle');
+  let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
+  const applyPowerState = () => {
+    if (!powerToggle) return;
+    powerToggle.classList.toggle('is-on', shaynPoweredOn);
+    powerToggle.setAttribute('aria-pressed', String(shaynPoweredOn));
+    powerToggle.title = shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین';
+    document.documentElement.classList.toggle('shayn-off', !shaynPoweredOn);
+    if (!shaynPoweredOn) setNote('شاین خاموش است. برای ادامه، دوباره روشنش کنید.');
+    else setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
+    updateSendButton();
+  };
+  powerToggle?.addEventListener('click', () => {
+    shaynPoweredOn = !shaynPoweredOn;
+    localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
+    applyPowerState();
+  });
 
   const sidebar = $('sidebar');
   const scrim = $('scrim');
@@ -260,6 +279,7 @@
   });
 
   restoreHistory();
+  applyPowerState();
   updateSendButton();
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
 })();
