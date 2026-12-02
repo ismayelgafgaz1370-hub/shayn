@@ -1,147 +1,218 @@
-// محتوای اجرایی js/app.js: پیاده‌سازی حلقه کامل Chat -> Router -> Orchestrator -> Result -> renderMessages
-import { Router } from './router.js';
-import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
-// سایر ایمپورت‌های ضروری مانند renderMessages، renderHistory، load، saveChats در دسترس هستند.
+// Shayn chat runtime — lightweight, dependency-free browser module.
+(() => {
+  'use strict';
 
-const router = new Router();
-
-// انتخاب عناصر UI
-const inputEl = document.getElementById('input');
-const sendBtn = document.getElementById('sendBtn');
-
-// --- مدیریت keyin API Groq ---
-const groqApiKeyInput = document.getElementById('groqApiKey');
-const saveGroqKeyBtn = document.getElementById('saveGroqKey');
-
-// keyin را از localStorage خواندن روی‌اندازش
-function loadGroqKey() {
-  const storedKey = localStorage.getItem('shayn.groq_api_key');
-  if (storedKey) {
-    window.GROQ_API_KEY = storedKey;
-    groqApiKeyInput.value = '';
-  }
-}
-
-// keyin را ذخیره کردن هنگام کلیک روی دکمه ذخیره
-saveGroqKeyBtn.addEventListener('click', () => {
-  const key = groqApiKeyInput.value.trim();
-  if (!key) {
-    showError('لطفاً keyin API را وارد کنید');
-    return;
-  }
-  if (!key.startsWith('gsk_')) {
-    showError('فرمت keyin نامعتبر است (باید با gsk_ شروع شود)');
-    return;
-  }
-  localStorage.setItem('shayn.groq_api_key', key);
-  window.GROQ_API_KEY = key;
-  groqApiKeyInput.value = '';
-  showMessage('ک keyin API با موفقیت ذخیره شد');
-});
-
-// keyin را هنگام لود صفحه دریافت کن
-loadGroqKey();
-showMessage = function(msg) {
-  // نمایش پیام کوتاه (می‌توانید این 부분을 به سیستم نمایش موجود وصل کنید)
-  console.log(msg);
-};
-showError = function(msg) {
-  console.error(msg);
-  // می‌توانید پیام خطا را در UI نشان دهید
+  const $ = (id) => document.getElementById(id);
+  const input = $('input');
+  const sendBtn = $('sendBtn');
+  const messagesEl = $('messages');
+  const welcome = $('welcome');
   const composerNote = document.querySelector('.composer__note');
-  if (composerNote) {
-    composerNote.textContent = '⚠️ ' + msg;
-    setTimeout(() => {
-      composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
-    }, 5000);
+  const apiKeyInput = $('groqApiKey');
+  const HISTORY_KEY = 'shayn.chat_history';
+  const API_KEY = 'shayn.groq_api_key';
+  const DEFAULT_NOTE = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. برای شروع، کلید API را در تنظیمات وارد کنید.';
+  let history = [];
+  let sending = false;
+
+  function setNote(message, isError = false) {
+    if (!composerNote) return;
+    composerNote.textContent = message;
+    composerNote.style.color = isError ? '#ef4444' : '';
   }
-};
 
-// فعال کردن دکمه ارسال (حذف disabled)
-if (sendBtn) {
-  sendBtn.removeAttribute('disabled');
-  sendBtn.disabled = false;
-}
-
-// فعال/غیرفعال کردن دکمه وقتی متن نوشته می‌شود
-if (inputEl && sendBtn) {
-  // حالت اولیه دکمه بر اساس محتوای input
-  sendBtn.disabled = !inputEl.value.trim();
-
-  inputEl.addEventListener('input', () => {
-    sendBtn.disabled = !inputEl.value.trim();
-  });
-}
-
-// مدیریت کلیک روی دکمه ارسال
-sendBtn.addEventListener('click', () => {
-  const text = inputEl.value.trim();
-  if (!text) return;
-  handleUserInput(text);
-  inputEl.value = '';
-  sendBtn.disabled = true;
-});
-
-// مدیریت Enter برای ارسال (Shift+Enter برای خط جدید)
-inputEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    const text = inputEl.value.trim();
-    if (!text) return;
-    handleUserInput(text);
-    inputEl.value = '';
-    sendBtn.disabled = true;
+  function getApiKey() {
+    return (window.GROQ_API_KEY || localStorage.getItem(API_KEY) || '').trim();
   }
-});
 
-// Initialize orchestrator with default agents
-multiAgentOrchestrator.initialize().catch(err => {
-  console.error('Orchestrator initialization failed:', err);
-});
+  function saveHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-100))); }
+    catch (error) { console.warn('Could not save chat history:', error); }
+  }
 
-async function handleUserInput(userInput) {
-    if (!userInput) return;
+  function renderMessage(text, role, persist = true) {
+    if (welcome) welcome.hidden = true;
+    const row = document.createElement('div');
+    row.className = 'msg ' + (role === 'user' ? 'msg--user' : 'msg--assistant');
+    const bubble = document.createElement('div');
+    bubble.className = 'msg__bubble';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (persist) {
+      history.push({ role, content: text });
+      saveHistory();
+    }
+    return row;
+  }
 
-    // 1. نمایش پیام کاربر در UI
-    renderMessages(userInput, 'user');
+  function restoreHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      if (Array.isArray(saved)) history = saved.filter(x =>
+        x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string'
+      ).slice(-100);
+    } catch { history = []; }
+    if (history.length) {
+      if (welcome) welcome.hidden = true;
+      history.forEach(item => renderMessage(item.content, item.role, false));
+    }
+  }
 
-    // 2. مدیریت وضعیت بارگذاری
-    renderTitle("Processing Request...");
+  function updateSendButton() {
+    if (sendBtn) sendBtn.disabled = sending || !input.value.trim();
+  }
+
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text || sending) return;
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      setNote('ابتدا کلید معتبر Groq را از بخش تنظیمات وارد و ذخیره کنید.', true);
+      return;
+    }
+
+    renderMessage(text, 'user');
+    input.value = '';
+    input.style.height = '';
+    sending = true;
+    updateSendButton();
+    setNote('شاین در حال پاسخ‌گویی است…');
+    const pending = renderMessage('در حال دریافت پاسخ…', 'assistant', false);
+    pending.classList.add('is-pending');
 
     try {
-        // 3. ارسال به Router برای شناسایی قابلیت
-        const requestData = { text: userInput };
-        const routeResult = await router.routeRequest(requestData);
-
-        if (!routeResult.success) {
-            // 4a. خطا در مسیردهی (مثلاً نوع درخواست پشتیبانی نشده)
-            renderMessages(`خطا در مسیردهی: ${routeResult.error}`, 'system_error');
-            return;
-        }
-
-        // 4b. ارسال به Orchestrator برای اجرا واقعی
-        const result = await multiAgentOrchestrator.delegateTask(requestData, routeResult.capability);
-
-        // 5. نمایش نتیجه واقعی در Chat
-        if (result.success) {
-            renderMessages(result.response || "پاسخ موفقیت‌آمیز دریافت شد.", 'agent');
-        } else if (result.status === 'requires_integration' || result.status === 'requires_permission' || result.status === 'requires_approval') {
-            renderMessages(`نیاز به اقدام خارجی: ${result.error}`, 'system_warning');
-        } else if (result.status === 'stopped') {
-            renderMessages(`متوقف شده: ${result.error}`, 'system_error');
-        } else {
-            renderMessages(`خطا در پردازش: ${result.error || 'خطای ناشناخته'}`, 'system_error');
-        }
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + apiKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'llama-3.1-8b-instant',
+          messages: history.map(item => ({ role: item.role, content: item.content })),
+          temperature: 0.7,
+          max_tokens: 1200
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = data.error?.message || ('HTTP ' + response.status);
+        throw new Error(detail);
+      }
+      const answer = data.choices?.[0]?.message?.content?.trim();
+      if (!answer) throw new Error('پاسخ معتبری از سرویس دریافت نشد.');
+      pending.querySelector('.msg__bubble').textContent = answer;
+      pending.classList.remove('is-pending');
+      history.push({ role: 'assistant', content: answer });
+      saveHistory();
+      setNote(DEFAULT_NOTE);
     } catch (error) {
-        // 6. مدیریت خطای ناگهانی (مانند خطای شبکه یا اجرای Orchestrator)
-        renderMessages(`خطای سیستمی در زنجیره: ${error.message}`, 'system_error');
+      pending.remove();
+      const message = 'خطا در دریافت پاسخ: ' + (error.message || 'خطای نامشخص');
+      renderMessage(message, 'assistant', false);
+      setNote(message, true);
     } finally {
-        // 7. حذف وضعیت بارگذاری
-        renderTitle("SHINE Assistant");
-        renderAll(); // برای اطمینان از به‌روزرسانی UI
+      sending = false;
+      updateSendButton();
+      input.focus();
     }
-}
+  }
 
-// برای تست داخلی، یک فراخوانی شبیه‌سازی شده انجام می‌دهیم:
-// handleUserInput("سلام، خودت را معرفی کن"); // تست چت واقعی
-// handleUserInput("یک فایل ساده بساز"); // تست موفقیت منطقی
+  if (sendBtn && input && messagesEl) {
+    sendBtn.addEventListener('click', sendMessage);
+    input.addEventListener('input', () => {
+      updateSendButton();
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+  }
+
+  const saveKeyBtn = $('saveGroqKey');
+  if (saveKeyBtn && apiKeyInput) {
+    saveKeyBtn.addEventListener('click', () => {
+      const key = apiKeyInput.value.trim();
+      if (!key) return setNote('کلید API را وارد کنید.', true);
+      if (!key.startsWith('gsk_')) return setNote('فرمت کلید Groq معتبر نیست؛ باید با gsk_ شروع شود.', true);
+      localStorage.setItem(API_KEY, key);
+      window.GROQ_API_KEY = key;
+      apiKeyInput.value = '';
+      setNote('کلید API با موفقیت ذخیره شد.');
+    });
+  }
+
+  const sidebar = $('sidebar');
+  const scrim = $('scrim');
+  const openSidebar = () => { sidebar?.classList.add('open'); if (scrim) { scrim.hidden = false; scrim.classList.add('visible'); } };
+  const closeSidebar = () => { sidebar?.classList.remove('open'); if (scrim) { scrim.classList.remove('visible'); scrim.hidden = true; } };
+  $('menuBtn')?.addEventListener('click', openSidebar);
+  $('sidebarClose')?.addEventListener('click', closeSidebar);
+  scrim?.addEventListener('click', closeSidebar);
+
+  const settingsDrawer = $('settingsDrawer');
+  const closeSettings = () => { if (settingsDrawer) settingsDrawer.hidden = true; };
+  $('settingsBtn')?.addEventListener('click', () => { closeSidebar(); if (settingsDrawer) settingsDrawer.hidden = false; });
+  settingsDrawer?.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeSettings));
+
+  $('darkToggle')?.addEventListener('change', event => {
+    document.documentElement.classList.toggle('dark', event.target.checked);
+    localStorage.setItem('shayn.dark_mode', event.target.checked ? '1' : '0');
+  });
+  const darkToggle = $('darkToggle');
+  if (darkToggle) {
+    const dark = localStorage.getItem('shayn.dark_mode');
+    darkToggle.checked = dark === null ? true : dark === '1';
+    document.documentElement.classList.toggle('dark', darkToggle.checked);
+  }
+
+  const fontSelect = $('fontSelect');
+  if (fontSelect) {
+    fontSelect.value = localStorage.getItem('shayn.font_size') || 'md';
+    const applyFont = () => {
+      document.documentElement.dataset.fontSize = fontSelect.value;
+      document.querySelectorAll('.msg__bubble').forEach(el => {
+        el.style.fontSize = fontSelect.value === 'lg' ? '18px' : fontSelect.value === 'sm' ? '13px' : '';
+      });
+      localStorage.setItem('shayn.font_size', fontSelect.value);
+    };
+    fontSelect.addEventListener('change', applyFont);
+    applyFont();
+  }
+
+  $('clearHistory')?.addEventListener('click', () => {
+    history = [];
+    saveHistory();
+    messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+    if (welcome) welcome.hidden = false;
+    closeSettings();
+    setNote(DEFAULT_NOTE);
+  });
+
+  const startNewChat = () => {
+    history = [];
+    saveHistory();
+    messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+    if (welcome) welcome.hidden = false;
+    $('topbarTitle') && ($('topbarTitle').textContent = 'گفتگوی جدید');
+  };
+  $('newChatBtn')?.addEventListener('click', () => { startNewChat(); closeSidebar(); });
+  $('newChatBtnTop')?.addEventListener('click', startNewChat);
+  document.querySelectorAll('[data-prompt]').forEach(button => {
+    button.addEventListener('click', () => {
+      input.value = button.dataset.prompt || '';
+      updateSendButton();
+      input.focus();
+    });
+  });
+
+  restoreHistory();
+  updateSendButton();
+  setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
+})();
