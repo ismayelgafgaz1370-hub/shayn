@@ -1105,7 +1105,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     event.target.value = '';
   });
 
-  const stopVideoCall = () => {
+  const legacyVideoCleanup = () => {
     if (visionRequestController) { visionRequestController.abort(); visionRequestController = null; }
     if (avatarMode && liveVoice) stopLiveVoice();
     avatarMode = false;
