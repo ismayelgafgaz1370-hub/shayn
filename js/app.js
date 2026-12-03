@@ -1191,14 +1191,107 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
-  // Video-call controls: visual on/off indicator only.
+  // Video-call controls: connect each button to its real video-call action.
+  let useFrontCamera = true;
+  let shaynEyesOn = true;
+
+  const stopVideoCall = () => {
+    if (videoStream) {
+      videoStream.getTracks().forEach(track => track.stop());
+      videoStream = null;
+    }
+    if (localVideo) localVideo.srcObject = null;
+    if (localVideoAnimation) cancelAnimationFrame(localVideoAnimation);
+    localVideoAnimation = 0;
+    stopLiveVoice();
+    if (videoCall) videoCall.hidden = true;
+    localIsLarge = false;
+    localScale = 1;
+    applyVideoLayout();
+  };
+
+  const switchVideoCamera = async (btn) => {
+    if (!videoStream) return;
+    useFrontCamera = !useFrontCamera;
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: useFrontCamera ? 'user' : 'environment' },
+        audio: false
+      });
+      const newTrack = newStream.getVideoTracks()[0];
+      const oldTrack = videoStream.getVideoTracks()[0];
+      if (oldTrack) oldTrack.stop();
+      const audioTracks = videoStream.getAudioTracks();
+      videoStream = new MediaStream([newTrack, ...audioTracks]);
+      if (localVideo) localVideo.srcObject = videoStream;
+      localVideo?.play?.().catch(() => {});
+      btn.classList.remove('is-off');
+    } catch {
+      useFrontCamera = !useFrontCamera;
+    }
+  };
+
+  const toggleShaynEyes = (btn) => {
+    shaynEyesOn = !shaynEyesOn;
+    btn.classList.toggle('is-off', !shaynEyesOn);
+    if (!shaynEyesOn) {
+      if (visionRequestController) visionRequestController.abort();
+      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین خاموش است';
+    } else if (videoCallStatus) {
+      videoCallStatus.textContent = 'چشم شاین روشن است';
+    }
+  };
+
+  const toggleCallSound = (btn) => {
+    const track = videoStream?.getAudioTracks?.()[0];
+    if (!track) return;
+    track.enabled = !track.enabled;
+    btn.classList.toggle('is-off', !track.enabled);
+  };
+
+  const toggleOwnCamera = (btn) => {
+    const track = videoStream?.getVideoTracks?.()[0];
+    if (!track) return;
+    track.enabled = !track.enabled;
+    btn.classList.toggle('is-off', !track.enabled);
+  };
+
   document.addEventListener('click', (e) => {
-    const btn = e.target?.closest?.('.video-call__controls .video-control');
+    const controls = e.target?.closest?.('.video-call__controls');
+    if (!controls) return;
+    const buttons = controls.querySelectorAll('.video-control');
+    const btn = e.target?.closest?.('.video-control');
     if (!btn) return;
+    const index = Array.prototype.indexOf.call(buttons, btn);
     e.preventDefault();
     e.stopPropagation();
-    btn.classList.toggle('is-off');
-    btn.setAttribute('aria-pressed', btn.classList.contains('is-off') ? 'true' : 'false');
+    e.stopImmediatePropagation();
+
+    if (index === 0) {
+      stopVideoCall();
+      return;
+    }
+    if (index === 1) {
+      switchVideoCamera(btn);
+      return;
+    }
+    if (index === 2) {
+      toggleShaynEyes(btn);
+      return;
+    }
+    if (index === 3) {
+      toggleCallSound(btn);
+      return;
+    }
+    if (index === 4) {
+      toggleOwnCamera(btn);
+      return;
+    }
+    if (index === 5) {
+      localIsLarge = !localIsLarge;
+      applyVideoLayout();
+      btn.classList.toggle('is-off', !localIsLarge);
+    }
   }, true);
 
   const startVideoCall = async (event) => {
