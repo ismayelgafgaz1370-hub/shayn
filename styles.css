@@ -2412,7 +2412,7 @@ html body .composer__inner > .composer-tool svg{pointer-events:none!important;}
 
 /* v20261203-1800: deterministic composer tools - visual background is not a DOM hit target */
 html body .composer__inner{position:relative!important;overflow:visible!important;}
-html body #composerTools{display:none!important!important;pointer-events:none!important;position:absolute!important;width:0!important;height:0!important;}
+html body #composerTools{display:none!important;pointer-events:none!important;position:absolute!important;width:0!important;height:0!important;}
 html body .composer__inner.tools-open::before{
   content:""!important;
   position:absolute!important;
