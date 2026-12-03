@@ -1613,90 +1613,59 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
     const getTouchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
 
-    // Mouse/trackpad uses Pointer Events. Android touch uses a dedicated
-    // native touch path with document-level move/end capture so the gesture
-    // cannot stop when the floating camera itself moves under the finger.
+    // Unified Pointer Events path for mouse + Android/iOS touch.
+    // The camera captures the pointer itself, so dragging keeps working even
+    // when the floating window moves under the user's finger.
     selfVideoBox.addEventListener('pointerdown', (event) => {
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (event.pointerType === 'touch' || event.button !== 0) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      beginSelfDrag(getSelfPointerPoints()[0]);
-    }, { passive: false });
+      if (selfPointers.size >= 2) beginSelfPinch();
+      else beginSelfDrag(getSelfPointerPoints()[0]);
+    }, { passive: false, capture: true });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
+      if (!selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
       event.stopPropagation();
       updateSelfGesture();
-    }, { passive: false });
+    }, { passive: false, capture: true });
 
     const finishSelfPointer = (event) => {
-      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
+      if (!selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      finishSelfGesture();
-    };
 
-    selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
-    selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
-
-    // Android/mobile direct touch path: the camera box owns drag and pinch.
-    const handleDirectTouchStart = (event) => {
-      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (!event.touches.length) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.touches.length >= 2) {
-        selfPointers.clear();
-        selfPointers.set(event.touches[0].identifier, getTouchPoint(event.touches[0]));
-        selfPointers.set(event.touches[1].identifier, getTouchPoint(event.touches[1]));
-        beginSelfPinch();
-      } else {
-        selfPointers.clear();
-        selfPointers.set(event.touches[0].identifier, getTouchPoint(event.touches[0]));
-        beginSelfDrag(getSelfPointerPoints()[0]);
-      }
-    };
-
-    const handleDirectTouchMove = (event) => {
-      if (!selfPointers.size) return;
-      event.preventDefault();
-      event.stopPropagation();
-      selfPointers.clear();
-      for (const touch of event.touches) {
-        if (selfPointers.size < 2) selfPointers.set(touch.identifier, getTouchPoint(touch));
-      }
-      if (selfPointers.size >= 2 && selfGestureMode !== 'pinch') beginSelfPinch();
-      updateSelfGesture();
-    };
-
-    const handleDirectTouchEnd = (event) => {
-      if (!selfPointers.size) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.touches.length === 0) {
+      if (selfPointers.size === 0) {
         finishSelfGesture();
         return;
       }
-      selfPointers.clear();
-      selfPointers.set(event.touches[0].identifier, getTouchPoint(event.touches[0]));
+
+      // If a pinch loses one finger, continue smoothly as a one-finger drag
+      // from the finger's current position instead of jumping or stopping.
+      const p = getSelfPointerPoints()[0];
       selfGestureMode = 'drag';
       selfPinchStart = null;
-      const p = getSelfPointerPoints()[0];
-      selfDragStart = { pointerX: p.x, pointerY: p.y, baseX: selfVideoX, baseY: selfVideoY };
+      selfDragStart = {
+        pointerX: p.x,
+        pointerY: p.y,
+        baseX: selfVideoX,
+        baseY: selfVideoY
+      };
+      selfVideoBox.classList.add('is-dragging');
     };
 
-    // Capture the whole gesture at document level so the box keeps moving even after it moves under the finger.
-    selfVideoBox.addEventListener('touchstart', handleDirectTouchStart, { passive: false, capture: true });
-    document.addEventListener('touchmove', handleDirectTouchMove, { passive: false, capture: true });
-    document.addEventListener('touchend', handleDirectTouchEnd, { passive: false, capture: true });
-    document.addEventListener('touchcancel', handleDirectTouchEnd, { passive: false, capture: true });
+    selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false, capture: true });
+    selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false, capture: true });
+    selfVideoBox.addEventListener('lostpointercapture', (event) => {
+      if (selfPointers.has(event.pointerId)) finishSelfPointer(event);
+    }, { passive: false });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
