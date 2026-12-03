@@ -187,9 +187,7 @@
   function keepLatestMessageAboveKeyboard() {
     if (!messagesEl) return;
     requestAnimationFrame(() => {
-      const last = messagesEl.querySelector('.msg:last-of-type');
-      if (last) last.scrollIntoView({ block: 'end', behavior: 'auto' });
-      else messagesEl.scrollTop = messagesEl.scrollHeight;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
     });
   }
 
