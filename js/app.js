@@ -1391,50 +1391,30 @@
     });
   });
 
-  // Android back button: go back exactly one open UI layer at a time.
-  // The explicit Exit buttons keep their existing behavior and are not changed.
-  window.addEventListener('popstate', () => {}, false);
-  window.addEventListener('hashchange', () => {}, false);
-  document.addEventListener('backbutton', (event) => {
-    event.preventDefault?.();
-  }, false);
-  window.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    if (videoCall && !videoCall.hidden) { event.preventDefault(); stopVideoCall(); return; }
-    if (settingsDrawer && !settingsDrawer.hidden) { event.preventDefault(); closeSettings(); return; }
-    if (sidebar?.classList.contains('open')) { event.preventDefault(); closeSidebar(); return; }
-    const popup = $('composerPopup');
-    if (popup && !popup.hidden) {
-      event.preventDefault();
-      popup.hidden = true;
-      popup.setAttribute('aria-hidden', 'true');
-      $('composerPlus')?.setAttribute('aria-expanded', 'false');
-      if ($('composerPlus')) $('composerPlus').textContent = '+';
-    }
-  });
-
-  // On Android browsers, the hardware back action is represented by history navigation.
-  // Push one temporary state only when a UI layer is opened, then consume that state here.
+  // Android back button: close only the currently open Shayn UI layer.
   const shaynBackState = { shaynUi: true };
+  try { history.replaceState({ shaynBase: true }, ''); } catch {}
   const pushShaynBackState = () => { try { history.pushState(shaynBackState, ''); } catch {} };
-  const consumeShaynBack = () => { try { history.back(); } catch {} };
-  const originalOpenSidebar = openSidebar;
-  const originalCloseSidebar = closeSidebar;
-  const originalCloseSettings = closeSettings;
-  const shaynBackHandler = () => {
-    if (videoCall && !videoCall.hidden) { stopVideoCall(); consumeShaynBack(); return; }
-    if (settingsDrawer && !settingsDrawer.hidden) { originalCloseSettings(); consumeShaynBack(); return; }
-    if (sidebar?.classList.contains('open')) { originalCloseSidebar(); consumeShaynBack(); return; }
+  const closeOneShaynLayer = () => {
+    if (videoCall && !videoCall.hidden) { stopVideoCall(); return true; }
+    if (settingsDrawer && !settingsDrawer.hidden) { closeSettings(); return true; }
+    if (sidebar?.classList.contains('open')) { closeSidebar(); return true; }
     const popup = $('composerPopup');
     if (popup && !popup.hidden) {
       popup.hidden = true;
       popup.setAttribute('aria-hidden', 'true');
       $('composerPlus')?.setAttribute('aria-expanded', 'false');
       if ($('composerPlus')) $('composerPlus').textContent = '+';
-      consumeShaynBack();
+      popup.style.setProperty('pointer-events', 'none', 'important');
+      return true;
     }
+    return false;
   };
-  window.addEventListener('popstate', shaynBackHandler);
+  window.addEventListener('popstate', () => { closeOneShaynLayer(); });
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn');
+    if (target) pushShaynBackState();
+  }, true);
 
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
   (() => {
