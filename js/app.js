@@ -1433,6 +1433,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   const resetSelfVideoTransform = () => {
+    selfVideoBox?.classList.add('is-centered');
     selfVideoScale = 1;
     selfPointers.clear();
     selfGestureMode = null;
@@ -1447,6 +1448,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   const beginSelfDrag = (point) => {
+    selfVideoBox?.classList.remove('is-centered');
     selfGestureMode = 'drag';
     selfDragStart = { pointerX: point.x, pointerY: point.y, baseX: selfVideoX, baseY: selfVideoY };
     selfPinchStart = null;
@@ -1454,6 +1456,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   const beginSelfPinch = () => {
+    selfVideoBox?.classList.remove('is-centered');
     const points = getSelfPointerPoints();
     if (points.length < 2) return;
     const a = points[0], b = points[1];
