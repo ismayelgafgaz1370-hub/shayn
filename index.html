@@ -110,14 +110,5 @@
   <script src="js/app.js?v=20261203-1701"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
-<script>
-document.addEventListener('pointerdown',function(e){
-  var b=e.target.closest && e.target.closest('#composerPlus');
-  if(!b) return;
-  e.preventDefault();
-  e.stopPropagation();
-  b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
-},true);
-</script>
 </body>
 </html>
