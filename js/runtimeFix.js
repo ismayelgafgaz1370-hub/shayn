@@ -52,6 +52,30 @@ window.shaynForceSettings = function () {
 };
 
 
+// Settings close fallback: make the right-side settings window close button work independently.
+(function () {
+  function bindSettingsClose() {
+    var close = document.querySelector('#settingsDrawer .settings-drawer__close[data-close]');
+    if (!close || close.dataset.closeFallbackBound) return;
+    close.dataset.closeFallbackBound = '1';
+    close.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var drawer = document.getElementById('settingsDrawer');
+      if (!drawer) return;
+      drawer.classList.remove('open');
+      drawer.style.display = 'none';
+      drawer.style.visibility = 'hidden';
+      drawer.style.transform = 'translateX(100%)';
+      drawer.hidden = true;
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSettingsClose, {once:true});
+  else bindSettingsClose();
+  setTimeout(bindSettingsClose, 500);
+})();
+
+
 // Settings interaction fallback: keeps core settings usable even if app.js wiring is interrupted.
 (function () {
   function bindSettingsFallback() {
