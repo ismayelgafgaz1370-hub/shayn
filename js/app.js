@@ -1028,10 +1028,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
     startLiveListening();
   };
-    if (!shaynPoweredOn) return;
-    if (liveVoice) { stopLiveVoice(); return; }
-    startLiveVoiceSession();
-  });
   window.__shaynLiveVoiceToggle = () => {
     if (!shaynPoweredOn) return;
     if (liveVoice) stopLiveVoice();
