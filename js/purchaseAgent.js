@@ -128,8 +128,8 @@ class PurchaseAgent {
     return `مأموریت «${target||raw}» وارد مسیر اجرای چندسرویسی شد. سرویس‌های متصل شناسایی شدند، اما آداپتور اجرای واقعی آن‌ها هنوز پیاده‌سازی نشده است.`;
   }
 
-  searchProducts(query){return {success:false,status:'provider_required',query};}
-  compareProducts(options){return {success:false,status:'provider_required',options};}
+  searchProducts(query){return {success:false,status:'provider_required',query,message:'برای جست‌وجوی واقعی محصول یا خرید، ابتدا باید سرویس خرید معتبر به شاین متصل باشد.'};}
+  compareProducts(options){return {success:false,status:'provider_required',options,message:'برای مقایسه و انتخاب واقعی، سرویس خرید معتبر باید متصل باشد.'};}
   selectProduct(product){this.activePurchase={...(this.activePurchase||{}),product};return true;}
   preparePurchase(product){this.activePurchase={...(this.activePurchase||{}),product,status:'ready_for_provider'};return true;}
   requestPurchaseApproval(){this.pendingApproval=true;return true;}
