@@ -244,6 +244,7 @@ window.shaynDirectTools = function(){
   if (plus) {
     plus.classList.toggle('is-open', opening);
     plus.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    plus.textContent = opening ? '×' : '+';
   }
   return false;
 };
