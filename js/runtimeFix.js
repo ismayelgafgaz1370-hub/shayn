@@ -160,10 +160,33 @@ window.shaynCloseMenu = function () {
 
 // Direct video control handlers: no dependency on app.js event binding.
 window.shaynDirectVideo = async function(event){
+  event?.preventDefault?.();
+  event?.stopPropagation?.();
   if (typeof window.__shaynStartVideoCall === 'function') {
     return window.__shaynStartVideoCall(event);
   }
-  console.warn('[Shayn] video start handler is not ready.');
+  var panel=document.getElementById('videoCall');
+  var video=document.getElementById('localVideo');
+  var status=document.getElementById('videoCallStatus');
+  if(!panel || !video || !navigator.mediaDevices?.getUserMedia){
+    if(status) status.textContent='تماس ویدیویی در این مرورگر در دسترس نیست.';
+    return;
+  }
+  try{
+    panel.hidden=false;
+    panel.classList.add('open');
+    if(status) status.textContent='در حال درخواست دسترسی دوربین و میکروفون…';
+    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true});
+    window.__shaynVideoStream=stream;
+    video.srcObject=stream;
+    await video.play?.();
+    if(status) status.textContent='دوربین و میکروفون فعال';
+  }catch(error){
+    if(window.__shaynVideoStream){window.__shaynVideoStream.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;}
+    panel.hidden=true;
+    panel.classList.remove('open');
+    if(status) status.textContent='دسترسی دوربین/میکروفون داده نشد';
+  }
 };
 window.shaynDirectCloseVideo=function(){
   if (typeof window.__shaynStopVideoCall === 'function') {
@@ -206,7 +229,7 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bind,500);
 })();
 
-/* v20261203-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
+/* v20261204-video-fallback-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
 (function(){
   function bindPlus(){
     var b=document.getElementById('composerPlus');
