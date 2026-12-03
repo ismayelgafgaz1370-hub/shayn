@@ -69,8 +69,10 @@
     history = [];
     try { localStorage.removeItem(HISTORY_KEY); } catch {}
     if (input) { input.value = ''; input.style.height = ''; }
-    if (messagesEl) messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
-    if (welcome) welcome.hidden = false;
+    if (messagesEl) {
+      messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+      if (welcome) { welcome.hidden = false; messagesEl.appendChild(welcome); }
+    }
     updateSendButton();
     setNote('شاین خاموش است؛ تمام اجرا و گفت‌وگوی فعال متوقف و پاک شد.');
   }
@@ -190,8 +192,10 @@
 
     if (!shaynPoweredOn) {
       hardStopShayn();
-      if (messagesEl) messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
-      if (welcome) welcome.hidden = false;
+      if (messagesEl) {
+        messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+        if (welcome) { welcome.hidden = false; messagesEl.appendChild(welcome); }
+      }
       if (input) input.disabled = true;
       if (sendBtn) sendBtn.disabled = true;
     } else {
