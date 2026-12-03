@@ -481,7 +481,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const am=document.querySelector('#avatarMaleBtn span'); if(am)am.textContent=u.male;
     setAria('videoMicBtn',u.microphone);setAria('videoCameraBtn',u.camera);setAria('visionAnalyzeBtn',u.vision);setAria('switchCameraBtn',u.switchCamera);setAria('endVideoBtn',u.endVideo);setAria('closeVideoBtn',u.close);setAria('swapVideoBtn',u.switchCamera);
     const missionToggle=$('missionPanelToggle'); if(missionToggle)missionToggle.setAttribute('aria-label',u.mission);
-    const langNames={fa:'فارسی',en:'English',de:'Deutsch',fr:'Français',zh:'中文',ar:'العربية',tr:'Türkçe'}; Object.keys(langNames).forEach(k=>setOpt('languageSelect',k,langNames[k]));
+    const langNames={fa:'فارسی',en:'English',de:'Deutsch',fr:'Français',zh:'中文',ar:'العربية',tr:'Türkçe',ru:'Русский'}; Object.keys(langNames).forEach(k=>setOpt('languageSelect',k,langNames[k]));
     setText('languageHint', t.languageHint);
     setText('newChatBtn', t.newChat);
     setText('settingsBtn', t.settings);
@@ -973,8 +973,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     recognition.onstart = () => {
       if (liveVoice) {
         setNote('مکالمه صوتی زنده فعال است؛ صحبت کنید…');
-      }
-    };
+      },
+      ru:{'منوی شاین':'Меню Shayn','ضربدر':'Закрыть','＋ گفتگوی جدید':'＋ Новый чат','گفتگوها':'Диалоги','⚙️ تنظیمات':'⚙️ Настройки','⚡ وضعیت مأموریت‌ها':'⚡ Статус заданий','🚪 خروج':'Выйти','مأموریت‌های شاین':'Задания Shayn','بستن':'Закрыть','هنوز مأموریتی اجرا نشده.':'Заданий пока не выполнялось.','سلام، من شاین هستم':'Здравствуйте, я Shayn','دستور یا سؤال خودت را بنوی تا شروع کنیم.':'Напишите команду или вопрос, чтобы начать.','سلام':'Здравствуйте','خودت را معرفی کن':'Представься','چه کارهایی می‌توانی انجام بدهی؟':'Что ты умеешь?','ارسال':'Отправить','ابزارها':'Инструменты','تماس ویدیویی':'Видеозвонок','ارسال عکس':'Отправить фото','ارسال فایل':'Отправить файл','گفتگوی زنده صوتی':'Живой голосовой чат','برنامه نویس و طراح: اسماعیل حسین زاده عربلوی یکان':'Программист и дизайнер: Esmaeil Hosseinzadeh Arabloy Yekan','گفتگوی زنده آماده است':'Живой разговор готов','در حال اتصال…':'Подключение…','قطع مکالمه ویدیویی':'Завершить видеозвонок','جابجایی تصویرها':'Переключить вид','تغییر دوربین':'Сменить камеру','میکروفون':'Микрофон','دوربین':'Камера','چشم شاین: تحلیل تصویر زنده':'Глаз Shayn: анализ изображения в реальном времени'}    };
     recognition.onresult = event => {
       const spoken = event.results?.[0]?.[0]?.transcript?.trim() || '';
       if (!spoken || !liveVoice) return;
