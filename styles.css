@@ -1429,7 +1429,7 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__remote-placeholder .avatar-option{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:none!important}
 .video-call__remote-placeholder .avatar-option.is-selected{display:block!important}
 .video-call__remote-placeholder .avatar-option .ai-avatar{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:0!important;background:#111!important;box-shadow:none!important}
-.video-call__remote-placeholder .avatar-option .ai-avatar__photo{position:absolute!important;inset:-3%!important;width:106%!important;height:106%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important}
+.video-call__remote-placeholder .avatar-option .ai-avatar__photo{position:absolute!important;inset:-10%!important;width:120%!important;height:120%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important}
 .video-call__remote-placeholder .avatar-option>span{display:none!important}
 .video-call__remote-placeholder #avatarName,.video-call__remote-placeholder #avatarStatus{position:absolute!important;z-index:5!important}
 
