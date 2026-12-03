@@ -109,11 +109,43 @@
     </section>
   </div>
 
-  <script type="module" src="js/actionAgentBridge.js?v=20261203-1520"></script>
-  <script src="js/groqResilience.js?v=20261203-1520"></script>
-  <script src="js/runtimeFix.js?v=20261203-1520"></script>
-  <script src="js/app.js?v=20261203-1520"></script>
-  <script src="js/emergencyBoot.js?v=20261203-1520"></script>
-  <script src="js/missionPanel.js?v=20261203-1520"></script>
+  <script type="module" src="js/actionAgentBridge.js?v=20261203-1521"></script>
+  <script src="js/groqResilience.js?v=20261203-1521"></script>
+  <script src="js/runtimeFix.js?v=20261203-1521"></script>
+  <script src="js/app.js?v=20261203-1521"></script>
+  <script src="js/emergencyBoot.js?v=20261203-1521"></script>
+  <script src="js/missionPanel.js?v=20261203-1521"></script>
+  <script>
+    /* v20261203-1521: final direct media-button bridge */
+    (() => {
+      const byId = id => document.getElementById(id);
+      const powered = () => localStorage.getItem('shayn.power') !== '0';
+      const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+      const tools = byId('composerTools'), plus = byId('composerPlus');
+      window.shaynDirectTools = () => {
+        if (!tools || !powered()) return false;
+        const open = tools.hasAttribute('hidden');
+        if (open) tools.removeAttribute('hidden'); else tools.setAttribute('hidden','');
+        plus?.classList.toggle('is-open', open);
+        plus?.setAttribute('aria-expanded', String(open));
+        return false;
+      };
+      plus?.addEventListener('click', e => { stop(e); window.shaynDirectTools(); }, true);
+
+      const image = byId('imageBtn'), file = byId('fileBtn'), imageInput = byId('imageInput'), fileInput = byId('fileInput');
+      image?.addEventListener('click', e => { stop(e); if(powered()) { tools?.setAttribute('hidden',''); imageInput?.click(); } }, true);
+      file?.addEventListener('click', e => { stop(e); if(powered()) { tools?.setAttribute('hidden',''); fileInput?.click(); } }, true);
+
+      const mic = byId('micBtn'), video = byId('videoBtn');
+      mic?.addEventListener('click', e => {
+        stop(e); if(!powered()) return;
+        if (typeof window.__shaynLiveVoiceToggle === 'function') window.__shaynLiveVoiceToggle();
+      }, true);
+      video?.addEventListener('click', e => {
+        stop(e); if(!powered()) return;
+        if (typeof window.__shaynStartVideoCall === 'function') window.__shaynStartVideoCall();
+      }, true);
+    })();
+  </script>
 </body>
 </html>
