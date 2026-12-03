@@ -2120,3 +2120,16 @@ html body .app main.chat > header.topbar > #powerToggle {
   margin: 0 !important;
   transform: none !important;
 }
+
+
+/* v20261203-1453: hard isolate interactive media controls above every overlay */
+.composer { position:relative!important; z-index:2000!important; }
+.composer__inner { position:relative!important; z-index:2001!important; }
+.composer-tools { z-index:20000!important; pointer-events:auto!important; }
+.composer-tool { position:relative!important; z-index:20001!important; pointer-events:auto!important; touch-action:manipulation!important; }
+.video-call { z-index:2147483000!important; pointer-events:auto!important; }
+.video-call__stage { position:relative!important; z-index:1!important; width:100%; height:100%; pointer-events:auto!important; }
+.video-call__controls { z-index:2147483005!important; pointer-events:auto!important; }
+.video-control, .video-call__close, .video-call__swap { position:relative!important; z-index:2147483006!important; pointer-events:auto!important; touch-action:manipulation!important; }
+.video-call__top { z-index:2147483004!important; pointer-events:none!important; }
+.video-call__remote, .video-call__remote-placeholder, .video-call__self { pointer-events:none!important; }
