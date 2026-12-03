@@ -595,7 +595,7 @@ ul {
 }
 .msg__dots {
   display: inline-flex;
-  gap: 4px;
+  gap: 1px;
   align-items: center;
 }
 .msg__dots span {
@@ -2091,7 +2091,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   position: absolute;
   right: max(16px, calc((100% - 720px) / 2));
   bottom: 62px;
-  width: 620px;
+  width: 207px;
   max-width: calc(100vw - 24px);
   min-height: 27px;
   padding: 6px;
