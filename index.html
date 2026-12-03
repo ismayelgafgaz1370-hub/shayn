@@ -1,1 +1,144 @@
 <!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#141416">
+  <title>شاین</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <div id="scrim" class="scrim" hidden></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="منوی شاین">
+      <div class="sidebar__head">
+        <div class="brand"><span class="brand__mark">✦</span><span class="brand__name">شاین</span></div>
+        <button id="sidebarClose" class="icon-btn sidebar__close" type="button" aria-label="بستن">×</button>
+      </div>
+      <div class="sidebar__actions">
+        <button id="newChatBtn" class="new-chat" type="button">＋ گفتگوی جدید</button>
+      </div>
+      <div class="history">
+        <div class="history__title">گفتگوها</div>
+        <div id="historyItems" class="history__items"></div>
+      </div>
+      <div class="sidebar__foot">
+        <button id="settingsBtn" class="side-link" type="button">⚙️ تنظیمات</button>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="منو">☰</button>
+        <div id="topbarTitle" class="topbar__title">شاین</div>
+        <div class="topbar__actions">
+          <button id="newChatBtnTop" class="icon-btn" type="button" aria-label="گفتگوی جدید" title="گفتگوی جدید">＋</button>
+          <button id="logoutBtn" class="icon-btn" type="button" aria-label="خروج" title="خروج">⇥</button>
+          <button id="powerToggle" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower && window.__shaynTogglePower()">
+            <svg class="power-icon" viewBox="0 0 24 24"><path d="M12 2v10"></path><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path></svg>
+          </button>
+        </div>
+      </header>
+
+      <section id="messages" class="messages" aria-live="polite">
+        <div id="welcome" class="welcome">
+          <div class="welcome__mark">✦</div>
+          <h1 class="welcome__title">سلام، من شاین هستم</h1>
+          <p class="welcome__sub">دستور یا سؤال خودت را بنویس تا شروع کنیم.</p>
+          <div class="welcome__chips">
+            <button class="chip" type="button" data-prompt="سلام">سلام</button>
+            <button class="chip" type="button" data-prompt="خودت را معرفی کن">خودت را معرفی کن</button>
+            <button class="chip" type="button" data-prompt="چه کارهایی می‌توانی انجام بدهی؟">چه کارهایی می‌توانی انجام بدهی؟</button>
+          </div>
+        </div>
+      </section>
+
+      <form class="composer" id="composer" onsubmit="return false;">
+        <div class="composer__inner">
+          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
+          </button>
+          <div id="composerTools" class="composer-tools" hidden>
+            <button id="micBtn" class="composer-tool" type="button" title="میکروفون" aria-label="میکروفون">
+              <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg>
+            </button>
+            <button id="imageBtn" class="composer-tool" type="button" title="ارسال عکس" aria-label="ارسال عکس">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L6 20"></path></svg>
+            </button>
+            <button id="fileBtn" class="composer-tool" type="button" title="ارسال فایل" aria-label="ارسال فایل">
+              <svg viewBox="0 0 24 24"><path d="m14 2-8 8a5 5 0 0 0 7 7l7-7a3.5 3.5 0 0 0-5-5l-7 7a2 2 0 0 0 3 3l7-7"></path></svg>
+            </button>
+            <button id="videoBtn" class="composer-tool" type="button" title="تماس ویدیویی" aria-label="تماس ویدیویی">
+              <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="m16 10 5-3v10l-5-3z"></path></svg>
+            </button>
+          </div>
+          <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنویس…" autocomplete="off"></textarea>
+          <button id="sendBtn" class="send-btn" type="button" aria-label="ارسال" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 20 21 12 3 4v6l12 2-12 2z"></path></svg>
+          </button>
+        </div>
+        <div class="composer__note">برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.</div>
+        <input id="imageInput" type="file" accept="image/*" hidden>
+        <input id="fileInput" type="file" hidden>
+      </form>
+    </main>
+
+    <section id="settingsDrawer" class="settings-drawer" hidden aria-label="تنظیمات">
+      <div class="settings-drawer__panel">
+        <div class="settings-drawer__head">
+          <h2>تنظیمات شاین</h2>
+          <button class="settings-drawer__close" type="button" data-close aria-label="بستن">×</button>
+        </div>
+        <div class="settings-drawer__body">
+          <div class="setting">
+            <div class="setting__label"><span>حالت تاریک</span><small>ظاهر برنامه</small></div>
+            <label class="switch"><input id="darkToggle" type="checkbox"><span class="switch__track"><span class="switch__thumb"></span></span></label>
+          </div>
+          <div class="setting">
+            <div class="setting__label"><span>اندازه متن</span><small>اندازه پیام‌ها</small></div>
+            <select id="fontSelect" class="select"><option value="sm">کوچک</option><option value="md">متوسط</option><option value="lg">بزرگ</option></select>
+          </div>
+
+          <div class="setting" style="display:block">
+            <div class="setting__label"><span>کلید Groq</span><small>فقط روی همین دستگاه ذخیره می‌شود.</small></div>
+            <div class="api-key-field">
+              <input id="groqApiKey" class="api-key-input" type="password" placeholder="gsk_…">
+              <button id="saveGroqKey" class="api-key-save" type="button">ذخیره</button>
+            </div>
+          </div>
+
+          <div class="setting" style="display:block">
+            <div class="setting__label"><span>کلیدهای سرویس</span><small>در صورت نیاز بعداً تکمیل می‌شوند.</small></div>
+            <input id="searchApiKey" class="api-key-input" placeholder="Search API" style="margin-top:8px">
+            <input id="imageApiKey" class="api-key-input" placeholder="Image API" style="margin-top:8px">
+            <input id="realtimeApiKey" class="api-key-input" placeholder="Realtime API" style="margin-top:8px">
+            <input id="communicationApiKey" class="api-key-input" placeholder="Communication API" style="margin-top:8px">
+            <input id="shoppingApiKey" class="api-key-input" placeholder="Shopping API" style="margin-top:8px">
+            <input id="travelApiKey" class="api-key-input" placeholder="Travel API" style="margin-top:8px">
+            <input id="financeApiKey" class="api-key-input" placeholder="Finance API" style="margin-top:8px">
+            <input id="iotApiKey" class="api-key-input" placeholder="IoT API" style="margin-top:8px">
+            <button id="saveServiceKeys" class="btn" type="button" style="margin-top:10px">ذخیره کلیدها</button>
+          </div>
+
+          <button id="clearHistory" class="btn btn--danger" type="button">پاک کردن تاریخچه گفتگو</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="videoCall" class="video-call" hidden>
+      <div class="video-call__panel">
+        <div class="video-call__head">
+          <strong>تماس ویدیویی</strong>
+          <button id="closeVideoBtn" class="icon-btn" type="button">×</button>
+        </div>
+        <video id="localVideo" autoplay playsinline muted></video>
+        <p id="videoCallNote" class="composer__note">در حال آماده‌سازی دوربین…</p>
+        <button id="endVideoBtn" class="btn btn--danger" type="button">پایان تماس</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
