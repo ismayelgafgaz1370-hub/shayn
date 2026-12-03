@@ -211,11 +211,12 @@ window.shaynDirectSwitchCamera=async function(){
     var plus=document.getElementById('composerPlus');
     if(!plus || plus.dataset.shaynPlusBound) return;
     plus.dataset.shaynPlusBound='1';
-    plus.addEventListener('click',function(e){
+    plus.onclick=function(e){
       e.preventDefault();
-      e.stopImmediatePropagation();
-      plus.classList.toggle('is-open'); plus.setAttribute('aria-expanded', plus.classList.contains('is-open') ? 'true' : 'false');
-    },true);
+      e.stopPropagation();
+      plus.classList.toggle('is-open');
+      plus.setAttribute('aria-expanded', plus.classList.contains('is-open') ? 'true' : 'false');
+    };
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindPlus,{once:true}); else bindPlus();
   setTimeout(bindPlus,500);
