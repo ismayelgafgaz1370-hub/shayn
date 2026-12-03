@@ -2255,3 +2255,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 .video-call__floating-camera{position:absolute!important;inset:auto!important;display:block!important;display:block!important;appearance:none!important;-webkit-appearance:none!important;padding:0!important;margin:0!important;border:2px solid rgba(255,255,255,.9)!important;background:#222!important;color:inherit!important;text-align:inherit!important;font:inherit!important;overflow:hidden!important;border-radius:14px!important;}
 .video-call__floating-camera:focus,.video-call__floating-camera:focus-visible{outline:none!important;box-shadow:0 6px 24px rgba(0,0,0,.45)!important;}
 .video-call__floating-camera #localVideo{display:block!important;pointer-events:none!important;width:100%!important;height:100%!important;object-fit:cover!important;}
+
+/* Native image picker: keep it in the document for reliable mobile label activation while visually hiding it. */
+.shayn-file-input{position:fixed!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important;}
+#composerImageBtn{cursor:pointer!important;user-select:none!important;-webkit-user-select:none!important;touch-action:manipulation!important;}
