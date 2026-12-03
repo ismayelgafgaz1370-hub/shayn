@@ -397,6 +397,15 @@
     ar: { dir:'rtl', name:'العربية', title:'شاین', welcome:'مرحبًا، أنا شاین', sub:'اكتب أمرًا أو سؤالًا للبدء.', placeholder:'اكتب رسالتك…', newChat:'＋ محادثة جديدة', conversations:'المحادثات', settings:'⚙️ الإعدادات', logout:'تسجيل الخروج', menu:'القائمة', tools:'الأدوات', send:'إرسال', language:'اللغة', languageHint:'لغة واجهة شاین والردود', note:'أدخل مفتاح Groq API في الإعدادات لاستخدام الدردشة.',fontSize:'حجم النص',fontHint:'حجم الرسائل',darkMode:'الوضع الداكن',appearance:'المظهر',groqKey:'مفتاح Groq',groqHint:'يُخزّن على هذا الجهاز فقط.',serviceKeys:'مفاتيح الخدمات',serviceKeysHint:'يمكن إكمالها لاحقًا عند الحاجة.',clearHistory:'مسح سجل الدردشة' },
     tr: { dir:'ltr', name:'Türkçe', title:'Shayn', welcome:'Merhaba, ben Shayn', sub:'Başlamak için bir komut veya soru yaz.', placeholder:'Mesajını yaz…', newChat:'＋ Yeni sohbet', conversations:'Sohbetler', settings:'⚙️ Ayarlar', logout:'Çıkış yap', menu:'Menü', tools:'Araçlar', send:'Gönder', language:'Dil', languageHint:'Shayn arayüzü ve yanıt dili', note:'Sohbeti kullanmak için Ayarlar bölümüne Groq API anahtarını gir.',fontSize:'Metin boyutu',fontHint:'Mesaj boyutu',darkMode:'Karanlık mod',appearance:'Görünüm',groqKey:'Groq anahtarı',groqHint:'Yalnızca bu cihazda saklanır.',serviceKeys:'Servis anahtarları',serviceKeysHint:'Gerekirse daha sonra tamamlanır.',clearHistory:'Sohbet geçmişini temizle' }
   };
+  const SHAYN_UI = {
+fa:{settingsTitle:'تنظیمات شاین',dark:'حالت تاریک',appearance:'ظاهر برنامه',assistant:'دستیار شاین',assistantHint:'شخصیت انتخاب‌شده برای چت، صدا و تماس تصویری',female:'شاین خانم',male:'شاین آقا',languageToggle:'تغییر زبان',fontSize:'اندازه متن',fontHint:'اندازه پیام‌ها',fontSm:'کوچک',fontMd:'متوسط',fontLg:'بزرگ',groqKey:'کلید Groq',groqHint:'فقط روی همین دستگاه ذخیره می‌شود.',save:'ذخیره',serviceKeys:'کلیدهای سرویس',serviceHint:'در صورت نیاز بعداً تکمیل می‌شوند.',saveKeys:'ذخیره کلیدها',clearHistory:'پاک کردن تاریخچه گفتگو',videoCall:'تماس ویدیویی',sendImage:'ارسال عکس',sendFile:'ارسال فایل',liveVoice:'گفتگوی زنده صوتی',mission:'وضعیت مأموریت‌ها',missionTitle:'مأموریت‌های شاین',missionEmpty:'هنوز مأموریتی اجرا نشده.',close:'بستن',camera:'دوربین',microphone:'میکروفون',switchCamera:'تغییر دوربین',vision:'چشم شاین: تحلیل تصویر زنده',endVideo:'قطع مکالمه ویدیویی',connecting:'در حال اتصال…',videoReady:'گفتگوی زنده آماده است',designer:'برنامه نویس و طراح: اسماعیل حسین زاده عربلوی یکان',powerOn:'خاموش کردن شاین',powerOff:'روشن کردن شاین',powerOffNote:'شاین خاموش است. برای ادامه، دوباره روشنش کنید.'},
+en:{settingsTitle:'Shayn Settings',dark:'Dark mode',appearance:'Appearance',assistant:'Shayn assistant',assistantHint:'Selected personality for chat, voice and video calls',female:'Shayn (female)',male:'Shayn (male)',languageToggle:'Change language',fontSize:'Text size',fontHint:'Message size',fontSm:'Small',fontMd:'Medium',fontLg:'Large',groqKey:'Groq key',groqHint:'Stored only on this device.',save:'Save',serviceKeys:'Service keys',serviceHint:'Complete later if needed.',saveKeys:'Save keys',clearHistory:'Clear chat history',videoCall:'Video call',sendImage:'Send photo',sendFile:'Send file',liveVoice:'Live voice chat',mission:'Mission status',missionTitle:'Shayn missions',missionEmpty:'No mission has been run yet.',close:'Close',camera:'Camera',microphone:'Microphone',switchCamera:'Switch camera',vision:'Shayn eye: analyze live image',endVideo:'End video call',connecting:'Connecting…',videoReady:'Live conversation ready',designer:'Programmer and designer: Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'Turn Shayn off',powerOff:'Turn Shayn on',powerOffNote:'Shayn is off. Turn it on to continue.'},
+de:{settingsTitle:'Shayn-Einstellungen',dark:'Dunkelmodus',appearance:'Darstellung',assistant:'Shayn-Assistent',assistantHint:'Ausgewählte Persönlichkeit für Chat, Sprache und Videoanrufe',female:'Shayn (weiblich)',male:'Shayn (männlich)',languageToggle:'Sprache ändern',fontSize:'Textgröße',fontHint:'Nachrichtengröße',fontSm:'Klein',fontMd:'Mittel',fontLg:'Groß',groqKey:'Groq-Schlüssel',groqHint:'Nur auf diesem Gerät gespeichert.',save:'Speichern',serviceKeys:'Dienstschlüssel',serviceHint:'Bei Bedarf später ergänzen.',saveKeys:'Schlüssel speichern',clearHistory:'Chatverlauf löschen',videoCall:'Videoanruf',sendImage:'Foto senden',sendFile:'Datei senden',liveVoice:'Live-Sprachchat',mission:'Missionsstatus',missionTitle:'Shayn-Missionen',missionEmpty:'Noch keine Mission ausgeführt.',close:'Schließen',camera:'Kamera',microphone:'Mikrofon',switchCamera:'Kamera wechseln',vision:'Shayn-Auge: Livebild analysieren',endVideo:'Videoanruf beenden',connecting:'Verbindung wird hergestellt…',videoReady:'Live-Gespräch bereit',designer:'Programmierer und Designer: Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'Shayn ausschalten',powerOff:'Shayn einschalten',powerOffNote:'Shayn ist ausgeschaltet. Schalte ihn ein, um fortzufahren.'},
+fr:{settingsTitle:'Paramètres de Shayn',dark:'Mode sombre',appearance:'Apparence',assistant:'Assistant Shayn',assistantHint:'Personnalité choisie pour le chat, la voix et les appels vidéo',female:'Shayn (femme)',male:'Shayn (homme)',languageToggle:'Changer de langue',fontSize:'Taille du texte',fontHint:'Taille des messages',fontSm:'Petit',fontMd:'Moyen',fontLg:'Grand',groqKey:'Clé Groq',groqHint:'Stockée uniquement sur cet appareil.',save:'Enregistrer',serviceKeys:'Clés de service',serviceHint:'À compléter plus tard si nécessaire.',saveKeys:'Enregistrer les clés',clearHistory:"Effacer l’historique",videoCall:'Appel vidéo',sendImage:'Envoyer une photo',sendFile:'Envoyer un fichier',liveVoice:'Conversation vocale en direct',mission:'État des missions',missionTitle:'Missions de Shayn',missionEmpty:'Aucune mission exécutée.',close:'Fermer',camera:'Caméra',microphone:'Microphone',switchCamera:'Changer de caméra',vision:'Œil de Shayn : analyser l’image en direct',endVideo:'Terminer l’appel vidéo',connecting:'Connexion…',videoReady:'Conversation en direct prête',designer:'Programmeur et designer : Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'Éteindre Shayn',powerOff:'Allumer Shayn',powerOffNote:'Shayn est éteint. Allumez-le pour continuer.'},
+zh:{settingsTitle:'Shayn 设置',dark:'深色模式',appearance:'外观',assistant:'Shayn 助手',assistantHint:'用于聊天、语音和视频通话的助手形象',female:'Shayn（女性）',male:'Shayn（男性）',languageToggle:'更改语言',fontSize:'文字大小',fontHint:'消息大小',fontSm:'小',fontMd:'中',fontLg:'大',groqKey:'Groq 密钥',groqHint:'仅存储在此设备上。',save:'保存',serviceKeys:'服务密钥',serviceHint:'需要时再填写。',saveKeys:'保存密钥',clearHistory:'清除聊天记录',videoCall:'视频通话',sendImage:'发送照片',sendFile:'发送文件',liveVoice:'实时语音聊天',mission:'任务状态',missionTitle:'Shayn 任务',missionEmpty:'尚未执行任何任务。',close:'关闭',camera:'摄像头',microphone:'麦克风',switchCamera:'切换摄像头',vision:'Shayn 之眼：分析实时画面',endVideo:'结束视频通话',connecting:'正在连接…',videoReady:'实时对话已准备好',designer:'程序员与设计师：Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'关闭 Shayn',powerOff:'开启 Shayn',powerOffNote:'Shayn 已关闭。请开启后继续。'},
+ar:{settingsTitle:'إعدادات شاین',dark:'الوضع الداكن',appearance:'المظهر',assistant:'مساعد شاین',assistantHint:'الشخصية المختارة للدردشة والصوت ومكالمات الفيديو',female:'شاین (أنثى)',male:'شاین (ذكر)',languageToggle:'تغيير اللغة',fontSize:'حجم النص',fontHint:'حجم الرسائل',fontSm:'صغير',fontMd:'متوسط',fontLg:'كبير',groqKey:'مفتاح Groq',groqHint:'يُخزّن على هذا الجهاز فقط.',save:'حفظ',serviceKeys:'مفاتيح الخدمات',serviceHint:'يمكن إكمالها لاحقًا عند الحاجة.',saveKeys:'حفظ المفاتيح',clearHistory:'مسح سجل الدردشة',videoCall:'مكالمة فيديو',sendImage:'إرسال صورة',sendFile:'إرسال ملف',liveVoice:'محادثة صوتية مباشرة',mission:'حالة المهام',missionTitle:'مهام شاین',missionEmpty:'لم تُنفذ أي مهمة بعد.',close:'إغلاق',camera:'الكاميرا',microphone:'الميكروفون',switchCamera:'تبديل الكاميرا',vision:'عين شاین: تحليل الصورة المباشرة',endVideo:'إنهاء مكالمة الفيديو',connecting:'جارٍ الاتصال…',videoReady:'المحادثة المباشرة جاهزة',designer:'المبرمج والمصمم: Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'إيقاف شاین',powerOff:'تشغيل شاین',powerOffNote:'شاین متوقف. شغّله للمتابعة.'},
+tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm',assistant:'Shayn asistanı',assistantHint:'Sohbet, ses ve görüntülü aramalar için seçilen kişilik',female:'Shayn (kadın)',male:'Shayn (erkek)',languageToggle:'Dili değiştir',fontSize:'Metin boyutu',fontHint:'Mesaj boyutu',fontSm:'Küçük',fontMd:'Orta',fontLg:'Büyük',groqKey:'Groq anahtarı',groqHint:'Yalnızca bu cihazda saklanır.',save:'Kaydet',serviceKeys:'Servis anahtarları',serviceHint:'Gerekirse daha sonra tamamlanır.',saveKeys:'Anahtarları kaydet',clearHistory:'Sohbet geçmişini temizle',videoCall:'Görüntülü arama',sendImage:'Fotoğraf gönder',sendFile:'Dosya gönder',liveVoice:'Canlı sesli sohbet',mission:'Görev durumu',missionTitle:'Shayn görevleri',missionEmpty:'Henüz görev çalıştırılmadı.',close:'Kapat',camera:'Kamera',microphone:'Mikrofon',switchCamera:'Kamerayı değiştir',vision:'Shayn gözü: canlı görüntüyü analiz et',endVideo:'Görüntülü aramayı bitir',connecting:'Bağlanıyor…',videoReady:'Canlı görüşme hazır',designer:'Programcı ve tasarımcı: Esmaeil Hosseinzadeh Arabloy Yekan',powerOn:'Shayn’i kapat',powerOff:'Shayn’i aç',powerOffNote:'Shayn kapalı. Devam etmek için açın.'}
+  };
   let shaynLanguage = localStorage.getItem('shayn.language') || 'fa';
   const languageSelect = $('languageSelect');
   const languageToggle = $('languageToggle');
@@ -409,7 +418,10 @@
     if (languageToggle) languageToggle.textContent = t.name;
     if (languageToggle) languageToggle.setAttribute('aria-label', 'تغییر زبان: ' + t.name);
     if (persist) localStorage.setItem('shayn.language', shaynLanguage);
+    const u = SHAYN_UI[shaynLanguage] || SHAYN_UI.fa;
     const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+    const setAria = (id, value) => { const el = $(id); if (el) el.setAttribute('aria-label', value); };
+    const setOpt = (id, value, text) => { const el=$(id); const o=el?.querySelector('option[value="' + value + '"]'); if(o)o.textContent=text; };
     setText('topbarTitle', t.title);
     setText('languageLabel', t.language);
     setText('newChatBtnTop', t.newChat);
@@ -422,7 +434,29 @@
     setText('groqHint', t.groqHint || 'فقط روی همین دستگاه ذخیره می‌شود.');
     setText('serviceKeysLabel', t.serviceKeys || 'کلیدهای سرویس');
     setText('serviceKeysHint', t.serviceKeysHint || 'در صورت نیاز بعداً تکمیل می‌شوند.');
-    setText('clearHistory', t.clearHistory || 'پاک کردن تاریخچه گفتگو');
+    setText('clearHistory', u.clearHistory);
+    const st=document.querySelector('.settings-drawer__head h2'); if(st)st.textContent=u.settingsTitle;
+    const sl=document.querySelectorAll('#settingsDrawer .setting__label');
+    if(sl[0]){sl[0].querySelector('span').textContent=u.dark;sl[0].querySelector('small').textContent=u.appearance;}
+    if(sl[1]){sl[1].querySelector('span').textContent=u.assistant;sl[1].querySelector('small').textContent=u.assistantHint;}
+    if(sl[3]){sl[3].querySelector('span').textContent=u.fontSize;sl[3].querySelector('small').textContent=u.fontHint;}
+    if(sl[4]){sl[4].querySelector('span').textContent=u.groqKey;sl[4].querySelector('small').textContent=u.groqHint;}
+    if(sl[5]){sl[5].querySelector('span').textContent=u.serviceKeys;sl[5].querySelector('small').textContent=u.serviceHint;}
+    setText('assistantFemaleBtn','👩 '+u.female); setText('assistantMaleBtn','👨 '+u.male); setText('languageToggle',u.languageToggle);
+    setOpt('fontSelect','sm',u.fontSm); setOpt('fontSelect','md',u.fontMd); setOpt('fontSelect','lg',u.fontLg);
+    setText('saveGroqKey',u.save); setText('saveServiceKeys',u.saveKeys);
+    setText('composerVideoBtn',u.videoCall); setText('composerImageBtn',u.sendImage); setText('composerFileBtn',u.sendFile); setText('composerVoiceBtn',u.liveVoice);
+    setText('missionPanelToggle','⚡ '+u.mission); setText('missionPanelClose','×');
+    const mh=document.querySelector('.mission-panel__head strong'); if(mh)mh.textContent=u.missionTitle;
+    const me=document.querySelector('.mission-empty'); if(me)me.textContent=u.missionEmpty;
+    const dc=document.querySelector('.designer-credit__text'); if(dc)dc.textContent=u.designer;
+    const vc=document.getElementById('videoCall'); if(vc)vc.setAttribute('aria-label',u.videoCall);
+    setText('videoCallStatus',u.connecting); setText('avatarName',u.female); setText('avatarStatus',u.videoReady);
+    const af=document.querySelector('#avatarFemaleBtn span'); if(af)af.textContent=u.female;
+    const am=document.querySelector('#avatarMaleBtn span'); if(am)am.textContent=u.male;
+    setAria('videoMicBtn',u.microphone);setAria('videoCameraBtn',u.camera);setAria('visionAnalyzeBtn',u.vision);setAria('switchCameraBtn',u.switchCamera);setAria('endVideoBtn',u.endVideo);setAria('closeVideoBtn',u.close);setAria('swapVideoBtn',u.switchCamera);
+    const missionToggle=$('missionPanelToggle'); if(missionToggle)missionToggle.setAttribute('aria-label',u.mission);
+    const langNames={fa:'فارسی',en:'English',de:'Deutsch',fr:'Français',zh:'中文',ar:'العربية',tr:'Türkçe'}; Object.keys(langNames).forEach(k=>setOpt('languageSelect',k,langNames[k]));
     setText('languageHint', t.languageHint);
     setText('newChatBtn', t.newChat);
     setText('settingsBtn', t.settings);
@@ -447,6 +481,7 @@
       button.dataset.prompt = prompts[shaynLanguage][i];
     });
   };
+  window.__shaynApplyLanguage = applyLanguage;
   languageSelect?.addEventListener('change', e => {
     applyLanguage(e.target.value);
     // Apply the new language immediately to live voice input/output.
@@ -482,7 +517,8 @@
     if (!powerToggle) return;
     powerToggle.classList.toggle('is-on', shaynPoweredOn);
     powerToggle.setAttribute('aria-pressed', String(shaynPoweredOn));
-    powerToggle.title = shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین';
+    const pu=SHAYN_UI[shaynLanguage]||SHAYN_UI.fa;
+    powerToggle.title = shaynPoweredOn ? pu.powerOn : pu.powerOff;
     document.documentElement.classList.toggle('shayn-off', !shaynPoweredOn);
     if (!shaynPoweredOn) setNote('شاین خاموش است. برای ادامه، دوباره روشنش کنید.');
     else setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
