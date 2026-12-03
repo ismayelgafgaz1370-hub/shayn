@@ -453,6 +453,11 @@
     input.focus();
     setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
     event.target.value = '';
+    if (composerTools && !composerTools.hasAttribute('hidden')) {
+      composerTools.setAttribute('hidden', '');
+      composerPlus?.classList.remove('is-open');
+      composerPlus?.setAttribute('aria-expanded', 'false');
+    }
   });
 
   fileInput?.addEventListener('change', event => {
