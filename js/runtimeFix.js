@@ -107,25 +107,6 @@ window.shaynCloseMenu = function () {
 };
 
 
-// Video controls fallback: keep camera call controls alive even if app.js wiring fails.
-(function(){
-  function bindVideo(){
-    var btn=document.getElementById('videoBtn'), panel=document.getElementById('videoCall'), local=document.getElementById('localVideo');
-    var close=document.getElementById('closeVideoBtn'), mic=document.getElementById('videoMicBtn'), cam=document.getElementById('videoCameraBtn'), swap=document.getElementById('swapVideoBtn');
-    if(btn && !btn.dataset.videoFallback){btn.dataset.videoFallback='1';btn.addEventListener('click',async function(){
-      if(!panel||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
-      try{var s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});window.__shaynVideoStream=s;if(local)local.srcObject=s;panel.hidden=false;panel.classList.add('open');}
-      catch(e){console.warn('Shayn video:',e);}
-    });}
-    if(close && !close.dataset.videoFallback){close.dataset.videoFallback='1';close.addEventListener('click',function(){var s=window.__shaynVideoStream;if(s)s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;if(panel){panel.classList.remove('open');panel.hidden=true;}});}
-    if(mic && !mic.dataset.videoFallback){mic.dataset.videoFallback='1';mic.addEventListener('click',function(){var s=window.__shaynVideoStream;if(!s)return;var t=s.getAudioTracks()[0];if(t){t.enabled=!t.enabled;mic.classList.toggle('is-off',!t.enabled);}});}
-    if(cam && !cam.dataset.videoFallback){cam.dataset.videoFallback='1';cam.addEventListener('click',function(){var s=window.__shaynVideoStream;if(!s)return;var t=s.getVideoTracks()[0];if(t){t.enabled=!t.enabled;cam.classList.toggle('is-off',!t.enabled);}});}
-    if(swap && !swap.dataset.videoFallback){swap.dataset.videoFallback='1';swap.addEventListener('click',function(){var box=document.getElementById('selfVideoBox');if(box)box.classList.toggle('is-large');});}
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindVideo,{once:true});else bindVideo();
-})();
-
-
 // Direct video control handlers: no dependency on app.js event binding.
 window.shaynDirectVideo = async function(){
   var panel=document.getElementById('videoCall'), local=document.getElementById('localVideo');
@@ -172,3 +153,27 @@ window.shaynDirectSwitchCamera=async function(){
 
 // Keep video controls clickable above the call stage.
 (function(){var css=document.createElement('style');css.textContent='.composer-tools,.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
+
+// v20261203-1412: isolate tool/call controls so taps never bubble into the window.
+(function(){
+  function isolate(){
+    ['composerTools','.video-call__controls','.video-call__top'].forEach(function(sel){
+      document.querySelectorAll(sel).forEach(function(el){
+        if(el.dataset.shaynIsolated) return;
+        el.dataset.shaynIsolated='1';
+        ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(type){
+          el.addEventListener(type,function(e){ e.stopPropagation(); },false);
+        });
+      });
+    });
+    document.querySelectorAll('.composer-tool,.video-control,.video-call__close,.video-call__swap').forEach(function(el){
+      if(el.dataset.shaynControlIsolated) return;
+      el.dataset.shaynControlIsolated='1';
+      el.style.pointerEvents='auto';
+      el.style.touchAction='manipulation';
+      el.addEventListener('pointerdown',function(e){e.stopPropagation();},false);
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',isolate,{once:true}); else isolate();
+  setTimeout(isolate,300);
+})();
