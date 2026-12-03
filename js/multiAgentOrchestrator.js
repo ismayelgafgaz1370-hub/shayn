@@ -157,6 +157,17 @@ export class MultiAgentOrchestrator {
         throw retryError;
       }
 
+      if (result && typeof result === 'object' && result.success === false) {
+        const blockedStatus = result.status || 'requires_configuration';
+        activityMonitor.updateActivityStatus?.(taskId, blockedStatus, {
+          stage: 'نیازمند تکمیل دسترسی',
+          detail: result.response || result.error || 'برای ادامه مأموریت، دسترسی لازم را تکمیل کن.',
+          result,
+          completedAt: null
+        });
+        return { ...result, success: false, status: blockedStatus, taskId };
+      }
+
       if (result === undefined || result === null || result === '') {
         if (capability?.name === 'Action' || capability?.name === 'Action Agent') {
           result = 'مأموریت دریافت شد، اما عامل اجرا نتیجه‌ای برنگرداند. شاین خرید یا انجام عملیات را بدون سرویس واقعی تأیید نمی‌کند.';
