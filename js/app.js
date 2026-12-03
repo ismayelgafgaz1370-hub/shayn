@@ -631,26 +631,6 @@
   const composerPlus = $('composerPlus');
   const composerTools = $('composerTools');
 
-  window.shaynDirectTools = () => {
-    if (!shaynPoweredOn || !composerTools) return false;
-    const opening = composerTools.hasAttribute('hidden');
-    if (opening) {
-      composerTools.removeAttribute('hidden');
-      composerTools.setAttribute('aria-hidden', 'false');
-      composerPlus?.classList.add('is-open');
-      composerPlus?.setAttribute('aria-expanded', 'true');
-    } else {
-      closeComposerTools();
-    }
-    return false;
-  };
-
-  composerPlus?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    window.shaynDirectTools();
-  });
-
   // Close the tools drawer whenever the user taps/clicks an empty area
   // outside the drawer. Taps on the composer controls themselves stay open.
   document.addEventListener('pointerdown', (event) => {
