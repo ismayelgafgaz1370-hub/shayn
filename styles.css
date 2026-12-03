@@ -1292,3 +1292,35 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .composer-tool{width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:var(--text)!important;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer}
 .composer-tool:hover{background:var(--surface)!important}
 .composer-tool svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* پیش‌نمایش عکس انتخاب‌شده، شبیه کادر پیوست ChatGPT */
+.pending-image-preview {
+  position: relative;
+  width: min(120px, 30vw);
+  height: 120px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.pending-image-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pending-image-preview button {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0,0,0,.65);
+  color: #fff;
+  font-size: 18px;
+  line-height: 22px;
+  cursor: pointer;
+}
