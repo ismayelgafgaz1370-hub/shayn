@@ -2217,3 +2217,18 @@ html body .app main.chat > header.topbar > #powerToggle {
   -webkit-focus-ring-color: transparent !important;
   outline: 0 !important;
 }
+
+
+/* v20261203-2235: unified self-camera gesture layer */
+.video-call__stage .video-call__self{
+  pointer-events:auto!important;
+  touch-action:none!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  cursor:grab!important;
+  transform-origin:top left!important;
+  transition:none!important;
+  will-change:left,top,transform!important;
+}
+.video-call__stage .video-call__self.is-dragging{cursor:grabbing!important}
+.video-call__stage #localVideoCanvas{pointer-events:none!important;touch-action:none!important}
