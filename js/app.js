@@ -5,14 +5,6 @@
   const $ = (id) => document.getElementById(id);
   const input = $('input');
   const sendBtn = $('sendBtn');
-  const composerPlus = $('composerPlus');
-  composerPlus?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const isPlus = composerPlus.getAttribute('aria-expanded') !== 'true';
-    composerPlus.setAttribute('aria-expanded', isPlus ? 'true' : 'false');
-    composerPlus.textContent = isPlus ? '×' : '+';
-  });
   const messagesEl = $('messages');
   const welcome = $('welcome');
   const composerNote = null;
