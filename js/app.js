@@ -1148,6 +1148,8 @@
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
     }
   };
+  window.__shaynOpenImagePicker = () => { const el = $('imageInput'); if (el) { el.value = ''; el.click(); } };
+  window.__shaynOpenFilePicker = () => { const el = $('fileInput'); if (el) { el.value = ''; el.click(); } };
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
   swapVideoBtn?.addEventListener('click', () => {
