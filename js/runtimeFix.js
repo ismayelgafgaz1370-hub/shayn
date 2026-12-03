@@ -1,3 +1,30 @@
+// Direct top-control fallback: keep menu and power taps independent from app.js wiring.
+(function(){
+  function bindTopControls(){
+    var menu=document.getElementById('menuBtn');
+    if(menu && !menu.dataset.topFallbackBound){
+      menu.dataset.topFallbackBound='1';
+      menu.addEventListener('click',function(e){
+        e.preventDefault(); e.stopPropagation();
+        var sidebar=document.getElementById('sidebar'),scrim=document.getElementById('scrim');
+        if(!sidebar) return;
+        sidebar.classList.add('open'); sidebar.style.pointerEvents='auto'; sidebar.style.transform='translateX(0)';
+        if(scrim){scrim.hidden=false;scrim.classList.add('visible');scrim.style.pointerEvents='auto';}
+      },true);
+    }
+    var power=document.getElementById('powerToggle');
+    if(power && !power.dataset.topFallbackBound){
+      power.dataset.topFallbackBound='1';
+      power.addEventListener('click',function(e){
+        e.preventDefault(); e.stopPropagation();
+        if(typeof window.__shaynTogglePower==='function') window.__shaynTogglePower();
+      },true);
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindTopControls,{once:true}); else bindTopControls();
+  setTimeout(bindTopControls,500);
+})();
+
 // Shayn runtime compatibility guard.
 // Keep legacy globals available before app.js initializes.
 var DEFAULT_NOTE = 'شاین آماده است.';
