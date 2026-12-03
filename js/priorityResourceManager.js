@@ -1,11 +1,2 @@
-// PriorityResourceManager: Manages task execution order based on priority and resource limits.
-import { taskManager } from './taskManager.js';
-import { GoalMissionEngine } from './goalMissionEngine.js';
-
-const goalMissionEngine = new GoalMissionEngine();
-
-class PriorityResourceManager {
-  // Methods: setPriority, getNextTask, acquireResource, releaseResource, getQueueStatus
-}
-
-export const priorityResourceManager = new PriorityResourceManager();
+class PriorityResourceManager { constructor(){this.queue=[];this.resources=new Map();} setPriority(task,priority=0){if(task&&typeof task==='object')task.priority=Number(priority);return task;} getNextTask(){return [...this.queue].sort((a,b)=>(b.priority||0)-(a.priority||0))[0]||null;} acquireResource(name='default',limit=1){const n=this.resources.get(name)||{limit,used:0};if(n.used>=n.limit)return false;n.used++;this.resources.set(name,n);return true;} releaseResource(name='default'){const n=this.resources.get(name);if(!n)return false;n.used=Math.max(0,n.used-1);this.resources.set(name,n);return true;} enqueue(task){this.queue.push(task);return task;} getQueueStatus(){return {length:this.queue.length,tasks:[...this.queue]};} }
+export const priorityResourceManager=new PriorityResourceManager();
