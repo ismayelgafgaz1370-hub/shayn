@@ -349,6 +349,8 @@
   const videoBtn = $('videoBtn');
   const videoCall = $('videoCall');
   const localVideo = $('localVideo');
+  const selfVideoBox = $('selfVideoBox');
+  const swapVideoBtn = $('swapVideoBtn');
   const videoCallNote = $('videoCallNote');
   const videoCallStatus = $('videoCallStatus');
   const remoteVideo = $('remoteVideo');
@@ -358,6 +360,23 @@
   const closeVideoBtn = $('closeVideoBtn');
   const endVideoBtn = $('endVideoBtn');
   let videoStream = null;
+  let localIsLarge = false;
+
+  function applyVideoLayout() {
+    if (!localVideo || !remoteVideo || !selfVideoBox) return;
+    if (localIsLarge) {
+      selfVideoBox.classList.add('is-large');
+      selfVideoBox.classList.remove('is-small');
+      localVideo.classList.remove('is-small');
+      remoteVideo.classList.add('is-small');
+      remoteVideo.classList.remove('is-large');
+    } else {
+      selfVideoBox.classList.remove('is-large');
+      selfVideoBox.classList.add('is-small');
+      remoteVideo.classList.remove('is-small');
+      remoteVideo.classList.add('is-large');
+    }
+  }
 
   micBtn?.addEventListener('click', () => {
     if (!shaynPoweredOn) return;
@@ -470,6 +489,7 @@
       if (localVideo) { localVideo.srcObject = videoStream; localVideo.style.transform = 'scaleX(1)'; localVideo.style.webkitTransform = 'scaleX(1)'; localVideo.style.transformOrigin = 'center center'; }
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
+      applyVideoLayout();
       if (videoCall) videoCall.hidden = false;
     } catch (error) {
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
@@ -477,6 +497,7 @@
   };
 
   videoBtn?.addEventListener('click', startVideoCall);
+  swapVideoBtn?.addEventListener('click', () => { localIsLarge = !localIsLarge; applyVideoLayout(); });
   closeVideoBtn?.addEventListener('click', stopVideoCall);
   endVideoBtn?.addEventListener('click', stopVideoCall);
 
@@ -492,6 +513,36 @@
     track.enabled = !track.enabled;
     videoCameraBtn.classList.toggle('is-off', !track.enabled);
   });
+
+
+  // Drag the small video anywhere inside the call screen.
+  (() => {
+    if (!selfVideoBox || !videoCall) return;
+    let dragging = false, offsetX = 0, offsetY = 0;
+    const move = (clientX, clientY) => {
+      const stage = videoCall.querySelector('.video-call__stage');
+      if (!stage || localIsLarge) return;
+      const sr = stage.getBoundingClientRect();
+      const br = selfVideoBox.getBoundingClientRect();
+      const x = Math.max(8, Math.min(clientX - sr.left - offsetX, sr.width - br.width - 8));
+      const y = Math.max(8, Math.min(clientY - sr.top - offsetY, sr.height - br.height - 8));
+      selfVideoBox.style.left = x + 'px';
+      selfVideoBox.style.top = y + 'px';
+      selfVideoBox.style.right = 'auto';
+    };
+    const start = (e) => {
+      if (localIsLarge) return;
+      const p = e.touches ? e.touches[0] : e;
+      const r = selfVideoBox.getBoundingClientRect();
+      offsetX = p.clientX-r.left; offsetY=p.clientY-r.top; dragging=true; selfVideoBox.classList.add('is-dragging');
+      e.preventDefault();
+    };
+    const moveEvt = (e) => { if (!dragging) return; const p=e.touches?e.touches[0]:e; move(p.clientX,p.clientY); e.preventDefault(); };
+    const end = () => { dragging=false; selfVideoBox.classList.remove('is-dragging'); };
+    selfVideoBox.addEventListener('pointerdown', start);
+    window.addEventListener('pointermove', moveEvt, {passive:false}); window.addEventListener('pointerup', end);
+    selfVideoBox.addEventListener('touchstart', start, {passive:false}); window.addEventListener('touchmove', moveEvt, {passive:false}); window.addEventListener('touchend', end);
+  })();
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
