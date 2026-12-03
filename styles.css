@@ -1561,3 +1561,10 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .composer__inner #sendBtn{order:1!important}
 .composer__inner .composer__input{order:2!important}
 .composer__inner #composerPlus{order:3!important}
+
+
+/* Send icon points upward like Telegram */
+.composer__inner #sendBtn svg{
+  transform:rotate(-18deg)!important;
+  transform-origin:center!important;
+}
