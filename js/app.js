@@ -1398,22 +1398,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const touchDistance = (a,b) => Math.max(1, Math.hypot(a.x-b.x,a.y-b.y));
     const touchCenter = (a,b) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 
-    document.addEventListener('touchstart', (e) => {
+    const beginSelfTouch = (e) => {
       if (localIsLarge || !videoCall || videoCall.hidden || !e.touches.length) return;
-      const stage = getSelfVideoStage();
-      if (!stage) return;
-
-      // Do not trust e.target here. Android/WebView can report the stage,
-      // canvas, or an overlay as the target even when the finger is visually
-      // on the self-camera box. Use the actual rendered rectangle instead.
-      const first = e.touches[0];
-      const rect = selfVideoBox.getBoundingClientRect();
-      const insideSelf = first.clientX >= rect.left && first.clientX <= rect.right &&
-        first.clientY >= rect.top && first.clientY <= rect.bottom;
-
-      // The first finger must start on the self preview. Additional fingers
-      // may start anywhere so a pinch can continue reliably.
-      if (!selfVideoTouch && !insideSelf) return;
       e.preventDefault();
 
       if (e.touches.length >= 2) {
@@ -1423,66 +1409,108 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
           startDistance:touchDistance(a,b),
           startCenter:c,
           baseScale:selfVideoScale,
-          baseX:selfVideoX,baseY:selfVideoY
+          baseX:selfVideoX,
+          baseY:selfVideoY
         };
       } else {
-        const p=touchPoint(first);
+        const p=touchPoint(e.touches[0]);
         selfVideoTouch={
           mode:'drag',
-          startX:p.x,startY:p.y,
-          baseX:selfVideoX,baseY:selfVideoY
+          startX:p.x,
+          startY:p.y,
+          baseX:selfVideoX,
+          baseY:selfVideoY
         };
       }
       selfVideoBox.classList.add('is-dragging');
-    }, {capture:true, passive:false});
+    };
 
-    document.addEventListener('touchmove', (e) => {
+    const moveSelfTouch = (e) => {
       if (!selfVideoTouch || localIsLarge || !e.touches.length) return;
       e.preventDefault();
 
       if (e.touches.length >= 2) {
         const a=touchPoint(e.touches[0]), b=touchPoint(e.touches[1]), c=touchCenter(a,b);
-        if (selfVideoTouch.mode !== 'pinch') {
+        const g=selfVideoTouch;
+        if (g.mode !== 'pinch') {
           selfVideoTouch={
             mode:'pinch',
             startDistance:touchDistance(a,b),
             startCenter:c,
             baseScale:selfVideoScale,
-            baseX:selfVideoX,baseY:selfVideoY
+            baseX:selfVideoX,
+            baseY:selfVideoY
           };
+        } else {
+          selfVideoScale=Math.max(.45,Math.min(3,g.baseScale*touchDistance(a,b)/g.startDistance));
+          selfVideoX=c.x-(g.startCenter.x-g.baseX)*(selfVideoScale/g.baseScale);
+          selfVideoY=c.y-(g.startCenter.y-g.baseY)*(selfVideoScale/g.baseScale);
         }
-        const g=selfVideoTouch;
-        selfVideoScale=Math.max(.45,Math.min(3,g.baseScale*touchDistance(a,b)/g.startDistance));
-        selfVideoX=c.x-(g.startCenter.x-g.baseX)*(selfVideoScale/g.baseScale);
-        selfVideoY=c.y-(g.startCenter.y-g.baseY)*(selfVideoScale/g.baseScale);
       } else {
         const p=touchPoint(e.touches[0]);
-        if (selfVideoTouch.mode !== 'drag') {
+        const g=selfVideoTouch;
+        if (g.mode !== 'drag') {
           selfVideoTouch={
             mode:'drag',
-            startX:p.x,startY:p.y,
-            baseX:selfVideoX,baseY:selfVideoY
+            startX:p.x,
+            startY:p.y,
+            baseX:selfVideoX,
+            baseY:selfVideoY
           };
+        } else {
+          selfVideoX=g.baseX+(p.x-g.startX);
+          selfVideoY=g.baseY+(p.y-g.startY);
         }
-        selfVideoX=selfVideoTouch.baseX+(p.x-selfVideoTouch.startX);
-        selfVideoY=selfVideoTouch.baseY+(p.y-selfVideoTouch.startY);
       }
+
       clampSelfVideo();
       renderSelfVideoTransform();
-    }, {capture:true, passive:false});
+    };
 
-    const endTouch = (e) => {
+    const endSelfTouch = (e) => {
       if (!selfVideoTouch) return;
+      e.preventDefault();
       if (e.touches && e.touches.length) return;
       selfVideoTouch=null;
       selfVideoBox.classList.remove('is-dragging');
       clampSelfVideo();
       renderSelfVideoTransform();
     };
-    document.addEventListener('touchend',endTouch,{capture:true,passive:false});
-    document.addEventListener('touchcancel',endTouch,{capture:true,passive:false});
 
-    window.addEventListener('resize',()=>{ if(!localIsLarge){clampSelfVideo();renderSelfVideoTransform();} },{passive:true});
+    selfVideoBox.addEventListener('touchstart',beginSelfTouch,{passive:false});
+    selfVideoBox.addEventListener('touchmove',moveSelfTouch,{passive:false});
+    selfVideoBox.addEventListener('touchend',endSelfTouch,{passive:false});
+    selfVideoBox.addEventListener('touchcancel',endSelfTouch,{passive:false});
+
+    // Desktop / mouse fallback.
+    let mouseDrag=null;
+    selfVideoBox.addEventListener('mousedown',(e)=>{
+      if (localIsLarge || e.button!==0) return;
+      e.preventDefault();
+      mouseDrag={startX:e.clientX,startY:e.clientY,baseX:selfVideoX,baseY:selfVideoY};
+      selfVideoBox.classList.add('is-dragging');
+    });
+    document.addEventListener('mousemove',(e)=>{
+      if (!mouseDrag || localIsLarge) return;
+      e.preventDefault();
+      selfVideoX=mouseDrag.baseX+(e.clientX-mouseDrag.startX);
+      selfVideoY=mouseDrag.baseY+(e.clientY-mouseDrag.startY);
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    });
+    document.addEventListener('mouseup',()=>{
+      if (!mouseDrag) return;
+      mouseDrag=null;
+      selfVideoBox.classList.remove('is-dragging');
+    });
+    selfVideoBox.addEventListener('wheel',(e)=>{
+      if (localIsLarge) return;
+      e.preventDefault();
+      const factor=e.deltaY<0?1.12:.89;
+      selfVideoScale=Math.max(.45,Math.min(3,selfVideoScale*factor));
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    },{passive:false});
   }
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
