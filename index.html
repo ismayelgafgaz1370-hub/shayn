@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#141416">
   <title>شاین</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-66">
+  <link rel="stylesheet" href="styles.css?v=20261203-67">
 </head>
 <body>
   <div class="app">
@@ -30,8 +30,8 @@
 
     <main class="chat">
       <header class="topbar">
-        <button id="powerToggle" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower && window.__shaynTogglePower()">⏻</button>
-        <div id="topbarTitle" class="topbar__title">شاین</div>
+        <button id="powerToggle" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower && window.__shaynTogglePower()" style="display:flex!important;position:absolute!important;left:10px!important;top:50%!important;transform:translateY(-50%)!important;width:44px!important;height:44px!important;z-index:99999!important;visibility:visible!important;opacity:1!important;">⏻</button>
+        <div id="topbarTitle" class="topbar__title" hidden>شاین</div>
       </header>
 
       <section id="messages" class="messages" aria-live="polite">
