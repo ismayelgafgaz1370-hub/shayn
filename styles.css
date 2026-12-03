@@ -2452,3 +2452,9 @@ html body .composer__inner > #imageBtn{left:51px!important;}
 html body .composer__inner > #fileBtn{left:95px!important;}
 html body .composer__inner > #videoBtn{left:139px!important;}
 html body .composer__inner > .composer-tool svg{pointer-events:none!important;}
+
+/* v20261203-1815: remove four composer tool buttons */
+html body .composer__inner > #micBtn,
+html body .composer__inner > #imageBtn,
+html body .composer__inner > #fileBtn,
+html body .composer__inner > #videoBtn{display:none!important;}
