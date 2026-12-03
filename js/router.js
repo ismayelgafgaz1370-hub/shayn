@@ -31,7 +31,7 @@ export class Router {
     return name&&this.capabilityRegistry[name]?this.capabilityRegistry[name]:null;
   }
   _isImageGenerationRequest(t) {
-    return /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|generate|create|make|draw)|(?:بساز|تولید کن|ایجاد کن|draw|generate|create).*(?:عکس|تصویر|image|picture|photo)/i.test(t);
+    return /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|بده|بفرست|ارسال کن|generate|create|make|draw|give|send)|(?:بساز|تولید کن|ایجاد کن|درست کن|draw|generate|create|make).*(?:عکس|تصویر|image|picture|photo)/i.test(t);
   }
   _isActionRequest(t) {
     return ['بخر','بخرش','خرید','خریدش','رزرو','رزروش','ثبت کن','انجام بده','انجامش بده','پیدا کن','مقایسه کن','سفارش بده','در بیار','درآر','درآور','جستجو کن','جست‌وجو کن','قیمت','هتل','hotel','اقامتگاه','book','buy','purchase','order','reserve','checkout','search']
