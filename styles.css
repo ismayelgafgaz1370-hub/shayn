@@ -1,3 +1,6 @@
+/* Disable the temporary blue touch highlight on mobile taps */
+html, body, button, a, input, textarea, select, [role="button"] { -webkit-tap-highlight-color: transparent; }
+
 :root {
   --bg: #f7f7f8;
   --panel: #ffffff;
