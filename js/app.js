@@ -1004,6 +1004,9 @@
   avatarVoiceBtn?.addEventListener('click', () => { if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
 
   const closeComposerTools = () => {
+    ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => {
+      $(id)?.setAttribute('hidden', '');
+    });
     if (composerTools) {
       composerTools.setAttribute('hidden', '');
       composerTools.style.removeProperty('display');
