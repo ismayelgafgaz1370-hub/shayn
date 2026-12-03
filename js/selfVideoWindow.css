@@ -12,7 +12,7 @@
   bottom: 92px;
   transform: none !important;
   z-index: 2100 !important;
-  touch-action: none !important;
+  touch-action: none !important; -webkit-user-select: none !important; user-select: none !important;
   cursor: grab !important;
   overflow: hidden !important;
   user-select: none !important;
@@ -35,7 +35,7 @@
   width: 32px !important;
   height: 32px !important;
   z-index: 6 !important;
-  cursor: nwse-resize !important;
+  cursor: nwse-resize !important; -webkit-user-select: none !important; user-select: none !important;
   touch-action: none !important;
   background: linear-gradient(135deg, transparent 0 42%, rgba(255,255,255,.95) 43% 49%, transparent 50% 58%, rgba(255,255,255,.95) 59% 65%, transparent 66%) !important;
   border-radius: 10px 0 0 0 !important;
