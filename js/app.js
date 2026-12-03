@@ -114,6 +114,51 @@
     return row;
   }
 
+
+  function extractImageUrls(text) {
+    const source = String(text || '');
+    const urls = [];
+    const pattern = /https?:\\/\\/[^\\s<>"'\`]+/gi;
+    for (const match of source.matchAll(pattern)) {
+      let url = match[0].replace(/[),.;!?]+$/g, '');
+      try {
+        const parsed = new URL(url);
+        const path = parsed.pathname.toLowerCase();
+        const isImage = /\\.(?:png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(path)
+          || /(?:images?\\.|img\\.|photo\\.|cdn\\.|unsplash\\.com$)/i.test(parsed.hostname)
+          || /(?:format|fm)=(?:jpg|jpeg|png|webp|gif|avif)/i.test(parsed.search);
+        if (isImage && !urls.includes(url)) urls.push(url);
+      } catch {}
+    }
+    return urls;
+  }
+
+  function renderAssistantResponse(targetRow, text) {
+    const answer = cleanAssistantText(text);
+    const imageUrls = extractImageUrls(answer);
+    const bubble = targetRow && targetRow.querySelector('.msg__bubble');
+    if (!bubble || !imageUrls.length) {
+      if (bubble) bubble.textContent = answer;
+      return answer;
+    }
+    const withoutUrls = answer
+      .replace(/https?:\\/\\/[^\\s<>"'\`]+/gi, '')
+      .replace(/\\n{3,}/g, '\\n\\n')
+      .trim();
+    bubble.textContent = withoutUrls;
+    imageUrls.forEach((url, index) => {
+      const img = document.createElement('img');
+      img.className = 'msg__image msg__inline-image';
+      img.alt = 'تصویر ارسال‌شده توسط شاین';
+      img.src = url;
+      img.loading = index === 0 ? 'eager' : 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => img.remove());
+      bubble.appendChild(img);
+    });
+    return withoutUrls;
+  }
+
   function cleanAssistantText(text) {
     return String(text || '')
       .replace(/\r/g, '')
@@ -203,8 +248,8 @@
         const rawResponse = (typeof result?.response === 'string') ? result.response : (result?.response?.text || result?.response?.message || '');
         const answer=cleanAssistantText(result?.error || rawResponse || (imageData ? 'تصویر آماده شد.' : 'مأموریت اجرا نشد.'));
         if (imageData) renderAssistantImage(imageData);
-        pendingAction.querySelector('.msg__bubble').textContent=answer; pendingAction.classList.remove('is-pending');
-        history.push({role:'assistant',content:answer}); saveHistory(); if(liveVoice)speakLiveAnswer(answer);
+        const displayedAnswer=renderAssistantResponse(pendingAction,answer); pendingAction.classList.remove('is-pending');
+        history.push({role:'assistant',content:displayedAnswer}); saveHistory(); if(liveVoice)speakLiveAnswer(displayedAnswer);
       }catch(error){
         if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
         pendingAction.remove(); const message='خطا در اجرای مأموریت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
@@ -277,9 +322,9 @@
       }
       const answer = cleanAssistantText(data.choices?.[0]?.message?.content?.trim());
       if (!answer) throw new Error('پاسخ معتبری از سرویس دریافت نشد.');
-      pending.querySelector('.msg__bubble').textContent = answer;
+      const displayedAnswer = renderAssistantResponse(pending, answer);
       pending.classList.remove('is-pending');
-      history.push({ role: 'assistant', content: answer });
+      history.push({ role: 'assistant', content: displayedAnswer });
       saveHistory();
       if (liveVoice) {
         speakLiveAnswer(answer);
