@@ -1,6 +1,6 @@
 // Shayn Action Agent Bridge
-import { Router } from './router.js?v=20261203-100';
-import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261203-100';
+import { Router } from './router.js?v=20261203-101';
+import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261203-101';
 const router=new Router();
 const orchestrator=new MultiAgentOrchestrator();
 await orchestrator.initialize();
@@ -11,6 +11,7 @@ window.shaynAgentBridgeReady=Promise.resolve({
     if(!routed.success)return routed;
     const capability = routed.capability?.name === 'Action Agent' ? {...routed.capability,name:'Action'} : routed.capability;
     const result=await orchestrator.delegateTask(request,capability);
+    if(!result || (result.success===false && !result.response && result.error)){ return {...result,response:result.error||'مأموریت اجرا نشد.'}; }
     return {...result,response:typeof result?.response==='string'?result.response:(result?.response?.message||result?.response?.response||result?.error||'مأموریت اجرا نشد.')};
   }
 });
