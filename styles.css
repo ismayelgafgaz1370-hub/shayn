@@ -1699,3 +1699,54 @@ main.chat > .topbar #powerToggle svg{
   stroke-linejoin:round!important;
 }
 main.chat > .topbar #powerToggle:not(.is-on){color:#ef4444!important}
+
+
+/* Stable top controls: menu right, power left */
+main.chat > .topbar{
+  position:relative!important;
+  height:56px!important;
+  display:block!important;
+}
+main.chat > .topbar #menuBtn{
+  position:absolute!important;
+  right:12px!important;
+  left:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  width:40px!important;
+  height:40px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  z-index:10000!important;
+}
+main.chat > .topbar #powerToggle{
+  position:absolute!important;
+  left:12px!important;
+  right:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  width:40px!important;
+  height:40px!important;
+  min-width:40px!important;
+  min-height:40px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  z-index:10001!important;
+  color:#22c55e!important;
+}
+main.chat > .topbar #powerToggle svg{
+  display:block!important;
+  width:25px!important;
+  height:25px!important;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:2!important;
+  stroke-linecap:round!important;
+  stroke-linejoin:round!important;
+}
