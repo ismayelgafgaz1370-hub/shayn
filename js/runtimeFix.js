@@ -212,14 +212,38 @@ window.shaynDirectTools = function(){
   if (!panel) return false;
   var opening = panel.hasAttribute('hidden');
   if (opening) {
+    if (panel.parentElement !== document.body) document.body.appendChild(panel);
     panel.removeAttribute('hidden');
     panel.setAttribute('aria-hidden','false');
     panel.style.setProperty('display','flex','important');
+    panel.style.setProperty('position','fixed','important');
+    panel.style.setProperty('left','12px','important');
+    panel.style.setProperty('bottom','72px','important');
+    panel.style.setProperty('width','184px','important');
+    panel.style.setProperty('height','52px','important');
+    panel.style.setProperty('pointer-events','none','important');
+    ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(function(id){
+      var b=document.getElementById(id);
+      if(b) {
+        b.removeAttribute('hidden');
+        b.style.setProperty('display','inline-flex','important');
+        b.style.setProperty('visibility','visible','important');
+        b.style.setProperty('opacity','1','important');
+        b.style.setProperty('pointer-events','auto','important');
+        b.style.setProperty('position','relative','important');
+        b.style.removeProperty('left');
+        b.style.removeProperty('top');
+        b.style.removeProperty('bottom');
+      }
+    });
   } else {
     panel.setAttribute('hidden','');
     panel.setAttribute('aria-hidden','true');
-    panel.style.removeProperty('display');
+    panel.style.setProperty('display','none','important');
   }
-  if (plus) plus.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  if (plus) {
+    plus.classList.toggle('is-open', opening);
+    plus.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  }
   return false;
 };
