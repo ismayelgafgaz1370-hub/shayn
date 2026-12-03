@@ -1258,15 +1258,64 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   };
 
-  const toggleShaynEyes = (btn) => {
-    shaynEyesOn = !shaynEyesOn;
+  const toggleShaynEyes = async (btn) => {
+    const nextState = !shaynEyesOn;
+    shaynEyesOn = nextState;
     btn.classList.toggle('is-off', !shaynEyesOn);
-    if (!shaynEyesOn && visionRequestController) {
-      visionRequestController.abort();
-      visionRequestController = null;
+
+    if (!shaynEyesOn) {
+      if (visionRequestController) {
+        visionRequestController.abort();
+        visionRequestController = null;
+      }
+
+      // خاموش کردن چشم شاین باید واقعاً منبع دوربین را آزاد کند تا
+      // نشانگر استفاده از دوربین گوشی هم خاموش شود؛ میکروفون تماس دست‌نخورده می‌ماند.
+      const audioTracks = videoStream?.getAudioTracks?.() || [];
+      videoStream?.getVideoTracks?.().forEach(track => track.stop());
+      videoStream = videoStream ? new MediaStream(audioTracks) : null;
+      if (localVideo) {
+        localVideo.srcObject = videoStream;
+        localVideo.pause?.();
+        localVideo.dataset.shaynFacing = useFrontCamera ? 'user' : 'environment';
+      }
+      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین خاموش است؛ دوربین قطع شد';
+      return;
     }
-    if (videoCallStatus) {
-      videoCallStatus.textContent = shaynEyesOn ? 'چشم شاین روشن است' : 'چشم شاین خاموش است';
+
+    // با روشن‌کردن چشم، دوربین دوباره از همان جهت قبلی فعال می‌شود.
+    if (!videoStream || !navigator.mediaDevices?.getUserMedia) {
+      shaynEyesOn = false;
+      btn.classList.add('is-off');
+      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین انجام نشد';
+      return;
+    }
+
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: useFrontCamera ? 'user' : 'environment' },
+        audio: false
+      });
+      const newTrack = newStream.getVideoTracks?.()[0];
+      if (!newTrack) throw new Error('camera track unavailable');
+
+      const audioTracks = videoStream.getAudioTracks?.() || [];
+      videoStream.getVideoTracks?.().forEach(track => track.stop());
+      videoStream = new MediaStream([newTrack, ...audioTracks]);
+
+      if (localVideo) {
+        localVideo.srcObject = videoStream;
+        localVideo.dataset.shaynFacing = useFrontCamera ? 'user' : 'environment';
+        await localVideo.play?.();
+      }
+
+      btn.classList.remove('is-off');
+      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین روشن است';
+    } catch (error) {
+      shaynEyesOn = false;
+      btn.classList.add('is-off');
+      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین انجام نشد';
+      setNote('روشن کردن دوربین انجام نشد.', true);
     }
   };
 
@@ -1286,6 +1335,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       videoCallStatus.textContent = isOff ? 'دوربین خاموش است' : 'دوربین و میکروفون فعال';
     }
   };
+
+  // Expose the eye toggle to the runtime hard-binding so there is one source of truth.
+  window.__shaynToggleEyes = toggleShaynEyes;
 
   const bindVideoControl = (id, action) => {
     const btn = $(id);
