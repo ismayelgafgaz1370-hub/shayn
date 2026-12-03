@@ -111,7 +111,7 @@
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
-document.addEventListener('click',function(e){
+document.addEventListener('pointerdown',function(e){
   var b=e.target.closest && e.target.closest('#composerPlus');
   if(!b) return;
   e.preventDefault();
