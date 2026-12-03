@@ -548,6 +548,7 @@
   const avatarMale = $('avatarMale');
   const avatarName = $('avatarName');
   const avatarStatus = $('avatarStatus');
+  const shaynVideoAvatar = $('shaynVideoAvatar');
   const avatarVoiceBtn = $('avatarVoiceBtn');
   const assistantFemaleBtn = $('assistantFemaleBtn');
   const assistantMaleBtn = $('assistantMaleBtn');
@@ -563,6 +564,11 @@
     avatarFemaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'female');
     avatarMaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'male');
     if (avatarName) avatarName.textContent = selectedAvatar === 'female' ? 'شاین خانم' : 'شاین آقا';
+    if (shaynVideoAvatar) {
+      shaynVideoAvatar.src = selectedAvatar === 'female'
+        ? 'https://headshotcam.com/images/styles/foundations-clean-modern.jpg'
+        : 'https://starryai.com/cdn-cgi/image/format%3Dauto%2Cquality%3D90/https%3A/cdn.prod.website-files.com/61554cf1696635e97e823d26/699c085981bd53f14fa719bd_6c9c48b7-ab5a-43f0-a4ba-2a53b68817e4_2091608.png';
+    }
   };
   applyAvatar(selectedAvatar, false);
 
