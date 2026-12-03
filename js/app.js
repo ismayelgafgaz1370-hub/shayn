@@ -302,7 +302,18 @@
       button.dataset.prompt = prompts[shaynLanguage][i];
     });
   };
-  languageSelect?.addEventListener('change', e => applyLanguage(e.target.value));
+  languageSelect?.addEventListener('change', e => {
+    applyLanguage(e.target.value);
+    // Apply the new language immediately to live voice input/output.
+    if (liveVoice) {
+      try { liveRecognition?.stop(); } catch {}
+      liveRecognition = null;
+      if (!liveSpeaking) {
+        clearTimeout(liveRestartTimer);
+        liveRestartTimer = setTimeout(startLiveListening, 150);
+      }
+    }
+  });
   languageToggle?.addEventListener('click', () => {
     const order = ['fa','en','de','fr','zh','ar','tr'];
     const next = order[(order.indexOf(shaynLanguage) + 1) % order.length];
@@ -585,37 +596,56 @@
         const vl = String(v.lang || '').toLowerCase();
         return vl === lang || vl.startsWith(base + '-');
       });
-      const preferred = candidates.find(v => /persian|farsi|google|microsoft|natural|neural/i.test(String(v.name || ''))) || candidates[0];
+
+      // Never silently fall back to an English voice when another language
+      // is selected in Shayn settings. Prefer an exact language voice first.
+      const preferred =
+        candidates.find(v => String(v.lang || '').toLowerCase() === lang) ||
+        candidates.find(v => /persian|farsi|google|microsoft|natural|neural/i.test(String(v.name || ''))) ||
+        candidates[0];
+
+      if (!preferred && voices.length) {
+        liveSpeaking = false;
+        setNote('برای زبان انتخاب‌شده صدای مناسب روی دستگاه پیدا نشد. زبان گویش دستگاه را فعال کنید.', true);
+        return;
+      }
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = lang;
-      if (preferred) utterance.voice = preferred;
+      utterance.voice = preferred || null;
       utterance.rate = 0.94;
       utterance.pitch = selectedAvatar === 'female' ? 1.08 : 0.92;
       utterance.volume = 1;
       liveSpeaking = true;
-    avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
-    avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
-    if (avatarStatus && avatarMode) avatarStatus.textContent = 'شاین در حال صحبت است…';
-    utterance.onend = () => {
-      liveSpeaking = false;
-      avatarFemale?.classList.remove('is-speaking');
-      avatarMale?.classList.remove('is-speaking');
-      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-      if (liveVoice && !liveRecorder) startLiveListening();
-    };
-    utterance.onerror = () => {
-      liveSpeaking = false;
-      avatarFemale?.classList.remove('is-speaking');
-      avatarMale?.classList.remove('is-speaking');
-      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-      if (liveVoice && !liveRecorder) startLiveListening();
-    };
+      avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
+      avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
+      if (avatarStatus && avatarMode) avatarStatus.textContent = 'شاین در حال صحبت است…';
+
+      utterance.onend = () => {
+        liveSpeaking = false;
+        avatarFemale?.classList.remove('is-speaking');
+        avatarMale?.classList.remove('is-speaking');
+        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        if (liveVoice && !liveRecorder) startLiveListening();
+      };
+      utterance.onerror = () => {
+        liveSpeaking = false;
+        avatarFemale?.classList.remove('is-speaking');
+        avatarMale?.classList.remove('is-speaking');
+        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        if (liveVoice && !liveRecorder) startLiveListening();
+      };
       synth.speak(utterance);
     };
-    // Some Android browsers populate voices asynchronously.
-    if (synth.getVoices && !synth.getVoices().length) {
+
+    // Android browsers can populate voices asynchronously. Wait briefly
+    // and retry so the selected Shayn language is actually applied.
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    if (!voices.length) {
       synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
+      window.setTimeout(() => {
+        if (liveVoice && !liveSpeaking) speak();
+      }, 700);
     } else {
       speak();
     }
