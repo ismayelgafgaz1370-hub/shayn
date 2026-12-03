@@ -760,16 +760,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         remoteVideo.classList.remove('is-small');
         remoteVideo.classList.add('is-large');
       }
-      if (typeof renderSelfVideoTransform === 'function') {
-        renderSelfVideoTransform();
+      if (typeof centerSelfVideo === 'function') {
         requestAnimationFrame(() => {
-          const stage = getSelfVideoStage();
-          if (stage && selfVideoBox) {
-            selfVideoX = Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
-            selfVideoY = Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
-            clampSelfVideo();
-            renderSelfVideoTransform();
-          }
+          if (!centerSelfVideo()) requestAnimationFrame(() => centerSelfVideo());
         });
       }
     }
@@ -1432,33 +1425,29 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoY = Math.max(0, Math.min(selfVideoY, maxY));
   };
 
+  // There is one source of truth for the self-camera position.
+  // Never calculate a position while the call stage is hidden/zero-sized.
+  const centerSelfVideo = () => {
+    const stage = getSelfVideoStage();
+    if (!stage || !selfVideoBox || stage.clientWidth <= 0 || stage.clientHeight <= 0) return false;
+    selfVideoX = Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
+    selfVideoY = Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
+    clampSelfVideo();
+    renderSelfVideoTransform();
+    return true;
+  };
+
   const resetSelfVideoTransform = () => {
     selfVideoScale = 1;
-    const stage = getSelfVideoStage();
-    // Always place the user's own camera exactly in the center of the call stage.
-    selfVideoX = stage && selfVideoBox
-      ? Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth) / 2)
-      : 0;
-    selfVideoY = stage && selfVideoBox
-      ? Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight) / 2)
-      : 0;
     selfPointers.clear();
     selfGestureMode = null;
     selfDragStart = null;
     selfPinchStart = null;
+    // The call may still be hidden here. Center only after the stage has a real size.
     requestAnimationFrame(() => {
-      clampSelfVideo();
-      renderSelfVideoTransform();
-      requestAnimationFrame(() => {
-        const liveStage = getSelfVideoStage();
-        if (liveStage && selfVideoBox) {
-          // Re-center after the camera element has its final measured size.
-          selfVideoX = Math.max(0, (liveStage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
-          selfVideoY = Math.max(0, (liveStage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
-          clampSelfVideo();
-          renderSelfVideoTransform();
-        }
-      });
+      if (!centerSelfVideo()) {
+        requestAnimationFrame(() => centerSelfVideo());
+      }
     });
   };
 
@@ -1639,13 +1628,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.addEventListener('dragstart', (event) => event.preventDefault());
     window.addEventListener('resize', () => {
       if (!videoCall || videoCall.hidden) return;
-      clampSelfVideo();
-      renderSelfVideoTransform();
+      centerSelfVideo();
     }, { passive: true });
 
+    const selfVideoStage = getSelfVideoStage();
+    if (selfVideoStage && typeof ResizeObserver === 'function') {
+      const selfVideoStageObserver = new ResizeObserver(() => {
+        if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-dragging')) return;
+        centerSelfVideo();
+      });
+      selfVideoStageObserver.observe(selfVideoStage);
+    }
+
     requestAnimationFrame(() => {
-      clampSelfVideo();
-      renderSelfVideoTransform();
+      if (!centerSelfVideo()) requestAnimationFrame(() => centerSelfVideo());
     });
   }
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
