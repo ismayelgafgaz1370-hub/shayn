@@ -118,7 +118,7 @@
   function extractImageUrls(text) {
     const source = String(text || '');
     const urls = [];
-    const pattern = /https?:\\/\\/[^\\s<>"'\`]+/gi;
+    const pattern = /https?:\/\/[^\s<>"'`]+/gi;
     for (const match of source.matchAll(pattern)) {
       let url = match[0].replace(/[),.;!?]+$/g, '');
       try {
@@ -142,8 +142,8 @@
       return answer;
     }
     const withoutUrls = answer
-      .replace(/https?:\\/\\/[^\\s<>"'\`]+/gi, '')
-      .replace(/\\n{3,}/g, '\\n\\n')
+      .replace(/https?:\/\/[^\s<>"'`]+/gi, '')
+      .replace(/\n{3,}/g, '\n\n')
       .trim();
     bubble.textContent = withoutUrls;
     imageUrls.forEach((url, index) => {
