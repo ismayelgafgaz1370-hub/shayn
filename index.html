@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>Shayn</title>
-  <link rel="stylesheet" href="styles.css?v=20261204-0215-0614-selfcenter">
+  <link rel="stylesheet" href="styles.css?v=20261204-0215-0615-test-character">
 </head>
 <body>
   <div class="app">
@@ -45,7 +45,7 @@
 <!-- TEST_BLUE_CIRCLE -->
 <div id="testBlueCircle" aria-hidden="true"></div>
 <style>
-#testBlueCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#ec4899;z-index:2147483647;pointer-events:none;}
+#testBlueCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#06b6d4;z-index:2147483647;pointer-events:none;}
 </style>
 
     <section id="messages" class="messages" aria-live="polite">
@@ -99,7 +99,7 @@
 
     <section id="videoCall" class="video-call" hidden aria-label="تماس ویدیویی">
       <div class="video-call__stage">
-        
+        <div class="shayn-test-character" aria-label="شخصیت آزمایشی شاین"><div class="shayn-test-character__head"><span class="shayn-test-character__eye"></span><span class="shayn-test-character__eye"></span></div><div class="shayn-test-character__body"><span></span></div><div class="shayn-test-character__pulse"></div></div>
         <div class="video-call__self video-call__floating-camera" id="selfVideoBox" role="dialog" aria-label="پنجره شناور دوربین من"><video id="localVideo" autoplay playsinline muted aria-hidden="true"></video><canvas id="localVideoCanvas" aria-label="تصویر دوربین"></canvas></div>
         <div class="video-call__top"><strong>شاین</strong><span id="videoCallStatus">در حال اتصال…</span></div>
         <div class="video-call__controls">
