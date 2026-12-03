@@ -1192,7 +1192,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   }
   visionAnalyzeBtn?.addEventListener('click', analyzeCurrentCameraFrame);
 
-  const startVideoCall = async () => {
+  const startVideoCall = async (event) => {
+    if (event) { event.preventDefault(); event.stopPropagation(); }
+
     localScale = 1;
     if (selfVideoBox) selfVideoBox.style.transform = '';
     if (!shaynPoweredOn) return;
