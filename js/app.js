@@ -1389,9 +1389,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
-  // Self-camera interaction: unified pointer gesture path for mouse, touch and pen.
-  // The gesture is owned by the video-call stage so Android WebViews cannot
-  // lose the drag when the canvas/video element is the event target.
+  // Self-camera interaction: direct drag + pinch path owned by the camera box itself.
+  // The self camera captures its own pointer so the stage/controls cannot steal the gesture.
   let selfVideoScale = 1;
   let selfVideoX = 18;
   let selfVideoY = 18;
@@ -1401,6 +1400,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let selfPinchStart = null;
 
   const getSelfVideoStage = () => selfVideoBox?.closest('.video-call__stage') || videoCall;
+  const getSelfPointerPoints = () => Array.from(selfPointers.values());
 
   const renderSelfVideoTransform = () => {
     if (!selfVideoBox) return;
@@ -1432,27 +1432,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfGestureMode = null;
     selfDragStart = null;
     selfPinchStart = null;
-    if (stage && selfVideoBox) {
-      // The stage is visible when a call is active; calculate after layout settles.
-      requestAnimationFrame(() => {
-        clampSelfVideo();
-        renderSelfVideoTransform();
-      });
-    } else {
+    requestAnimationFrame(() => {
+      clampSelfVideo();
       renderSelfVideoTransform();
-    }
+    });
   };
-
-  const getSelfPointerPoints = () => Array.from(selfPointers.values());
 
   const beginSelfDrag = (point) => {
     selfGestureMode = 'drag';
-    selfDragStart = {
-      pointerX: point.x,
-      pointerY: point.y,
-      baseX: selfVideoX,
-      baseY: selfVideoY
-    };
+    selfDragStart = { pointerX: point.x, pointerY: point.y, baseX: selfVideoX, baseY: selfVideoY };
     selfPinchStart = null;
     selfVideoBox?.classList.add('is-dragging');
   };
@@ -1477,25 +1465,22 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const updateSelfGesture = () => {
     const points = getSelfPointerPoints();
     if (!points.length) return;
-
     if (points.length >= 2) {
       if (selfGestureMode !== 'pinch') beginSelfPinch();
       const p = getSelfPointerPoints();
-      const a = p[0], b = p[1];
-      const g = selfPinchStart;
+      const a = p[0], b = p[1], g = selfPinchStart;
       if (!g) return;
       const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
       const centerX = (a.x + b.x) / 2;
       const centerY = (a.y + b.y) / 2;
       selfVideoScale = Math.max(0.45, Math.min(3, g.scale * distance / g.distance));
-      selfVideoX = g.x + (centerX - g.centerX);
-      selfVideoY = g.y + (centerY - g.centerY);
+      selfVideoX = g.x + centerX - g.centerX;
+      selfVideoY = g.y + centerY - g.centerY;
     } else if (selfGestureMode === 'drag' && selfDragStart) {
       const p = points[0];
-      selfVideoX = selfDragStart.baseX + (p.x - selfDragStart.pointerX);
-      selfVideoY = selfDragStart.baseY + (p.y - selfDragStart.pointerY);
+      selfVideoX = selfDragStart.baseX + p.x - selfDragStart.pointerX;
+      selfVideoY = selfDragStart.baseY + p.y - selfDragStart.pointerY;
     }
-
     clampSelfVideo();
     renderSelfVideoTransform();
   };
@@ -1508,29 +1493,23 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
     selfVideoBox.style.setProperty('-webkit-touch-callout', 'none', 'important');
     localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
+    localVideo?.style.setProperty('pointer-events', 'auto', 'important');
     stage?.style.setProperty('touch-action', 'none', 'important');
-
-    const isSelfTarget = (event) => {
-      const target = event.target;
-      return target === selfVideoBox || selfVideoBox.contains(target);
-    };
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
 
-    // Capture on the stage: this works even when the canvas is the actual hit target.
-    stage?.addEventListener('pointerdown', (event) => {
-      if (!videoCall || videoCall.hidden || !isSelfTarget(event)) return;
+    selfVideoBox.addEventListener('pointerdown', (event) => {
+      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
-      try { stage.setPointerCapture(event.pointerId); } catch {}
+      try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-
       if (selfPointers.size >= 2) beginSelfPinch();
       else beginSelfDrag(getSelfPointerPoints()[0]);
     }, { passive: false });
 
-    stage?.addEventListener('pointermove', (event) => {
+    selfVideoBox.addEventListener('pointermove', (event) => {
       if (!selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
@@ -1541,10 +1520,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const finishSelfPointer = (event) => {
       if (!selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
-      try { stage?.releasePointerCapture(event.pointerId); } catch {}
+      try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-
       if (selfPointers.size >= 2) {
         beginSelfPinch();
         updateSelfGesture();
@@ -1560,9 +1538,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       }
     };
 
-    stage?.addEventListener('pointerup', finishSelfPointer, { passive: false });
-    stage?.addEventListener('pointercancel', finishSelfPointer, { passive: false });
-    stage?.addEventListener('lostpointercapture', (event) => {
+    selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
+    selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
+    selfVideoBox.addEventListener('lostpointercapture', (event) => {
       if (!selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       if (!selfPointers.size) {
@@ -1583,8 +1561,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     selfVideoBox.addEventListener('dragstart', (event) => event.preventDefault());
-
-    // Recalculate after the call becomes visible and after rotation/resizing.
     window.addEventListener('resize', () => {
       if (!videoCall || videoCall.hidden) return;
       clampSelfVideo();
