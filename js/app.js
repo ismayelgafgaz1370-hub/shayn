@@ -1111,20 +1111,25 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   const legacyVideoCleanup = () => {
     if (visionRequestController) { visionRequestController.abort(); visionRequestController = null; }
-    if (avatarMode && liveVoice) stopLiveVoice();
+    if (liveVoice) stopLiveVoice();
     avatarMode = false;
-    localScale = 1;
+    selfVideoScale = 1;
     resetSelfVideoTransform();
     videoStream?.getTracks().forEach(track => track.stop());
     videoStream = null;
     if (localVideo) localVideo.srcObject = null;
-    if (localVideoAnimation) { cancelAnimationFrame(localVideoAnimation); localVideoAnimation = 0; }
-    if (localVideoCanvas) { const ctx = localVideoCanvas.getContext('2d'); ctx?.clearRect(0,0,localVideoCanvas.width,localVideoCanvas.height); }
+    if (localVideoAnimation) {
+      cancelAnimationFrame(localVideoAnimation);
+      localVideoAnimation = 0;
+    }
+    if (localVideoCanvas) {
+      const ctx = localVideoCanvas.getContext('2d');
+      ctx?.clearRect(0, 0, localVideoCanvas.width, localVideoCanvas.height);
+    }
     if (remoteVideo) remoteVideo.srcObject = null;
     if (remotePlaceholder) remotePlaceholder.style.display = '';
     if (videoCall) videoCall.hidden = true;
   };
-
 
   async function analyzeCurrentCameraFrame() {
     // Read/upload a frame only after an explicit tap during an active video call.
@@ -1195,54 +1200,67 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
-  // Video-call controls: connect each button to its real video-call action.
+  // Video-call controls: one clean implementation, all existing buttons preserved.
   let useFrontCamera = true;
   let shaynEyesOn = true;
 
   const stopVideoCall = () => {
+    if (visionRequestController) {
+      visionRequestController.abort();
+      visionRequestController = null;
+    }
     if (videoStream) {
       videoStream.getTracks().forEach(track => track.stop());
       videoStream = null;
     }
     if (localVideo) localVideo.srcObject = null;
-    if (localVideoAnimation) cancelAnimationFrame(localVideoAnimation);
-    localVideoAnimation = 0;
-    stopLiveVoice();
-    if (videoCall) videoCall.hidden = true;
+    if (localVideoAnimation) {
+      cancelAnimationFrame(localVideoAnimation);
+      localVideoAnimation = 0;
+    }
+    if (liveVoice) stopLiveVoice();
     localIsLarge = false;
-    localScale = 1;
-    applyVideoLayout();
+    if (videoCall) videoCall.hidden = true;
+    resetSelfVideoTransform();
   };
 
   const switchVideoCamera = async (btn) => {
-    if (!videoStream) return;
-    useFrontCamera = !useFrontCamera;
+    if (!videoStream || !navigator.mediaDevices?.getUserMedia) return;
+    const previousFacing = useFrontCamera;
+    const nextFacing = !useFrontCamera;
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: useFrontCamera ? 'user' : 'environment' },
+        video: { facingMode: nextFacing ? 'user' : 'environment' },
         audio: false
       });
       const newTrack = newStream.getVideoTracks()[0];
-      const oldTrack = videoStream.getVideoTracks()[0];
-      if (oldTrack) oldTrack.stop();
+      if (!newTrack) throw new Error('camera track unavailable');
+      const oldVideoTrack = videoStream.getVideoTracks()[0];
       const audioTracks = videoStream.getAudioTracks();
+      oldVideoTrack?.stop();
       videoStream = new MediaStream([newTrack, ...audioTracks]);
-      if (localVideo) localVideo.srcObject = videoStream;
-      localVideo?.play?.().catch(() => {});
-      btn.classList.remove('is-off');
+      if (localVideo) {
+        localVideo.srcObject = videoStream;
+        await localVideo.play?.();
+      }
+      useFrontCamera = nextFacing;
+      btn?.classList.remove('is-off');
     } catch {
-      useFrontCamera = !useFrontCamera;
+      useFrontCamera = previousFacing;
+      btn?.classList.add('is-off');
+      setNote('تعویض دوربین انجام نشد.', true);
     }
   };
 
   const toggleShaynEyes = (btn) => {
     shaynEyesOn = !shaynEyesOn;
     btn.classList.toggle('is-off', !shaynEyesOn);
-    if (!shaynEyesOn) {
-      if (visionRequestController) visionRequestController.abort();
-      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین خاموش است';
-    } else if (videoCallStatus) {
-      videoCallStatus.textContent = 'چشم شاین روشن است';
+    if (!shaynEyesOn && visionRequestController) {
+      visionRequestController.abort();
+      visionRequestController = null;
+    }
+    if (videoCallStatus) {
+      videoCallStatus.textContent = shaynEyesOn ? 'چشم شاین روشن است' : 'چشم شاین خاموش است';
     }
   };
 
@@ -1258,21 +1276,27 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     btn.classList.toggle('is-off', isOff);
     const track = videoStream?.getVideoTracks?.()[0];
     if (track) track.enabled = !isOff;
+    if (videoCallStatus) {
+      videoCallStatus.textContent = isOff ? 'دوربین خاموش است' : 'دوربین و میکروفون فعال';
+    }
   };
 
-  // Video-call controls: bind directly to each button so overlay/document click handlers cannot swallow taps.
   const bindVideoControl = (id, action) => {
     const btn = $(id);
     if (!btn) return;
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
       action(btn);
     });
   };
+
   bindVideoControl('endVideoBtn', () => stopVideoCall());
-  bindVideoControl('switchCameraBtn', (btn) => { switchVideoCamera(btn); });
-  bindVideoControl('visionAnalyzeBtn', (btn) => toggleShaynEyes(btn));
+  bindVideoControl('switchCameraBtn', (btn) => switchVideoCamera(btn));
+  bindVideoControl('visionAnalyzeBtn', (btn) => {
+    if (shaynEyesOn) analyzeCurrentCameraFrame();
+    else toggleShaynEyes(btn);
+  });
   bindVideoControl('videoMicBtn', (btn) => toggleCallSound(btn));
   bindVideoControl('videoCameraBtn', (btn) => toggleOwnCamera(btn));
   bindVideoControl('swapVideoBtn', (btn) => {
@@ -1282,57 +1306,77 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   });
 
   const startVideoCall = async (event) => {
-    if (event) { event.preventDefault(); event.stopPropagation(); }
-
-    localScale = 1;
+    event?.preventDefault();
+    event?.stopPropagation();
     if (!shaynPoweredOn) return;
+
+    stopVideoCall();
     localIsLarge = false;
-    if (videoCall) videoCall.hidden = false;
+    useFrontCamera = true;
+    shaynEyesOn = true;
+    videoCall?.hidden = false;
     resetSelfVideoTransform();
+
+    const resetButtonStates = () => {
+      ['switchCameraBtn','visionAnalyzeBtn','videoMicBtn','videoCameraBtn','swapVideoBtn'].forEach(id => $(id)?.classList.remove('is-off'));
+    };
+    resetButtonStates();
+
     if (videoCallStatus) videoCallStatus.textContent = 'در حال درخواست دسترسی دوربین و میکروفون…';
     if (!navigator.mediaDevices?.getUserMedia) {
       if (videoCallStatus) videoCallStatus.textContent = 'تماس ویدیویی در این مرورگر در دسترس نیست.';
-      return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
+      setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
+      return;
     }
+
     try {
-      videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      if (localVideo) { localVideo.srcObject = videoStream; }
-      if (localVideoCanvas && localVideo) {
-        const drawLocalCamera = () => {
-          if (!localVideoCanvas || !localVideo || !videoStream) return;
-          if (localVideo.readyState < 2 || !localVideo.videoWidth || !localVideo.videoHeight) {
-            localVideoAnimation = requestAnimationFrame(drawLocalCamera);
-            return;
-          }
-          const w = localVideo.videoWidth, h = localVideo.videoHeight;
-          if (localVideoCanvas.width !== w || localVideoCanvas.height !== h) {
-            localVideoCanvas.width = w;
-            localVideoCanvas.height = h;
-          }
-          const ctx = localVideoCanvas.getContext('2d');
-          ctx.save();
-          ctx.clearRect(0,0,w,h);
-          // Front/selfie camera preview: explicitly remove the mirror effect.
-          ctx.translate(w, 0);
-          ctx.scale(-1, 1);
-          ctx.drawImage(localVideo, 0, 0, w, h);
-          ctx.restore();
-          localVideoAnimation = requestAnimationFrame(drawLocalCamera);
-        };
-        localVideo.addEventListener('loadeddata', drawLocalCamera, { once:true });
-        localVideo.play?.().catch(() => {});
-        drawLocalCamera();
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: true
+      });
+
+      if (localVideo) {
+        localVideo.srcObject = videoStream;
+        await localVideo.play?.();
       }
-      if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
-      if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
+
+      const drawLocalCamera = () => {
+        if (!localVideoCanvas || !localVideo || !videoStream || videoCall?.hidden) return;
+        if (localVideo.readyState < 2 || !localVideo.videoWidth || !localVideo.videoHeight) {
+          localVideoAnimation = requestAnimationFrame(drawLocalCamera);
+          return;
+        }
+        const w = localVideo.videoWidth;
+        const h = localVideo.videoHeight;
+        if (localVideoCanvas.width !== w || localVideoCanvas.height !== h) {
+          localVideoCanvas.width = w;
+          localVideoCanvas.height = h;
+        }
+        const ctx = localVideoCanvas.getContext('2d', { alpha: false });
+        if (!ctx) return;
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(localVideo, 0, 0, w, h);
+        ctx.restore();
+        localVideoAnimation = requestAnimationFrame(drawLocalCamera);
+      };
+
+      drawLocalCamera();
       applyVideoLayout();
-      if (videoCall) videoCall.hidden = false;
+      if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       avatarMode = true;
       if (getApiKey()) startLiveVoiceSession();
     } catch (error) {
+      videoStream?.getTracks().forEach(track => track.stop());
+      videoStream = null;
+      if (videoCall) videoCall.hidden = true;
+      if (videoCallStatus) videoCallStatus.textContent = 'دسترسی دوربین/میکروفون داده نشد';
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
     }
   };
+
   window.__shaynOpenImagePicker = () => { const el = $('imageInput'); if (el) { el.value = ''; el.click(); } };
   window.__shaynOpenFilePicker = () => { const el = $('fileInput'); if (el) { el.value = ''; el.click(); } };
   const composerVideoBtn = $('composerVideoBtn');
@@ -1346,115 +1390,185 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
-  // Self-camera interaction: the preview itself is the only gesture owner.
-  // One Pointer Events path; old touch/stage gesture systems are intentionally removed.
-  let selfVideoScale=1, selfVideoX=18, selfVideoY=18;
-  let selfPointers=new Map();
-  let selfGesture=null;
+  // Self-camera interaction: clean touch/mouse implementation.
+  // The preview owns its own gestures. One finger/mouse = move; two fingers = pinch zoom.
+  let selfVideoScale = 1;
+  let selfVideoX = 18;
+  let selfVideoY = 18;
+  let selfTouchMode = null;
+  let selfMouseDragging = false;
+  let selfMouseStart = null;
 
-  const getSelfVideoStage=()=>selfVideoBox?.closest('.video-call__stage')||videoCall;
-  const renderSelfVideoTransform=()=>{
-    if(!selfVideoBox)return;
-    selfVideoBox.style.setProperty('left',selfVideoX+'px','important');
-    selfVideoBox.style.setProperty('top',selfVideoY+'px','important');
-    selfVideoBox.style.setProperty('right','auto','important');
-    selfVideoBox.style.setProperty('bottom','auto','important');
-    selfVideoBox.style.setProperty('transform','translate3d(0,0,0) scale('+selfVideoScale+')','important');
-    selfVideoBox.style.setProperty('transform-origin','top left','important');
+  const getSelfVideoStage = () => selfVideoBox?.closest('.video-call__stage') || videoCall;
+
+  const renderSelfVideoTransform = () => {
+    if (!selfVideoBox) return;
+    selfVideoBox.style.left = selfVideoX + 'px';
+    selfVideoBox.style.top = selfVideoY + 'px';
+    selfVideoBox.style.right = 'auto';
+    selfVideoBox.style.bottom = 'auto';
+    selfVideoBox.style.transform = 'translate3d(0,0,0) scale(' + selfVideoScale + ')';
+    selfVideoBox.style.transformOrigin = 'top left';
   };
-  const clampSelfVideo=()=>{
-    const stage=getSelfVideoStage(); if(!stage||!selfVideoBox)return;
-    const maxX=Math.max(0,stage.clientWidth-selfVideoBox.offsetWidth*selfVideoScale);
-    const maxY=Math.max(0,stage.clientHeight-selfVideoBox.offsetHeight*selfVideoScale);
-    selfVideoX=Math.max(0,Math.min(selfVideoX,maxX));
-    selfVideoY=Math.max(0,Math.min(selfVideoY,maxY));
+
+  const clampSelfVideo = () => {
+    const stage = getSelfVideoStage();
+    if (!stage || !selfVideoBox) return;
+    const maxX = Math.max(0, stage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale);
+    const maxY = Math.max(0, stage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale);
+    selfVideoX = Math.max(0, Math.min(selfVideoX, maxX));
+    selfVideoY = Math.max(0, Math.min(selfVideoY, maxY));
   };
-  const resetSelfVideoTransform=()=>{
-    selfVideoScale=1;
-    const stage=getSelfVideoStage();
-    selfVideoX=stage&&stage.clientWidth?Math.max(18,stage.clientWidth-selfVideoBox.offsetWidth-18):18;
-    selfVideoY=18;
+
+  const resetSelfVideoTransform = () => {
+    selfVideoScale = 1;
+    const stage = getSelfVideoStage();
+    if (stage && selfVideoBox) {
+      selfVideoX = Math.max(18, stage.clientWidth - selfVideoBox.offsetWidth - 18);
+    } else {
+      selfVideoX = 18;
+    }
+    selfVideoY = 18;
     clampSelfVideo();
     renderSelfVideoTransform();
   };
 
-  if(selfVideoBox){
-    selfVideoBox.style.setProperty('pointer-events','auto','important');
-    selfVideoBox.style.setProperty('touch-action','none','important');
-    selfVideoBox.style.setProperty('user-select','none','important');
-    selfVideoBox.style.setProperty('cursor','grab','important');
-    localVideoCanvas?.style.setProperty('pointer-events','none','important');
-    videoCall?.style.setProperty('touch-action','none','important');
+  const touchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+  const touchCenter = (touches) => ({
+    x: (touches[0].clientX + touches[1].clientX) / 2,
+    y: (touches[0].clientY + touches[1].clientY) / 2
+  });
+  const touchDistance = (touches) => Math.max(
+    1,
+    Math.hypot(
+      touches[0].clientX - touches[1].clientX,
+      touches[0].clientY - touches[1].clientY
+    )
+  );
 
-    const center=()=>{
-      const p=[...selfPointers.values()];
-      return p.length>=2?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}:null;
-    };
-    const distance=()=>{
-      const p=[...selfPointers.values()];
-      return p.length>=2?Math.max(1,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)):1;
-    };
+  if (selfVideoBox) {
+    selfVideoBox.style.setProperty('pointer-events', 'auto', 'important');
+    selfVideoBox.style.setProperty('touch-action', 'none', 'important');
+    selfVideoBox.style.setProperty('user-select', 'none', 'important');
+    selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
+    localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
 
-    const down=e=>{
-      if(!videoCall||videoCall.hidden||localIsLarge)return;
-      if(e.pointerType==='mouse'&&e.button!==0)return;
-      e.preventDefault();
-      e.stopPropagation();
-      selfPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      try{selfVideoBox.setPointerCapture(e.pointerId);}catch{}
-      if(selfPointers.size===1){
-        selfGesture={mode:'drag',startX:e.clientX,startY:e.clientY,baseX:selfVideoX,baseY:selfVideoY};
-      }else if(selfPointers.size===2){
-        selfGesture={mode:'pinch',startDistance:distance(),startCenter:center(),baseScale:selfVideoScale,baseX:selfVideoX,baseY:selfVideoY};
+    selfVideoBox.addEventListener('touchstart', (event) => {
+      if (!videoCall || videoCall.hidden || localIsLarge) return;
+      if (!event.touches.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.touches.length === 1) {
+        const p = touchPoint(event.touches[0]);
+        selfTouchMode = {
+          type: 'drag',
+          startX: p.x,
+          startY: p.y,
+          baseX: selfVideoX,
+          baseY: selfVideoY
+        };
+      } else {
+        const center = touchCenter(event.touches);
+        selfTouchMode = {
+          type: 'pinch',
+          startDistance: touchDistance(event.touches),
+          startCenterX: center.x,
+          startCenterY: center.y,
+          baseScale: selfVideoScale,
+          baseX: selfVideoX,
+          baseY: selfVideoY
+        };
       }
       selfVideoBox.classList.add('is-dragging');
-    };
+    }, { passive: false });
 
-    const move=e=>{
-      if(!selfPointers.has(e.pointerId)||!selfGesture)return;
-      e.preventDefault();
-      e.stopPropagation();
-      selfPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if(selfPointers.size>=2){
-        const g=selfGesture, m=center();
-        if(g.mode!=='pinch'){
-          selfGesture={mode:'pinch',startDistance:distance(),startCenter:m,baseScale:selfVideoScale,baseX:selfVideoX,baseY:selfVideoY};
-        }else{
-          selfVideoScale=Math.max(.45,Math.min(3,g.baseScale*distance()/g.startDistance));
-          selfVideoX=m.x-(g.startCenter.x-g.baseX)*(selfVideoScale/g.baseScale);
-          selfVideoY=m.y-(g.startCenter.y-g.baseY)*(selfVideoScale/g.baseScale);
+    selfVideoBox.addEventListener('touchmove', (event) => {
+      if (!selfTouchMode || !event.touches.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.touches.length >= 2) {
+        const center = touchCenter(event.touches);
+        const distance = touchDistance(event.touches);
+        if (selfTouchMode.type !== 'pinch') {
+          selfTouchMode = {
+            type: 'pinch',
+            startDistance: distance,
+            startCenterX: center.x,
+            startCenterY: center.y,
+            baseScale: selfVideoScale,
+            baseX: selfVideoX,
+            baseY: selfVideoY
+          };
+        } else {
+          const g = selfTouchMode;
+          selfVideoScale = Math.max(0.45, Math.min(3, g.baseScale * distance / g.startDistance));
+          selfVideoX = g.baseX + (center.x - g.startCenterX);
+          selfVideoY = g.baseY + (center.y - g.startCenterY);
         }
-      }else if(selfGesture.mode==='drag'){
-        selfVideoX=selfGesture.baseX+(e.clientX-selfGesture.startX);
-        selfVideoY=selfGesture.baseY+(e.clientY-selfGesture.startY);
+      } else if (selfTouchMode.type === 'drag') {
+        const p = touchPoint(event.touches[0]);
+        selfVideoX = selfTouchMode.baseX + (p.x - selfTouchMode.startX);
+        selfVideoY = selfTouchMode.baseY + (p.y - selfTouchMode.startY);
       }
+
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    }, { passive: false });
+
+    const finishTouch = (event) => {
+      if (!selfTouchMode) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.touches && event.touches.length === 1) {
+        const p = touchPoint(event.touches[0]);
+        selfTouchMode = {
+          type: 'drag',
+          startX: p.x,
+          startY: p.y,
+          baseX: selfVideoX,
+          baseY: selfVideoY
+        };
+        return;
+      }
+
+      selfTouchMode = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
       renderSelfVideoTransform();
     };
 
-    const end=e=>{
-      if(!selfPointers.has(e.pointerId))return;
-      e.preventDefault();
-      e.stopPropagation();
-      selfPointers.delete(e.pointerId);
-      try{if(selfVideoBox.hasPointerCapture(e.pointerId))selfVideoBox.releasePointerCapture(e.pointerId);}catch{}
-      if(selfPointers.size===1){
-        const p=[...selfPointers.values()][0];
-        selfGesture={mode:'drag',startX:p.x,startY:p.y,baseX:selfVideoX,baseY:selfVideoY};
-        return;
-      }
-      if(!selfPointers.size){
-        selfGesture=null;
-        selfVideoBox.classList.remove('is-dragging');
-        clampSelfVideo();
-        renderSelfVideoTransform();
-      }
-    };
+    selfVideoBox.addEventListener('touchend', finishTouch, { passive: false });
+    selfVideoBox.addEventListener('touchcancel', finishTouch, { passive: false });
 
-    selfVideoBox.addEventListener('pointerdown',down,{passive:false});
-    selfVideoBox.addEventListener('pointermove',move,{passive:false});
-    selfVideoBox.addEventListener('pointerup',end,{passive:false});
-    selfVideoBox.addEventListener('pointercancel',end,{passive:false});
-    selfVideoBox.addEventListener('lostpointercapture',end,{passive:false});
+    selfVideoBox.addEventListener('mousedown', (event) => {
+      if (!videoCall || videoCall.hidden || localIsLarge || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      selfMouseDragging = true;
+      selfMouseStart = { x: event.clientX, y: event.clientY, baseX: selfVideoX, baseY: selfVideoY };
+      selfVideoBox.classList.add('is-dragging');
+    });
+
+    window.addEventListener('mousemove', (event) => {
+      if (!selfMouseDragging || !selfMouseStart) return;
+      event.preventDefault();
+      selfVideoX = selfMouseStart.baseX + (event.clientX - selfMouseStart.x);
+      selfVideoY = selfMouseStart.baseY + (event.clientY - selfMouseStart.y);
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!selfMouseDragging) return;
+      selfMouseDragging = false;
+      selfMouseStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    });
   }
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
