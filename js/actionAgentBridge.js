@@ -1,6 +1,6 @@
 // Shayn Action Agent Bridge
-import { Router } from './router.js?v=20261203-103';
-import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261203-103';
+import { Router } from './router.js?v=20261203-108';
+import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261203-108';
 const router=new Router();
 const orchestrator=new MultiAgentOrchestrator();
 await orchestrator.initialize();
