@@ -1435,6 +1435,14 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     requestAnimationFrame(() => {
       clampSelfVideo();
       renderSelfVideoTransform();
+      requestAnimationFrame(() => {
+        const liveStage = getSelfVideoStage();
+        if (liveStage && selfVideoBox) {
+          selfVideoY = Math.max(0, liveStage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale - 18);
+          clampSelfVideo();
+          renderSelfVideoTransform();
+        }
+      });
     });
   };
 
