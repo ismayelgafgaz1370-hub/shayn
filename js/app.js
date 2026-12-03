@@ -444,7 +444,8 @@
 
   const composerPlus = $('composerPlus');
   const composerTools = $('composerTools');
-  composerPlus?.addEventListener('click', () => {
+  composerPlus?.addEventListener('click', (event) => {
+    event.stopPropagation();
     const open = composerTools?.hasAttribute('hidden');
     if (!composerTools) return;
     if (open) {
@@ -457,6 +458,15 @@
     composerPlus.classList.toggle('is-open', open);
     composerPlus.setAttribute('aria-expanded', String(open));
   });
+
+  // Close the tools drawer whenever the user taps/clicks an empty area
+  // outside the drawer. Taps on the composer controls themselves stay open.
+  document.addEventListener('pointerdown', (event) => {
+    if (!composerTools || composerTools.hasAttribute('hidden')) return;
+    const target = event.target;
+    if (target instanceof Node && (composerTools.contains(target) || composerPlus?.contains(target))) return;
+    closeComposerTools();
+  }, true);
 
   // Chat media controls: microphone, image/file picker, and local camera preview.
   const micBtn = $('micBtn');
