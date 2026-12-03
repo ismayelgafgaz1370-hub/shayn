@@ -116,7 +116,7 @@ export class MultiAgentOrchestrator {
       activityMonitor.updateActivityStatus?.(taskId, 'running', { stage:'اجرای مأموریت', detail:`در حال اجرای Agent مربوط به ${capability?.name || 'مأموریت'} است.` });
 
       // 6. Find and execute agent
-      const agent = this.agents.get(capability?.name);
+      const agent = this.agents.get(capability?.name) || this.agents.get(capability?.key) || (capability?.name === 'Action Agent' ? this.agents.get('Action') : null);
       if (!agent) {
         activityMonitor.updateActivityStatus?.(taskId, 'unsupported', {
           error: `No agent registered for capability: ${capability?.name}`
