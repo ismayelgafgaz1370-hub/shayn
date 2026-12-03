@@ -17,36 +17,34 @@
   let powerEpoch = 0;
   let pendingImage = null;
 
-  // Keep the chat viewport and composer aligned above the Android/iOS keyboard.
+  // Use the browser's visual viewport as the source of truth on mobile.
+  // Keep the app fitted to it at all times; keyboard detection only adjusts spacing.
   (() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    let keyboardOpen = false;
+    let raf = 0;
     const syncViewport = () => {
-      const height = Math.round(viewport.height);
-      const top = Math.round(viewport.offsetTop || 0);
-      const covered = Math.max(0, window.innerHeight - height - top);
-      const nextOpen = covered > 120;
-      document.documentElement.style.setProperty('--shayn-viewport-height', height + 'px');
-      document.documentElement.style.setProperty('--shayn-viewport-top', top + 'px');
-      document.documentElement.classList.toggle('keyboard-open', nextOpen);
-      if (nextOpen && !keyboardOpen) {
-        requestAnimationFrame(() => {
-          if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
-        });
-      }
-      keyboardOpen = nextOpen;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const height = Math.max(1, Math.round(viewport.height));
+        const top = Math.max(0, Math.round(viewport.offsetTop || 0));
+        const layoutHeight = Math.max(
+          document.documentElement.clientHeight || 0,
+          window.innerHeight || 0
+        );
+        const keyboardOpen = layoutHeight - (height + top) > 90;
+        const root = document.documentElement;
+        root.style.setProperty('--shayn-viewport-height', height + 'px');
+        root.style.setProperty('--shayn-viewport-top', top + 'px');
+        root.classList.add('visual-viewport-ready');
+        root.classList.toggle('keyboard-open', keyboardOpen);
+      });
     };
     viewport.addEventListener('resize', syncViewport, { passive: true });
     viewport.addEventListener('scroll', syncViewport, { passive: true });
     window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', syncViewport, { passive: true });
     syncViewport();
-    input?.addEventListener('focus', () => {
-      requestAnimationFrame(() => {
-        syncViewport();
-        if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
-      });
-    });
   })();
 
 
