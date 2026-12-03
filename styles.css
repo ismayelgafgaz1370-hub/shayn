@@ -1276,3 +1276,8 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__panel{width:min(520px,100%);background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .video-call__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 #localVideo{display:block;width:100%;max-height:60vh;object-fit:cover;border-radius:12px;background:#000}
+
+/* Media controls visibility fix */
+.composer__inner{direction:ltr;overflow:visible!important}
+.composer-tool{position:relative!important;z-index:5!important;visibility:visible!important;opacity:1!important;display:inline-flex!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:40px!important;background:var(--surface)!important;border:1px solid var(--border)!important;color:var(--text)!important}
+.composer-tool svg{display:block!important;visibility:visible!important;opacity:1!important}
