@@ -363,18 +363,21 @@
   const endVideoBtn = $('endVideoBtn');
   let videoStream = null;
   let localIsLarge = false;
+  let localScale = 1;
 
   function applyVideoLayout() {
     if (!localVideo || !remoteVideo || !selfVideoBox) return;
     if (localIsLarge) {
       selfVideoBox.classList.add('is-large');
       selfVideoBox.classList.remove('is-small');
+      selfVideoBox.style.transform = '';
       localVideo.classList.remove('is-small');
       remoteVideo.classList.add('is-small');
       remoteVideo.classList.remove('is-large');
     } else {
       selfVideoBox.classList.remove('is-large');
       selfVideoBox.classList.add('is-small');
+      selfVideoBox.style.transform = 'scale(' + localScale + ')';
       remoteVideo.classList.remove('is-small');
       remoteVideo.classList.add('is-large');
     }
@@ -475,6 +478,8 @@
   });
 
   const stopVideoCall = () => {
+    localScale = 1;
+    if (selfVideoBox) selfVideoBox.style.transform = '';
     videoStream?.getTracks().forEach(track => track.stop());
     videoStream = null;
     if (localVideo) localVideo.srcObject = null;
@@ -486,6 +491,8 @@
   };
 
   const startVideoCall = async () => {
+    localScale = 1;
+    if (selfVideoBox) selfVideoBox.style.transform = '';
     if (!shaynPoweredOn) return;
     if (!navigator.mediaDevices?.getUserMedia) return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
     try {
@@ -548,10 +555,17 @@
   });
 
 
-  // Drag the small video anywhere inside the call screen.
+  // Drag the small video anywhere inside the call screen + pinch-to-zoom with two fingers.
   (() => {
     if (!selfVideoBox || !videoCall) return;
     let dragging = false, offsetX = 0, offsetY = 0;
+    let pinchStartDistance = 0, pinchStartScale = 1;
+
+    const applyLocalScale = () => {
+      selfVideoBox.style.transform = localIsLarge ? '' : 'scale(' + localScale + ')';
+    };
+    const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
     const move = (clientX, clientY) => {
       const stage = videoCall.querySelector('.video-call__stage');
       if (!stage || localIsLarge) return;
@@ -563,18 +577,53 @@
       selfVideoBox.style.top = y + 'px';
       selfVideoBox.style.right = 'auto';
     };
+
     const start = (e) => {
       if (localIsLarge) return;
+      if (e.touches && e.touches.length >= 2) {
+        dragging = false;
+        pinchStartDistance = distance(e.touches[0], e.touches[1]);
+        pinchStartScale = localScale;
+        e.preventDefault();
+        return;
+      }
       const p = e.touches ? e.touches[0] : e;
       const r = selfVideoBox.getBoundingClientRect();
-      offsetX = p.clientX-r.left; offsetY=p.clientY-r.top; dragging=true; selfVideoBox.classList.add('is-dragging');
+      offsetX = p.clientX-r.left; offsetY = p.clientY-r.top;
+      dragging=true; selfVideoBox.classList.add('is-dragging');
       e.preventDefault();
     };
-    const moveEvt = (e) => { if (!dragging) return; const p=e.touches?e.touches[0]:e; move(p.clientX,p.clientY); e.preventDefault(); };
-    const end = () => { dragging=false; selfVideoBox.classList.remove('is-dragging'); };
+
+    const moveEvt = (e) => {
+      if (e.touches && e.touches.length >= 2 && !localIsLarge) {
+        const d = distance(e.touches[0], e.touches[1]);
+        if (pinchStartDistance > 0) {
+          localScale = Math.max(0.55, Math.min(2.4, pinchStartScale * (d / pinchStartDistance)));
+          applyLocalScale();
+        }
+        e.preventDefault();
+        return;
+      }
+      if (!dragging) return;
+      const p=e.touches?e.touches[0]:e;
+      move(p.clientX,p.clientY);
+      e.preventDefault();
+    };
+
+    const end = (e) => {
+      if (e.touches && e.touches.length < 2) pinchStartDistance = 0;
+      if (!e.touches || e.touches.length === 0) {
+        dragging=false;
+        selfVideoBox.classList.remove('is-dragging');
+      }
+    };
+
     selfVideoBox.addEventListener('pointerdown', start);
-    window.addEventListener('pointermove', moveEvt, {passive:false}); window.addEventListener('pointerup', end);
-    selfVideoBox.addEventListener('touchstart', start, {passive:false}); window.addEventListener('touchmove', moveEvt, {passive:false}); window.addEventListener('touchend', end);
+    window.addEventListener('pointermove', moveEvt, {passive:false});
+    window.addEventListener('pointerup', end);
+    selfVideoBox.addEventListener('touchstart', start, {passive:false});
+    window.addEventListener('touchmove', moveEvt, {passive:false});
+    window.addEventListener('touchend', end);
   })();
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
