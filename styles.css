@@ -2089,3 +2089,34 @@ html body .app main.chat > header.topbar > #powerToggle {
   margin: 0 !important;
   transform: none !important;
 }
+
+
+/* v20261203-1410: final top controls — power left, menu right */
+html body .app main.chat > header.topbar > #menuBtn.menu-btn {
+  position: fixed !important;
+  top: 4px !important;
+  right: 6px !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: 50px !important;
+  height: 50px !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: auto !important;
+  touch-action: manipulation !important;
+  transform: none !important;
+}
+html body .app main.chat > header.topbar > #powerToggle {
+  position: fixed !important;
+  top: 4px !important;
+  left: 6px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 50px !important;
+  height: 50px !important;
+  z-index: 2147483646 !important;
+  margin: 0 !important;
+  transform: none !important;
+}
