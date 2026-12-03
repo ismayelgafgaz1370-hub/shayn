@@ -2097,7 +2097,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   padding: 6px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  gap: 1px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #252529;
