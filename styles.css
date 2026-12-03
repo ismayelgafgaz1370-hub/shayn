@@ -2133,3 +2133,50 @@ html body #composerPlus:not(.is-open) svg{transform:rotate(0deg)!important;trans
 /* v20261203-1905: clean composer tools layout only */
 html body .composer__inner{position:relative!important;overflow:visible!important;}
 
+
+
+/* v20261203-1940: clean composer plus popup */
+html body .composer__inner{
+  position:relative!important;
+  overflow:visible!important;
+}
+html body #composerPlus{
+  position:relative!important;
+  z-index:2005!important;
+  width:40px!important;
+  height:40px!important;
+  min-width:40px!important;
+  flex:0 0 40px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:1px solid var(--border,#ddd)!important;
+  border-radius:12px!important;
+  background:var(--surface,#fff)!important;
+  font-size:26px!important;
+  line-height:1!important;
+  cursor:pointer!important;
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+}
+html body #composerPlus.is-open{
+  transform:rotate(45deg);
+}
+html body #composerPopup[hidden]{
+  display:none!important;
+}
+html body #composerPopup:not([hidden]){
+  position:absolute!important;
+  right:0!important;
+  bottom:54px!important;
+  width:220px!important;
+  min-height:110px!important;
+  box-sizing:border-box!important;
+  padding:12px!important;
+  background:var(--surface,#fff)!important;
+  border:1px solid var(--border,#ddd)!important;
+  border-radius:14px!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.18)!important;
+  z-index:2004!important;
+  pointer-events:auto!important;
+}
