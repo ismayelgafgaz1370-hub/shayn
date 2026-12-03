@@ -1460,3 +1460,27 @@
   updateSendButton();
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
 })();
+
+
+/* v20261203-1705: hard-wire tool hit testing to the actual buttons.
+   The panel never receives pointer events; buttons stop the event before it
+   can reach any ancestor. */
+(() => {
+  const panel = document.getElementById('composerTools');
+  if (!panel) return;
+  const toolIds = ['micBtn','imageBtn','fileBtn','videoBtn'];
+  toolIds.forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    ['pointerdown','mousedown','touchstart','click'].forEach(type => {
+      btn.addEventListener(type, e => {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+      }, true);
+    });
+    btn.style.pointerEvents = 'auto';
+    btn.style.position = 'relative';
+    btn.style.zIndex = '2147483647';
+  });
+  panel.style.pointerEvents = 'none';
+})();
