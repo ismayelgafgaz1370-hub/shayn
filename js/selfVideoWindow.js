@@ -23,21 +23,21 @@
       var h = Math.round(w * 1.33);
       w = clamp(w, 100, Math.max(100, sw - 20));
       h = clamp(h, 90, Math.max(90, sh - 20));
-      box.style.width = w + 'px';
-      box.style.height = h + 'px';
-      box.style.left = Math.max(10, sw - w - 14) + 'px';
-      box.style.top = Math.max(10, sh - h - 92) + 'px';
-      box.style.right = 'auto';
-      box.style.bottom = 'auto';
-      box.style.transform = 'none';
+      box.style.setProperty('width', w + 'px', 'important');
+      box.style.setProperty('height', h + 'px', 'important');
+      box.style.setProperty('left', Math.max(10, sw - w - 14) + 'px', 'important');
+      box.style.setProperty('top', Math.max(10, sh - h - 92) + 'px', 'important');
+      box.style.setProperty('right', 'auto', 'important');
+      box.style.setProperty('bottom', 'auto', 'important');
+      box.style.setProperty('transform', 'none', 'important');
     }
 
     function keepInBounds() {
       var sw = stage.clientWidth, sh = stage.clientHeight;
       var bw = box.offsetWidth, bh = box.offsetHeight;
       if (!sw || !sh || !bw || !bh) return;
-      box.style.left = clamp(box.offsetLeft, 0, Math.max(0, sw - bw)) + 'px';
-      box.style.top = clamp(box.offsetTop, 0, Math.max(0, sh - bh)) + 'px';
+      box.style.setProperty('left', clamp(box.offsetLeft, 0, Math.max(0, sw - bw)) + 'px', 'important');
+      box.style.setProperty('top', clamp(box.offsetTop, 0, Math.max(0, sh - bh)) + 'px', 'important');
     }
 
     var initialized = false;
@@ -78,8 +78,8 @@
         var maxH = Math.max(minH, sh - startT);
         var w = clamp(startW + dx, minW, maxW);
         var h = clamp(startH + dy, minH, maxH);
-        box.style.width = w + 'px';
-        box.style.height = h + 'px';
+        box.style.setProperty('width', w + 'px', 'important');
+        box.style.setProperty('height', h + 'px', 'important');
       }
     }
 
