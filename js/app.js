@@ -1198,7 +1198,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     localScale = 1;
     if (selfVideoBox) selfVideoBox.style.transform = '';
     if (!shaynPoweredOn) return;
-    if (!navigator.mediaDevices?.getUserMedia) return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
+    if (videoCall) videoCall.hidden = false;
+    if (videoCallStatus) videoCallStatus.textContent = 'در حال درخواست دسترسی دوربین و میکروفون…';
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (videoCallStatus) videoCallStatus.textContent = 'تماس ویدیویی در این مرورگر در دسترس نیست.';
+      return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
+    }
     try {
       videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       if (localVideo) { localVideo.srcObject = videoStream; }
@@ -1244,7 +1249,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const composerImageBtn = $('composerImageBtn');
   const composerFileBtn = $('composerFileBtn');
   const composerVoiceBtn = $('composerVoiceBtn');
-  composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(); });
+  composerVideoBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(e); }, { passive: false });
+  composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
   composerImageBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); imageInput?.click(); });
   composerFileBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fileInput?.click(); });
   composerVoiceBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
