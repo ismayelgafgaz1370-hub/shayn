@@ -109,43 +109,28 @@
     </section>
   </div>
 
-  <script type="module" src="js/actionAgentBridge.js?v=20261203-1521"></script>
-  <script src="js/groqResilience.js?v=20261203-1521"></script>
-  <script src="js/runtimeFix.js?v=20261203-1521"></script>
-  <script src="js/app.js?v=20261203-1521"></script>
-  <script src="js/emergencyBoot.js?v=20261203-1521"></script>
-  <script src="js/missionPanel.js?v=20261203-1521"></script>
+  <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
+  <script src="js/groqResilience.js?v=20261203-1530"></script>
+  <script src="js/runtimeFix.js?v=20261203-1530"></script>
+  <script src="js/app.js?v=20261203-1530"></script>
+  <script src="js/emergencyBoot.js?v=20261203-1530"></script>
+  <script src="js/missionPanel.js?v=20261203-1530"></script>
   <script>
-    /* v20261203-1521: final direct media-button bridge */
+    /* v20261203-1530: hard-direct media controls */
     (() => {
-      const byId = id => document.getElementById(id);
-      const powered = () => localStorage.getItem('shayn.power') !== '0';
-      const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
-      const tools = byId('composerTools'), plus = byId('composerPlus');
-      window.shaynDirectTools = () => {
-        if (!tools || !powered()) return false;
-        const open = tools.hasAttribute('hidden');
-        if (open) tools.removeAttribute('hidden'); else tools.setAttribute('hidden','');
-        plus?.classList.toggle('is-open', open);
-        plus?.setAttribute('aria-expanded', String(open));
-        return false;
-      };
-      plus?.addEventListener('click', e => { stop(e); window.shaynDirectTools(); }, true);
-
-      const image = byId('imageBtn'), file = byId('fileBtn'), imageInput = byId('imageInput'), fileInput = byId('fileInput');
-      image?.addEventListener('click', e => { stop(e); if(powered()) { tools?.setAttribute('hidden',''); imageInput?.click(); } }, true);
-      file?.addEventListener('click', e => { stop(e); if(powered()) { tools?.setAttribute('hidden',''); fileInput?.click(); } }, true);
-
-      const mic = byId('micBtn'), video = byId('videoBtn');
-      mic?.addEventListener('click', e => {
-        stop(e); if(!powered()) return;
-        if (typeof window.__shaynLiveVoiceToggle === 'function') window.__shaynLiveVoiceToggle();
-      }, true);
-      video?.addEventListener('click', e => {
-        stop(e); if(!powered()) return;
-        if (typeof window.__shaynStartVideoCall === 'function') window.__shaynStartVideoCall();
-      }, true);
+      const $=id=>document.getElementById(id), stop=e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();};
+      const tools=$('composerTools'), plus=$('composerPlus');
+      window.shaynDirectTools=()=>{if(!tools)return false;const open=tools.hasAttribute('hidden');tools.toggleAttribute('hidden',!open);plus?.classList.toggle('is-open',open);plus?.setAttribute('aria-expanded',String(open));return false;};
+      plus?.addEventListener('click',e=>{stop(e);window.shaynDirectTools();},true);
+      [['imageBtn','imageInput'],['fileBtn','fileInput']].forEach(([b,i])=>$(b)?.addEventListener('click',e=>{stop(e);tools?.setAttribute('hidden','');$(i)?.click();},true));
+      $('micBtn')?.addEventListener('click',e=>{stop(e);if(typeof window.__shaynLiveVoiceToggle==='function'){window.__shaynLiveVoiceToggle();return;}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('مکالمه صوتی در این مرورگر در دسترس نیست.');return;}const r=new SR();r.lang='fa-IR';r.continuous=true;r.interimResults=false;r.onresult=x=>{const t=x.results[x.results.length-1]?.[0]?.transcript?.trim(),i=$('input');if(t&&i){i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}));}};try{r.start();}catch{}},true);
+      $('videoBtn')?.addEventListener('click',e=>{stop(e);if(typeof window.__shaynStartVideoCall==='function'){window.__shaynStartVideoCall();return;}const b=$('videoCall'),v=$('localVideo');if(!b||!navigator.mediaDevices?.getUserMedia)return;navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(s=>{v.srcObject=s;b.hidden=false;v.play?.();}).catch(()=>alert('دسترسی دوربین و میکروفون داده نشد.'));},true);
+      const stopVideo=()=>{if(typeof window.__shaynStopVideoCall==='function'){window.__shaynStopVideoCall();return;}const v=$('localVideo'),b=$('videoCall');v?.srcObject?.getTracks?.().forEach(t=>t.stop());if(v)v.srcObject=null;if(b)b.hidden=true;};
+      ['closeVideoBtn','endVideoBtn'].forEach(id=>$(id)?.addEventListener('click',e=>{stop(e);stopVideo();},true));
+      $('swapVideoBtn')?.addEventListener('click',e=>{stop(e);$('selfVideoBox')?.classList.toggle('is-large');},true);
+      $('videoMicBtn')?.addEventListener('click',e=>{stop(e);const t=$('localVideo')?.srcObject?.getAudioTracks?.()[0];if(t)t.enabled=!t.enabled;},true);
+      $('videoCameraBtn')?.addEventListener('click',e=>{stop(e);const t=$('localVideo')?.srcObject?.getVideoTracks?.()[0];if(t)t.enabled=!t.enabled;},true);
+      $('switchCameraBtn')?.addEventListener('click',async e=>{stop(e);const v=$('localVideo'),s=v?.srcObject,o=s?.getVideoTracks?.()[0];if(!o||!navigator.mediaDevices?.getUserMedia)return;const f=o.getSettings?.().facingMode==='environment'?'user':'environment';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:f},audio:false}),n=ns.getVideoTracks()[0];s.removeTrack(o);s.addTrack(n);o.stop();}catch{}},true);
     })();
-  </script>
-</body>
+  </script></body>
 </html>
