@@ -2315,3 +2315,11 @@ html body #composerTools:not([hidden]):active {
 #composerTools > .composer-tool[hidden] { display:none !important; }
 #composerTools > .composer-tool svg { pointer-events:none !important; }
 .composer__inner > .composer-tool { position:static !important; }
+
+/* v20261203-1634: tools are always inside one real window; buttons are never hidden individually. */
+#composerTools:not([hidden]) > .composer-tool {
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+#composerTools[hidden] { display:none !important; visibility:hidden !important; }
