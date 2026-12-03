@@ -807,6 +807,7 @@ ul {
 }
 
 .composer__inner {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 10px;
@@ -1296,14 +1297,18 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 
 /* پیش‌نمایش عکس انتخاب‌شده، شبیه کادر پیوست ChatGPT */
 .pending-image-preview {
-  position: relative;
-  width: min(120px, 30vw);
-  height: 120px;
-  margin: 0 auto 8px;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 76px;
+  height: 76px;
+  padding: 3px;
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
   background: var(--surface);
+  box-shadow: 0 6px 20px rgba(0,0,0,.18);
+  z-index: 20;
 }
 .pending-image-preview img {
   display: block;
