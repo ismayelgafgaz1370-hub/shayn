@@ -19,15 +19,19 @@ export class Router {
     if(t.includes('ترجمه')||t.includes('ترجم')) return 'translation';
     if(t.includes('نوشتن')||t.includes('نویس')||t.includes('متن')) return 'writing';
     if(t.includes('صدا')) return 'voice';
+    if(this._isImageGenerationRequest(t)) return 'image_generation';
     if(t.includes('تصویر')||t.includes('عکس')) return 'vision';
     if(t.includes('فایل')) return 'file';
     if(t.includes('موقعیت')||t.includes('location')) return 'location';
     return 'unsupported';
   }
   _findCapability(type) {
-    const map={action:'Action',chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',file:'TXT',location:'Location'};
+    const map={action:'Action',chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',image_generation:'ImageGeneration',file:'TXT',location:'Location'};
     const name=map[type];
     return name&&this.capabilityRegistry[name]?this.capabilityRegistry[name]:null;
+  }
+  _isImageGenerationRequest(t) {
+    return /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|generate|create|make|draw)|(?:بساز|تولید کن|ایجاد کن|draw|generate|create).*(?:عکس|تصویر|image|picture|photo)/i.test(t);
   }
   _isActionRequest(t) {
     return ['بخر','بخرش','خرید','خریدش','رزرو','رزروش','ثبت کن','انجام بده','انجامش بده','پیدا کن','مقایسه کن','سفارش بده','در بیار','درآر','درآور','جستجو کن','جست‌وجو کن','قیمت','هتل','hotel','اقامتگاه','book','buy','purchase','order','reserve','checkout','search']
