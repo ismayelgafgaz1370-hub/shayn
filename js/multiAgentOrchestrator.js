@@ -343,7 +343,15 @@ export class MultiAgentOrchestrator {
           },
           body: JSON.stringify({
             model: 'qwen/qwen3.8-27b',
-            messages: [{ role: 'user', content: requestData.text || requestData || 'Analyze this image' }],
+            messages: [{
+              role: 'user',
+              content: requestData.imageDataUrl
+                ? [
+                    { type: 'text', text: requestData.text || 'این تصویر را بررسی کن و پاسخ بده.' },
+                    { type: 'image_url', image_url: { url: requestData.imageDataUrl } }
+                  ]
+                : (requestData.text || requestData || 'Analyze this image')
+            }],
             temperature: 0.7,
             max_tokens: 1000
           })
@@ -356,6 +364,52 @@ export class MultiAgentOrchestrator {
 
         const data = await response.json();
         return data.choices?.[0]?.message?.content || 'No response from Groq Vision API.';
+      }
+    });
+
+    // --- Image Generation Agent (OpenAI Images API; key stored locally as shayn.api.image) ---
+    this.registerAgent('ImageGeneration', {
+      async execute(requestData) {
+        const apiKey = (localStorage.getItem('shayn.api.image') || window.SHAYN_IMAGE_API_KEY || '').trim();
+        if (!apiKey) {
+          return {
+            success: false,
+            status: 'requires_api_key',
+            error: 'برای ساخت تصویر، کلید Image API را در تنظیمات شاین وارد و ذخیره کن.'
+          };
+        }
+        const prompt = String(requestData?.text || requestData?.message || requestData || '').trim();
+        if (!prompt) throw new Error('توضیح تصویر خالی است.');
+
+        const response = await fetch('https://api.openai.com/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + apiKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'gpt-image-2',
+            prompt,
+            size: '1024x1024',
+            quality: 'auto'
+          })
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data?.error?.message || ('Image API error (' + response.status + ')'));
+        }
+
+        const item = data?.data?.[0];
+        const imageDataUrl = item?.b64_json ? ('data:image/png;base64,' + item.b64_json) : (item?.url || '');
+        if (!imageDataUrl) throw new Error('سرویس تصویر خروجی تصویری برنگرداند.');
+
+        return {
+          success: true,
+          status: 'success',
+          response: 'تصویر آماده شد.',
+          imageDataUrl
+        };
       }
     });
 
