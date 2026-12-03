@@ -636,7 +636,11 @@
   document.addEventListener('pointerdown', (event) => {
     if (!composerTools || composerTools.hasAttribute('hidden')) return;
     const target = event.target;
-    if (target instanceof Node && (composerTools.contains(target) || composerPlus?.contains(target))) return;
+    if (target instanceof Node && (
+      composerTools.contains(target) ||
+      composerPlus?.contains(target) ||
+      target.closest?.('#micBtn,#imageBtn,#fileBtn,#videoBtn')
+    )) return;
     closeComposerTools();
   }, true);
 
