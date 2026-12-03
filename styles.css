@@ -2217,7 +2217,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 
 
 
-/* Clean video-call interaction layer: only the self preview owns drag/pinch input. */
+/* Final video-call interaction layer. */
 .video-call{touch-action:none!important;}
 .video-call__stage{position:relative!important;touch-action:none!important;overflow:hidden!important;}
 .video-call__self{
