@@ -599,20 +599,31 @@
 
       // Never silently fall back to an English voice when another language
       // is selected in Shayn settings. Prefer an exact language voice first.
+      const voiceNamePattern = {
+        fa: /persian|farsi|فارسی|google.*persian|microsoft.*persian/i,
+        en: /english|google.*english|microsoft.*english/i,
+        de: /german|deutsch|google.*german|microsoft.*german/i,
+        fr: /french|français|google.*french|microsoft.*french/i,
+        zh: /chinese|中文|mandarin|google.*chinese|microsoft.*chinese/i,
+        ar: /arabic|العربية|google.*arabic|microsoft.*arabic/i,
+        tr: /turkish|türkçe|google.*turkish|microsoft.*turkish/i
+      };
       const preferred =
         candidates.find(v => String(v.lang || '').toLowerCase() === lang) ||
-        candidates.find(v => /persian|farsi|google|microsoft|natural|neural/i.test(String(v.name || ''))) ||
-        candidates[0];
+        candidates.find(v => voiceNamePattern[shaynLanguage]?.test(String(v.name || ''))) ||
+        candidates.find(v => String(v.lang || '').toLowerCase().startsWith(base + '-'));
 
-      if (!preferred && voices.length) {
+      if (!preferred) {
         liveSpeaking = false;
-        setNote('برای زبان انتخاب‌شده صدای مناسب روی دستگاه پیدا نشد. زبان گویش دستگاه را فعال کنید.', true);
+        setNote('صدای زبان انتخاب‌شده روی دستگاه موجود نیست؛ صدای همان زبان را در تنظیمات Android فعال کن.', true);
         return;
       }
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = lang;
-      utterance.voice = preferred || null;
+      utterance.voice = preferred;
+      // Force the selected language on every utterance; never let Android
+      // choose its default English voice behind the scenes.
       utterance.rate = 0.94;
       utterance.pitch = selectedAvatar === 'female' ? 1.08 : 0.92;
       utterance.volume = 1;
