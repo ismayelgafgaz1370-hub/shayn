@@ -1460,3 +1460,12 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__remote-placeholder{background:#090909!important}
 .video-call__remote-placeholder::before{content:"";position:absolute;inset:-18px;background:inherit;z-index:0}
 .video-call__remote-placeholder .shayn-video-avatar{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center center!important;background:#090909!important;z-index:1!important}
+
+
+/* Natural live-call framing: portrait-sized remote character with soft blurred room fill. */
+.video-call__remote-placeholder{background:#080808!important;overflow:hidden!important}
+.video-call__remote-placeholder::before{content:""!important;position:absolute!important;inset:-28px!important;background-image:var(--shayn-avatar-bg)!important;background-size:cover!important;background-position:center!important;filter:blur(24px) brightness(.42)!important;transform:scale(1.08)!important;z-index:0!important}
+.video-call__remote-placeholder .shayn-video-avatar{position:absolute!important;left:50%!important;top:50%!important;inset:auto!important;transform:translate(-50%,-50%)!important;width:auto!important;height:82%!important;max-width:92%!important;max-height:88%!important;object-fit:contain!important;object-position:center center!important;background:transparent!important;border-radius:10px!important;z-index:1!important;box-shadow:0 12px 40px rgba(0,0,0,.35)!important}
+.video-call__remote-placeholder #avatarName{bottom:68px!important}
+.video-call__remote-placeholder #avatarStatus{bottom:46px!important}
+@media (max-width:600px){.video-call__remote-placeholder .shayn-video-avatar{height:78%!important;max-width:90%!important}}
