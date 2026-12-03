@@ -1428,7 +1428,16 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const maxY = Math.max(0, stageHeight - boxHeight * selfVideoScale);
     selfVideoX = Math.min(selfVideoX, maxX);
     selfVideoY = Math.min(selfVideoY, maxY);
-    renderSelfVideoTransform();
+    if (selfVideoBox.classList.contains('is-centered')) {
+      selfVideoBox.style.left = '50%';
+      selfVideoBox.style.top = '50%';
+      selfVideoBox.style.right = 'auto';
+      selfVideoBox.style.bottom = 'auto';
+      selfVideoBox.style.transformOrigin = 'center center';
+      selfVideoBox.style.transform = 'translate(-50%, -50%) scale(' + selfVideoScale + ')';
+    } else {
+      renderSelfVideoTransform();
+    }
     return true;
   };
 
