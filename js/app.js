@@ -1515,6 +1515,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     stage?.style.setProperty('touch-action', 'none', 'important');
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
+    const getTouchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
 
     // Mouse/trackpad uses Pointer Events. Android touch uses a dedicated
     // native touch path with document-level move/end capture so the gesture
