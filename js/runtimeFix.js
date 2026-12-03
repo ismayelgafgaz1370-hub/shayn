@@ -23,3 +23,68 @@ window.shaynForceSettings = function () {
   drawer.classList.add('open');
   drawer.style.cssText += ';display:flex!important;visibility:visible!important;pointer-events:auto!important;position:fixed!important;inset:0 0 0 auto!important;transform:translateX(0)!important;z-index:2147483647!important;';
 };
+
+
+// Settings interaction fallback: keeps core settings usable even if app.js wiring is interrupted.
+(function () {
+  function bindSettingsFallback() {
+    var dark = document.getElementById('darkToggle');
+    if (dark && !dark.dataset.fallbackBound) {
+      dark.dataset.fallbackBound = '1';
+      var saved = localStorage.getItem('shayn.dark_mode');
+      dark.checked = saved === null ? true : saved === '1';
+      document.documentElement.classList.toggle('dark', dark.checked);
+      dark.addEventListener('change', function () {
+        document.documentElement.classList.toggle('dark', !!dark.checked);
+        localStorage.setItem('shayn.dark_mode', dark.checked ? '1' : '0');
+      });
+    }
+    var lang = document.getElementById('languageSelect');
+    if (lang && !lang.dataset.fallbackBound) {
+      lang.dataset.fallbackBound = '1';
+      lang.value = localStorage.getItem('shayn.language') || 'fa';
+      lang.addEventListener('change', function () {
+        localStorage.setItem('shayn.language', lang.value);
+        document.documentElement.lang = lang.value;
+        document.documentElement.dir = ['fa','ar'].indexOf(lang.value) >= 0 ? 'rtl' : 'ltr';
+      });
+    }
+    var font = document.getElementById('fontSelect');
+    if (font && !font.dataset.fallbackBound) {
+      font.dataset.fallbackBound = '1';
+      font.value = localStorage.getItem('shayn.font_size') || 'md';
+      font.addEventListener('change', function () {
+        localStorage.setItem('shayn.font_size', font.value);
+        document.documentElement.dataset.fontSize = font.value;
+      });
+    }
+    ['assistantFemaleBtn','assistantMaleBtn'].forEach(function(id) {
+      var b = document.getElementById(id);
+      if (!b || b.dataset.fallbackBound) return;
+      b.dataset.fallbackBound = '1';
+      b.addEventListener('click', function () {
+        var v = id === 'assistantMaleBtn' ? 'male' : 'female';
+        localStorage.setItem('shayn.avatar', v);
+        document.querySelectorAll('#assistantFemaleBtn,#assistantMaleBtn').forEach(function(x){x.classList.toggle('is-selected', x.id === id);});
+      });
+    });
+    var clear = document.getElementById('clearHistory');
+    if (clear && !clear.dataset.fallbackBound) {
+      clear.dataset.fallbackBound = '1';
+      clear.addEventListener('click', function () {
+        localStorage.removeItem('shayn.history');
+        localStorage.removeItem('shayn.chat_history');
+        document.querySelectorAll('#messages .msg').forEach(function(x){x.remove();});
+      });
+    }
+    var saveServices = document.getElementById('saveServiceKeys');
+    if (saveServices && !saveServices.dataset.fallbackBound) {
+      saveServices.dataset.fallbackBound = '1';
+      saveServices.addEventListener('click', function () {
+        ['search','image','realtime','communication','shopping','travel','finance','iot'].forEach(function(n){var e=document.getElementById(n+'ApiKey');if(e)localStorage.setItem('shayn.api.'+n,(e.value||'').trim());});
+      });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSettingsFallback, {once:true});
+  else bindSettingsFallback();
+})();
