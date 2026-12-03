@@ -14,7 +14,7 @@
     <aside id="sidebar" class="sidebar" aria-label="منوی شاین">
       <div class="sidebar__head">
         <div class="brand"><span class="brand__mark">✦</span><span class="brand__name">شاین</span></div>
-        <button id="sidebarClose" class="icon-btn sidebar__close" type="button" aria-label="بستن" onclick="window.shaynCloseMenu && window.shaynCloseMenu()">×</button>
+        <button id="sidebarClose" class="icon-btn sidebar__close" type="button" aria-label="بستن">×</button>
       </div>
       <div class="sidebar__actions">
         <button id="newChatBtn" class="new-chat" type="button">＋ گفتگوی جدید</button>
@@ -24,20 +24,20 @@
         <div id="historyItems" class="history__items"></div>
       </div>
       <div class="sidebar__foot">
-        <button id="settingsBtn" class="side-link" type="button" onclick="window.shaynForceSettings && window.shaynForceSettings()">⚙️ تنظیمات</button>
-        <button id="missionPanelToggle" class="side-link mission-toggle" type="button" onclick="window.shaynOpenMissionPanel && window.shaynOpenMissionPanel()" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡ وضعیت مأموریت‌ها</button>
+        <button id="settingsBtn" class="side-link" type="button">⚙️ تنظیمات</button>
+        <button id="missionPanelToggle" class="side-link mission-toggle" type="button" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡ وضعیت مأموریت‌ها</button>
         <button id="logoutBtn" class="side-link" type="button">🚪 خروج</button>
       </div>
     </aside>
 
     <main class="chat">
       <section id="missionPanel" class="mission-panel" hidden aria-label="وضعیت مأموریت‌های شاین">
-        <div class="mission-panel__head"><strong>مأموریت‌های شاین</strong><button id="missionPanelClose" type="button" onclick="window.shaynCloseMissionPanel && window.shaynCloseMissionPanel()" aria-label="بستن">×</button></div>
+        <div class="mission-panel__head"><strong>مأموریت‌های شاین</strong><button id="missionPanelClose" type="button" aria-label="بستن">×</button></div>
         <div id="missionList" class="mission-list"><div class="mission-empty">هنوز مأموریتی اجرا نشده.</div></div>
       </section>
       <header class="topbar">
-        <button id="menuBtn" style="position:fixed!important;top:4px!important;right:6px!important;left:auto!important;z-index:2147483647!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="icon-btn menu-btn" type="button" aria-label="منو" onclick="(function(){var s=document.getElementById('sidebar'),o=document.getElementById('scrim');if(s){s.classList.add('open');s.style.transform='translateX(0)';s.style.pointerEvents='auto';s.style.zIndex='99999'}if(o){o.hidden=false;o.classList.add('visible');o.style.pointerEvents='auto';o.style.zIndex='99998'}})()">☰</button>
-        <button id="powerToggle" style="position:fixed!important;top:4px!important;left:6px!important;right:auto!important;z-index:2147483646!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower && window.__shaynTogglePower()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"></path></svg></button>
+        <button id="menuBtn" style="position:fixed!important;top:4px!important;right:6px!important;left:auto!important;z-index:2147483647!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="icon-btn menu-btn" type="button" aria-label="منو">☰</button>
+        <button id="powerToggle" style="position:fixed!important;top:4px!important;left:6px!important;right:auto!important;z-index:2147483646!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"></path></svg></button>
         <div id="topbarTitle" class="topbar__title" hidden>شاین</div>
       </header>
 
@@ -60,13 +60,13 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.8 10.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0 0 0 0 0l7.2-18.7c.3-.8-.4-1.6-1.6-1.3Z"></path><path d="m9.8 14.5 4.4-4.1"></path></svg>
           </button>
           <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنوی…" autocomplete="off"></textarea>
-          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true' ? 'true' : 'false'); this.textContent = this.getAttribute('aria-expanded') === 'true' ? '×' : '+'; var p=document.getElementById('composerPopup'); if(p){ if(this.getAttribute('aria-expanded') === 'true'){p.removeAttribute('hidden');p.setAttribute('aria-hidden','false');p.style.setProperty('pointer-events','auto','important');p.style.setProperty('position','fixed','important');p.style.setProperty('bottom','auto','important');p.style.setProperty('right','auto','important');requestAnimationFrame(function(){var r=this.getBoundingClientRect(),h=p.offsetHeight;p.style.setProperty('top',Math.max(8,r.top-h-8)+'px','important');p.style.setProperty('left',Math.max(8,r.left)+'px','important');}.bind(this));}else{p.setAttribute('hidden','');p.setAttribute('aria-hidden','true');p.style.setProperty('pointer-events','none','important');} }">+</button>
+          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false">+</button>
         </div>
         <div id="composerPopup" class="composer-popup" hidden aria-hidden="true">
-          <button type="button" class="composer-tool-btn" aria-label="تماس ویدیویی" onclick="event.preventDefault();event.stopPropagation();window.__shaynStartVideoCall?.()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>تماس ویدیویی</span></button>
-          <button type="button" class="composer-tool-btn" aria-label="ارسال عکس" onclick="event.preventDefault();event.stopPropagation();window.__shaynOpenImagePicker?.()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="9" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ارسال عکس</span></button>
-          <button type="button" class="composer-tool-btn" aria-label="ارسال فایل" onclick="event.preventDefault();event.stopPropagation();window.__shaynOpenFilePicker?.()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 13h5M9.5 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>ارسال فایل</span></button>
-          <button type="button" class="composer-tool-btn" aria-label="گفتگوی زنده صوتی" onclick="event.preventDefault();event.stopPropagation();window.__shaynLiveVoiceToggle?.()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>گفتگوی زنده صوتی</span></button>
+          <button type="button" id="composerVideoBtn" class="composer-tool-btn" aria-label="تماس ویدیویی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>تماس ویدیویی</span></button>
+          <button type="button" id="composerImageBtn" class="composer-tool-btn" aria-label="ارسال عکس"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="9" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ارسال عکس</span></button>
+          <button type="button" id="composerFileBtn" class="composer-tool-btn" aria-label="ارسال فایل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 13h5M9.5 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>ارسال فایل</span></button>
+          <button type="button" id="composerVoiceBtn" class="composer-tool-btn" aria-label="گفتگوی زنده صوتی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>گفتگوی زنده صوتی</span></button>
         </div>
         <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.csv" hidden>
@@ -112,7 +112,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-1800"></script>
-  <script src="js/app.js?v=20261203-1702"></script>
+  <script src="js/app.js?v=20261203-1703"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
