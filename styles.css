@@ -2084,7 +2084,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 
 .composer__inner #composerPlus{font-size:0!important;}
 .composer__inner #composerPlus::before{content:'+';font-size:22px;}
-.composer__inner #composerPlus.is-open::before{content:'×';}
+.composer__inner #composerPlus.is-open::before,.composer__inner #composerPlus[aria-expanded='true']::before{content:'×';}
  
 /* Composer plus popup behavior */
 .composer__inner { position: relative; }
