@@ -1122,6 +1122,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
+  const composerImageBtn = $('composerImageBtn');
+  composerImageBtn?.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!shaynPoweredOn) {
+      setNote('ابتدا شاین را روشن کن.', true);
+      return;
+    }
+    if (imageInput) {
+      imageInput.value = '';
+      imageInput.click();
+    }
+  });
+
   imageInput?.addEventListener('change', event => {
     const file = event.target.files?.[0];
     if (!file) return;
