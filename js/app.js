@@ -127,6 +127,10 @@
 
     const imageToSend = pendingImage;
     if (imageToSend) {
+      if (imageToSend.size > 20 * 1024 * 1024) {
+        setNote('حجم تصویر باید کمتر از 20 مگابایت باشد.', true);
+        return;
+      }
       renderImageMessage(imageToSend, 'user');
       document.getElementById('pendingImagePreview')?.remove();
     }
