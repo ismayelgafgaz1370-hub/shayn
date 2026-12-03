@@ -629,6 +629,21 @@
 
 
   const composerPlus = $('composerPlus');
+  window.shaynDirectTools = () => {
+    if (!shaynPoweredOn) return false;
+    const ids = ['micBtn','imageBtn','fileBtn','videoBtn'];
+    const first = $(ids[0]);
+    const open = !!first?.hasAttribute('hidden');
+    ids.forEach(id => {
+      const el = $(id);
+      if (el) el.toggleAttribute('hidden', !open);
+    });
+    composerTools?.setAttribute('hidden', '');
+    composerPlus?.classList.toggle('is-open', open);
+    composerPlus?.setAttribute('aria-expanded', String(open));
+    return false;
+  };
+
   const composerTools = $('composerTools');
   composerPlus?.addEventListener('click', (event) => {
     event.stopPropagation();
