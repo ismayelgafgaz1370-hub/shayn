@@ -550,6 +550,8 @@
   const remotePlaceholder = $('remotePlaceholder');
   const videoMicBtn = $('videoMicBtn');
   const videoCameraBtn = $('videoCameraBtn');
+  const visionAnalyzeBtn = $('visionAnalyzeBtn');
+  let visionRequestController = null;
   const switchCameraBtn = $('switchCameraBtn');
   const closeVideoBtn = $('closeVideoBtn');
   const endVideoBtn = $('endVideoBtn');
@@ -959,6 +961,7 @@
   });
 
   const stopVideoCall = () => {
+    if (visionRequestController) { visionRequestController.abort(); visionRequestController = null; }
     if (avatarMode && liveVoice) stopLiveVoice();
     avatarMode = false;
     localScale = 1;
@@ -972,6 +975,77 @@
     if (remotePlaceholder) remotePlaceholder.style.display = '';
     if (videoCall) videoCall.hidden = true;
   };
+
+
+  async function analyzeCurrentCameraFrame() {
+    // Read/upload a frame only after an explicit tap during an active video call.
+    if (!videoCall || videoCall.hidden || !videoStream || !shaynPoweredOn) return;
+    const track = videoStream.getVideoTracks?.()[0];
+    if (!track || track.readyState !== 'live' || !track.enabled) {
+      setNote('برای دیدن تصویر، دوربین را در تماس ویدیویی روشن کن.', true);
+      return;
+    }
+    if (!localVideo || localVideo.readyState < 2 || !localVideo.videoWidth) {
+      setNote('تصویر دوربین هنوز آماده نیست؛ یک لحظه صبر کن و دوباره بزن.', true);
+      return;
+    }
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      setNote('برای تحلیل تصویر، کلید Groq را در تنظیمات وارد کن.', true);
+      return;
+    }
+    const requestEpoch = powerEpoch;
+    visionAnalyzeBtn.disabled = true;
+    visionAnalyzeBtn.classList.add('is-analyzing');
+    const pending = renderMessage('شاین در حال بررسی تصویری است که همین حالا از دوربین گرفته شد…', 'assistant', false);
+    pending.classList.add('is-pending');
+    try {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 960 / localVideo.videoWidth);
+      canvas.width = Math.max(1, Math.round(localVideo.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(localVideo.videoHeight * scale));
+      canvas.getContext('2d', { alpha: false }).drawImage(localVideo, 0, 0, canvas.width, canvas.height);
+      const frameDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      const controller = new AbortController();
+      visionRequestController = controller;
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+          messages: [
+            { role: 'system', content: 'تو چشم بینایی شاین هستی. فقط بر اساس همین یک فریم تصویر پاسخ بده؛ چیزهایی را که واضح نیستند حدس نزن. اشیا، متن‌های خوانا، صحنه و جزئیات قابل مشاهده را توصیف کن. اگر کاربر نظر خواست، نظر متعادل و محترمانه بده. درباره هویت افراد، ویژگی‌های حساس، تشخیص پزشکی یا چیزهای نامطمئن ادعای قطعی نکن. پاسخ را به زبان رابط انتخاب‌شده بده: ' + SHAYN_LANGS[shaynLanguage].name + '. تصویر فقط برای همین درخواست تحلیل شده و نباید ادعا کنی که دوربین را دائماً می‌بینی.' },
+            { role: 'user', content: [
+              { type: 'text', text: 'این فریم فعلی دوربین را ببین و بگو چه چیزی قابل مشاهده است. اگر سؤال یا درخواست مشخصی دارم، بر همان اساس نظر بده.' },
+              { type: 'image_url', image_url: { url: frameDataUrl } }
+            ]}
+          ],
+          temperature: 0.3,
+          max_completion_tokens: 700
+        })
+      });
+      if (requestEpoch !== powerEpoch || !shaynPoweredOn || videoCall.hidden) return;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || ('HTTP ' + response.status));
+      const answer = cleanAssistantText(data.choices?.[0]?.message?.content || '');
+      if (!answer) throw new Error('پاسخ بینایی دریافت نشد.');
+      pending.querySelector('.msg__bubble').textContent = answer;
+      pending.classList.remove('is-pending');
+      history.push({ role: 'assistant', content: answer });
+      saveHistory();
+      if (liveVoice) speakLiveAnswer(answer);
+    } catch (error) {
+      if (error?.name === 'AbortError') { pending.remove(); return; }
+      pending.querySelector('.msg__bubble').textContent = 'تحلیل تصویر انجام نشد: ' + (error?.message || 'خطای نامشخص');
+      pending.classList.remove('is-pending');
+    } finally {
+      visionRequestController = null;
+      visionAnalyzeBtn.disabled = false;
+      visionAnalyzeBtn.classList.remove('is-analyzing');
+    }
+  }
+  visionAnalyzeBtn?.addEventListener('click', analyzeCurrentCameraFrame);
 
   const startVideoCall = async () => {
     localScale = 1;
