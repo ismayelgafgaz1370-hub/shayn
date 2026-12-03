@@ -435,6 +435,7 @@
     if (file.type && file.type.startsWith('image/')) {
       pendingImage = file;
       input.value = '';
+      showPendingImagePreview(file);
       updateSendButton();
       input.focus();
       setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
