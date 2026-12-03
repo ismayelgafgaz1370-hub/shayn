@@ -8,6 +8,7 @@ import { priorityResourceManager } from './priorityResourceManager.js';
 import { retryFallbackEngine } from './retryFallbackEngine.js';
 import { toolManager } from './toolManager.js';
 import { purchaseAgent } from './purchaseAgent.js';
+import { hotelResearchAgent } from './hotelResearchAgent.js';
 
 export class MultiAgentOrchestrator {
   constructor() {
@@ -211,6 +212,9 @@ export class MultiAgentOrchestrator {
       async execute(requestData) {
         const text = requestData?.text || requestData?.message || requestData || '';
         const lower = String(text).toLowerCase();
+        if (/(هتل|hotel|اقامتگاه)/i.test(lower)) {
+          return await hotelResearchAgent.research({ ...requestData, text:String(text) });
+        }
         const kind = /(بیت ?کوین|bitcoin|btc|اتریوم|ethereum|eth|کریپتو|رمزارز)/i.test(lower) &&
                      /(بخر|خرید|buy|purchase|سفارش)/i.test(lower)
           ? 'crypto_purchase' : 'general_action';
