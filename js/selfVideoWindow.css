@@ -1,0 +1,53 @@
+/* Draggable + resizable self-camera window. */
+#videoCall .video-call__floating-camera {
+  width: 150px !important;
+  height: 200px !important;
+  min-width: 90px !important;
+  min-height: 80px !important;
+  max-width: calc(100% - 8px) !important;
+  max-height: calc(100% - 8px) !important;
+  left: auto;
+  right: 14px;
+  top: auto;
+  bottom: 92px;
+  transform: none !important;
+  z-index: 2100 !important;
+  touch-action: none !important;
+  cursor: grab !important;
+  overflow: hidden !important;
+}
+#videoCall .video-call__floating-camera.is-dragging {
+  cursor: grabbing !important;
+}
+#videoCall .video-call__floating-camera #localVideo,
+#videoCall .video-call__floating-camera #localVideoCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+  pointer-events: none !important;
+  touch-action: none !important;
+}
+#videoCall .self-video-resize-handle {
+  position: absolute !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  width: 28px !important;
+  height: 28px !important;
+  z-index: 5 !important;
+  cursor: nwse-resize !important;
+  touch-action: none !important;
+  background: linear-gradient(135deg, transparent 0 42%, rgba(255,255,255,.9) 43% 49%, transparent 50% 58%, rgba(255,255,255,.9) 59% 65%, transparent 66%) !important;
+  border-radius: 0 10px 0 0 !important;
+}
+#videoCall .self-video-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid rgba(255,255,255,.9);
+  border-bottom: 2px solid rgba(255,255,255,.9);
+  opacity: .9;
+}
