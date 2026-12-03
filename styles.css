@@ -1400,7 +1400,9 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .avatar-voice-btn.is-active{background:rgba(100,210,150,.25)}
 
 
-.designer-credit{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none}
-.designer-credit[hidden]{display:none}
+.designer-credit{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none}
+.designer-credit[hidden]{display:none!important}
 .designer-credit::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.42);backdrop-filter:blur(3px)}
-.designer-credit__text{position:relative;max-width:min(90vw,520px);padding:24px 28px;border-radius:20px;text-align:center;font-size:clamp(17px,4vw,25px);font-weight:800;line-height:1.9;background:var(--panel,#19191d);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 60px rgba(0,0,0,.4)}
+.designer-credit.is-visible .designer-credit__text{animation:designerCreditIn .22s ease-out}.designer-credit__text{position:relative;max-width:min(90vw,520px);padding:24px 28px;border-radius:20px;text-align:center;font-size:clamp(17px,4vw,25px);font-weight:800;line-height:1.9;background:var(--panel,#19191d);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 60px rgba(0,0,0,.4)}
+
+@keyframes designerCreditIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
