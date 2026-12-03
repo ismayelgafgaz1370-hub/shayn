@@ -1249,8 +1249,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const composerImageBtn = $('composerImageBtn');
   const composerFileBtn = $('composerFileBtn');
   const composerVoiceBtn = $('composerVoiceBtn');
-  composerVideoBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(e); }, { passive: false });
-  composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+  composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(e); });
   composerImageBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); imageInput?.click(); });
   composerFileBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fileInput?.click(); });
   composerVoiceBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
