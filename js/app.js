@@ -136,7 +136,7 @@
 
     // Groq requires at least one valid message. Drop any malformed/empty history
     // left by older sessions and use the current user text as the request message.
-    const apiMessages = history
+    const apiMessages = [{ role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی. همیشه به زبان فارسی پاسخ بده، مگر اینکه کاربر صریحاً زبان دیگری بخواهد. از فارسی روان و طبیعی ایران استفاده کن و از عربی استفاده نکن.' }, ...history
       .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
       .map(item => ({ role: item.role, content: item.content.trim() }));
     if (!apiMessages.length && text) {
