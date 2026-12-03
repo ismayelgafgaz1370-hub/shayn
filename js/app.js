@@ -575,7 +575,12 @@
     openSidebar();
   }, true);
   $('sidebarClose')?.addEventListener('click', closeSidebar);
-  document.querySelector('#sidebar [aria-label="ضربدر"]')?.addEventListener('click', closeSidebar);
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#sidebarClose')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeSidebar();
+  }, true);
   scrim?.addEventListener('click', closeSidebar);
 
   const settingsDrawer = $('settingsDrawer');
