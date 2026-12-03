@@ -136,7 +136,7 @@
     if ((!text && !pendingImage) || sending || !shaynPoweredOn) return;
     const requestEpoch = powerEpoch;
     const imageToSend = pendingImage;
-    const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|book|buy|purchase|order|reserve|checkout)/i.test(String(v||''));
+    const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|در بیار|درآر|درآور|جستجو کن|جست‌وجو کن|قیمت|هتل|hotel|اقامتگاه|book|buy|purchase|order|reserve|checkout|search)/i.test(String(v||''));
     const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
     if (isActionMission && window.shaynAgentBridgeReady) {
       if(welcome) welcome.hidden=true;
