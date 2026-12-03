@@ -364,6 +364,7 @@
   let videoStream = null;
   let localIsLarge = false;
   let localScale = 1;
+  let localScale = 1;
 
   function applyVideoLayout() {
     if (!localVideo || !remoteVideo || !selfVideoBox) return;
@@ -377,7 +378,7 @@
     } else {
       selfVideoBox.classList.remove('is-large');
       selfVideoBox.classList.add('is-small');
-      selfVideoBox.style.transform = 'scale(' + localScale + ')';
+      selfVideoBox.style.transform = '';
       remoteVideo.classList.remove('is-small');
       remoteVideo.classList.add('is-large');
     }
@@ -555,75 +556,78 @@
   });
 
 
-  // Drag the small video anywhere inside the call screen + pinch-to-zoom with two fingers.
+  // Drag + two-finger pinch zoom for the small self video.
   (() => {
     if (!selfVideoBox || !videoCall) return;
     let dragging = false, offsetX = 0, offsetY = 0;
     let pinchStartDistance = 0, pinchStartScale = 1;
+    let localScale = 1;
 
-    const applyLocalScale = () => {
-      selfVideoBox.style.transform = localIsLarge ? '' : 'scale(' + localScale + ')';
-    };
     const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const applyScale = () => {
+      if (!localIsLarge) selfVideoBox.style.transform = 'scale(' + localScale + ')';
+    };
 
-    const move = (clientX, clientY) => {
+    const move = (x, y) => {
+      if (localIsLarge) return;
       const stage = videoCall.querySelector('.video-call__stage');
-      if (!stage || localIsLarge) return;
+      if (!stage) return;
       const sr = stage.getBoundingClientRect();
       const br = selfVideoBox.getBoundingClientRect();
-      const x = Math.max(8, Math.min(clientX - sr.left - offsetX, sr.width - br.width - 8));
-      const y = Math.max(8, Math.min(clientY - sr.top - offsetY, sr.height - br.height - 8));
-      selfVideoBox.style.left = x + 'px';
-      selfVideoBox.style.top = y + 'px';
+      selfVideoBox.style.left = Math.max(8, Math.min(x - sr.left - offsetX, sr.width - br.width - 8)) + 'px';
+      selfVideoBox.style.top = Math.max(8, Math.min(y - sr.top - offsetY, sr.height - br.height - 8)) + 'px';
       selfVideoBox.style.right = 'auto';
     };
 
-    const start = (e) => {
+    const onStart = (e) => {
       if (localIsLarge) return;
-      if (e.touches && e.touches.length >= 2) {
-        dragging = false;
+      if (e.touches && e.touches.length === 2) {
         pinchStartDistance = distance(e.touches[0], e.touches[1]);
         pinchStartScale = localScale;
+        dragging = false;
         e.preventDefault();
         return;
       }
       const p = e.touches ? e.touches[0] : e;
       const r = selfVideoBox.getBoundingClientRect();
-      offsetX = p.clientX-r.left; offsetY = p.clientY-r.top;
-      dragging=true; selfVideoBox.classList.add('is-dragging');
+      offsetX = p.clientX - r.left;
+      offsetY = p.clientY - r.top;
+      dragging = true;
+      selfVideoBox.classList.add('is-dragging');
       e.preventDefault();
     };
 
-    const moveEvt = (e) => {
-      if (e.touches && e.touches.length >= 2 && !localIsLarge) {
-        const d = distance(e.touches[0], e.touches[1]);
-        if (pinchStartDistance > 0) {
-          localScale = Math.max(0.55, Math.min(2.4, pinchStartScale * (d / pinchStartDistance)));
-          applyLocalScale();
+    const onMove = (e) => {
+      if (e.touches && e.touches.length === 2 && !localIsLarge) {
+        if (!pinchStartDistance) {
+          pinchStartDistance = distance(e.touches[0], e.touches[1]);
+          pinchStartScale = localScale;
         }
+        localScale = Math.max(0.5, Math.min(2.5, pinchStartScale * distance(e.touches[0], e.touches[1]) / pinchStartDistance));
+        applyScale();
         e.preventDefault();
         return;
       }
       if (!dragging) return;
-      const p=e.touches?e.touches[0]:e;
-      move(p.clientX,p.clientY);
+      const p = e.touches ? e.touches[0] : e;
+      move(p.clientX, p.clientY);
       e.preventDefault();
     };
 
-    const end = (e) => {
-      if (e.touches && e.touches.length < 2) pinchStartDistance = 0;
+    const onEnd = (e) => {
+      if (!e.touches || e.touches.length < 2) pinchStartDistance = 0;
       if (!e.touches || e.touches.length === 0) {
-        dragging=false;
+        dragging = false;
         selfVideoBox.classList.remove('is-dragging');
       }
     };
 
-    selfVideoBox.addEventListener('pointerdown', start);
-    window.addEventListener('pointermove', moveEvt, {passive:false});
-    window.addEventListener('pointerup', end);
-    selfVideoBox.addEventListener('touchstart', start, {passive:false});
-    window.addEventListener('touchmove', moveEvt, {passive:false});
-    window.addEventListener('touchend', end);
+    selfVideoBox.addEventListener('touchstart', onStart, {passive:false});
+    selfVideoBox.addEventListener('touchmove', onMove, {passive:false});
+    selfVideoBox.addEventListener('touchend', onEnd, {passive:false});
+    selfVideoBox.addEventListener('pointerdown', onStart);
+    window.addEventListener('pointermove', onMove, {passive:false});
+    window.addEventListener('pointerup', onEnd);
   })();
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
