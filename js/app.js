@@ -187,7 +187,18 @@
   function keepLatestMessageAboveKeyboard() {
     if (!messagesEl) return;
     requestAnimationFrame(() => {
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      const lastMessage = messagesEl.querySelector('.msg:last-of-type');
+      if (!lastMessage) {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        return;
+      }
+      const composer = document.getElementById('composer');
+      const composerTop = composer?.getBoundingClientRect().top;
+      const targetTop = Number.isFinite(composerTop)
+        ? composerTop - lastMessage.getBoundingClientRect().height - 12
+        : 12;
+      const messagesTop = messagesEl.getBoundingClientRect().top;
+      messagesEl.scrollTop += lastMessage.getBoundingClientRect().top - Math.max(messagesTop + 12, targetTop);
     });
   }
 
