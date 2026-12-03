@@ -2353,3 +2353,8 @@ html body #composerTools:not([hidden]) > .composer-tool{
   pointer-events:auto!important;
   z-index:2147483648!important;
 }
+
+
+/* Shayn composer plus state: explicit visible + / × transition */
+html body #composerPlus.is-open svg{transform:rotate(45deg)!important;transform-origin:50% 50%!important;transition:transform .16s ease!important}
+html body #composerPlus:not(.is-open) svg{transform:rotate(0deg)!important;transform-origin:50% 50%!important;transition:transform .16s ease!important}
