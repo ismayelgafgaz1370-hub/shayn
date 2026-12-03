@@ -151,7 +151,7 @@
     }
 
     const apiMessages = [
-      { role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. زبان رابط انتخاب‌شده: ' + SHAYN_LANGS[shaynLanguage].name + '. پاسخ را به زبان انتخاب‌شده بده مگر اینکه کاربر صریحاً زبان دیگری بخواهد. اگر کاربر غلط املایی واضح داشت، منظور او را از روی زمینه تشخیص بده.' },
+      { role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. شخصیت انتخاب‌شده شاین: ' + (selectedAvatar === 'female' ? 'خانم' : 'آقا') + '. در پاسخ‌های متنی هم همان شخصیت را حفظ کن. زبان رابط انتخاب‌شده: ' + SHAYN_LANGS[shaynLanguage].name + '. پاسخ را به زبان انتخاب‌شده بده مگر اینکه کاربر صریحاً زبان دیگری بخواهد. اگر کاربر غلط املایی واضح داشت، منظور او را از روی زمینه تشخیص بده.' },
       ...history
         .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
         .map(item => ({ role: item.role, content: item.content.trim() })),
@@ -549,6 +549,8 @@
   const avatarName = $('avatarName');
   const avatarStatus = $('avatarStatus');
   const avatarVoiceBtn = $('avatarVoiceBtn');
+  const assistantFemaleBtn = $('assistantFemaleBtn');
+  const assistantMaleBtn = $('assistantMaleBtn');
   let selectedAvatar = localStorage.getItem('shayn.avatar') || 'female';
   let avatarMode = false;
   const applyAvatar = (avatar, persist = true) => {
@@ -556,6 +558,8 @@
     if (persist) localStorage.setItem('shayn.avatar', selectedAvatar);
     avatarFemaleBtn?.classList.toggle('is-selected', selectedAvatar === 'female');
     avatarMaleBtn?.classList.toggle('is-selected', selectedAvatar === 'male');
+    assistantFemaleBtn?.classList.toggle('is-selected', selectedAvatar === 'female');
+    assistantMaleBtn?.classList.toggle('is-selected', selectedAvatar === 'male');
     avatarFemaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'female');
     avatarMaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'male');
     if (avatarName) avatarName.textContent = selectedAvatar === 'female' ? 'شاین خانم' : 'شاین آقا';
@@ -769,6 +773,8 @@
   });
   avatarFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
   avatarMaleBtn?.addEventListener('click', () => applyAvatar('male'));
+  assistantFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
+  assistantMaleBtn?.addEventListener('click', () => applyAvatar('male'));
   avatarVoiceBtn?.addEventListener('click', () => { if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
 
   const closeComposerTools = () => {
