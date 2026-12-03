@@ -24,7 +24,7 @@
         <div id="historyItems" class="history__items"></div>
       </div>
       <div class="sidebar__foot">
-        <button id="settingsBtn" class="side-link" type="button">⚙️ تنظیمات</button>
+        <button id="settingsBtn" class="side-link" type="button" onclick="(function(){var s=document.getElementById('sidebar'),o=document.getElementById('scrim'),d=document.getElementById('settingsDrawer');if(s){s.classList.remove('open');s.style.pointerEvents='none';s.style.transform='translateX(100%)'}if(o){o.classList.remove('visible');o.hidden=true;o.style.pointerEvents='none'}if(d){d.hidden=false;d.style.display='flex';d.style.visibility='visible';d.style.pointerEvents='auto';d.style.position='fixed';d.style.inset='0 0 0 auto';d.style.transform='translateX(0)';d.style.zIndex='2147483646';d.classList.add('open')}})()">⚙️ تنظیمات</button>
         <button id="missionPanelToggle" class="side-link mission-toggle" type="button" onclick="window.shaynOpenMissionPanel && window.shaynOpenMissionPanel()" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡ وضعیت مأموریت‌ها</button>
         <button id="logoutBtn" class="side-link" type="button">🚪 خروج</button>
       </div>
