@@ -152,7 +152,7 @@ window.shaynDirectSwitchCamera=async function(){
 };
 
 // Keep video controls clickable above the call stage.
-(function(){var css=document.createElement('style');css.textContent='.composer-tools,.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
+(function(){var css=document.createElement('style');css.textContent='.composer-tools{pointer-events:none!important;touch-action:none!important;}.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
 
 // v20261203-1413: stable capture handlers for the composer voice/video buttons.
 (function(){
