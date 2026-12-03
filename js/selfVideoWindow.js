@@ -67,11 +67,13 @@
     function movePointer(e) {
       if (!mode) return;
       e.preventDefault();
+      e.stopPropagation();
       var dx = e.clientX - startX, dy = e.clientY - startY;
       var sw = stage.clientWidth, sh = stage.clientHeight;
+
       if (mode === 'drag') {
-        box.style.left = clamp(startL + dx, 0, Math.max(0, sw - box.offsetWidth)) + 'px';
-        box.style.top = clamp(startT + dy, 0, Math.max(0, sh - box.offsetHeight)) + 'px';
+        box.style.setProperty('left', clamp(startL + dx, 0, Math.max(0, sw - box.offsetWidth)) + 'px', 'important');
+        box.style.setProperty('top', clamp(startT + dy, 0, Math.max(0, sh - box.offsetHeight)) + 'px', 'important');
       } else {
         var minW = 90, minH = 80;
         var maxW = Math.max(minW, sw - startL);
