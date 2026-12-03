@@ -7,6 +7,7 @@ import { activityMonitor } from './activityMonitor.js';
 import { priorityResourceManager } from './priorityResourceManager.js';
 import { retryFallbackEngine } from './retryFallbackEngine.js';
 import { toolManager } from './toolManager.js';
+import { purchaseAgent } from './purchaseAgent.js';
 
 export class MultiAgentOrchestrator {
   constructor() {
@@ -193,6 +194,18 @@ export class MultiAgentOrchestrator {
   // Initialize default agents for built-in capabilities
   async initialize() {
     if (this.isInitialized) return;
+
+    // --- Action Agent: never claims a transaction completed without a real provider ---
+    this.registerAgent('Action', {
+      async execute(requestData) {
+        const text = requestData?.text || requestData?.message || requestData || '';
+        const lower = String(text).toLowerCase();
+        const kind = /(بیت ?کوین|bitcoin|btc|اتریوم|ethereum|eth|کریپتو|رمزارز)/i.test(lower) &&
+                     /(بخر|خرید|buy|purchase|سفارش)/i.test(lower)
+          ? 'crypto_purchase' : 'general_action';
+        return await purchaseAgent.executeMission({ ...requestData, text:String(text) }, {kind});
+      }
+    });
 
     // --- Chat Agent (requires Groq API) ---
     this.registerAgent('Chat', {
