@@ -262,11 +262,8 @@
       }finally{sending=false;activeRequestController=null;updateSendButton();input.focus();}
       return;
     }
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      setNote('ابتدا کلید معتبر Groq را از بخش تنظیمات وارد و ذخیره کنید.', true);
-      return;
-    }
+    // انتقال تصویر به خود صفحه چت باید مستقل از وجود کلید API انجام شود.
+    // بنابراین به محض فشردن ارسال، ابتدا تصویر در چت ثبت می‌شود و بعد مسیر پاسخ هوش مصنوعی ادامه پیدا می‌کند.
     if (imageToSend) {
       if (imageToSend.size > 20 * 1024 * 1024) {
         setNote('حجم تصویر باید کمتر از 20 مگابایت باشد.', true);
@@ -276,6 +273,15 @@
       document.getElementById('pendingImagePreview')?.remove();
     }
     if (text) renderMessage(text, 'user');
+
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      setNote('تصویر به چت منتقل شد؛ برای دریافت پاسخ شاین، کلید معتبر Groq را وارد کنید.', true);
+      pendingImage = null;
+      input.value = '';
+      updateSendButton();
+      return;
+    }
     input.value = '';
     pendingImage = null;
     input.focus();
