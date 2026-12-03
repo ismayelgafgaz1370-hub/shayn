@@ -1285,25 +1285,27 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       return;
     }
 
-    // با روشن‌کردن چشم، دوربین دوباره از همان جهت قبلی فعال می‌شود.
-    if (!videoStream || !navigator.mediaDevices?.getUserMedia) {
+    // با روشن‌کردن چشم، دوربین و میکروفون دوباره از همان جهت قبلی فعال می‌شوند.
+    if (!navigator.mediaDevices?.getUserMedia) {
       shaynEyesOn = false;
       btn.classList.add('is-off');
-      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین انجام نشد';
+      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین و میکروفون انجام نشد';
       return;
     }
 
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: useFrontCamera ? 'user' : 'environment' },
-        audio: false
+        audio: true
       });
-      const newTrack = newStream.getVideoTracks?.()[0];
-      if (!newTrack) throw new Error('camera track unavailable');
+      const newVideoTrack = newStream.getVideoTracks?.()[0];
+      const newAudioTracks = newStream.getAudioTracks?.() || [];
+      if (!newVideoTrack) throw new Error('camera track unavailable');
 
-      const audioTracks = videoStream.getAudioTracks?.() || [];
-      videoStream.getVideoTracks?.().forEach(track => track.stop());
-      videoStream = new MediaStream([newTrack, ...audioTracks]);
+      videoStream?.getTracks?.().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+      videoStream = new MediaStream([newVideoTrack, ...newAudioTracks]);
 
       if (localVideo) {
         localVideo.srcObject = videoStream;
@@ -1312,14 +1314,16 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       }
 
       btn.classList.remove('is-off');
-      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین روشن است';
+      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین روشن است؛ دوربین و میکروفون فعال شدند';
     } catch (error) {
       shaynEyesOn = false;
       btn.classList.add('is-off');
-      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین انجام نشد';
-      setNote('روشن کردن دوربین انجام نشد.', true);
+      if (videoCallStatus) videoCallStatus.textContent = 'روشن کردن دوربین و میکروفون انجام نشد';
+      setNote('روشن کردن دوربین و میکروفون انجام نشد.', true);
     }
   };
+
+
 
   const toggleCallSound = (btn) => {
     const isOff = !btn.classList.contains('is-off');
