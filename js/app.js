@@ -464,7 +464,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const welcomeTitle = document.querySelector('.welcome__title'); if (welcomeTitle) welcomeTitle.textContent = t.welcome;
     const welcomeSub = document.querySelector('.welcome__sub'); if (welcomeSub) welcomeSub.textContent = t.sub;
     if (input) input.placeholder = t.placeholder;
-    if (composerNote && !sending) composerNote.textContent = getApiKey() ? DEFAULT_NOTE : t.note;
+    if (composerNote && !sending) composerNote.textContent = t.note || DEFAULT_NOTE;
     $('menuBtn')?.setAttribute('aria-label', t.menu);
     $('sendBtn')?.setAttribute('aria-label', t.send);
     document.querySelectorAll('[data-prompt]').forEach((button, i) => {
