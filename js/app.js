@@ -546,14 +546,13 @@
   });
 
   let shaynBrandTapCount = 0;
-  const shaynBrand = document.querySelector('#sidebar .brand');
-  shaynBrand?.addEventListener('click', () => {
+  window.__shaynDesignerBrandTap = () => {
     shaynBrandTapCount += 1;
     if (shaynBrandTapCount >= 10) {
       shaynBrandTapCount = 0;
       showDesignerCredit();
     }
-  });
+  };
 
   const sidebar = $('sidebar');
   const scrim = $('scrim');
