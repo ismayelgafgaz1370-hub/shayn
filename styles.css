@@ -2162,7 +2162,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 }
 
 /* v20261203-2132: video stage must not capture taps; only controls may receive them. */
-.video-call__stage{pointer-events:none!important;}
+.video-call__stage{pointer-events:auto!important;}
 .video-call__stage .video-control{pointer-events:auto!important;}
 .video-call__self{pointer-events:auto!important;}
 
@@ -2219,8 +2219,8 @@ html body .app main.chat > header.topbar > #powerToggle {
 }
 
 
-/* v20261203-2235: unified self-camera gesture layer */
-.video-call__stage .video-call__self{
+/* v20261203-2237: robust self-camera gesture layer */
+ .video-call__stage .video-call__self{
   pointer-events:auto!important;
   touch-action:none!important;
   user-select:none!important;
@@ -2232,3 +2232,6 @@ html body .app main.chat > header.topbar > #powerToggle {
 }
 .video-call__stage .video-call__self.is-dragging{cursor:grabbing!important}
 .video-call__stage #localVideoCanvas{pointer-events:none!important;touch-action:none!important}
+
+/* v20261203-2237: keep the movable self preview above the stage hit layer. */
+.video-call__stage .video-call__self.is-small{z-index:20!important;pointer-events:auto!important;}
