@@ -150,7 +150,7 @@
     }
 
     const apiMessages = [
-      { role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. اگر کاربر غلط املایی واضح داشت، منظور او را از روی زمینه تشخیص بده. زبان پاسخ را از زبان پیام کاربر تشخیص بده و به همان زبان پاسخ بده؛ مگر اینکه کاربر صریحاً زبان دیگری بخواهد. فارسی را روان و طبیعی ایران بنویس.' },
+      { role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. زبان رابط انتخاب‌شده: ' + SHAYN_LANGS[shaynLanguage].name + '. پاسخ را به زبان انتخاب‌شده بده مگر اینکه کاربر صریحاً زبان دیگری بخواهد. اگر کاربر غلط املایی واضح داشت، منظور او را از روی زمینه تشخیص بده.' },
       ...history
         .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
         .map(item => ({ role: item.role, content: item.content.trim() })),
@@ -234,6 +234,57 @@
       setNote('کلید API با موفقیت ذخیره شد.');
     });
   }
+
+
+  // Shayn multilingual UI: Persian, English, German, French, Chinese, Arabic, Turkish.
+  const SHAYN_LANGS = {
+    fa: { dir:'rtl', name:'فارسی', title:'شاین', welcome:'سلام، من شاین هستم', sub:'دستور یا سؤال خودت را بنویس تا شروع کنیم.', placeholder:'پیامت را بنویس…', newChat:'＋ گفتگوی جدید', conversations:'گفتگوها', settings:'⚙️ تنظیمات', logout:'خروج', menu:'منو', tools:'ابزارها', send:'ارسال', language:'زبان', languageHint:'زبان رابط و پاسخ‌های شاین', note:'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.' },
+    en: { dir:'ltr', name:'English', title:'Shayn', welcome:'Hello, I am Shayn', sub:'Write a command or question to get started.', placeholder:'Write your message…', newChat:'＋ New chat', conversations:'Conversations', settings:'⚙️ Settings', logout:'Log out', menu:'Menu', tools:'Tools', send:'Send', language:'Language', languageHint:'Shayn interface and response language', note:'Enter your Groq API key in Settings to use chat.' },
+    de: { dir:'ltr', name:'Deutsch', title:'Shayn', welcome:'Hallo, ich bin Shayn', sub:'Schreibe einen Befehl oder eine Frage, um zu beginnen.', placeholder:'Nachricht schreiben…', newChat:'＋ Neuer Chat', conversations:'Unterhaltungen', settings:'⚙️ Einstellungen', logout:'Abmelden', menu:'Menü', tools:'Werkzeuge', send:'Senden', language:'Sprache', languageHint:'Sprache der Oberfläche und Antworten von Shayn', note:'Gib deinen Groq-API-Schlüssel in den Einstellungen ein.' },
+    fr: { dir:'ltr', name:'Français', title:'Shayn', welcome:'Bonjour, je suis Shayn', sub:'Écrivez une commande ou une question pour commencer.', placeholder:'Écrivez votre message…', newChat:'＋ Nouvelle conversation', conversations:'Conversations', settings:'⚙️ Paramètres', logout:'Se déconnecter', menu:'Menu', tools:'Outils', send:'Envoyer', language:'Langue', languageHint:'Langue de l’interface et des réponses de Shayn', note:'Ajoutez votre clé API Groq dans les paramètres pour utiliser le chat.' },
+    zh: { dir:'ltr', name:'中文', title:'Shayn', welcome:'你好，我是 Shayn', sub:'输入命令或问题即可开始。', placeholder:'输入消息…', newChat:'＋ 新对话', conversations:'对话', settings:'⚙️ 设置', logout:'退出', menu:'菜单', tools:'工具', send:'发送', language:'语言', languageHint:'Shayn 界面和回复语言', note:'请在设置中输入 Groq API 密钥以使用聊天。' },
+    ar: { dir:'rtl', name:'العربية', title:'شاین', welcome:'مرحبًا، أنا شاین', sub:'اكتب أمرًا أو سؤالًا للبدء.', placeholder:'اكتب رسالتك…', newChat:'＋ محادثة جديدة', conversations:'المحادثات', settings:'⚙️ الإعدادات', logout:'تسجيل الخروج', menu:'القائمة', tools:'الأدوات', send:'إرسال', language:'اللغة', languageHint:'لغة واجهة شاین والردود', note:'أدخل مفتاح Groq API في الإعدادات لاستخدام الدردشة.' },
+    tr: { dir:'ltr', name:'Türkçe', title:'Shayn', welcome:'Merhaba, ben Shayn', sub:'Başlamak için bir komut veya soru yaz.', placeholder:'Mesajını yaz…', newChat:'＋ Yeni sohbet', conversations:'Sohbetler', settings:'⚙️ Ayarlar', logout:'Çıkış yap', menu:'Menü', tools:'Araçlar', send:'Gönder', language:'Dil', languageHint:'Shayn arayüzü ve yanıt dili', note:'Sohbeti kullanmak için Ayarlar bölümüne Groq API anahtarını gir.' }
+  };
+  let shaynLanguage = localStorage.getItem('shayn.language') || 'fa';
+  const languageSelect = $('languageSelect');
+  const applyLanguage = (lang, persist = true) => {
+    shaynLanguage = SHAYN_LANGS[lang] ? lang : 'fa';
+    const t = SHAYN_LANGS[shaynLanguage];
+    document.documentElement.lang = shaynLanguage;
+    document.documentElement.dir = t.dir;
+    if (languageSelect) languageSelect.value = shaynLanguage;
+    if (persist) localStorage.setItem('shayn.language', shaynLanguage);
+    const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+    setText('topbarTitle', t.title);
+    setText('languageLabel', t.language);
+    setText('languageHint', t.languageHint);
+    setText('newChatBtn', t.newChat);
+    setText('settingsBtn', t.settings);
+    setText('logoutBtn', t.logout);
+    setText('languageSelect', t.name);
+    const welcomeTitle = document.querySelector('.welcome__title'); if (welcomeTitle) welcomeTitle.textContent = t.welcome;
+    const welcomeSub = document.querySelector('.welcome__sub'); if (welcomeSub) welcomeSub.textContent = t.sub;
+    if (input) input.placeholder = t.placeholder;
+    if (composerNote && !sending) composerNote.textContent = getApiKey() ? DEFAULT_NOTE : t.note;
+    $('menuBtn')?.setAttribute('aria-label', t.menu);
+    $('composerPlus')?.setAttribute('aria-label', t.tools);
+    $('sendBtn')?.setAttribute('aria-label', t.send);
+    document.querySelectorAll('[data-prompt]').forEach((button, i) => {
+      const prompts = {
+        fa:['سلام','خودت را معرفی کن','چه کارهایی می‌توانی انجام بدهی؟'],
+        en:['Hello','Introduce yourself','What can you do?'],
+        de:['Hallo','Stell dich vor','Was kannst du tun?'],
+        fr:['Bonjour','Présente-toi','Que peux-tu faire ?'],
+        zh:['你好','介绍一下你自己','你能做什么？'],
+        ar:['مرحبًا','عرّف بنفسك','ماذا يمكنك أن تفعل؟'],
+        tr:['Merhaba','Kendini tanıt','Neler yapabilirsin?']
+      };
+      button.textContent = prompts[shaynLanguage][i];
+      button.dataset.prompt = prompts[shaynLanguage][i];
+    });
+  };
+  languageSelect?.addEventListener('change', e => applyLanguage(e.target.value));
 
   // Main power toggle: pauses Shayn operations without changing stored settings.
   const powerToggle = $('powerToggle');
@@ -433,7 +484,7 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return setNote('میکروفون صوتی در این مرورگر پشتیبانی نمی‌شود.', true);
     const recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR';
+    recognition.lang = ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     micBtn.classList.add('is-recording');
@@ -838,6 +889,7 @@
   })();
 
   if (shaynPoweredOn) restoreHistory();
+  applyLanguage(shaynLanguage, false);
   applyPowerState();
   updateSendButton();
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
