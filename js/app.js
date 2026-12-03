@@ -304,6 +304,90 @@
   }
 
 
+  // Chat media controls: microphone, image/file picker, and local camera preview.
+  const micBtn = $('micBtn');
+  const imageBtn = $('imageBtn');
+  const fileBtn = $('fileBtn');
+  const imageInput = $('imageInput');
+  const fileInput = $('fileInput');
+  const videoBtn = $('videoBtn');
+  const videoCall = $('videoCall');
+  const localVideo = $('localVideo');
+  const videoCallNote = $('videoCallNote');
+  const closeVideoBtn = $('closeVideoBtn');
+  const endVideoBtn = $('endVideoBtn');
+  let videoStream = null;
+
+  micBtn?.addEventListener('click', () => {
+    if (!shaynPoweredOn) return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return setNote('میکروفون صوتی در این مرورگر پشتیبانی نمی‌شود.', true);
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'fa-IR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    micBtn.classList.add('is-recording');
+    setNote('در حال شنیدن…');
+    recognition.onresult = event => {
+      input.value = event.results[0][0].transcript || '';
+      updateSendButton();
+      input.focus();
+    };
+    recognition.onerror = () => setNote('دسترسی یا تشخیص صدا انجام نشد.', true);
+    recognition.onend = () => {
+      micBtn.classList.remove('is-recording');
+      if (shaynPoweredOn) setNote(DEFAULT_NOTE);
+    };
+    try { recognition.start(); } catch {}
+  });
+
+  imageBtn?.addEventListener('click', () => { if (shaynPoweredOn) imageInput?.click(); });
+  fileBtn?.addEventListener('click', () => { if (shaynPoweredOn) fileInput?.click(); });
+
+  imageInput?.addEventListener('change', event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    input.value = '📷 ' + file.name;
+    updateSendButton();
+    input.focus();
+    setNote('عکس انتخاب شد؛ برای ارسال، دکمه ارسال را بزنید.');
+    event.target.value = '';
+  });
+
+  fileInput?.addEventListener('change', event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    input.value = '📎 ' + file.name;
+    updateSendButton();
+    input.focus();
+    setNote('فایل انتخاب شد؛ برای ارسال، دکمه ارسال را بزنید.');
+    event.target.value = '';
+  });
+
+  const stopVideoCall = () => {
+    videoStream?.getTracks().forEach(track => track.stop());
+    videoStream = null;
+    if (localVideo) localVideo.srcObject = null;
+    if (videoCall) videoCall.hidden = true;
+  };
+
+  const startVideoCall = async () => {
+    if (!shaynPoweredOn) return;
+    if (!navigator.mediaDevices?.getUserMedia) return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      if (localVideo) localVideo.srcObject = videoStream;
+      if (videoCallNote) videoCallNote.textContent = 'دوربین و میکروفون فعال هستند.';
+      if (videoCall) videoCall.hidden = false;
+    } catch (error) {
+      setNote('دسترسی دوربین/میکروفون داده نشد.', true);
+    }
+  };
+
+  videoBtn?.addEventListener('click', startVideoCall);
+  closeVideoBtn?.addEventListener('click', stopVideoCall);
+  endVideoBtn?.addEventListener('click', stopVideoCall);
+
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
     search: $('searchApiKey'),
