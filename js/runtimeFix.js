@@ -88,3 +88,20 @@ window.shaynForceSettings = function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSettingsFallback, {once:true});
   else bindSettingsFallback();
 })();
+
+
+// Guaranteed menu close fallback.
+window.shaynCloseMenu = function () {
+  var sidebar = document.getElementById('sidebar');
+  var scrim = document.getElementById('scrim');
+  if (sidebar) {
+    sidebar.classList.remove('open');
+    sidebar.style.transform = 'translateX(100%)';
+    sidebar.style.pointerEvents = 'none';
+  }
+  if (scrim) {
+    scrim.classList.remove('visible');
+    scrim.hidden = true;
+    scrim.style.pointerEvents = 'none';
+  }
+};
