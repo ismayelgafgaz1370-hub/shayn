@@ -1507,11 +1507,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
 
-    // Mouse/trackpad path. Touch is handled separately below because some Android
-    // WebViews do not reliably deliver pointermove on a native <button> over video.
+    // Mouse/trackpad path. Native touch events are handled separately below for
+    // Android WebViews where pointermove on a video/button surface can stay fixed.
     selfVideoBox.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch') return;
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
@@ -1520,6 +1521,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
       if (!selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
@@ -1528,6 +1530,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     const finishSelfPointer = (event) => {
+      if (event.pointerType === 'touch') return;
       if (!selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
@@ -1544,8 +1547,53 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
     selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
 
-    // Touch uses the same Pointer Events path as mouse/trackpad.
-    // Pointer capture keeps the self-view moving even when the finger leaves its box.
+    // Dedicated native touch path for the floating self-camera.
+    let touchActive = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchBaseX = 0;
+    let touchBaseY = 0;
+
+    const getTouchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+
+    selfVideoBox.addEventListener('touchstart', (event) => {
+      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
+      if (!event.touches.length) return;
+      const p = getTouchPoint(event.touches[0]);
+      touchActive = true;
+      touchStartX = p.x;
+      touchStartY = p.y;
+      touchBaseX = selfVideoX;
+      touchBaseY = selfVideoY;
+      selfVideoBox.classList.add('is-dragging');
+      event.preventDefault();
+      event.stopPropagation();
+    }, { passive: false });
+
+    selfVideoBox.addEventListener('touchmove', (event) => {
+      if (!touchActive || !event.touches.length) return;
+      const p = getTouchPoint(event.touches[0]);
+      selfVideoX = touchBaseX + p.x - touchStartX;
+      selfVideoY = touchBaseY + p.y - touchStartY;
+      clampSelfVideo();
+      renderSelfVideoTransform();
+      event.preventDefault();
+      event.stopPropagation();
+    }, { passive: false });
+
+    const finishTouchDrag = (event) => {
+      if (!touchActive) return;
+      touchActive = false;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    selfVideoBox.addEventListener('touchend', finishTouchDrag, { passive: false });
+    selfVideoBox.addEventListener('touchcancel', finishTouchDrag, { passive: false });
+
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
       event.preventDefault();
