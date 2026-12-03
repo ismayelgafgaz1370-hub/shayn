@@ -741,7 +741,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const endVideoBtn = $('endVideoBtn');
   let videoStream = null;
   let localIsLarge = false;
-  let localScale = 1;
 
   function applyVideoLayout() {
     if (!selfVideoBox) return;
