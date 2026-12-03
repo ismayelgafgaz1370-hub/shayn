@@ -556,8 +556,8 @@
     if (persist) localStorage.setItem('shayn.avatar', selectedAvatar);
     avatarFemaleBtn?.classList.toggle('is-selected', selectedAvatar === 'female');
     avatarMaleBtn?.classList.toggle('is-selected', selectedAvatar === 'male');
-    avatarFemale?.classList.toggle('is-hidden-avatar', selectedAvatar !== 'female');
-    avatarMale?.classList.toggle('is-hidden-avatar', selectedAvatar !== 'male');
+    avatarFemaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'female');
+    avatarMaleBtn?.classList.toggle('is-hidden-avatar-option', selectedAvatar !== 'male');
     if (avatarName) avatarName.textContent = selectedAvatar === 'female' ? 'شاین خانم' : 'شاین آقا';
   };
   applyAvatar(selectedAvatar, false);
