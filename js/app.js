@@ -350,6 +350,11 @@
   const videoCall = $('videoCall');
   const localVideo = $('localVideo');
   const videoCallNote = $('videoCallNote');
+  const videoCallStatus = $('videoCallStatus');
+  const remoteVideo = $('remoteVideo');
+  const remotePlaceholder = $('remotePlaceholder');
+  const videoMicBtn = $('videoMicBtn');
+  const videoCameraBtn = $('videoCameraBtn');
   const closeVideoBtn = $('closeVideoBtn');
   const endVideoBtn = $('endVideoBtn');
   let videoStream = null;
@@ -452,6 +457,8 @@
     videoStream?.getTracks().forEach(track => track.stop());
     videoStream = null;
     if (localVideo) localVideo.srcObject = null;
+    if (remoteVideo) remoteVideo.srcObject = null;
+    if (remotePlaceholder) remotePlaceholder.style.display = '';
     if (videoCall) videoCall.hidden = true;
   };
 
@@ -461,7 +468,8 @@
     try {
       videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       if (localVideo) localVideo.srcObject = videoStream;
-      if (videoCallNote) videoCallNote.textContent = 'دوربین و میکروفون فعال هستند.';
+      if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
+      if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
       if (videoCall) videoCall.hidden = false;
     } catch (error) {
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
@@ -471,6 +479,19 @@
   videoBtn?.addEventListener('click', startVideoCall);
   closeVideoBtn?.addEventListener('click', stopVideoCall);
   endVideoBtn?.addEventListener('click', stopVideoCall);
+
+  videoMicBtn?.addEventListener('click', () => {
+    const track = videoStream?.getAudioTracks?.()[0];
+    if (!track) return;
+    track.enabled = !track.enabled;
+    videoMicBtn.classList.toggle('is-off', !track.enabled);
+  });
+  videoCameraBtn?.addEventListener('click', () => {
+    const track = videoStream?.getVideoTracks?.()[0];
+    if (!track) return;
+    track.enabled = !track.enabled;
+    videoCameraBtn.classList.toggle('is-off', !track.enabled);
+  });
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
