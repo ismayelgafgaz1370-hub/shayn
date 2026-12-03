@@ -468,7 +468,6 @@
   // Main power toggle: pauses Shayn operations without changing stored settings.
   const powerToggle = $('powerToggle');
   let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
-  let powerToggleCount = Number(localStorage.getItem('shayn.power_toggle_count') || '0');
   let designerCreditTimer = 0;
   const designerCredit = $('designerCredit');
   const showDesignerCredit = () => {
@@ -492,14 +491,6 @@
   // Power control uses a direct global handler from the button itself.
   // This avoids any event delegation/overlay issue on mobile browsers.
   window.__shaynTogglePower = function () {
-    powerToggleCount += 1;
-    if (powerToggleCount >= 10) {
-      powerToggleCount = 0;
-      localStorage.removeItem('shayn.power_toggle_count');
-      showDesignerCredit();
-    } else {
-      localStorage.setItem('shayn.power_toggle_count', String(powerToggleCount));
-    }
     shaynPoweredOn = !shaynPoweredOn;
     localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
 
@@ -551,6 +542,16 @@
       shaynPoweredOn = false;
       hardStopShayn();
       applyPowerState();
+    }
+  });
+
+  let shaynBrandTapCount = 0;
+  const shaynBrand = document.querySelector('#sidebar .brand');
+  shaynBrand?.addEventListener('click', () => {
+    shaynBrandTapCount += 1;
+    if (shaynBrandTapCount >= 10) {
+      shaynBrandTapCount = 0;
+      showDesignerCredit();
     }
   });
 
