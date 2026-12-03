@@ -629,27 +629,27 @@
 
 
   const composerPlus = $('composerPlus');
+  const composerTools = $('composerTools');
+  const composerPlus = $('composerPlus');
+
   window.shaynDirectTools = () => {
-    if (!shaynPoweredOn) return false;
-    const ids = ['micBtn','imageBtn','fileBtn','videoBtn'];
-    const open = composerTools?.hasAttribute('hidden');
-    if (open) {
-      composerTools?.removeAttribute('hidden');
-      composerTools?.setAttribute('aria-hidden','false');
-      ids.forEach(id => $(id)?.removeAttribute('hidden'));
+    if (!shaynPoweredOn || !composerTools) return false;
+    const opening = composerTools.hasAttribute('hidden');
+    if (opening) {
+      composerTools.removeAttribute('hidden');
+      composerTools.setAttribute('aria-hidden', 'false');
+      composerPlus?.classList.add('is-open');
+      composerPlus?.setAttribute('aria-expanded', 'true');
     } else {
       closeComposerTools();
     }
-    composerPlus?.classList.toggle('is-open', open);
-    composerPlus?.setAttribute('aria-expanded', String(open));
     return false;
   };
 
-  const composerTools = $('composerTools');
   composerPlus?.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    window.shaynDirectTools?.();
+    window.shaynDirectTools();
   });
 
   // Close the tools drawer whenever the user taps/clicks an empty area
@@ -996,11 +996,9 @@
   avatarVoiceBtn?.addEventListener('click', () => { if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
 
   const closeComposerTools = () => {
-    ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => {
-      $(id)?.setAttribute('hidden', '');
-    });
     if (composerTools) {
       composerTools.setAttribute('hidden', '');
+      composerTools.setAttribute('aria-hidden', 'true');
       composerTools.style.removeProperty('display');
     }
     composerPlus?.classList.remove('is-open');
