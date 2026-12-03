@@ -2148,3 +2148,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   white-space: nowrap;
   line-height: 1.4;
 }
+
+/* v20261203-2132: video stage must not capture taps; only controls may receive them. */
+.video-call__stage{pointer-events:none!important;}
+.video-call__stage .video-control{pointer-events:auto!important;}
