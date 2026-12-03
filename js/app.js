@@ -1399,28 +1399,37 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const touchCenter = (a,b) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 
     document.addEventListener('touchstart', (e) => {
-      if (localIsLarge || !videoCall || videoCall.hidden) return;
-      const target = e.target;
-      if (!(target instanceof Element) || !target.closest('#selfVideoBox')) return;
-      if (!e.touches.length) return;
-      e.preventDefault();
+      if (localIsLarge || !videoCall || videoCall.hidden || !e.touches.length) return;
       const stage = getSelfVideoStage();
       if (!stage) return;
 
-      if (e.touches.length === 1) {
-        const p=touchPoint(e.touches[0]);
-        selfVideoTouch={
-          mode:'drag',
-          startX:p.x,startY:p.y,
-          baseX:selfVideoX,baseY:selfVideoY
-        };
-      } else {
+      // Do not trust e.target here. Android/WebView can report the stage,
+      // canvas, or an overlay as the target even when the finger is visually
+      // on the self-camera box. Use the actual rendered rectangle instead.
+      const first = e.touches[0];
+      const rect = selfVideoBox.getBoundingClientRect();
+      const insideSelf = first.clientX >= rect.left && first.clientX <= rect.right &&
+        first.clientY >= rect.top && first.clientY <= rect.bottom;
+
+      // The first finger must start on the self preview. Additional fingers
+      // may start anywhere so a pinch can continue reliably.
+      if (!selfVideoTouch && !insideSelf) return;
+      e.preventDefault();
+
+      if (e.touches.length >= 2) {
         const a=touchPoint(e.touches[0]), b=touchPoint(e.touches[1]), c=touchCenter(a,b);
         selfVideoTouch={
           mode:'pinch',
           startDistance:touchDistance(a,b),
           startCenter:c,
           baseScale:selfVideoScale,
+          baseX:selfVideoX,baseY:selfVideoY
+        };
+      } else {
+        const p=touchPoint(first);
+        selfVideoTouch={
+          mode:'drag',
+          startX:p.x,startY:p.y,
           baseX:selfVideoX,baseY:selfVideoY
         };
       }
