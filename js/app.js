@@ -1545,19 +1545,14 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
     selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
 
-    // Android-safe touch path: listen on the stage in capture mode and start only
-    // when the first finger is actually inside the floating camera button.
+    // Android-safe touch path: bind directly to the floating camera itself.
+    // Keeping the gesture target on selfVideoBox prevents the stage/video layers
+    // from stealing the drag gesture after the finger moves.
     let touchTracking = false;
     let touchIds = [];
     let touchStartPoints = [];
 
     const touchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
-
-    const touchIsInsideSelf = (touch) => {
-      const rect = selfVideoBox.getBoundingClientRect();
-      return touch.clientX >= rect.left && touch.clientX <= rect.right &&
-        touch.clientY >= rect.top && touch.clientY <= rect.bottom;
-    };
 
     const syncTouchPointers = (touches) => {
       selfPointers.clear();
@@ -1581,36 +1576,27 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       renderSelfVideoTransform();
     };
 
-    stage?.addEventListener('touchstart', (event) => {
+    selfVideoBox.addEventListener('touchstart', (event) => {
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (!touchTracking) {
-        const first = event.touches[0];
-        if (!first || !touchIsInsideSelf(first)) return;
-        touchTracking = true;
-        event.preventDefault();
-        event.stopPropagation();
-        syncTouchPointers(event.touches);
-        touchStartPoints = getSelfPointerPoints().map(p => ({...p}));
-        if (getSelfPointerPoints().length >= 2) beginSelfPinch();
-        else beginSelfDrag(getSelfPointerPoints()[0]);
-      } else {
-        event.preventDefault();
-        event.stopPropagation();
-        syncTouchPointers(event.touches);
-        if (getSelfPointerPoints().length >= 2) beginSelfPinch();
-      }
-    }, { passive: false, capture: true });
+      touchTracking = true;
+      event.preventDefault();
+      event.stopPropagation();
+      syncTouchPointers(event.touches);
+      touchStartPoints = getSelfPointerPoints().map(p => ({...p}));
+      if (getSelfPointerPoints().length >= 2) beginSelfPinch();
+      else beginSelfDrag(getSelfPointerPoints()[0]);
+    }, { passive: false });
 
-    stage?.addEventListener('touchmove', (event) => {
+    selfVideoBox.addEventListener('touchmove', (event) => {
       if (!touchTracking) return;
       event.preventDefault();
       event.stopPropagation();
       syncTouchPointers(event.touches);
       updateSelfGesture();
-    }, { passive: false, capture: true });
+    }, { passive: false });
 
-    stage?.addEventListener('touchend', finishTouch, { passive: false, capture: true });
-    stage?.addEventListener('touchcancel', finishTouch, { passive: false, capture: true });
+    selfVideoBox.addEventListener('touchend', finishTouch, { passive: false });
+    selfVideoBox.addEventListener('touchcancel', finishTouch, { passive: false });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
