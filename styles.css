@@ -1575,3 +1575,21 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
   transform:rotate(-42deg)!important;
   transform-origin:50% 50%!important;
 }
+
+
+/* Visible standalone power button */
+.topbar{position:relative!important}
+.topbar #powerToggle{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:absolute!important;
+  left:12px!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  margin:0!important;
+  width:40px!important;
+  height:40px!important;
+  z-index:20!important;
+  font-size:24px!important;
+}
