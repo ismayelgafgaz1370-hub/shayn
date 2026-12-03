@@ -1507,22 +1507,21 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
 
-    // Unified pointer path: handle touch, mouse and trackpad through the same
-    // captured gesture. This avoids Android WebView cases where native touch
-    // events are delivered to the video surface but pointer movement is not.
+    // Mouse/trackpad uses Pointer Events. Android touch uses a dedicated
+    // native touch path with document-level move/end capture so the gesture
+    // cannot stop when the floating camera itself moves under the finger.
     selfVideoBox.addEventListener('pointerdown', (event) => {
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (event.pointerType !== 'touch' && event.button !== 0) return;
+      if (event.pointerType === 'touch' || event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      if (selfPointers.size >= 2) beginSelfPinch();
-      else beginSelfDrag(getSelfPointerPoints()[0]);
+      beginSelfDrag(getSelfPointerPoints()[0]);
     }, { passive: false });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
       event.stopPropagation();
@@ -1530,25 +1529,74 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     const finishSelfPointer = (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      if (selfPointers.size >= 2) beginSelfPinch();
-      else if (selfPointers.size === 1) beginSelfDrag(getSelfPointerPoints()[0]);
-      else {
-        selfGestureMode = null;
-        selfDragStart = null;
-        selfPinchStart = null;
-        selfVideoBox.classList.remove('is-dragging');
-        clampSelfVideo();
-        renderSelfVideoTransform();
-      }
+      selfGestureMode = null;
+      selfDragStart = null;
+      selfPinchStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
     };
 
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
     selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
+
+    // Android/mobile fallback: keep the active touch on document so moving
+    // the camera cannot cause touchmove to be retargeted to another layer.
+    let nativeTouchActive = false;
+    let nativeTouchId = null;
+
+    const getTouchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+
+    const handleNativeTouchStart = (event) => {
+      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
+      if (!event.touches.length) return;
+      const touch = event.touches[0];
+      nativeTouchActive = true;
+      nativeTouchId = touch.identifier;
+      selfPointers.clear();
+      selfPointers.set(nativeTouchId, getTouchPoint(touch));
+      beginSelfDrag(getSelfPointerPoints()[0]);
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    const handleNativeTouchMove = (event) => {
+      if (!nativeTouchActive) return;
+      let touch = null;
+      for (const candidate of event.touches) {
+        if (candidate.identifier === nativeTouchId) { touch = candidate; break; }
+      }
+      if (!touch) return;
+      selfPointers.set(nativeTouchId, getTouchPoint(touch));
+      updateSelfGesture();
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    const finishNativeTouch = (event) => {
+      if (!nativeTouchActive) return;
+      nativeTouchActive = false;
+      nativeTouchId = null;
+      selfPointers.clear();
+      selfGestureMode = null;
+      selfDragStart = null;
+      selfPinchStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    selfVideoBox.addEventListener('touchstart', handleNativeTouchStart, { passive: false });
+    document.addEventListener('touchmove', handleNativeTouchMove, { passive: false, capture: true });
+    document.addEventListener('touchend', finishNativeTouch, { passive: false, capture: true });
+    document.addEventListener('touchcancel', finishNativeTouch, { passive: false, capture: true });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
