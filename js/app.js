@@ -262,7 +262,6 @@
     setText('newChatBtn', t.newChat);
     setText('settingsBtn', t.settings);
     setText('logoutBtn', t.logout);
-    setText('languageSelect', t.name);
     const welcomeTitle = document.querySelector('.welcome__title'); if (welcomeTitle) welcomeTitle.textContent = t.welcome;
     const welcomeSub = document.querySelector('.welcome__sub'); if (welcomeSub) welcomeSub.textContent = t.sub;
     if (input) input.placeholder = t.placeholder;
