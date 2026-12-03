@@ -1493,7 +1493,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
     selfVideoBox.style.setProperty('-webkit-touch-callout', 'none', 'important');
     localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
-    localVideo?.style.setProperty('pointer-events', 'auto', 'important');
+    // Let the parent camera window receive all touch/pointer gestures on mobile WebViews.
+    // The video element is visual-only; it must not become the gesture target.
+    localVideo?.style.setProperty('pointer-events', 'none', 'important');
     stage?.style.setProperty('touch-action', 'none', 'important');
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
