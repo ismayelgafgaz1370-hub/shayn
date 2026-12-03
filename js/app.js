@@ -593,17 +593,10 @@
     settingsDrawer.style.display = 'none';
     settingsDrawer.hidden = true;
   };
-  // Handle settings from the document capture phase so sidebar/scrim handlers cannot swallow the tap.
-  document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('#settingsBtn');
-    if (!trigger || !settingsDrawer) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
+  const openSettings = () => {
+    if (!settingsDrawer) return;
     closeSidebar();
-    if (settingsDrawer.parentElement !== document.body) {
-      document.body.appendChild(settingsDrawer);
-    }
+    if (settingsDrawer.parentElement !== document.body) document.body.appendChild(settingsDrawer);
     settingsDrawer.hidden = false;
     settingsDrawer.style.display = 'flex';
     settingsDrawer.style.visibility = 'visible';
@@ -611,7 +604,17 @@
     settingsDrawer.style.position = 'fixed';
     settingsDrawer.style.inset = '0 0 0 auto';
     settingsDrawer.style.zIndex = '99999';
+    settingsDrawer.style.pointerEvents = 'auto';
     settingsDrawer.classList.add('open');
+  };
+  window.shaynOpenSettings = openSettings;
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('#settingsBtn');
+    if (!trigger) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    openSettings();
   }, true);
   settingsDrawer?.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeSettings));
 
@@ -1339,7 +1342,7 @@
   });
 
   // Local-app logout: clear the local session/chat state without touching the GitHub project.
-  $('logoutBtn')?.addEventListener('click', () => {
+  const logoutShayn = () => {
     try {
       localStorage.removeItem(HISTORY_KEY);
       localStorage.removeItem('shayn.power');
@@ -1361,10 +1364,21 @@
         messagesEl.appendChild(welcome);
       }
     }
+    closeSidebar();
     updateSendButton();
     applyPowerState();
     setNote('از شاین خارج شدی. برای شروع دوباره، شاین را روشن کن.');
-  });
+  };
+  window.shaynLogout = logoutShayn;
+  $('logoutBtn')?.addEventListener('click', logoutShayn);
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('#logoutBtn');
+    if (!trigger) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    logoutShayn();
+  }, true);
 
   $('clearHistory')?.addEventListener('click', () => {
     history = [];
