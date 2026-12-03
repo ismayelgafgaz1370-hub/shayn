@@ -559,6 +559,8 @@
     if (sidebar) { sidebar.classList.remove('open'); sidebar.style.pointerEvents = 'none'; }
     if (scrim) { scrim.classList.remove('visible'); scrim.hidden = true; scrim.style.pointerEvents = 'none'; }
   };
+  window.shaynOpenSidebar = openSidebar;
+  window.shaynCloseSidebar = closeSidebar;
   $('menuBtn')?.addEventListener('click', openSidebar);
   // Capture the menu tap before any overlay/document handler can swallow it.
   document.addEventListener('click', (event) => {
