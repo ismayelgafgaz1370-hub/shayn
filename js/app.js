@@ -16,7 +16,6 @@
   let activeRequestController = null;
   let powerEpoch = 0;
   let pendingImage = null;
-  let pendingImageChatRow = null;
 
   // Use the browser's visual viewport as the source of truth on mobile.
   // Keep the app fitted to it at all times; keyboard detection only adjusts spacing.
@@ -270,7 +269,7 @@
         setNote('حجم تصویر باید کمتر از 20 مگابایت باشد.', true);
         return;
       }
-      if (!pendingImageChatRow) pendingImageChatRow = renderImageMessage(imageToSend, 'user');
+      renderImageMessage(imageToSend, 'user');
       document.getElementById('pendingImagePreview')?.remove();
     }
     if (text) renderMessage(text, 'user');
@@ -285,7 +284,6 @@
     }
     input.value = '';
     pendingImage = null;
-    pendingImageChatRow = null;
     input.focus();
 
     // Build a valid Groq message list. Images are sent as base64 data URLs
@@ -1125,7 +1123,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // Show the selected image in the chat immediately. The actual send/analysis
     // remains tied to the Send button, but the user can now see the image in chat
     // even before API processing.
-    pendingImageChatRow = renderImageMessage(file, 'user');
     input.value = '';
     showPendingImagePreview(file);
     updateSendButton();
@@ -1142,7 +1139,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // نه اینکه فقط نام فایل داخل کادر متن قرار بگیرد.
     if (file.type && file.type.startsWith('image/')) {
       pendingImage = file;
-      pendingImageChatRow = renderImageMessage(file, 'user');
       input.value = '';
       showPendingImagePreview(file);
       updateSendButton();
