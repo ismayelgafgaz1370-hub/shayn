@@ -1281,3 +1281,14 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .composer__inner{direction:ltr;overflow:visible!important}
 .composer-tool{position:relative!important;z-index:5!important;visibility:visible!important;opacity:1!important;display:inline-flex!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:40px!important;background:var(--surface)!important;border:1px solid var(--border)!important;color:var(--text)!important}
 .composer-tool svg{display:block!important;visibility:visible!important;opacity:1!important}
+
+/* Compact composer plus menu */
+.composer__inner{direction:ltr;position:relative;overflow:visible!important}
+.composer-plus{width:38px;height:40px;flex:0 0 38px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.composer-plus svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.composer-plus.is-open svg{transform:rotate(45deg)}
+.composer-tools{position:absolute;left:0;bottom:48px;display:flex;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:50}
+.composer-tools[hidden]{display:none}
+.composer-tool{width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:var(--text)!important;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer}
+.composer-tool:hover{background:var(--surface)!important}
+.composer-tool svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
