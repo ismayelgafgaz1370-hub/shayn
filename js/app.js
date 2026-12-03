@@ -1256,43 +1256,26 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (track) track.enabled = !isOff;
   };
 
-  document.addEventListener('click', (e) => {
-    const controls = e.target?.closest?.('.video-call__controls');
-    if (!controls) return;
-    const buttons = controls.querySelectorAll('.video-control');
-    const btn = e.target?.closest?.('.video-control');
+  // Video-call controls: bind directly to each button so overlay/document click handlers cannot swallow taps.
+  const bindVideoControl = (id, action) => {
+    const btn = $(id);
     if (!btn) return;
-    const index = Array.prototype.indexOf.call(buttons, btn);
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-
-    if (index === 0) {
-      stopVideoCall();
-      return;
-    }
-    if (index === 1) {
-      switchVideoCamera(btn);
-      return;
-    }
-    if (index === 2) {
-      toggleShaynEyes(btn);
-      return;
-    }
-    if (index === 3) {
-      toggleCallSound(btn);
-      return;
-    }
-    if (index === 4) {
-      toggleOwnCamera(btn);
-      return;
-    }
-    if (index === 5) {
-      localIsLarge = !localIsLarge;
-      applyVideoLayout();
-      btn.classList.toggle('is-off', !localIsLarge);
-    }
-  }, true);
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      action(btn);
+    });
+  };
+  bindVideoControl('endVideoBtn', () => stopVideoCall());
+  bindVideoControl('switchCameraBtn', (btn) => { switchVideoCamera(btn); });
+  bindVideoControl('visionAnalyzeBtn', (btn) => toggleShaynEyes(btn));
+  bindVideoControl('videoMicBtn', (btn) => toggleCallSound(btn));
+  bindVideoControl('videoCameraBtn', (btn) => toggleOwnCamera(btn));
+  bindVideoControl('swapVideoBtn', (btn) => {
+    localIsLarge = !localIsLarge;
+    applyVideoLayout();
+    btn.classList.toggle('is-off', !localIsLarge);
+  });
 
   const startVideoCall = async (event) => {
     if (event) { event.preventDefault(); event.stopPropagation(); }
