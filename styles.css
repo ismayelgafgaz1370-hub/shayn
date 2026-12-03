@@ -1342,10 +1342,7 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__close{position:absolute;top:14px;left:14px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:25px;z-index:6}
 
 @media (min-width:700px){.video-call__self{width:180px;height:250px;top:24px;right:24px;border-radius:16px}}
-.video-call__self{touch-action:none;cursor:grab;user-select:none;transition:none!important;will-change:left,top,transform;backface-visibility:hidden;pointer-events:none!important;}
-.video-call__self.is-dragging{cursor:grabbing}
-.video-call__self.is-large{position:absolute!important;inset:0!important;top:0!important;right:0!important;width:100%!important;height:100%!important;border:0!important;border-radius:0!important;z-index:3!important}
-.video-call__self.is-small{z-index:20!important;pointer-events:none!important;}
+
 .video-call__remote.is-small{position:absolute!important;width:118px!important;height:166px!important;top:18px!important;right:18px!important;left:auto!important;inset:auto!important;border-radius:14px!important;border:2px solid rgba(255,255,255,.9);box-shadow:0 6px 24px rgba(0,0,0,.45);z-index:4!important}
 .video-call__remote.is-large{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border:0!important;border-radius:0!important;z-index:3!important}
 .video-call__swap{position:absolute;top:18px;left:58px;z-index:7;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.38);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);cursor:pointer}
@@ -2161,10 +2158,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   line-height: 1.4;
 }
 
-/* v20261203-2132: video stage must not capture taps; only controls may receive them. */
-.video-call__stage{pointer-events:auto!important;touch-action:none!important;}
-.video-call__stage .video-control{pointer-events:auto!important;}
-.video-call__self{pointer-events:none!important;}
+
 
 /* Remove the blue focus box that appears when the bottom chat field is touched */
 #input:focus,
@@ -2220,9 +2214,23 @@ html body .app main.chat > header.topbar > #powerToggle {
 
 
 
-/* FINAL self-camera gesture ownership: only the preview receives pointer input. */
+
+
+
+/* Clean video-call interaction layer: only the self preview owns drag/pinch input. */
 .video-call{touch-action:none!important;}
-.video-call__stage{touch-action:none!important;}
-.video-call__self{pointer-events:auto!important;touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;cursor:grab!important;}
+.video-call__stage{position:relative!important;touch-action:none!important;overflow:hidden!important;}
+.video-call__self{
+  z-index:20!important;
+  pointer-events:auto!important;
+  touch-action:none!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  -webkit-touch-callout:none!important;
+  cursor:grab!important;
+  will-change:left,top,transform;
+}
 .video-call__self.is-dragging{cursor:grabbing!important;}
+.video-call__self.is-large{pointer-events:none!important;}
 .video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important;}
+.video-call__controls,.video-call__controls .video-control{pointer-events:auto!important;touch-action:manipulation!important;}
