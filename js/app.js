@@ -1429,10 +1429,27 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // Never calculate a position while the call stage is hidden/zero-sized.
   const centerSelfVideo = () => {
     const stage = getSelfVideoStage();
-    if (!stage || !selfVideoBox || stage.clientWidth <= 0 || stage.clientHeight <= 0) return false;
-    selfVideoX = Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
-    selfVideoY = Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
-    clampSelfVideo();
+    if (!stage || !selfVideoBox) return false;
+
+    const stageRect = stage.getBoundingClientRect();
+    const boxRect = selfVideoBox.getBoundingClientRect();
+    const stageWidth = Math.max(stage.clientWidth, Math.round(stageRect.width), window.innerWidth || 0);
+    const stageHeight = Math.max(stage.clientHeight, Math.round(stageRect.height), window.innerHeight || 0);
+    const boxWidth = selfVideoBox.offsetWidth || Math.round(boxRect.width / Math.max(selfVideoScale, 0.01));
+    const boxHeight = selfVideoBox.offsetHeight || Math.round(boxRect.height / Math.max(selfVideoScale, 0.01));
+
+    if (stageWidth <= 0 || stageHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) return false;
+
+    // Always place the floating self-camera at the exact visual center of the
+    // video/chat stage. Use the real rendered dimensions so CSS media rules,
+    // borders and mobile viewport changes cannot leave it stuck in a corner.
+    selfVideoX = Math.max(0, (stageWidth - boxWidth * selfVideoScale) / 2);
+    selfVideoY = Math.max(0, (stageHeight - boxHeight * selfVideoScale) / 2);
+
+    const maxX = Math.max(0, stageWidth - boxWidth * selfVideoScale);
+    const maxY = Math.max(0, stageHeight - boxHeight * selfVideoScale);
+    selfVideoX = Math.min(selfVideoX, maxX);
+    selfVideoY = Math.min(selfVideoY, maxY);
     renderSelfVideoTransform();
     return true;
   };
