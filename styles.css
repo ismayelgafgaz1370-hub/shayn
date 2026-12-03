@@ -1654,3 +1654,48 @@ main.chat > .topbar #powerToggle:not(.is-on){color:#ef4444!important}
 #powerToggle span{display:block!important;visibility:visible!important;opacity:1!important}
 #powerToggle.is-on{color:#22c55e!important}
 #powerToggle:not(.is-on){color:#ef4444!important}
+
+
+/* Final top controls */
+main.chat > .topbar{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+}
+main.chat > .topbar #menuBtn{
+  position:relative!important;
+  left:auto!important;
+  top:auto!important;
+  transform:none!important;
+  z-index:20!important;
+  display:inline-flex!important;
+}
+main.chat > .topbar #powerToggle{
+  position:relative!important;
+  left:auto!important;
+  top:auto!important;
+  transform:none!important;
+  z-index:21!important;
+  display:inline-flex!important;
+  width:40px!important;
+  height:40px!important;
+  min-width:40px!important;
+  min-height:40px!important;
+  margin-left:6px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:10px!important;
+  background:transparent!important;
+  color:#22c55e!important;
+}
+main.chat > .topbar #powerToggle svg{
+  width:24px!important;
+  height:24px!important;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:2!important;
+  stroke-linecap:round!important;
+  stroke-linejoin:round!important;
+}
+main.chat > .topbar #powerToggle:not(.is-on){color:#ef4444!important}
