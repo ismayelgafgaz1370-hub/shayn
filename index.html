@@ -153,57 +153,6 @@
   </div>
 
 
-  <script>
-  /* Shayn UI safety bridge: keeps core controls clickable even if a secondary handler fails. */
-  (() => {
-    const $ = id => document.getElementById(id);
-    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn, false); };
-    on('menuBtn', () => {
-      const sidebar=$('sidebar'), scrim=$('scrim');
-      sidebar?.classList.add('open'); if(scrim){scrim.hidden=false;scrim.classList.add('visible');}
-    });
-    on('sidebarClose', () => {
-      $('sidebar')?.classList.remove('open');
-      const s=$('scrim'); if(s){s.classList.remove('visible');s.hidden=true;}
-    });
-    on('scrim', () => {
-      $('sidebar')?.classList.remove('open');
-      const s=$('scrim'); if(s){s.classList.remove('visible');s.hidden=true;}
-    });
-    on('settingsBtn', () => {
-      const d=$('settingsDrawer'); if(!d)return;
-      d.hidden=false; d.style.display='flex'; d.classList.add('open');
-      $('sidebar')?.classList.remove('open');
-      const s=$('scrim'); if(s){s.classList.remove('visible');s.hidden=true;}
-    });
-    document.querySelectorAll('#settingsDrawer [data-close]').forEach(el => el.addEventListener('click', () => {
-      const d=$('settingsDrawer'); if(d){d.classList.remove('open');d.hidden=true;d.style.display='none';}
-    }));
-    on('composerPlus', () => {
-      const t=$('composerTools'), p=$('composerPlus'); if(!t)return;
-      const open=t.hidden;
-      t.hidden=!open; p?.classList.toggle('is-open',open); p?.setAttribute('aria-expanded',String(open));
-    });
-    on('imageBtn', () => $('imageInput')?.click());
-    on('fileBtn', () => $('fileInput')?.click());
-    on('newChatBtn', () => {
-      $('messages')?.querySelectorAll('.msg').forEach(e=>e.remove());
-      const w=$('welcome'); if(w)w.hidden=false;
-      $('topbarTitle')?.replaceChildren(document.createTextNode('گفتگوی جدید'));
-      $('sidebar')?.classList.remove('open');
-    });
-    on('newChatBtnTop', () => {
-      $('messages')?.querySelectorAll('.msg').forEach(e=>e.remove());
-      const w=$('welcome'); if(w)w.hidden=false;
-      $('topbarTitle')?.replaceChildren(document.createTextNode('گفتگوی جدید'));
-    });
-    on('logoutBtn', () => {
-      try { localStorage.removeItem('shayn.power'); } catch {}
-      $('input')?.blur();
-      location.reload();
-    });
-  })();
-  </script>
   <script src="js/app.js?v=20261203-28"></script>
 </body>
 </html>
