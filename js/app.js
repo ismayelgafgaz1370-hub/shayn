@@ -542,17 +542,24 @@
   closeVideoBtn?.addEventListener('click', stopVideoCall);
   endVideoBtn?.addEventListener('click', stopVideoCall);
 
+  const setVideoControlOff = (el, off) => {
+    if (!el) return;
+    el.classList.toggle('is-off', !!off);
+    el.setAttribute('aria-pressed', off ? 'true' : 'false');
+  };
+
   videoMicBtn?.addEventListener('click', () => {
     const track = videoStream?.getAudioTracks?.()[0];
     if (!track) return;
     track.enabled = !track.enabled;
-    videoMicBtn.classList.toggle('is-off', !track.enabled);
+    setVideoControlOff(videoMicBtn, !track.enabled);
   });
+
   videoCameraBtn?.addEventListener('click', () => {
     const track = videoStream?.getVideoTracks?.()[0];
     if (!track) return;
     track.enabled = !track.enabled;
-    videoCameraBtn.classList.toggle('is-off', !track.enabled);
+    setVideoControlOff(videoCameraBtn, !track.enabled);
   });
 
   switchCameraBtn?.addEventListener('click', async () => {
@@ -569,7 +576,7 @@
       videoStream.addTrack(nextTrack);
       if (oldTrack) oldTrack.stop();
       if (localVideo) localVideo.srcObject = videoStream;
-      switchCameraBtn.classList.remove('is-off');
+      setVideoControlOff(switchCameraBtn, false);
     } catch {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:next}, audio:false});
@@ -579,12 +586,12 @@
         videoStream.addTrack(nextTrack);
         if (oldTrack) oldTrack.stop();
         if (localVideo) localVideo.srcObject = videoStream;
+        setVideoControlOff(switchCameraBtn, false);
       } catch {
         setNote('تغییر دوربین انجام نشد.', true);
       }
     }
   });
-
 
   // Native mobile drag + pinch for the small self video.
   (() => {
