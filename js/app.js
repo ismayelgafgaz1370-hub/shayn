@@ -1502,7 +1502,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
 
     selfVideoBox.addEventListener('pointerdown', (event) => {
-      if (!videoCall || videoCall.hidden || localIsLarge) return;
+      if (!videoCall || videoCall.hidden) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
@@ -1558,6 +1558,16 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       }
     });
+
+    selfVideoBox.addEventListener('wheel', (event) => {
+      if (!videoCall || videoCall.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const direction = event.deltaY < 0 ? 1.08 : 0.92;
+      selfVideoScale = Math.max(0.45, Math.min(3, selfVideoScale * direction));
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    }, { passive: false });
 
     selfVideoBox.addEventListener('dragstart', (event) => event.preventDefault());
   }
