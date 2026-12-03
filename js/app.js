@@ -1290,11 +1290,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const bindVideoControl = (id, action) => {
     const btn = $(id);
     if (!btn) return;
-    btn.addEventListener('click', (event) => {
+    btn.disabled = false;
+    btn.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
       action(btn);
-    });
+    };
   };
 
   bindVideoControl('endVideoBtn', () => stopVideoCall());
