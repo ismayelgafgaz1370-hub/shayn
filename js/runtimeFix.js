@@ -159,19 +159,22 @@ window.shaynCloseMenu = function () {
 
 
 // Direct video control handlers: no dependency on app.js event binding.
-window.shaynDirectVideo = async function(){
-  var panel=document.getElementById('videoCall'), local=document.getElementById('localVideo');
-  if(!panel) return;
-  try{
-    if(window.__shaynVideoStream){ panel.hidden=false; panel.classList.add('open'); return; }
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-    var s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
-    window.__shaynVideoStream=s;
-    if(local) local.srcObject=s;
-    panel.hidden=false; panel.classList.add('open');
-  }catch(e){ console.warn('[Shayn] camera/mic permission:',e); }
+window.shaynDirectVideo = async function(event){
+  if (typeof window.__shaynStartVideoCall === 'function') {
+    return window.__shaynStartVideoCall(event);
+  }
+  console.warn('[Shayn] video start handler is not ready.');
 };
-window.shaynDirectCloseVideo=function(){var s=window.__shaynVideoStream;if(s)s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;var p=document.getElementById('videoCall');if(p){p.classList.remove('open');p.hidden=true;}};
+window.shaynDirectCloseVideo=function(){
+  if (typeof window.__shaynStopVideoCall === 'function') {
+    return window.__shaynStopVideoCall();
+  }
+  var s=window.__shaynVideoStream;
+  if(s)s.getTracks().forEach(function(t){t.stop();});
+  window.__shaynVideoStream=null;
+  var p=document.getElementById('videoCall');
+  if(p){p.classList.remove('open');p.hidden=true;}
+};
 
 // Keep video controls clickable above the call stage.
 // Isolate the restored video mic button from parent/layer click handling.
