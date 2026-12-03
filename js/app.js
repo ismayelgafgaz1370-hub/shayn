@@ -572,7 +572,7 @@
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = liveVoiceLang();
     utterance.rate = 1;
-    utterance.pitch = 1;
+    utterance.pitch = selectedAvatar === 'female' ? 1.15 : 0.85;
     liveSpeaking = true;
     avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
     avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
