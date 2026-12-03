@@ -1345,9 +1345,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
-  // Unified drag + pinch/zoom for the self camera preview.
-  // Pointer Events are used for both mouse and touch so dragging and two-finger
-  // resizing cannot fight with duplicate touch/pointer handlers on Android.
+  // Self-camera: robust one-finger drag + two-finger pinch/zoom.
+  // The camera canvas never captures the gesture itself; the preview box owns it.
   let selfVideoScale = 1;
   let selfVideoX = 0;
   let selfVideoY = 0;
@@ -1374,42 +1373,46 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoScale = 1;
     selfVideoX = 0;
     selfVideoY = 0;
+    selfVideoPointers.clear();
+    selfVideoDrag = null;
+    selfVideoPinch = null;
     requestSelfVideoRender();
   };
 
   if (selfVideoBox) {
-    selfVideoBox.style.pointerEvents = 'auto';
-    selfVideoBox.style.touchAction = 'none';
-    selfVideoBox.style.userSelect = 'none';
-    selfVideoBox.style.webkitUserSelect = 'none';
+    selfVideoBox.style.setProperty('pointer-events', 'auto', 'important');
+    selfVideoBox.style.setProperty('touch-action', 'none', 'important');
+    selfVideoBox.style.setProperty('user-select', 'none', 'important');
+    selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
 
-    selfVideoBox.addEventListener('pointerdown', (e) => {
+    // The canvas is visual only. All gestures must hit the preview box.
+    localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
+
+    const beginSelfVideoPointer = (e) => {
       if (localIsLarge) return;
       selfVideoPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
       try { selfVideoBox.setPointerCapture(e.pointerId); } catch {}
 
       if (selfVideoPointers.size === 1) {
-        selfVideoDrag = {
-          x:e.clientX, y:e.clientY,
-          startX:selfVideoX, startY:selfVideoY
-        };
+        selfVideoDrag = {x:e.clientX, y:e.clientY, startX:selfVideoX, startY:selfVideoY};
+        selfVideoPinch = null;
       } else if (selfVideoPointers.size === 2) {
         const points = [...selfVideoPointers.values()];
         selfVideoDrag = null;
         selfVideoPinch = {
-          distance:pointerDistance(points[0], points[1]),
-          scale:selfVideoScale,
-          center:pointerCenter(points[0], points[1]),
-          startX:selfVideoX,
-          startY:selfVideoY
+          distance: Math.max(1, pointerDistance(points[0], points[1])),
+          scale: selfVideoScale,
+          center: pointerCenter(points[0], points[1]),
+          startX: selfVideoX,
+          startY: selfVideoY
         };
       }
       selfVideoBox.classList.add('is-dragging');
       e.preventDefault();
       e.stopPropagation();
-    }, {passive:false});
+    };
 
-    selfVideoBox.addEventListener('pointermove', (e) => {
+    const moveSelfVideoPointer = (e) => {
       if (localIsLarge || !selfVideoPointers.has(e.pointerId)) return;
       selfVideoPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
 
@@ -1417,9 +1420,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         const points = [...selfVideoPointers.values()].slice(0,2);
         const distance = Math.max(1, pointerDistance(points[0], points[1]));
         const center = pointerCenter(points[0], points[1]);
-        selfVideoScale = Math.max(0.45, Math.min(3.0,
-          selfVideoPinch.scale * distance / Math.max(1, selfVideoPinch.distance)
-        ));
+        selfVideoScale = Math.max(0.45, Math.min(3, selfVideoPinch.scale * distance / selfVideoPinch.distance));
         selfVideoX = selfVideoPinch.startX + center.x - selfVideoPinch.center.x;
         selfVideoY = selfVideoPinch.startY + center.y - selfVideoPinch.center.y;
       } else if (selfVideoPointers.size === 1 && selfVideoDrag) {
@@ -1430,7 +1431,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       requestSelfVideoRender();
       e.preventDefault();
       e.stopPropagation();
-    }, {passive:false});
+    };
 
     const finishSelfVideoPointer = (e) => {
       selfVideoPointers.delete(e.pointerId);
@@ -1442,30 +1443,31 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         selfVideoBox.classList.remove('is-dragging');
       } else if (selfVideoPointers.size === 1) {
         const point = [...selfVideoPointers.values()][0];
-        selfVideoDrag = {
-          x:point.x, y:point.y,
-          startX:selfVideoX, startY:selfVideoY
-        };
+        selfVideoDrag = {x:point.x, y:point.y, startX:selfVideoX, startY:selfVideoY};
         selfVideoPinch = null;
       }
       e.preventDefault();
       e.stopPropagation();
     };
 
-    selfVideoBox.addEventListener('pointerup', finishSelfVideoPointer, {passive:false});
-    selfVideoBox.addEventListener('pointercancel', finishSelfVideoPointer, {passive:false});
+    // Capture phase makes this reliable even when another video layer is above it.
+    selfVideoBox.addEventListener('pointerdown', beginSelfVideoPointer, {passive:false, capture:true});
+    selfVideoBox.addEventListener('pointermove', moveSelfVideoPointer, {passive:false, capture:true});
+    selfVideoBox.addEventListener('pointerup', finishSelfVideoPointer, {passive:false, capture:true});
+    selfVideoBox.addEventListener('pointercancel', finishSelfVideoPointer, {passive:false, capture:true});
     selfVideoBox.addEventListener('lostpointercapture', (e) => {
       selfVideoPointers.delete(e.pointerId);
-    });
+    }, {capture:true});
 
     selfVideoBox.addEventListener('wheel', (e) => {
       if (localIsLarge) return;
-      const factor = e.deltaY < 0 ? 1.08 : 0.92;
-      selfVideoScale = Math.max(0.45, Math.min(3.0, selfVideoScale * factor));
+      selfVideoScale = Math.max(0.45, Math.min(3, selfVideoScale * (e.deltaY < 0 ? 1.08 : 0.92)));
       requestSelfVideoRender();
       e.preventDefault();
+      e.stopPropagation();
     }, {passive:false});
   }
+
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
