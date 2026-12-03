@@ -583,83 +583,59 @@
   };
   applyAvatar(selectedAvatar, false);
 
+  let liveAudio = null;
+  let liveAudioUrls = [];
+
   const speakLiveAnswer = (text) => {
-    if (!liveVoice || !('speechSynthesis' in window) || !text) return;
-    const synth = window.speechSynthesis;
-    synth.cancel();
+    if (!liveVoice || !text) return;
+    if (liveAudio) {
+      try { liveAudio.pause(); } catch {}
+      liveAudio = null;
+    }
+    liveAudioUrls.forEach(url => URL.revokeObjectURL(url));
+    liveAudioUrls = [];
 
-    const speak = () => {
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const lang = liveVoiceLang().toLowerCase();
-      const base = lang.split('-')[0];
-      const candidates = voices.filter(v => {
-        const vl = String(v.lang || '').toLowerCase();
-        return vl === lang || vl.startsWith(base + '-');
-      });
+    // Use Google TTS for the selected Shayn language instead of Android's
+    // default speech voice, which can incorrectly speak Persian as English.
+    const ttsLang = ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh-CN',ar:'ar',tr:'tr'})[shaynLanguage] || 'fa';
+    const parts = String(text).match(/.{1,180}(?:\\s|$)/g) || [String(text)];
+    let index = 0;
 
-      // Never silently fall back to an English voice when another language
-      // is selected in Shayn settings. Prefer an exact language voice first.
-      const voiceNamePattern = {
-        fa: /persian|farsi|فارسی|google.*persian|microsoft.*persian/i,
-        en: /english|google.*english|microsoft.*english/i,
-        de: /german|deutsch|google.*german|microsoft.*german/i,
-        fr: /french|français|google.*french|microsoft.*french/i,
-        zh: /chinese|中文|mandarin|google.*chinese|microsoft.*chinese/i,
-        ar: /arabic|العربية|google.*arabic|microsoft.*arabic/i,
-        tr: /turkish|türkçe|google.*turkish|microsoft.*turkish/i
-      };
-      const preferred =
-        candidates.find(v => String(v.lang || '').toLowerCase() === lang) ||
-        candidates.find(v => voiceNamePattern[shaynLanguage]?.test(String(v.name || ''))) ||
-        candidates.find(v => String(v.lang || '').toLowerCase().startsWith(base + '-'));
-
-      if (!preferred) {
+    const playNext = () => {
+      if (!liveVoice || index >= parts.length) {
         liveSpeaking = false;
-        setNote('صدای زبان انتخاب‌شده روی دستگاه موجود نیست؛ صدای همان زبان را در تنظیمات Android فعال کن.', true);
+        avatarFemale?.classList.remove('is-speaking');
+        avatarMale?.classList.remove('is-speaking');
+        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        if (liveVoice && !liveRecorder) startLiveListening();
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang;
-      utterance.voice = preferred;
-      // Force the selected language on every utterance; never let Android
-      // choose its default English voice behind the scenes.
-      utterance.rate = 0.94;
-      utterance.pitch = selectedAvatar === 'female' ? 1.08 : 0.92;
-      utterance.volume = 1;
+      const q = encodeURIComponent(parts[index++].trim());
+      const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(ttsLang) + '&q=' + q;
+      liveAudioUrls.push(url);
+      const audio = new Audio(url);
+      liveAudio = audio;
       liveSpeaking = true;
       avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
       avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
       if (avatarStatus && avatarMode) avatarStatus.textContent = 'شاین در حال صحبت است…';
 
-      utterance.onend = () => {
+      audio.onended = playNext;
+      audio.onerror = () => {
         liveSpeaking = false;
         avatarFemale?.classList.remove('is-speaking');
         avatarMale?.classList.remove('is-speaking');
         if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        setNote('پخش صدای زبان انتخاب‌شده ناموفق بود. اتصال اینترنت را بررسی کنید.', true);
         if (liveVoice && !liveRecorder) startLiveListening();
       };
-      utterance.onerror = () => {
-        liveSpeaking = false;
-        avatarFemale?.classList.remove('is-speaking');
-        avatarMale?.classList.remove('is-speaking');
-        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-        if (liveVoice && !liveRecorder) startLiveListening();
-      };
-      synth.speak(utterance);
+      audio.play().catch(() => {
+        audio.onerror?.();
+      });
     };
 
-    // Android browsers can populate voices asynchronously. Wait briefly
-    // and retry so the selected Shayn language is actually applied.
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    if (!voices.length) {
-      synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
-      window.setTimeout(() => {
-        if (liveVoice && !liveSpeaking) speak();
-      }, 700);
-    } else {
-      speak();
-    }
+    playNext();
   };
 
   const stopLiveRecorder = () => {
@@ -786,7 +762,9 @@
     liveRecognition = recognition;
     recognition.lang = liveVoiceLang();
     recognition.interimResults = false;
-    recognition.continuous = false;
+    // Keep one recognition session open while the user is silent. Repeated
+    // stop/start cycles on Android cause the audible click/beep.
+    recognition.continuous = true;
     recognition.maxAlternatives = 1;
     recognition.onstart = () => {
       if (liveVoice) {
@@ -804,18 +782,17 @@
     };
     recognition.onerror = () => {
       if (!liveVoice) return;
-      // Some mobile browsers expose SpeechRecognition but fail to actually
-      // start it. Fall back to MediaRecorder instead of leaving the button dead.
       try { recognition.stop(); } catch {}
       liveRecognition = null;
       clearTimeout(liveRestartTimer);
-      liveRestartTimer = setTimeout(startLiveRecorder, 250);
+      // Avoid repeatedly opening/closing the microphone, which causes clicks.
+      setNote('میکروفون مکالمه زنده متوقف شد؛ دوباره روی ویس بزنید.', true);
     };
     recognition.onend = () => {
-      if (!liveVoice || liveSpeaking) return;
       liveRecognition = null;
-      clearTimeout(liveRestartTimer);
-      liveRestartTimer = setTimeout(startLiveListening, 250);
+      if (!liveVoice || liveSpeaking) return;
+      // Do not immediately restart recognition: that loop is what produces
+      // repeated click/beep sounds during silence.
     };
     try { recognition.start(); } catch {
       liveRecognition = null;
