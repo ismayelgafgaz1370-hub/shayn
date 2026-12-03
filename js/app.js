@@ -977,6 +977,11 @@
     if (liveVoice) { stopLiveVoice(); return; }
     startLiveVoiceSession();
   });
+  window.__shaynLiveVoiceToggle = () => {
+    if (!shaynPoweredOn) return;
+    if (liveVoice) stopLiveVoice();
+    else startLiveVoiceSession();
+  };
   avatarFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
   avatarMaleBtn?.addEventListener('click', () => applyAvatar('male'));
   assistantFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
@@ -1216,6 +1221,8 @@
   };
 
   videoBtn?.addEventListener('click', startVideoCall);
+  window.__shaynStartVideoCall = startVideoCall;
+  window.__shaynStopVideoCall = stopVideoCall;
   swapVideoBtn?.addEventListener('click', () => {
     localIsLarge = !localIsLarge;
     applyVideoLayout();
