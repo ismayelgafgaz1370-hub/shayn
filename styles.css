@@ -2132,3 +2132,5 @@ html body .app main.chat > header.topbar > #powerToggle {
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
+
+.composer-tool-btn svg { width: 21px; height: 21px; display: block; }
