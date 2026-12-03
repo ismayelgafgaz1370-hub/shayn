@@ -1799,7 +1799,7 @@ main.chat > .topbar #menuBtn svg{
 .mission-card{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--surface)}
 .mission-card__top{display:flex;align-items:center;gap:7px}
 .mission-dot{width:9px;height:9px;border-radius:50%;background:#a1a1aa;flex:0 0 9px}
-.mission-dot.running{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.12)}
+.mission-dot.running{background:#3b82f6;box-shadow:0 0 0 3px rgba(245,158,11,.12)}
 .mission-dot.completed{background:#22c55e}.mission-dot.failed,.mission-dot.blocked,.mission-dot.stopped{background:#ef4444}
 .mission-request{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .mission-status{font-size:11px;color:var(--muted);margin-top:5px}
