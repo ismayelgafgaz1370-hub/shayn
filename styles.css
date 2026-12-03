@@ -1410,3 +1410,7 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 /* Only the selected AI character remains visible in the video call. */
 .ai-avatar.is-hidden-avatar{display:none!important}
 .avatar-option.is-hidden-avatar-option{display:none!important}
+
+.assistant-gender-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.assistant-gender-option{border:1px solid var(--border,#333);background:var(--surface,#171717);color:inherit;border-radius:14px;padding:12px 10px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font:inherit}
+.assistant-gender-option.is-selected{border-color:var(--accent,#7c5cff);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#7c5cff) 25%,transparent)}
