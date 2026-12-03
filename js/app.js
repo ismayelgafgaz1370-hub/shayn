@@ -196,6 +196,17 @@
 
     if (!shaynPoweredOn) {
       hardStopShayn();
+      // Immediate visual shutdown: clear the chat and lock the composer now.
+      if (messagesEl) {
+        messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+      }
+      if (welcome) welcome.hidden = false;
+      if (input) input.disabled = true;
+      if (sendBtn) sendBtn.disabled = true;
+    } else {
+      if (input) input.disabled = false;
+      if (sendBtn) sendBtn.disabled = false;
+      updateSendButton();
     }
 
     applyPowerState();
