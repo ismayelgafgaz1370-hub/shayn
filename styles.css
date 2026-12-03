@@ -2182,3 +2182,21 @@ html,body{height:100%;min-height:0;}
     position:relative!important;
   }
 }
+
+/* Keyboard-open: keep topbar fixed while chat body follows the visual viewport. */
+@media (max-width:820px){
+  html.keyboard-open .app{height:var(--shayn-viewport-height,100dvh)!important;}
+  html.keyboard-open .chat{height:calc(var(--shayn-viewport-height,100dvh) - 48px)!important;}
+  html.keyboard-open .topbar{
+    position:sticky!important;
+    top:0!important;
+    flex:0 0 48px!important;
+    height:48px!important;
+    z-index:100!important;
+  }
+  html.keyboard-open .messages{
+    min-height:0!important;
+    flex:1 1 0!important;
+    overflow-y:auto!important;
+  }
+}
