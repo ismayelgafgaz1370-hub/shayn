@@ -595,7 +595,7 @@ ul {
 }
 .msg__dots {
   display: inline-flex;
-  gap: 1px;
+  gap: 4px;
   align-items: center;
 }
 .msg__dots span {
@@ -2091,13 +2091,9 @@ html body .app main.chat > header.topbar > #powerToggle {
   position: absolute;
   right: max(16px, calc((100% - 720px) / 2));
   bottom: 62px;
-  width: 207px;
-  max-width: calc(100vw - 24px);
+  width: 145px;
   min-height: 27px;
   padding: 6px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #252529;
@@ -2110,11 +2106,10 @@ html body .app main.chat > header.topbar > #powerToggle {
   pointer-events: none;
 }
 .composer-tool-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 0;
-  min-width: 0;
+  width: 100%;
   min-height: 34px;
   padding: 6px 8px;
   border: 0;
