@@ -627,8 +627,6 @@
   }
 
   // Chat media inputs and local camera preview.
-  const imageBtn = $('imageBtn');
-  const fileBtn = $('fileBtn');
   const imageInput = $('imageInput');
   const fileInput = $('fileInput');
   const videoCall = $('videoCall');
