@@ -2034,3 +2034,16 @@ main.chat > .topbar #menuBtn,
  z-index:2147483647!important;pointer-events:auto!important;touch-action:manipulation!important;
 }
 #powerToggle{left:auto!important;right:10px!important;top:10px!important;}
+
+
+/* FINAL INTERACTION LAYER: never let the background scrim steal taps from the app controls. */
+.scrim{z-index:1!important;pointer-events:none!important;}
+.scrim.visible{pointer-events:none!important;}
+.sidebar{z-index:100!important;pointer-events:auto!important;}
+.chat{position:relative!important;z-index:2!important;}
+.topbar,.composer{position:relative!important;z-index:1000!important;pointer-events:auto!important;}
+.composer__inner,.composer__inner *,.topbar *{pointer-events:auto!important;}
+.video-call{z-index:2000!important;pointer-events:auto!important;}
+.video-call *{pointer-events:auto!important;}
+#composerTools:not([hidden]){display:flex!important;visibility:visible!important;opacity:1!important;}
+#videoBtn{pointer-events:auto!important;touch-action:manipulation!important;}
