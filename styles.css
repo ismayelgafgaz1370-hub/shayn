@@ -1787,3 +1787,15 @@ main.chat > .topbar #powerToggle{
 .composer__inner #sendBtn::after{
   box-shadow:none!important;
 }
+
+
+/* Slightly larger menu icon */
+main.chat > .topbar #menuBtn{
+  width:44px!important;
+  height:44px!important;
+  font-size:25px!important;
+}
+main.chat > .topbar #menuBtn svg{
+  width:27px!important;
+  height:27px!important;
+}
