@@ -182,31 +182,29 @@ window.shaynDirectCloseVideo=function(){
 
 (function(){var css=document.createElement('style');css.textContent='.composer-tools{pointer-events:none!important;touch-action:none!important;}.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
 
-// v20261204: stable capture handlers for the current composer popup buttons only.
+// v20261204: keep the current composer popup buttons on the normal app.js click path.
 (function(){
   function bind(){
     var mic=document.getElementById('composerVoiceBtn');
     var video=document.getElementById('composerVideoBtn');
     [mic,video].forEach(function(btn){
-      if(!btn || btn.dataset.shaynStableBound) return;
-      btn.dataset.shaynStableBound='1';
-      ['pointerdown','touchstart'].forEach(function(type){btn.addEventListener(type,function(e){e.stopPropagation();},true);});
-      btn.addEventListener('click',function(e){
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        if(btn===mic){ if(window.__shaynLiveVoiceToggle) window.__shaynLiveVoiceToggle(); }
-        else if(window.__shaynStartVideoCall){ window.__shaynStartVideoCall(e); }
-      },true);
+      if(!btn || btn.dataset.shaynPopupTouchBound) return;
+      btn.dataset.shaynPopupTouchBound='1';
+      ['pointerdown','touchstart'].forEach(function(type){
+        btn.addEventListener(type,function(e){e.stopPropagation();},true);
+      });
     });
     var popup=document.getElementById('composerPopup');
     if(popup && !popup.dataset.shaynPopupBound){
       popup.dataset.shaynPopupBound='1';
-      ['pointerdown','touchstart','click'].forEach(function(type){popup.addEventListener(type,function(e){e.stopPropagation();},true);});
+      ['pointerdown','touchstart'].forEach(function(type){
+        popup.addEventListener(type,function(e){e.stopPropagation();},true);
+      });
     }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true}); else bind();
   setTimeout(bind,500);
 })();
-
 
 /* v20261203-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
 (function(){
