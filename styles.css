@@ -2235,3 +2235,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 
 /* v20261203-2237: keep the movable self preview above the stage hit layer. */
 .video-call__stage .video-call__self.is-small{z-index:20!important;pointer-events:auto!important;}
+
+/* v20261203-2238: self-camera gesture ownership */
+.video-call,.video-call__stage{touch-action:none!important;}
+.video-call__stage .video-call__self{pointer-events:auto!important;touch-action:none!important;z-index:20!important;}
