@@ -182,35 +182,25 @@
     else setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
     updateSendButton();
   };
-  // Power control is handled in the document capture phase so no overlay/parent
-  // handler can swallow the tap before Shayn receives it.
-  document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('#powerToggle');
-    if (!trigger || trigger !== powerToggle) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-
+  // Power control uses a direct global handler from the button itself.
+  // This avoids any event delegation/overlay issue on mobile browsers.
+  window.__shaynTogglePower = function () {
     shaynPoweredOn = !shaynPoweredOn;
     localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
 
     if (!shaynPoweredOn) {
       hardStopShayn();
-      // Immediate visual shutdown: clear the chat and lock the composer now.
-      if (messagesEl) {
-        messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
-      }
+      if (messagesEl) messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
       if (welcome) welcome.hidden = false;
       if (input) input.disabled = true;
       if (sendBtn) sendBtn.disabled = true;
     } else {
       if (input) input.disabled = false;
-      if (sendBtn) sendBtn.disabled = false;
       updateSendButton();
     }
 
     applyPowerState();
-  }, true);
+  };
 
   window.addEventListener('shayn:emergency-stop', hardStopShayn);
   window.addEventListener('storage', (event) => {
