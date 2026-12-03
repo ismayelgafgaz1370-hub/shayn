@@ -392,10 +392,22 @@
   fileInput?.addEventListener('change', event => {
     const file = event.target.files?.[0];
     if (!file) return;
-    input.value = '📎 ' + file.name;
-    updateSendButton();
-    input.focus();
-    setNote('فایل انتخاب شد؛ برای ارسال، دکمه ارسال را بزنید.');
+
+    // فایل تصویری باید مثل ChatGPT به‌صورت خودِ تصویر داخل پیام دیده شود،
+    // نه اینکه فقط نام فایل داخل کادر متن قرار بگیرد.
+    if (file.type && file.type.startsWith('image/')) {
+      pendingImage = file;
+      input.value = '';
+      updateSendButton();
+      input.focus();
+      setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
+    } else {
+      input.value = '📎 ' + file.name;
+      updateSendButton();
+      input.focus();
+      setNote('فایل انتخاب شد؛ برای ارسال، دکمه ارسال را بزنید.');
+    }
+
     event.target.value = '';
   });
 
