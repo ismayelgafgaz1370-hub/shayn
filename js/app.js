@@ -5,6 +5,12 @@
   const $ = (id) => document.getElementById(id);
   const input = $('input');
   const sendBtn = $('sendBtn');
+  const composerPlus = $('composerPlus');
+  composerPlus?.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    composerPlus.textContent = composerPlus.textContent === '+' ? '×' : '+';
+  });
   const messagesEl = $('messages');
   const welcome = $('welcome');
   const composerNote = null;
