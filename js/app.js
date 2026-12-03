@@ -9,7 +9,9 @@
   composerPlus?.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    composerPlus.textContent = composerPlus.textContent === '+' ? '×' : '+';
+    const isPlus = composerPlus.getAttribute('aria-expanded') !== 'true';
+    composerPlus.setAttribute('aria-expanded', isPlus ? 'true' : 'false');
+    composerPlus.textContent = isPlus ? '×' : '+';
   });
   const messagesEl = $('messages');
   const welcome = $('welcome');
