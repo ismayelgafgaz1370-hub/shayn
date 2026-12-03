@@ -502,15 +502,19 @@
     }
   }
 
-  // Live voice conversation: the microphone button toggles a continuous
-  // listen -> send -> speak loop. It uses the browser's Speech Recognition
-  // and Speech Synthesis APIs, so no extra service key is required.
+  // Live voice conversation: use browser speech recognition when available,
+  // with a MediaRecorder + Groq Whisper fallback for mobile browsers that do
+  // not expose SpeechRecognition.
   let liveVoice = false;
   let liveRecognition = null;
   let liveRestartTimer = 0;
   let liveSpeaking = false;
+  let liveRecorder = null;
+  let liveRecorderTimer = 0;
+  let liveRecorderBusy = false;
 
   const liveVoiceLang = () => ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
+  const liveWhisperLang = () => ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh',ar:'ar',tr:'tr'})[shaynLanguage] || 'fa';
 
   const speakLiveAnswer = (text) => {
     if (!liveVoice || !('speechSynthesis' in window) || !text) return;
@@ -522,19 +526,30 @@
     liveSpeaking = true;
     utterance.onend = () => {
       liveSpeaking = false;
-      if (liveVoice) startLiveListening();
+      if (liveVoice && !liveRecorder) startLiveListening();
     };
     utterance.onerror = () => {
       liveSpeaking = false;
-      if (liveVoice) startLiveListening();
+      if (liveVoice && !liveRecorder) startLiveListening();
     };
     window.speechSynthesis.speak(utterance);
+  };
+
+  const stopLiveRecorder = () => {
+    clearTimeout(liveRecorderTimer);
+    liveRecorderTimer = 0;
+    const recorder = liveRecorder;
+    liveRecorder = null;
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch {}
+    }
   };
 
   const stopLiveVoice = () => {
     liveVoice = false;
     clearTimeout(liveRestartTimer);
     liveRestartTimer = 0;
+    stopLiveRecorder();
     try { liveRecognition?.stop(); } catch {}
     liveRecognition = null;
     liveSpeaking = false;
@@ -544,13 +559,89 @@
     if (shaynPoweredOn) setNote(DEFAULT_NOTE);
   };
 
-  const startLiveListening = () => {
-    if (!liveVoice || !shaynPoweredOn || liveSpeaking) return;
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
+  const transcribeLiveBlob = async (blob) => {
+    if (!liveVoice || !blob || blob.size < 1000 || liveRecorderBusy) return;
+    const apiKey = getApiKey();
+    if (!apiKey) {
       stopLiveVoice();
-      return setNote('مکالمه صوتی زنده در این مرورگر پشتیبانی نمی‌شود.', true);
+      return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد کنید.', true);
     }
+    liveRecorderBusy = true;
+    try {
+      const form = new FormData();
+      form.append('file', blob, 'shayn-live.webm');
+      form.append('model', 'whisper-large-v3-turbo');
+      form.append('language', liveWhisperLang());
+      form.append('response_format', 'json');
+      const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + apiKey },
+        body: form
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || ('HTTP ' + response.status));
+      const spoken = String(data.text || '').trim();
+      if (spoken && liveVoice && shaynPoweredOn && !sending) {
+        input.value = spoken;
+        updateSendButton();
+        await sendMessage();
+      }
+    } catch (error) {
+      if (liveVoice) setNote('خطای مکالمه صوتی: ' + (error.message || 'خطای نامشخص'), true);
+    } finally {
+      liveRecorderBusy = false;
+      if (liveVoice && shaynPoweredOn && !liveRecognition && !liveRecorder) startLiveRecorder();
+    }
+  };
+
+  const startLiveRecorder = async () => {
+    if (!liveVoice || !shaynPoweredOn || liveSpeaking || liveRecorder) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      return setNote('ضبط صدای زنده در این مرورگر پشتیبانی نمی‌شود.', true);
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeCandidates = ['audio/webm;codecs=opus','audio/webm','audio/mp4'];
+      const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported?.(type)) || '';
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : undefined);
+      liveRecorder = recorder;
+      micBtn?.classList.add('is-recording');
+      micBtn?.classList.add('is-live');
+      setNote('مکالمه صوتی زنده فعال است؛ صحبت کنید…');
+      recorder.ondataavailable = event => {
+        if (event.data?.size) chunks.push(event.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (liveRecorder === recorder) liveRecorder = null;
+        const blob = new Blob(chunks, {type: recorder.mimeType || 'audio/webm'});
+        await transcribeLiveBlob(blob);
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach(track => track.stop());
+        if (liveRecorder === recorder) liveRecorder = null;
+        if (liveVoice) {
+          clearTimeout(liveRestartTimer);
+          liveRestartTimer = setTimeout(startLiveRecorder, 500);
+        }
+      };
+      recorder.start();
+      liveRecorderTimer = window.setTimeout(() => {
+        if (liveVoice && liveRecorder === recorder && recorder.state !== 'inactive') {
+          try { recorder.stop(); } catch {}
+        }
+      }, 4000);
+    } catch {
+      liveRecorder = null;
+      setNote('دسترسی به میکروفون داده نشد. اجازه Microphone را فعال کن.', true);
+    }
+  };
+
+  const startLiveListening = () => {
+    if (!liveVoice || !shaynPoweredOn || liveSpeaking || liveRecorder) return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return startLiveRecorder();
     try { liveRecognition?.stop(); } catch {}
     const recognition = new SpeechRecognition();
     liveRecognition = recognition;
@@ -574,17 +665,23 @@
     };
     recognition.onerror = () => {
       if (!liveVoice) return;
+      // Some mobile browsers expose SpeechRecognition but fail to actually
+      // start it. Fall back to MediaRecorder instead of leaving the button dead.
+      try { recognition.stop(); } catch {}
+      liveRecognition = null;
       clearTimeout(liveRestartTimer);
-      liveRestartTimer = setTimeout(startLiveListening, 500);
+      liveRestartTimer = setTimeout(startLiveRecorder, 250);
     };
     recognition.onend = () => {
       if (!liveVoice || liveSpeaking) return;
+      liveRecognition = null;
       clearTimeout(liveRestartTimer);
       liveRestartTimer = setTimeout(startLiveListening, 250);
     };
     try { recognition.start(); } catch {
+      liveRecognition = null;
       clearTimeout(liveRestartTimer);
-      liveRestartTimer = setTimeout(startLiveListening, 500);
+      liveRestartTimer = setTimeout(startLiveRecorder, 250);
     }
   };
 
@@ -594,8 +691,7 @@
       stopLiveVoice();
       return;
     }
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return setNote('مکالمه صوتی زنده در این مرورگر پشتیبانی نمی‌شود.', true);
+    if (!getApiKey()) return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
     liveVoice = true;
     micBtn.classList.add('is-live');
     startLiveListening();
