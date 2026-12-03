@@ -248,12 +248,15 @@
   };
   let shaynLanguage = localStorage.getItem('shayn.language') || 'fa';
   const languageSelect = $('languageSelect');
+  const languageToggle = $('languageToggle');
   const applyLanguage = (lang, persist = true) => {
     shaynLanguage = SHAYN_LANGS[lang] ? lang : 'fa';
     const t = SHAYN_LANGS[shaynLanguage];
     document.documentElement.lang = shaynLanguage;
     document.documentElement.dir = t.dir;
     if (languageSelect) languageSelect.value = shaynLanguage;
+    if (languageToggle) languageToggle.textContent = t.name;
+    if (languageToggle) languageToggle.setAttribute('aria-label', 'تغییر زبان: ' + t.name);
     if (persist) localStorage.setItem('shayn.language', shaynLanguage);
     const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
     setText('topbarTitle', t.title);
@@ -284,6 +287,11 @@
     });
   };
   languageSelect?.addEventListener('change', e => applyLanguage(e.target.value));
+  languageToggle?.addEventListener('click', () => {
+    const order = ['fa','en','de','fr','zh','ar','tr'];
+    const next = order[(order.indexOf(shaynLanguage) + 1) % order.length];
+    applyLanguage(next);
+  });
 
   // Main power toggle: pauses Shayn operations without changing stored settings.
   const powerToggle = $('powerToggle');
