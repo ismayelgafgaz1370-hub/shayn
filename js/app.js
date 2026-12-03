@@ -1150,6 +1150,15 @@
   };
   window.__shaynOpenImagePicker = () => { const el = $('imageInput'); if (el) { el.value = ''; el.click(); } };
   window.__shaynOpenFilePicker = () => { const el = $('fileInput'); if (el) { el.value = ''; el.click(); } };
+  const composerVideoBtn = $('composerVideoBtn');
+  const composerImageBtn = $('composerImageBtn');
+  const composerFileBtn = $('composerFileBtn');
+  const composerVoiceBtn = $('composerVoiceBtn');
+  composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(); });
+  composerImageBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); imageInput?.click(); });
+  composerFileBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fileInput?.click(); });
+  composerVoiceBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
+
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
   swapVideoBtn?.addEventListener('click', () => {
