@@ -2178,3 +2178,18 @@ html body .app main.chat > header.topbar > #powerToggle {
   -webkit-user-select: none !important;
   user-select: none !important;
 }
+
+
+/* Remove Android/WebView touch/focus visual feedback inside video call only */
+.video-call,
+.video-call * {
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none !important;
+  outline: 0 !important;
+}
+.video-call *:focus,
+.video-call *:focus-visible,
+.video-call *:active {
+  outline: 0 !important;
+  box-shadow: none !important;
+}
