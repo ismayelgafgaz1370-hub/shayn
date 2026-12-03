@@ -2266,3 +2266,10 @@ html body #composerTools:not([hidden]):active {
 #fileBtn:not([hidden]) { left:88px!important; }
 #videoBtn:not([hidden]) { left:132px!important; }
 .composer__inner > .composer-tool:not([hidden]) svg { width:20px!important;height:20px!important;pointer-events:none!important; }
+
+/* v20261203-1630: hidden composer tools must never render outside the tools state. */
+.composer__inner > .composer-tool[hidden] {
+  display:none !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
