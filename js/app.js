@@ -25,7 +25,22 @@
   }
 
   function getApiKey() {
-    return (window.GROQ_API_KEY || localStorage.getItem(API_KEY) || '').trim();
+    return (
+      window.GROQ_API_KEY ||
+      localStorage.getItem('shayn.api.groq') ||
+      localStorage.getItem(API_KEY) ||
+      window.SHAYN_GROQ_API_KEY ||
+      ''
+    ).trim();
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('خواندن تصویر انجام نشد.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   function saveHistory() {
@@ -119,17 +134,25 @@
     input.value = '';
     pendingImage = null;
 
-    // Groq requires at least one valid message. Drop any malformed/empty history
-    // left by older sessions and use the current user text as the request message.
-    const apiMessages = [{ role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. زبان پاسخ را از زبان پیام کاربر تشخیص بده و به همان زبان پاسخ بده؛ مگر اینکه کاربر صریحاً زبان دیگری بخواهد. فارسی را روان و طبیعی ایران بنویس.' }, ...history
-      .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
-      .map(item => ({ role: item.role, content: item.content.trim() }));
-    if (!apiMessages.length && text) {
-      apiMessages.push({ role: 'user', content: text.trim() });
+    // Build a valid Groq message list. Images are sent as base64 data URLs
+    // to the vision-capable Qwen model; text-only chat keeps the normal model.
+    let currentUserContent = text.trim();
+    if (imageToSend) {
+      const dataUrl = await fileToDataUrl(imageToSend);
+      currentUserContent = [
+        { type: 'text', text: text.trim() || 'این تصویر را بررسی کن و توضیح بده.' },
+        { type: 'image_url', image_url: { url: dataUrl } }
+      ];
     }
-    if (!apiMessages.length) {
-      throw new Error('برای دریافت پاسخ، ابتدا یک پیام متنی ارسال کنید.');
-    }
+
+    const apiMessages = [
+      { role: 'system', content: 'تو شاین هستی، یک دستیار هوش مصنوعی شخصی و چندزبانه. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. اگر کاربر غلط املایی واضح داشت، منظور او را از روی زمینه تشخیص بده. زبان پاسخ را از زبان پیام کاربر تشخیص بده و به همان زبان پاسخ بده؛ مگر اینکه کاربر صریحاً زبان دیگری بخواهد. فارسی را روان و طبیعی ایران بنویس.' },
+      ...history
+        .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
+        .map(item => ({ role: item.role, content: item.content.trim() })),
+      { role: 'user', content: currentUserContent }
+    ];
+
     input.style.height = '';
     sending = true;
     updateSendButton();
@@ -146,10 +169,10 @@
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: 'openai/gpt-oss-20b',
+          model: imageToSend ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-20b',
           messages: apiMessages,
-          temperature: 0.7,
-          max_tokens: 1200
+          temperature: imageToSend ? 0.7 : 0.7,
+          max_completion_tokens: 1200
         })
       });
       if (requestEpoch !== powerEpoch || !shaynPoweredOn) return;
@@ -346,8 +369,13 @@
   composerPlus?.addEventListener('click', () => {
     const open = composerTools?.hasAttribute('hidden');
     if (!composerTools) return;
-    if (open) composerTools.removeAttribute('hidden');
-    else composerTools.setAttribute('hidden', '');
+    if (open) {
+      composerTools.removeAttribute('hidden');
+      composerTools.style.removeProperty('display');
+    } else {
+      composerTools.setAttribute('hidden', '');
+      composerTools.style.removeProperty('display');
+    }
     composerPlus.classList.toggle('is-open', open);
     composerPlus.setAttribute('aria-expanded', String(open));
   });
@@ -422,7 +450,7 @@
   const closeComposerTools = () => {
     if (composerTools) {
       composerTools.setAttribute('hidden', '');
-      composerTools.style.setProperty('display', 'none', 'important');
+      composerTools.style.removeProperty('display');
     }
     composerPlus?.classList.remove('is-open');
     composerPlus?.setAttribute('aria-expanded', 'false');
@@ -484,7 +512,7 @@
     event.target.value = '';
     if (composerTools) {
       composerTools.setAttribute('hidden', '');
-      composerTools.style.display = 'none';
+      composerTools.style.removeProperty('display');
     }
     composerPlus?.classList.remove('is-open');
     composerPlus?.setAttribute('aria-expanded', 'false');
@@ -737,6 +765,34 @@
       if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
     });
     setNote('کلیدهای سرویس‌های شاین ذخیره شدند.');
+  });
+
+  // Local-app logout: clear the local session/chat state without touching the GitHub project.
+  $('logoutBtn')?.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem('shayn.power');
+      localStorage.removeItem('shayn.active_session');
+    } catch {}
+    history = [];
+    pendingImage = null;
+    if (activeRequestController) {
+      try { activeRequestController.abort(); } catch {}
+      activeRequestController = null;
+    }
+    sending = false;
+    shaynPoweredOn = false;
+    if (input) { input.value = ''; input.disabled = true; }
+    if (messagesEl) {
+      messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+      if (welcome) {
+        welcome.hidden = false;
+        messagesEl.appendChild(welcome);
+      }
+    }
+    updateSendButton();
+    applyPowerState();
+    setNote('از شاین خارج شدی. برای شروع دوباره، شاین را روشن کن.');
   });
 
   $('clearHistory')?.addEventListener('click', () => {
