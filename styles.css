@@ -1846,3 +1846,8 @@ main.chat > .topbar #menuBtn svg{
 .mission-panel.is-open{position:fixed!important;inset:12px!important;width:auto!important;max-height:none!important;z-index:9999!important;display:flex!important;flex-direction:column!important;background:var(--panel)!important}
 .mission-panel.is-open[hidden]{display:none!important}
 .mission-panel.is-open .mission-list{flex:1!important;max-height:none!important;overflow:auto!important}
+
+/* Manual Shayn vision control, available only in the active video-call screen. */
+.video-control--vision{font-size:19px;font-weight:700;background:rgba(110,90,220,.2);border:1px solid rgba(170,150,255,.5)}
+.video-control--vision.is-analyzing{opacity:.55;animation:shaynVisionPulse 1s ease-in-out infinite}
+@keyframes shaynVisionPulse{50%{transform:scale(.92);opacity:.8}}
