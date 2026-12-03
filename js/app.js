@@ -182,14 +182,24 @@
     else setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
     updateSendButton();
   };
-  powerToggle?.addEventListener('click', (event) => {
+  // Power control is handled in the document capture phase so no overlay/parent
+  // handler can swallow the tap before Shayn receives it.
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('#powerToggle');
+    if (!trigger || trigger !== powerToggle) return;
     event.preventDefault();
     event.stopPropagation();
+    event.stopImmediatePropagation();
+
     shaynPoweredOn = !shaynPoweredOn;
     localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
-    if (!shaynPoweredOn) hardStopShayn();
+
+    if (!shaynPoweredOn) {
+      hardStopShayn();
+    }
+
     applyPowerState();
-  });
+  }, true);
 
   window.addEventListener('shayn:emergency-stop', hardStopShayn);
   window.addEventListener('storage', (event) => {
