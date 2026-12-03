@@ -124,3 +124,22 @@ window.shaynCloseMenu = function () {
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindVideo,{once:true});else bindVideo();
 })();
+
+
+// Direct video control handlers: no dependency on app.js event binding.
+window.shaynDirectVideo = async function(){
+  var panel=document.getElementById('videoCall'), local=document.getElementById('localVideo');
+  if(!panel) return;
+  try{
+    if(window.__shaynVideoStream){ panel.hidden=false; panel.classList.add('open'); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    var s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    window.__shaynVideoStream=s;
+    if(local) local.srcObject=s;
+    panel.hidden=false; panel.classList.add('open');
+  }catch(e){ console.warn('[Shayn] camera/mic permission:',e); }
+};
+window.shaynDirectMic=function(){var s=window.__shaynVideoStream,t=s&&s.getAudioTracks()[0],b=document.getElementById('videoMicBtn');if(t){t.enabled=!t.enabled;if(b)b.classList.toggle('is-off',!t.enabled);}};
+window.shaynDirectCamera=function(){var s=window.__shaynVideoStream,t=s&&s.getVideoTracks()[0],b=document.getElementById('videoCameraBtn');if(t){t.enabled=!t.enabled;if(b)b.classList.toggle('is-off',!t.enabled);}};
+window.shaynDirectSwap=function(){var b=document.getElementById('selfVideoBox');if(b)b.classList.toggle('is-large');};
+window.shaynDirectCloseVideo=function(){var s=window.__shaynVideoStream;if(s)s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;var p=document.getElementById('videoCall');if(p){p.classList.remove('open');p.hidden=true;}};
