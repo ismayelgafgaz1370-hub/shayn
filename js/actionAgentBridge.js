@@ -9,7 +9,8 @@ window.shaynAgentBridgeReady=Promise.resolve({
     const request={text:String(text),history:Array.isArray(history)?history:[]};
     const routed=router.routeRequest(request);
     if(!routed.success)return routed;
-    const result=await orchestrator.delegateTask(request,routed.capability);
+    const capability = routed.capability?.name === 'Action Agent' ? {...routed.capability,name:'Action'} : routed.capability;
+    const result=await orchestrator.delegateTask(request,capability);
     return {...result,response:typeof result?.response==='string'?result.response:(result?.response?.message||result?.response?.response||result?.error||'مأموریت اجرا نشد.')};
   }
 });
