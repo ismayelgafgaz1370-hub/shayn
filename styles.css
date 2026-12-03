@@ -2234,3 +2234,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 .video-call__self.is-large{pointer-events:none!important;}
 .video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important;}
 .video-call__controls,.video-call__controls .video-control{pointer-events:auto!important;touch-action:manipulation!important;}
+
+/* Self video interaction: native touch gestures must own the small camera window. */
+.video-call__self{touch-action:none!important;pointer-events:auto!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;overflow:hidden!important;will-change:transform,left,top}
+.video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important}
