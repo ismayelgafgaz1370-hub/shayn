@@ -1414,3 +1414,10 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .assistant-gender-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .assistant-gender-option{border:1px solid var(--border,#333);background:var(--surface,#171717);color:inherit;border-radius:14px;padding:12px 10px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font:inherit}
 .assistant-gender-option.is-selected{border-color:var(--accent,#7c5cff);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#7c5cff) 25%,transparent)}
+
+/* Realistic Shayn character */
+.ai-avatar{overflow:hidden;position:relative;background:#111;border-radius:22px}
+.ai-avatar__photo{display:block;width:100%;height:100%;object-fit:cover;object-position:center top}
+.ai-avatar.is-speaking .ai-avatar__photo{animation:shaynNaturalTalk 720ms ease-in-out infinite alternate}
+@keyframes shaynNaturalTalk{from{transform:scale(1)}to{transform:scale(1.018)}}
+.video-call__remote-placeholder .avatar-picker{align-items:flex-end}
