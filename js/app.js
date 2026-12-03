@@ -1345,127 +1345,111 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
-  // Self-camera: robust one-finger drag + two-finger pinch/zoom.
-  // The camera canvas never captures the gesture itself; the preview box owns it.
+  // Self-camera: direct document-level gestures.
+  // Position is controlled with left/top so no transform or video-layer CSS can cancel movement.
   let selfVideoScale = 1;
   let selfVideoX = 0;
   let selfVideoY = 0;
-  let selfVideoFrame = 0;
   const selfVideoPointers = new Map();
   let selfVideoDrag = null;
   let selfVideoPinch = null;
 
   const renderSelfVideoTransform = () => {
-    selfVideoFrame = 0;
     if (!selfVideoBox || localIsLarge) return;
-    selfVideoBox.style.transform =
-      'translate3d(' + selfVideoX + 'px,' + selfVideoY + 'px,0) scale(' + selfVideoScale + ')';
+    selfVideoBox.style.left = selfVideoX + 'px';
+    selfVideoBox.style.top = selfVideoY + 'px';
+    selfVideoBox.style.right = 'auto';
+    selfVideoBox.style.bottom = 'auto';
+    selfVideoBox.style.transform = 'scale(' + selfVideoScale + ')';
   };
-
-  const requestSelfVideoRender = () => {
-    if (!selfVideoFrame) selfVideoFrame = requestAnimationFrame(renderSelfVideoTransform);
-  };
-
-  const pointerDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const pointerCenter = (a, b) => ({x:(a.x+b.x)/2, y:(a.y+b.y)/2});
 
   const resetSelfVideoTransform = () => {
     selfVideoScale = 1;
-    selfVideoX = 0;
-    selfVideoY = 0;
+    selfVideoX = 18;
+    selfVideoY = 18;
     selfVideoPointers.clear();
     selfVideoDrag = null;
     selfVideoPinch = null;
-    requestSelfVideoRender();
+    renderSelfVideoTransform();
   };
 
   if (selfVideoBox) {
-    selfVideoBox.style.setProperty('pointer-events', 'auto', 'important');
-    selfVideoBox.style.setProperty('touch-action', 'none', 'important');
-    selfVideoBox.style.setProperty('user-select', 'none', 'important');
-    selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
+    selfVideoBox.style.setProperty('pointer-events','auto','important');
+    selfVideoBox.style.setProperty('touch-action','none','important');
+    selfVideoBox.style.setProperty('user-select','none','important');
+    localVideoCanvas?.style.setProperty('pointer-events','none','important');
 
-    // The canvas is visual only. All gestures must hit the preview box.
-    localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
+    const point = (e) => ({x:e.clientX,y:e.clientY});
 
-    const beginSelfVideoPointer = (e) => {
-      if (localIsLarge) return;
-      selfVideoPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
-      try { selfVideoBox.setPointerCapture(e.pointerId); } catch {}
+    document.addEventListener('pointerdown', (e) => {
+      const box = e.target?.closest?.('#selfVideoBox');
+      if (!box || box !== selfVideoBox || localIsLarge) return;
+      const p = point(e);
+      selfVideoPointers.set(e.pointerId,p);
 
       if (selfVideoPointers.size === 1) {
-        selfVideoDrag = {x:e.clientX, y:e.clientY, startX:selfVideoX, startY:selfVideoY};
-        selfVideoPinch = null;
+        selfVideoDrag = {x:p.x,y:p.y,startX:selfVideoX,startY:selfVideoY};
       } else if (selfVideoPointers.size === 2) {
-        const points = [...selfVideoPointers.values()];
-        selfVideoDrag = null;
-        selfVideoPinch = {
-          distance: Math.max(1, pointerDistance(points[0], points[1])),
-          scale: selfVideoScale,
-          center: pointerCenter(points[0], points[1]),
-          startX: selfVideoX,
-          startY: selfVideoY
+        const a=[...selfVideoPointers.values()][0], b=[...selfVideoPointers.values()][1];
+        selfVideoPinch={
+          distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
+          scale:selfVideoScale,
+          center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},
+          startX:selfVideoX,startY:selfVideoY
         };
+        selfVideoDrag=null;
       }
-      selfVideoBox.classList.add('is-dragging');
+      box.classList.add('is-dragging');
       e.preventDefault();
       e.stopPropagation();
-    };
+    }, true);
 
-    const moveSelfVideoPointer = (e) => {
-      if (localIsLarge || !selfVideoPointers.has(e.pointerId)) return;
-      selfVideoPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    document.addEventListener('pointermove', (e) => {
+      if (!selfVideoPointers.has(e.pointerId) || localIsLarge) return;
+      selfVideoPointers.set(e.pointerId,point(e));
 
       if (selfVideoPointers.size >= 2 && selfVideoPinch) {
-        const points = [...selfVideoPointers.values()].slice(0,2);
-        const distance = Math.max(1, pointerDistance(points[0], points[1]));
-        const center = pointerCenter(points[0], points[1]);
-        selfVideoScale = Math.max(0.45, Math.min(3, selfVideoPinch.scale * distance / selfVideoPinch.distance));
-        selfVideoX = selfVideoPinch.startX + center.x - selfVideoPinch.center.x;
-        selfVideoY = selfVideoPinch.startY + center.y - selfVideoPinch.center.y;
+        const pts=[...selfVideoPointers.values()].slice(0,2);
+        const dist=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+        const center={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+        selfVideoScale=Math.max(.45,Math.min(3,selfVideoPinch.scale*dist/selfVideoPinch.distance));
+        selfVideoX=selfVideoPinch.startX+center.x-selfVideoPinch.center.x;
+        selfVideoY=selfVideoPinch.startY+center.y-selfVideoPinch.center.y;
       } else if (selfVideoPointers.size === 1 && selfVideoDrag) {
-        selfVideoX = selfVideoDrag.startX + e.clientX - selfVideoDrag.x;
-        selfVideoY = selfVideoDrag.startY + e.clientY - selfVideoDrag.y;
+        selfVideoX=selfVideoDrag.startX+e.clientX-selfVideoDrag.x;
+        selfVideoY=selfVideoDrag.startY+e.clientY-selfVideoDrag.y;
       }
 
-      requestSelfVideoRender();
+      renderSelfVideoTransform();
       e.preventDefault();
       e.stopPropagation();
-    };
+    }, true);
 
-    const finishSelfVideoPointer = (e) => {
+    const finish = (e) => {
+      if (!selfVideoPointers.has(e.pointerId)) return;
       selfVideoPointers.delete(e.pointerId);
-      try { selfVideoBox.releasePointerCapture(e.pointerId); } catch {}
-
-      if (selfVideoPointers.size === 0) {
-        selfVideoDrag = null;
-        selfVideoPinch = null;
+      if (selfVideoPointers.size===0) {
+        selfVideoDrag=null;
+        selfVideoPinch=null;
         selfVideoBox.classList.remove('is-dragging');
-      } else if (selfVideoPointers.size === 1) {
-        const point = [...selfVideoPointers.values()][0];
-        selfVideoDrag = {x:point.x, y:point.y, startX:selfVideoX, startY:selfVideoY};
-        selfVideoPinch = null;
+      } else if (selfVideoPointers.size===1) {
+        const p=[...selfVideoPointers.values()][0];
+        selfVideoDrag={x:p.x,y:p.y,startX:selfVideoX,startY:selfVideoY};
+        selfVideoPinch=null;
       }
       e.preventDefault();
       e.stopPropagation();
     };
+    document.addEventListener('pointerup',finish,true);
+    document.addEventListener('pointercancel',finish,true);
 
-    // Capture phase makes this reliable even when another video layer is above it.
-    selfVideoBox.addEventListener('pointerdown', beginSelfVideoPointer, {passive:false, capture:true});
-    selfVideoBox.addEventListener('pointermove', moveSelfVideoPointer, {passive:false, capture:true});
-    selfVideoBox.addEventListener('pointerup', finishSelfVideoPointer, {passive:false, capture:true});
-    selfVideoBox.addEventListener('pointercancel', finishSelfVideoPointer, {passive:false, capture:true});
-    selfVideoBox.addEventListener('lostpointercapture', (e) => {
-      selfVideoPointers.delete(e.pointerId);
-    }, {capture:true});
-
-    selfVideoBox.addEventListener('wheel', (e) => {
-      if (localIsLarge) return;
-      selfVideoScale = Math.max(0.45, Math.min(3, selfVideoScale * (e.deltaY < 0 ? 1.08 : 0.92)));
-      requestSelfVideoRender();
+    selfVideoBox.addEventListener('wheel',(e)=>{
+      if(localIsLarge)return;
+      selfVideoScale=Math.max(.45,Math.min(3,selfVideoScale*(e.deltaY<0?1.08:.92)));
+      renderSelfVideoTransform();
       e.preventDefault();
       e.stopPropagation();
-    }, {passive:false});
+    },{passive:false});
   }
 
 
