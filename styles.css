@@ -1568,3 +1568,10 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
   transform:rotate(-18deg)!important;
   transform-origin:center!important;
 }
+
+
+/* Exact upward send icon */
+.composer__inner #sendBtn svg{
+  transform:rotate(-42deg)!important;
+  transform-origin:50% 50%!important;
+}
