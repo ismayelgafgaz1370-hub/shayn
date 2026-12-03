@@ -1341,36 +1341,37 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
-  // Native mobile drag + pinch for the small self video.
+  // Smooth drag + pinch/zoom for the self camera preview.
   (() => {
     if (!selfVideoBox || !videoCall) return;
-    let active = new Map();
+    const pointers = new Map();
     let dragStart = null;
     let pinchStartDistance = 0;
     let pinchStartScale = 1;
     let scale = 1;
-    let tx = 0, ty = 0;
+    let tx = 0;
+    let ty = 0;
     let frame = 0;
 
-    const draw = () => {
+    const render = () => {
       frame = 0;
       if (localIsLarge) return;
       selfVideoBox.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + scale + ')';
     };
-    const requestDraw = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+    const requestRender = () => {
+      if (!frame) frame = requestAnimationFrame(render);
     };
     const distance = () => {
-      const p = [...active.values()];
-      return p.length === 2 ? Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y) : 0;
+      const points = [...pointers.values()];
+      return points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0;
     };
 
     const down = (e) => {
-      if (localIsLarge) return;
-      active.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (localIsLarge || e.button !== undefined && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       selfVideoBox.setPointerCapture?.(e.pointerId);
 
-      if (active.size === 2) {
+      if (pointers.size === 2) {
         dragStart = null;
         pinchStartDistance = distance();
         pinchStartScale = scale;
@@ -1378,20 +1379,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         return;
       }
 
-      dragStart = {x:e.clientX,y:e.clientY,tx,ty};
+      dragStart = { x: e.clientX, y: e.clientY, tx, ty };
       selfVideoBox.classList.add('is-dragging');
       e.preventDefault();
     };
 
     const move = (e) => {
-      if (!active.has(e.pointerId)) return;
-      active.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      if (active.size === 2) {
+      if (pointers.size === 2) {
         const d = distance();
         if (pinchStartDistance && d) {
-          scale = Math.max(.45,Math.min(2.8,pinchStartScale * d / pinchStartDistance));
-          requestDraw();
+          scale = Math.max(0.45, Math.min(2.8, pinchStartScale * d / pinchStartDistance));
+          requestRender();
         }
         e.preventDefault();
         return;
@@ -1400,29 +1401,30 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (!dragStart) return;
       tx = dragStart.tx + e.clientX - dragStart.x;
       ty = dragStart.ty + e.clientY - dragStart.y;
-      requestDraw();
+      requestRender();
       e.preventDefault();
     };
 
     const up = (e) => {
-      active.delete(e.pointerId);
+      pointers.delete(e.pointerId);
       try { selfVideoBox.releasePointerCapture?.(e.pointerId); } catch {}
-      if (active.size < 2) pinchStartDistance = 0;
-      if (!active.size) {
+      if (pointers.size < 2) pinchStartDistance = 0;
+      if (!pointers.size) {
         dragStart = null;
         selfVideoBox.classList.remove('is-dragging');
-      } else if (active.size === 1) {
-        const p = [...active.values()][0];
-        dragStart = {x:p.x,y:p.y,tx,ty};
+      } else if (pointers.size === 1) {
+        const p = [...pointers.values()][0];
+        dragStart = { x: p.x, y: p.y, tx, ty };
       }
     };
 
-    selfVideoBox.style.willChange = 'transform';
     selfVideoBox.style.touchAction = 'none';
-    selfVideoBox.addEventListener('pointerdown',down,{passive:false});
-    selfVideoBox.addEventListener('pointermove',move,{passive:false});
-    selfVideoBox.addEventListener('pointerup',up,{passive:false});
-    selfVideoBox.addEventListener('pointercancel',up,{passive:false});
+    selfVideoBox.style.userSelect = 'none';
+    selfVideoBox.style.willChange = 'transform';
+    selfVideoBox.addEventListener('pointerdown', down, { passive: false });
+    selfVideoBox.addEventListener('pointermove', move, { passive: false });
+    selfVideoBox.addEventListener('pointerup', up, { passive: false });
+    selfVideoBox.addEventListener('pointercancel', up, { passive: false });
   })();
 
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
