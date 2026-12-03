@@ -1492,27 +1492,28 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.style.setProperty('user-select', 'none', 'important');
     selfVideoBox.style.setProperty('-webkit-user-select', 'none', 'important');
     selfVideoBox.style.setProperty('-webkit-touch-callout', 'none', 'important');
+    selfVideoBox.style.setProperty('-webkit-tap-highlight-color', 'transparent', 'important');
     localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
-    // Let the parent camera window receive all touch/pointer gestures on mobile WebViews.
-    // The video element is visual-only; it must not become the gesture target.
     localVideo?.style.setProperty('pointer-events', 'none', 'important');
     stage?.style.setProperty('touch-action', 'none', 'important');
 
     const pointFromEvent = (event) => ({ x: event.clientX, y: event.clientY });
 
+    // Mouse/trackpad path. Touch is handled separately below because some Android
+    // WebViews do not reliably deliver pointermove on a native <button> over video.
     selfVideoBox.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch') return;
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      if (selfPointers.size >= 2) beginSelfPinch();
-      else beginSelfDrag(getSelfPointerPoints()[0]);
+      beginSelfDrag(getSelfPointerPoints()[0]);
     }, { passive: false });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
       event.stopPropagation();
@@ -1520,38 +1521,88 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     const finishSelfPointer = (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      if (selfPointers.size >= 2) {
-        beginSelfPinch();
-        updateSelfGesture();
-      } else if (selfPointers.size === 1) {
-        beginSelfDrag(getSelfPointerPoints()[0]);
-      } else {
-        selfGestureMode = null;
-        selfDragStart = null;
-        selfPinchStart = null;
-        selfVideoBox.classList.remove('is-dragging');
-        clampSelfVideo();
-        renderSelfVideoTransform();
-      }
+      selfGestureMode = null;
+      selfDragStart = null;
+      selfPinchStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
     };
 
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
     selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
-    selfVideoBox.addEventListener('lostpointercapture', (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
-      selfPointers.delete(event.pointerId);
-      if (!selfPointers.size) {
-        selfGestureMode = null;
-        selfDragStart = null;
-        selfPinchStart = null;
-        selfVideoBox.classList.remove('is-dragging');
+
+    // Android-safe touch path: listen on the stage in capture mode and start only
+    // when the first finger is actually inside the floating camera button.
+    let touchTracking = false;
+    let touchIds = [];
+    let touchStartPoints = [];
+
+    const touchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+
+    const touchIsInsideSelf = (touch) => {
+      const rect = selfVideoBox.getBoundingClientRect();
+      return touch.clientX >= rect.left && touch.clientX <= rect.right &&
+        touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+    };
+
+    const syncTouchPointers = (touches) => {
+      selfPointers.clear();
+      touchIds = Array.from(touches).map(t => t.identifier);
+      Array.from(touches).forEach(t => selfPointers.set(t.identifier, touchPoint(t)));
+    };
+
+    const finishTouch = (event) => {
+      if (!touchTracking) return;
+      event.preventDefault();
+      event.stopPropagation();
+      touchTracking = false;
+      selfPointers.clear();
+      touchIds = [];
+      touchStartPoints = [];
+      selfGestureMode = null;
+      selfDragStart = null;
+      selfPinchStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    };
+
+    stage?.addEventListener('touchstart', (event) => {
+      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
+      if (!touchTracking) {
+        const first = event.touches[0];
+        if (!first || !touchIsInsideSelf(first)) return;
+        touchTracking = true;
+        event.preventDefault();
+        event.stopPropagation();
+        syncTouchPointers(event.touches);
+        touchStartPoints = getSelfPointerPoints().map(p => ({...p}));
+        if (getSelfPointerPoints().length >= 2) beginSelfPinch();
+        else beginSelfDrag(getSelfPointerPoints()[0]);
+      } else {
+        event.preventDefault();
+        event.stopPropagation();
+        syncTouchPointers(event.touches);
+        if (getSelfPointerPoints().length >= 2) beginSelfPinch();
       }
-    });
+    }, { passive: false, capture: true });
+
+    stage?.addEventListener('touchmove', (event) => {
+      if (!touchTracking) return;
+      event.preventDefault();
+      event.stopPropagation();
+      syncTouchPointers(event.touches);
+      updateSelfGesture();
+    }, { passive: false, capture: true });
+
+    stage?.addEventListener('touchend', finishTouch, { passive: false, capture: true });
+    stage?.addEventListener('touchcancel', finishTouch, { passive: false, capture: true });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
@@ -1574,7 +1625,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       renderSelfVideoTransform();
     });
   }
-
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
     search: $('searchApiKey'),
