@@ -1444,3 +1444,8 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__remote-placeholder #avatarName,.video-call__remote-placeholder #avatarStatus{position:absolute!important;left:50%!important;z-index:10!important;margin:0!important;color:#fff!important;text-shadow:0 2px 10px rgba(0,0,0,.8)!important}
 .video-call__remote-placeholder #avatarName{bottom:68px!important;transform:translateX(-50%)!important}
 .video-call__remote-placeholder #avatarStatus{bottom:46px!important;transform:translateX(-50%)!important}
+
+/* Dedicated full-screen Shayn video portrait: independent of avatar-picker sizing. */
+.video-call__remote-placeholder .shayn-video-avatar{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:block!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:0!important;z-index:0!important;background:#111!important}
+.video-call__remote-placeholder .avatar-picker{z-index:2!important}
+.video-call__remote-placeholder .avatar-option{z-index:2!important}
