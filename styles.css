@@ -1375,3 +1375,7 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .composer-tools:not([hidden]) { pointer-events: auto !important; }
 .topbar, .composer { pointer-events: auto; }
 .topbar button, .composer button, .welcome button { pointer-events: auto; touch-action: manipulation; }
+
+
+/* Language switch control in Settings */
+.language-controls{display:flex;align-items:center;gap:6px;flex-shrink:0}.language-toggle{min-width:72px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.language-toggle:active{transform:scale(.97)}.language-toggle:hover{background:var(--border)}
