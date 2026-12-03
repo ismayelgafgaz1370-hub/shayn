@@ -1395,8 +1395,8 @@
   (() => {
     const baseState = { shaynBase: true, shaynDepth: 0 };
     let handlingBack = false;
-    let syncingClosedLayer = false;
-    let lastOpenSignature = '';
+    let suppressBack = 0;
+    let lastOpenCount = 0;
 
     const getOpenLayers = () => {
       const layers = [];
@@ -1437,36 +1437,40 @@
     };
 
     const syncHistory = () => {
-      if (handlingBack || syncingClosedLayer) return;
-      const open = getOpenLayers();
-      const signature = open.join('|');
-      if (signature === lastOpenSignature) return;
+      if (handlingBack) return;
+      const count = getOpenLayers().length;
+      if (count === lastOpenCount) return;
 
-      const previous = lastOpenSignature ? lastOpenSignature.split('|').filter(Boolean) : [];
-      lastOpenSignature = signature;
-
-      if (open.length > previous.length) {
-        const depth = Number(history.state?.shaynDepth || 0) + (open.length - previous.length);
-        try { history.pushState({ shaynUi: true, shaynDepth: depth }, ''); } catch {}
-      } else if (open.length < previous.length && Number(history.state?.shaynDepth || 0) > 0) {
-        syncingClosedLayer = true;
-        try { history.back(); } catch {}
-        setTimeout(() => { syncingClosedLayer = false; }, 0);
+      if (count > lastOpenCount) {
+        for (let i = lastOpenCount; i < count; i++) {
+          try { history.pushState({ shaynUi: true, shaynDepth: i + 1 }, ''); } catch {}
+        }
+      } else {
+        const delta = lastOpenCount - count;
+        if (history.state?.shaynUi && delta > 0) {
+          suppressBack += delta;
+          try { history.go(-delta); } catch { suppressBack = Math.max(0, suppressBack - delta); }
+        }
       }
+      lastOpenCount = count;
     };
 
     try { history.replaceState(baseState, ''); } catch {}
-    lastOpenSignature = getOpenLayers().join('|');
+    lastOpenCount = getOpenLayers().length;
 
-    const observer = new MutationObserver(() => syncHistory());
+    const observer = new MutationObserver(syncHistory);
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'aria-expanded'] });
 
     window.addEventListener('popstate', () => {
+      if (suppressBack > 0) {
+        suppressBack -= 1;
+        return;
+      }
       handlingBack = true;
       const open = getOpenLayers();
       if (open.length) closeLayer(open[open.length - 1]);
+      lastOpenCount = getOpenLayers().length;
       handlingBack = false;
-      lastOpenSignature = getOpenLayers().join('|');
     });
 
     window.addEventListener('beforeunload', () => observer.disconnect());
