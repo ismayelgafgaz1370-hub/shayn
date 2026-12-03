@@ -1552,31 +1552,43 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // Android/mobile fallback: keep the active touch on document so moving
     // the camera cannot cause touchmove to be retargeted to another layer.
     let nativeTouchActive = false;
-    let nativeTouchId = null;
+    let nativeTouchIds = [];
 
     const getTouchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+
+    const syncNativeTouches = (touches) => {
+      selfPointers.clear();
+      for (const touch of touches) {
+        if (nativeTouchIds.includes(touch.identifier)) {
+          selfPointers.set(touch.identifier, getTouchPoint(touch));
+        }
+      }
+    };
 
     const handleNativeTouchStart = (event) => {
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
       if (!event.touches.length) return;
-      const touch = event.touches[0];
-      nativeTouchActive = true;
-      nativeTouchId = touch.identifier;
-      selfPointers.clear();
-      selfPointers.set(nativeTouchId, getTouchPoint(touch));
-      beginSelfDrag(getSelfPointerPoints()[0]);
+      if (!nativeTouchActive) {
+        const first = event.touches[0];
+        nativeTouchActive = true;
+        nativeTouchIds = [first.identifier];
+        selfPointers.clear();
+        selfPointers.set(first.identifier, getTouchPoint(first));
+        beginSelfDrag(getSelfPointerPoints()[0]);
+      }
+      if (event.touches.length >= 2) {
+        nativeTouchIds = [event.touches[0].identifier, event.touches[1].identifier];
+        syncNativeTouches(event.touches);
+        beginSelfPinch();
+      }
       event.preventDefault();
       event.stopPropagation();
     };
 
     const handleNativeTouchMove = (event) => {
       if (!nativeTouchActive) return;
-      let touch = null;
-      for (const candidate of event.touches) {
-        if (candidate.identifier === nativeTouchId) { touch = candidate; break; }
-      }
-      if (!touch) return;
-      selfPointers.set(nativeTouchId, getTouchPoint(touch));
+      syncNativeTouches(event.touches);
+      if (selfPointers.size >= 2 && selfGestureMode !== 'pinch') beginSelfPinch();
       updateSelfGesture();
       event.preventDefault();
       event.stopPropagation();
@@ -1584,8 +1596,23 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
     const finishNativeTouch = (event) => {
       if (!nativeTouchActive) return;
+      const remaining = Array.from(event.touches || []).filter(t => nativeTouchIds.includes(t.identifier));
+      if (remaining.length >= 2) {
+        nativeTouchIds = remaining.slice(0, 2).map(t => t.identifier);
+        syncNativeTouches(remaining);
+        return;
+      }
+      if (remaining.length === 1) {
+        nativeTouchIds = [remaining[0].identifier];
+        syncNativeTouches(remaining);
+        selfGestureMode = 'drag';
+        selfPinchStart = null;
+        const p = getSelfPointerPoints()[0];
+        selfDragStart = { pointerX: p.x, pointerY: p.y, baseX: selfVideoX, baseY: selfVideoY };
+        return;
+      }
       nativeTouchActive = false;
-      nativeTouchId = null;
+      nativeTouchIds = [];
       finishSelfGesture();
       event.preventDefault();
       event.stopPropagation();
@@ -1596,13 +1623,14 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // before the browser retargets it to the video/stage layer.
     const handleNativeTouchStartCapture = (event) => {
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      if (nativeTouchActive || !event.touches.length) return;
-      const touch = event.touches[0];
+      if (!event.touches.length) return;
       const rect = selfVideoBox.getBoundingClientRect();
-      const inside = touch.clientX >= rect.left && touch.clientX <= rect.right
-        && touch.clientY >= rect.top && touch.clientY <= rect.bottom;
-      if (!inside) return;
-      handleNativeTouchStart(event);
+      const firstInside = Array.from(event.touches).some(touch =>
+        touch.clientX >= rect.left && touch.clientX <= rect.right
+        && touch.clientY >= rect.top && touch.clientY <= rect.bottom
+      );
+      if (!nativeTouchActive && !firstInside) return;
+      if (nativeTouchActive || firstInside) handleNativeTouchStart(event);
     };
     document.addEventListener('touchstart', handleNativeTouchStartCapture, { passive: false, capture: true });
     document.addEventListener('touchmove', handleNativeTouchMove, { passive: false, capture: true });
