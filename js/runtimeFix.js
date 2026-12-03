@@ -206,24 +206,27 @@ window.shaynDirectSwitchCamera=async function(){
 (function(){var css=document.createElement('style');css.textContent='.composer-tools{pointer-events:none!important;touch-action:none!important;}.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
 
 // v20261203-1413: stable capture handlers for the composer voice/video buttons.
-// v20261203-2105: direct fallback handlers for current video-call controls only.
+// v20261203-2120: target-level fallback for current video-call controls only.
 (function(){
   function bind(){
     var ids=['videoMicBtn','videoCameraBtn','visionAnalyzeBtn','switchCameraBtn','swapVideoBtn','closeVideoBtn','endVideoBtn'];
     ids.forEach(function(id){
       var b=document.getElementById(id);
-      if(!b || b.dataset.shaynCurrentVideoBound) return;
-      b.dataset.shaynCurrentVideoBound='1';
-      b.addEventListener('click',function(e){
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if(!b || b.dataset.shaynTargetFallbackBound) return;
+      b.dataset.shaynTargetFallbackBound='1';
+      b.onclick=function(e){
+        e.preventDefault();
+        e.stopPropagation();
         var fn=window.__shaynVideoControlHandlers && window.__shaynVideoControlHandlers[id];
         if(typeof fn==='function') fn();
-      },true);
+      };
     });
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true}); else bind();
+  bind();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
   setTimeout(bind,500);
 })();
+
 
 (function(){
   function bind(){
