@@ -112,7 +112,10 @@
     }
 
     const imageToSend = pendingImage;
-    if (imageToSend) renderImageMessage(imageToSend, 'user');
+    if (imageToSend) {
+      renderImageMessage(imageToSend, 'user');
+      document.getElementById('pendingImagePreview')?.remove();
+    }
     if (text) renderMessage(text, 'user');
     input.value = '';
     pendingImage = null;
@@ -378,11 +381,45 @@
   imageBtn?.addEventListener('click', () => { if (shaynPoweredOn) imageInput?.click(); });
   fileBtn?.addEventListener('click', () => { if (shaynPoweredOn) fileInput?.click(); });
 
+  function showPendingImagePreview(file) {
+    let preview = document.getElementById('pendingImagePreview');
+    if (!preview) {
+      preview = document.createElement('div');
+      preview.id = 'pendingImagePreview';
+      preview.className = 'pending-image-preview';
+      const img = document.createElement('img');
+      img.id = 'pendingImagePreviewImg';
+      img.alt = 'پیش‌نمایش عکس';
+      preview.appendChild(img);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.id = 'removePendingImage';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'حذف عکس');
+      preview.appendChild(remove);
+      const composer = document.getElementById('composer');
+      composer?.insertBefore(preview, composer.querySelector('.composer__inner'));
+      remove.addEventListener('click', () => {
+        pendingImage = null;
+        preview.remove();
+        updateSendButton();
+      });
+    }
+    const img = document.getElementById('pendingImagePreviewImg');
+    if (img) {
+      if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+      const url = URL.createObjectURL(file);
+      img.src = url;
+      img.dataset.url = url;
+    }
+  }
+
   imageInput?.addEventListener('change', event => {
     const file = event.target.files?.[0];
     if (!file) return;
     pendingImage = file;
     input.value = '';
+    showPendingImagePreview(file);
     updateSendButton();
     input.focus();
     setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
