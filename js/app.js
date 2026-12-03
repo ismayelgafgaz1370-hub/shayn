@@ -780,6 +780,18 @@
     });
   });
 
+  // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
+  (() => {
+    const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','composerPlus','sendBtn','micBtn','imageBtn','fileBtn','videoBtn'];
+    const missing = coreIds.filter(id => !$(id));
+    if (missing.length) console.warn('[Shayn] Missing controls:', missing);
+    document.querySelectorAll('.sidebar:not(.open)').forEach(el => { el.style.pointerEvents = 'none'; });
+    document.querySelectorAll('.settings-drawer[hidden], .composer-tools[hidden], .video-call[hidden], .scrim[hidden]').forEach(el => {
+      el.style.pointerEvents = 'none';
+    });
+    if (shaynPoweredOn && input) input.disabled = false;
+  })();
+
   if (shaynPoweredOn) restoreHistory();
   applyPowerState();
   updateSendButton();
