@@ -2193,3 +2193,17 @@ html body .app main.chat > header.topbar > #powerToggle {
   outline: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* The video-call bottom area is an empty visual layer; it must never create a touch/focus box. */
+.video-call__controls {
+  pointer-events: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-focus-ring-color: transparent !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.video-call {
+  -webkit-focus-ring-color: transparent !important;
+  outline: 0 !important;
+}
