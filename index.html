@@ -47,6 +47,12 @@
 <style>
 #testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#ff0000;z-index:2147483647;pointer-events:none;}
 </style>
+
+<!-- TEST_OVERLAY_CLOSE_BUTTON -->
+<button id="testOverlayClose" type="button" aria-label="بستن پنجره" onclick="window.__shaynCloseSettingsFromTest&&window.__shaynCloseSettingsFromTest();return false;">×</button>
+<style>
+#testOverlayClose{position:fixed;left:calc(50% + 45px);top:calc(50% - 25px);transform:translate(-50%,-50%);width:32px;height:32px;border:0;border-radius:8px;background:var(--surface,#222);color:var(--text,#fff);font-size:24px;line-height:32px;padding:0;display:flex;align-items:center;justify-content:center;z-index:2147483647;cursor:pointer;pointer-events:auto;}
+</style>
     <section id="messages" class="messages" aria-live="polite">
         <div id="welcome" class="welcome">
           <div class="welcome__mark">✦</div>
@@ -150,5 +156,17 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 </script>
 
+
+<script>
+window.__shaynCloseSettingsFromTest=function(){
+  var d=document.getElementById('settingsDrawer');
+  if(!d)return;
+  d.classList.remove('open');
+  d.style.display='none';
+  d.style.visibility='hidden';
+  d.style.transform='translateX(100%)';
+  d.hidden=true;
+};
+</script>
 </body>
 </html>
