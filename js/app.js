@@ -92,6 +92,7 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    keepLatestMessageAboveKeyboard();
     return row;
   }
 
@@ -111,6 +112,7 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    keepLatestMessageAboveKeyboard();
     return row;
   }
 
@@ -175,6 +177,16 @@
       .replace(/\n{3,}/g, '\n\n')
       .trim();
   }
+  // Mobile keyboard: keep the latest chat content above the IME.
+  function keepLatestMessageAboveKeyboard() {
+    if (!messagesEl) return;
+    requestAnimationFrame(() => {
+      const last = messagesEl.querySelector('.msg:last-of-type');
+      if (last) last.scrollIntoView({ block: 'end', behavior: 'auto' });
+      else messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+  }
+
   function renderMessage(text, role, persist = true) {
     if (welcome) welcome.hidden = true;
     const row = document.createElement('div');
@@ -185,6 +197,7 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    keepLatestMessageAboveKeyboard();
     if (persist) {
       history.push({ role, content: text });
       saveHistory();
