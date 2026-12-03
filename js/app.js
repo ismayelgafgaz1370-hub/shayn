@@ -1391,10 +1391,10 @@
     });
   });
 
-  // Android phone back: close exactly one open Shayn stage and keep the app in place.
+  // Android hardware back: keep a real one-entry-per-open-layer history stack.
   (() => {
     let handlingBack = false;
-    let lastCount = 0;
+    let lastSignature = '';
 
     const getOpenLayers = () => {
       const layers = [];
@@ -1409,6 +1409,8 @@
       if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none') layers.push('composerTools');
       return layers;
     };
+
+    const signature = (layers) => layers.join('|');
 
     const closeLayer = (layer) => {
       if (layer === 'mission') { window.shaynCloseMissionPanel?.(); return true; }
@@ -1434,26 +1436,28 @@
       return false;
     };
 
-    const ensureBackEntry = () => {
-      try { history.pushState({ shaynBack: true }, ''); } catch {}
+    const pushBackEntry = (layers) => {
+      try {
+        history.pushState({ shaynBack: true, shaynLayers: layers.slice() }, '');
+        lastSignature = signature(layers);
+      } catch {}
+    };
+
+    const syncHistory = () => {
+      if (handlingBack) return;
+      const layers = getOpenLayers();
+      const sig = signature(layers);
+      if (sig === lastSignature) return;
+      if (layers.length) pushBackEntry(layers);
+      else lastSignature = '';
     };
 
     try {
       history.replaceState({ shaynBack: true, shaynBase: true }, '');
-      ensureBackEntry();
+      lastSignature = '';
     } catch {}
 
-    lastCount = getOpenLayers().length;
-
-    const observer = new MutationObserver(() => {
-      if (handlingBack) return;
-      const count = getOpenLayers().length;
-      if (count > lastCount) {
-        for (let i = lastCount; i < count; i++) ensureBackEntry();
-      }
-      lastCount = count;
-    });
-
+    const observer = new MutationObserver(syncHistory);
     observer.observe(document.documentElement, {
       subtree: true,
       attributes: true,
@@ -1465,10 +1469,26 @@
       if (!open.length) return;
       handlingBack = true;
       closeLayer(open[open.length - 1]);
-      lastCount = getOpenLayers().length;
+      const remaining = getOpenLayers();
+      lastSignature = signature(remaining);
       handlingBack = false;
-      ensureBackEntry();
-    });
+      try {
+        history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
+      } catch {}
+    }, true);
+
+    window.addEventListener('hashchange', () => {
+      const open = getOpenLayers();
+      if (!open.length) return;
+      handlingBack = true;
+      closeLayer(open[open.length - 1]);
+      const remaining = getOpenLayers();
+      lastSignature = signature(remaining);
+      handlingBack = false;
+      try {
+        history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
+      } catch {}
+    }, true);
 
     window.addEventListener('beforeunload', () => observer.disconnect());
   })();
