@@ -64,8 +64,12 @@
   function hardStopShayn() {
     sending = false;
     if (activeRequestController) { activeRequestController.abort(); activeRequestController = null; }
+    history = [];
+    try { localStorage.removeItem(HISTORY_KEY); } catch {}
+    if (messagesEl) messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+    if (welcome) welcome.hidden = false;
     updateSendButton();
-    setNote('شاین خاموش است؛ تمام اجرای فعال متوقف شد.');
+    setNote('شاین خاموش است؛ تمام اجرا و گفت‌وگوی فعال متوقف و پاک شد.');
   }
 
   function updateSendButton() {
