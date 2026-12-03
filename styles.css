@@ -807,6 +807,7 @@ ul {
 }
 
 .composer__inner {
+  direction: rtl;
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -1481,3 +1482,9 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 
 /* Final video avatar sizing override */
 .video-call__remote-placeholder .shayn-video-avatar{position:absolute!important;left:0!important;top:0!important;inset:0!important;transform:none!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important;border-radius:0!important;box-shadow:none!important;z-index:2!important}
+
+/* Composer button positions: send right, plus left */
+.composer__inner #sendBtn { order: 1; }
+.composer__inner .composer__input { order: 2; }
+.composer__inner #composerTools { order: 3; }
+.composer__inner #composerPlus { order: 4; }
