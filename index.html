@@ -168,5 +168,35 @@
   }, true);
 })();
 </script>
+
+<script>
+/* v20261203-1538: isolate the tools popup from its visual parent.
+   The popup itself is never an interactive surface; only its four buttons are. */
+(() => {
+  const panel = document.getElementById('composerTools');
+  if (!panel) return;
+  const buttons = panel.querySelectorAll('.composer-tool');
+  const blockBubble = (e) => {
+    e.stopPropagation();
+  };
+  buttons.forEach(btn => {
+    ['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend'].forEach(type => {
+      btn.addEventListener(type, blockBubble, true);
+    });
+  });
+  panel.addEventListener('pointerdown', e => {
+    if (e.target === panel) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  panel.addEventListener('click', e => {
+    if (e.target === panel) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
