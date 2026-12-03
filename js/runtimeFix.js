@@ -105,3 +105,22 @@ window.shaynCloseMenu = function () {
     scrim.style.pointerEvents = 'none';
   }
 };
+
+
+// Video controls fallback: keep camera call controls alive even if app.js wiring fails.
+(function(){
+  function bindVideo(){
+    var btn=document.getElementById('videoBtn'), panel=document.getElementById('videoCall'), local=document.getElementById('localVideo');
+    var close=document.getElementById('closeVideoBtn'), mic=document.getElementById('videoMicBtn'), cam=document.getElementById('videoCameraBtn'), swap=document.getElementById('swapVideoBtn');
+    if(btn && !btn.dataset.videoFallback){btn.dataset.videoFallback='1';btn.addEventListener('click',async function(){
+      if(!panel||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+      try{var s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});window.__shaynVideoStream=s;if(local)local.srcObject=s;panel.hidden=false;panel.classList.add('open');}
+      catch(e){console.warn('Shayn video:',e);}
+    });}
+    if(close && !close.dataset.videoFallback){close.dataset.videoFallback='1';close.addEventListener('click',function(){var s=window.__shaynVideoStream;if(s)s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;if(panel){panel.classList.remove('open');panel.hidden=true;}});}
+    if(mic && !mic.dataset.videoFallback){mic.dataset.videoFallback='1';mic.addEventListener('click',function(){var s=window.__shaynVideoStream;if(!s)return;var t=s.getAudioTracks()[0];if(t){t.enabled=!t.enabled;mic.classList.toggle('is-off',!t.enabled);}});}
+    if(cam && !cam.dataset.videoFallback){cam.dataset.videoFallback='1';cam.addEventListener('click',function(){var s=window.__shaynVideoStream;if(!s)return;var t=s.getVideoTracks()[0];if(t){t.enabled=!t.enabled;cam.classList.toggle('is-off',!t.enabled);}});}
+    if(swap && !swap.dataset.videoFallback){swap.dataset.videoFallback='1';swap.addEventListener('click',function(){var box=document.getElementById('selfVideoBox');if(box)box.classList.toggle('is-large');});}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindVideo,{once:true});else bindVideo();
+})();
