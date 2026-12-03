@@ -574,12 +574,26 @@
 
   const speakLiveAnswer = (text) => {
     if (!liveVoice || !('speechSynthesis' in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = liveVoiceLang();
-    utterance.rate = 1;
-    utterance.pitch = selectedAvatar === 'female' ? 1.15 : 0.85;
-    liveSpeaking = true;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+
+    const speak = () => {
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const lang = liveVoiceLang().toLowerCase();
+      const base = lang.split('-')[0];
+      const candidates = voices.filter(v => {
+        const vl = String(v.lang || '').toLowerCase();
+        return vl === lang || vl.startsWith(base + '-');
+      });
+      const preferred = candidates.find(v => /persian|farsi|google|microsoft|natural|neural/i.test(String(v.name || ''))) || candidates[0];
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = lang;
+      if (preferred) utterance.voice = preferred;
+      utterance.rate = 0.94;
+      utterance.pitch = selectedAvatar === 'female' ? 1.08 : 0.92;
+      utterance.volume = 1;
+      liveSpeaking = true;
     avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
     avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
     if (avatarStatus && avatarMode) avatarStatus.textContent = 'شاین در حال صحبت است…';
@@ -597,7 +611,14 @@
       if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
       if (liveVoice && !liveRecorder) startLiveListening();
     };
-    window.speechSynthesis.speak(utterance);
+      synth.speak(utterance);
+    };
+    // Some Android browsers populate voices asynchronously.
+    if (synth.getVoices && !synth.getVoices().length) {
+      synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
+    } else {
+      speak();
+    }
   };
 
   const stopLiveRecorder = () => {
