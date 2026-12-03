@@ -15,6 +15,7 @@
   let history = [];
   let sending = false;
   let activeRequestController = null;
+  let powerEpoch = 0;
 
   function setNote(message, isError = false) {
     if (!composerNote) return;
@@ -62,10 +63,12 @@
   }
 
   function hardStopShayn() {
+    powerEpoch += 1;
     sending = false;
     if (activeRequestController) { activeRequestController.abort(); activeRequestController = null; }
     history = [];
     try { localStorage.removeItem(HISTORY_KEY); } catch {}
+    if (input) { input.value = ''; input.style.height = ''; }
     if (messagesEl) messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
     if (welcome) welcome.hidden = false;
     updateSendButton();
@@ -79,6 +82,7 @@
   async function sendMessage() {
     const text = input.value.trim();
     if (!text || sending || !shaynPoweredOn) return;
+    const requestEpoch = powerEpoch;
     const apiKey = getApiKey();
     if (!apiKey) {
       setNote('ابتدا کلید معتبر Groq را از بخش تنظیمات وارد و ذخیره کنید.', true);
@@ -109,6 +113,7 @@
           max_tokens: 1200
         })
       });
+      if (requestEpoch !== powerEpoch || !shaynPoweredOn) return;
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const detail = data.error?.message || ('HTTP ' + response.status);
@@ -122,6 +127,7 @@
       saveHistory();
       setNote(DEFAULT_NOTE);
     } catch (error) {
+      if (requestEpoch !== powerEpoch || !shaynPoweredOn || error.name === 'AbortError') return;
       pending.remove();
       const message = 'خطا در دریافت پاسخ: ' + (error.message || 'خطای نامشخص');
       renderMessage(message, 'assistant', false);
@@ -304,7 +310,7 @@
     });
   });
 
-  restoreHistory();
+  if (shaynPoweredOn) restoreHistory();
   applyPowerState();
   updateSendButton();
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
