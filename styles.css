@@ -1469,3 +1469,8 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__remote-placeholder #avatarName{bottom:68px!important}
 .video-call__remote-placeholder #avatarStatus{bottom:46px!important}
 @media (max-width:600px){.video-call__remote-placeholder .shayn-video-avatar{height:78%!important;max-width:90%!important}}
+
+
+/* Smaller realistic remote portrait for true live-call composition. */
+.video-call__remote-placeholder .shayn-video-avatar{height:58%!important;max-height:62%!important;max-width:72%!important;width:auto!important;left:50%!important;top:46%!important;transform:translate(-50%,-50%)!important;border-radius:12px!important}
+@media (max-width:600px){.video-call__remote-placeholder .shayn-video-avatar{height:54%!important;max-height:58%!important;max-width:76%!important}}
