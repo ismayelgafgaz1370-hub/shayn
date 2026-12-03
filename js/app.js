@@ -1112,28 +1112,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     event.target.value = '';
   });
 
-  const legacyVideoCleanup = () => {
-    if (visionRequestController) { visionRequestController.abort(); visionRequestController = null; }
-    if (liveVoice) stopLiveVoice();
-    avatarMode = false;
-    selfVideoScale = 1;
-    resetSelfVideoTransform();
-    videoStream?.getTracks().forEach(track => track.stop());
-    videoStream = null;
-    if (localVideo) localVideo.srcObject = null;
-    if (localVideoAnimation) {
-      cancelAnimationFrame(localVideoAnimation);
-      localVideoAnimation = 0;
-    }
-    if (localVideoCanvas) {
-      const ctx = localVideoCanvas.getContext('2d');
-      ctx?.clearRect(0, 0, localVideoCanvas.width, localVideoCanvas.height);
-    }
-    if (remoteVideo) remoteVideo.srcObject = null;
-    if (remotePlaceholder) remotePlaceholder.style.display = '';
-    if (videoCall) videoCall.hidden = true;
-  };
-
   async function analyzeCurrentCameraFrame() {
     // Read/upload a frame only after an explicit tap during an active video call.
     if (!videoCall || videoCall.hidden || !videoStream || !shaynPoweredOn) return;
@@ -1492,13 +1470,22 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox?.classList.add('is-dragging');
   };
 
+  const finishSelfGesture = () => {
+    selfPointers.clear();
+    selfGestureMode = null;
+    selfDragStart = null;
+    selfPinchStart = null;
+    selfVideoBox?.classList.remove('is-dragging');
+    clampSelfVideo();
+    renderSelfVideoTransform();
+  };
+
   const updateSelfGesture = () => {
     const points = getSelfPointerPoints();
     if (!points.length) return;
     if (points.length >= 2) {
       if (selfGestureMode !== 'pinch') beginSelfPinch();
-      const p = getSelfPointerPoints();
-      const a = p[0], b = p[1], g = selfPinchStart;
+      const a = points[0], b = points[1], g = selfPinchStart;
       if (!g) return;
       const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
       const centerX = (a.x + b.x) / 2;
@@ -1556,12 +1543,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-      selfGestureMode = null;
-      selfDragStart = null;
-      selfPinchStart = null;
-      selfVideoBox.classList.remove('is-dragging');
-      clampSelfVideo();
-      renderSelfVideoTransform();
+      finishSelfGesture();
     };
 
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
@@ -1604,13 +1586,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (!nativeTouchActive) return;
       nativeTouchActive = false;
       nativeTouchId = null;
-      selfPointers.clear();
-      selfGestureMode = null;
-      selfDragStart = null;
-      selfPinchStart = null;
-      selfVideoBox.classList.remove('is-dragging');
-      clampSelfVideo();
-      renderSelfVideoTransform();
+      finishSelfGesture();
       event.preventDefault();
       event.stopPropagation();
     };
