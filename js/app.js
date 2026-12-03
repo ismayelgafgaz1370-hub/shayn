@@ -1692,10 +1692,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       selfDragStart = { pointerX: p.x, pointerY: p.y, baseX: selfVideoX, baseY: selfVideoY };
     };
 
-    selfVideoBox.addEventListener('touchstart', handleDirectTouchStart, { passive: false });
-    selfVideoBox.addEventListener('touchmove', handleDirectTouchMove, { passive: false });
-    selfVideoBox.addEventListener('touchend', handleDirectTouchEnd, { passive: false });
-    selfVideoBox.addEventListener('touchcancel', handleDirectTouchEnd, { passive: false });
+    // Capture the whole gesture at document level so the box keeps moving even after it moves under the finger.
+    selfVideoBox.addEventListener('touchstart', handleDirectTouchStart, { passive: false, capture: true });
+    document.addEventListener('touchmove', handleDirectTouchMove, { passive: false, capture: true });
+    document.addEventListener('touchend', handleDirectTouchEnd, { passive: false, capture: true });
+    document.addEventListener('touchcancel', handleDirectTouchEnd, { passive: false, capture: true });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
