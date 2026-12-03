@@ -199,6 +199,47 @@ window.shaynDirectCloseVideo=function(){
   if(p){p.classList.remove('open');p.hidden=true;}
 };
 
+// v20261204: hard-bind the video controls in capture phase so the call overlay/stage cannot swallow taps.
+(function(){
+  function bindVideoControls(){
+    var panel=document.getElementById('videoCall');
+    if(!panel || panel.dataset.shaynHardVideoControls) return;
+    panel.dataset.shaynHardVideoControls='1';
+    function on(id, fn){
+      var b=document.getElementById(id);
+      if(!b) return;
+      b.disabled=false;
+      b.addEventListener('click',function(e){
+        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+        fn(b);
+      },true);
+    }
+    on('endVideoBtn',function(){
+      var s=window.__shaynVideoStream;
+      if(s){s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;}
+      var v=document.getElementById('localVideo');
+      if(v) v.srcObject=null;
+      panel.hidden=true;
+      panel.classList.remove('open');
+    });
+    on('videoMicBtn',function(b){
+      var s=window.__shaynVideoStream, t=s&&s.getAudioTracks&&s.getAudioTracks()[0];
+      if(t){t.enabled=!t.enabled;b.classList.toggle('is-off',!t.enabled);}
+    });
+    on('videoCameraBtn',function(b){
+      var s=window.__shaynVideoStream, t=s&&s.getVideoTracks&&s.getVideoTracks()[0];
+      if(t){t.enabled=!t.enabled;b.classList.toggle('is-off',!t.enabled);}
+    });
+    on('swapVideoBtn',function(){
+      var self=document.getElementById('selfVideoBox');
+      if(self) self.classList.toggle('is-large');
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindVideoControls,{once:true});
+  else bindVideoControls();
+  setTimeout(bindVideoControls,1000);
+})();
+
 // Keep video controls clickable above the call stage.
 // Isolate the restored video mic button from parent/layer click handling.
 (function(){function bind(){var b=document.getElementById('videoMicBtn');if(!b||b.dataset.shaynMicIsolated)return;b.dataset.shaynMicIsolated='1';['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();},true);});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();setTimeout(bind,500);})();
