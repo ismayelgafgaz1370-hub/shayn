@@ -171,36 +171,7 @@ window.shaynDirectVideo = async function(){
     panel.hidden=false; panel.classList.add('open');
   }catch(e){ console.warn('[Shayn] camera/mic permission:',e); }
 };
-window.shaynDirectMic=function(){var s=window.__shaynVideoStream,t=s&&s.getAudioTracks()[0],b=document.getElementById('videoMicBtn');if(t){t.enabled=!t.enabled;if(b)b.classList.toggle('is-off',!t.enabled);}};
-window.shaynDirectCamera=function(){var s=window.__shaynVideoStream,t=s&&s.getVideoTracks()[0],b=document.getElementById('videoCameraBtn');if(t){t.enabled=!t.enabled;if(b)b.classList.toggle('is-off',!t.enabled);}};
-window.shaynDirectSwap=function(){var b=document.getElementById('selfVideoBox');if(b)b.classList.toggle('is-large');};
 window.shaynDirectCloseVideo=function(){var s=window.__shaynVideoStream;if(s)s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;var p=document.getElementById('videoCall');if(p){p.classList.remove('open');p.hidden=true;}};
-
-
-// Direct composer/video controls: these remain usable even if app.js initialization fails.
-window.shaynDirectTools=function(){
-  var x=document.getElementById('composerTools'),b=document.getElementById('composerPlus');
-  if(!x)return;
-  x.hidden=!x.hidden;
-  if(b)b.setAttribute('aria-expanded',x.hidden?'false':'true');
-  x.style.display=x.hidden?'none':'flex';
-};
-window.shaynDirectVision=function(){
-  var v=document.getElementById('localVideo'),c=document.getElementById('localVideoCanvas'),b=document.getElementById('visionAnalyzeBtn');
-  if(!v||!c||!v.videoWidth)return;
-  c.width=v.videoWidth;c.height=v.videoHeight;
-  var ctx=c.getContext('2d'); if(ctx)ctx.drawImage(v,0,0,c.width,c.height);
-  if(b){b.classList.add('is-analyzing');setTimeout(function(){b.classList.remove('is-analyzing');},900);}
-};
-window.shaynDirectSwitchCamera=async function(){
-  var s=window.__shaynVideoStream;if(!s||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
-  var vt=s.getVideoTracks()[0], facing=vt&&vt.getSettings?vt.getSettings().facingMode:null;
-  try{
-    s.getTracks().forEach(function(t){t.stop();});
-    var ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing==='user'?'environment':'user'},audio:true});
-    window.__shaynVideoStream=ns;var v=document.getElementById('localVideo');if(v)v.srcObject=ns;
-  }catch(e){console.warn('[Shayn] switch camera:',e);}
-};
 
 // Keep video controls clickable above the call stage.
 (function(){var css=document.createElement('style');css.textContent='.composer-tools{pointer-events:none!important;touch-action:none!important;}.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
