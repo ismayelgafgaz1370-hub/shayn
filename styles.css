@@ -1276,11 +1276,6 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 /* Media controls visibility fix */
 .composer__inner{direction:ltr;overflow:visible!important}
 
-/* Compact composer plus menu */
-.composer__inner{direction:ltr;position:relative;overflow:visible!important}
-.composer-plus{width:38px;height:40px;flex:0 0 38px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.composer-plus svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.composer-plus.is-open svg{transform:rotate(45deg)}
 
 
 /* پیش‌نمایش عکس انتخاب‌شده، شبیه کادر پیوست ChatGPT */
