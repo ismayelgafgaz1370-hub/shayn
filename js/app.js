@@ -407,8 +407,25 @@
     try { recognition.start(); } catch {}
   });
 
-  imageBtn?.addEventListener('click', () => { if (shaynPoweredOn) imageInput?.click(); });
-  fileBtn?.addEventListener('click', () => { if (shaynPoweredOn) fileInput?.click(); });
+  const closeComposerTools = () => {
+    if (composerTools) {
+      composerTools.setAttribute('hidden', '');
+      composerTools.style.setProperty('display', 'none', 'important');
+    }
+    composerPlus?.classList.remove('is-open');
+    composerPlus?.setAttribute('aria-expanded', 'false');
+  };
+
+  imageBtn?.addEventListener('click', () => {
+    if (!shaynPoweredOn) return;
+    closeComposerTools();
+    imageInput?.click();
+  });
+  fileBtn?.addEventListener('click', () => {
+    if (!shaynPoweredOn) return;
+    closeComposerTools();
+    fileInput?.click();
+  });
 
   function showPendingImagePreview(file) {
     let preview = document.getElementById('pendingImagePreview');
