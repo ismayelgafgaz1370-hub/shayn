@@ -627,33 +627,6 @@
   }
 
   // Chat media inputs and local camera preview.
-  const composerPlus = $('composerPlus');
-  const composerPopup = $('composerPopup');
-
-  const closeComposerPopup = () => {
-    if (!composerPopup || !composerPlus) return;
-    composerPopup.hidden = true;
-    composerPopup.setAttribute('aria-hidden', 'true');
-    composerPlus.classList.remove('is-open');
-    composerPlus.setAttribute('aria-expanded', 'false');
-  };
-
-  composerPlus?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!composerPopup) return;
-    const open = composerPopup.hidden;
-    composerPopup.hidden = !open;
-    composerPopup.setAttribute('aria-hidden', open ? 'false' : 'true');
-    composerPlus.classList.toggle('is-open', open);
-    composerPlus.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-
-  document.addEventListener('pointerdown', (event) => {
-    if (!composerPopup || composerPopup.hidden) return;
-    if (composerPopup.contains(event.target) || composerPlus?.contains(event.target)) return;
-    closeComposerPopup();
-  }, true);
 
   const imageInput = $('imageInput');
   const fileInput = $('fileInput');
