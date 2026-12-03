@@ -2106,23 +2106,28 @@ html body .app main.chat > header.topbar > #powerToggle {
   pointer-events: none;
 }
 .composer-popup {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+  width: 220px;
 }
 .composer-tool-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 6px 8px;
+  justify-content: flex-start;
+  flex-direction: row;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
+  text-align: right;
 }
 .composer-tool-btn:hover {
   background: rgba(255,255,255,.08);
@@ -2133,4 +2138,13 @@ html body .app main.chat > header.topbar > #powerToggle {
   pointer-events: auto;
 }
 
-.composer-tool-btn svg { width: 21px; height: 21px; display: block; }
+.composer-tool-btn svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+  flex: 0 0 21px;
+}
+.composer-tool-btn span {
+  white-space: nowrap;
+  line-height: 1.4;
+}
