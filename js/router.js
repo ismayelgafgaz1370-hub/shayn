@@ -22,7 +22,10 @@ export class Router {
     const text = this._extractText(request);
     const lowerRequest = text.toLowerCase().trim();
 
-    if (lowerRequest.includes('chat') ||
+    if (this._isActionRequest(lowerRequest)) {
+      return 'action';
+    }
+    else if (lowerRequest.includes('chat') ||
         lowerRequest.includes('سلام') ||
         lowerRequest.includes('سلام علیکم') ||
         lowerRequest.includes('می‌خوام با تو صحبت کنم') ||
@@ -71,6 +74,7 @@ export class Router {
   // Find capability by type name in registry object
   _findCapability(requestType) {
     const typeMap = {
+      'action': 'Purchase',
       'chat': 'Chat',
       'translation': 'Translation',
       'writing': 'Writing',
@@ -84,6 +88,15 @@ export class Router {
       return this.capabilityRegistry[capName];
     }
     return null;
+  }
+
+  _isActionRequest(text) {
+    const actionWords = [
+      'بخر', 'بخرش', 'خرید', 'خریدش', 'رزرو', 'رزروش', 'ثبت کن',
+      'انجام بده', 'انجامش بده', 'پیدا کن', 'مقایسه کن', 'سفارش بده',
+      'book', 'buy', 'purchase', 'order', 'reserve', 'checkout'
+    ];
+    return actionWords.some(word => text.includes(word));
   }
 
   // AI Router - route request to appropriate capability
