@@ -16,6 +16,7 @@
   let sending = false;
   let activeRequestController = null;
   let powerEpoch = 0;
+  let pendingImage = null;
 
   function setNote(message, isError = false) {
     if (!composerNote) return;
@@ -30,6 +31,24 @@
   function saveHistory() {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-100))); }
     catch (error) { console.warn('Could not save chat history:', error); }
+  }
+
+  function renderImageMessage(file, role = 'user') {
+    if (welcome) welcome.hidden = true;
+    const row = document.createElement('div');
+    row.className = 'msg ' + (role === 'user' ? 'msg--user' : 'msg--assistant');
+    const bubble = document.createElement('div');
+    bubble.className = 'msg__bubble msg__image-bubble';
+    const img = document.createElement('img');
+    img.className = 'msg__image';
+    img.alt = file.name || 'تصویر ارسال‌شده';
+    img.src = URL.createObjectURL(file);
+    img.onload = () => URL.revokeObjectURL(img.src);
+    bubble.appendChild(img);
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
   }
 
   function renderMessage(text, role, persist = true) {
@@ -68,6 +87,7 @@
     if (activeRequestController) { activeRequestController.abort(); activeRequestController = null; }
     history = [];
     try { localStorage.removeItem(HISTORY_KEY); } catch {}
+    pendingImage = null;
     if (input) { input.value = ''; input.style.height = ''; }
     if (messagesEl) {
       messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
@@ -78,12 +98,12 @@
   }
 
   function updateSendButton() {
-    if (sendBtn) sendBtn.disabled = sending || !input.value.trim();
+    if (sendBtn) sendBtn.disabled = sending || (!input.value.trim() && !pendingImage);
   }
 
   async function sendMessage() {
     const text = input.value.trim();
-    if (!text || sending || !shaynPoweredOn) return;
+    if ((!text && !pendingImage) || sending || !shaynPoweredOn) return;
     const requestEpoch = powerEpoch;
     const apiKey = getApiKey();
     if (!apiKey) {
@@ -91,8 +111,11 @@
       return;
     }
 
-    renderMessage(text, 'user');
+    const imageToSend = pendingImage;
+    if (imageToSend) renderImageMessage(imageToSend, 'user');
+    if (text) renderMessage(text, 'user');
     input.value = '';
+    pendingImage = null;
     input.style.height = '';
     sending = true;
     updateSendButton();
@@ -358,10 +381,11 @@
   imageInput?.addEventListener('change', event => {
     const file = event.target.files?.[0];
     if (!file) return;
-    input.value = '📷 ' + file.name;
+    pendingImage = file;
+    input.value = '';
     updateSendButton();
     input.focus();
-    setNote('عکس انتخاب شد؛ برای ارسال، دکمه ارسال را بزنید.');
+    setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
     event.target.value = '';
   });
 
