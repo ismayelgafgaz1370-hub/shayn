@@ -1191,15 +1191,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
-  // Video-call placeholder controls: clicking only toggles the visual off/on indicator.
-  document.querySelectorAll('.video-call__controls .video-control').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      btn.classList.toggle('is-off');
-      btn.setAttribute('aria-pressed', btn.classList.contains('is-off') ? 'true' : 'false');
-    });
-  });
+  // Video-call controls: visual on/off indicator only.
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('.video-call__controls .video-control');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    btn.classList.toggle('is-off');
+    btn.setAttribute('aria-pressed', btn.classList.contains('is-off') ? 'true' : 'false');
+  }, true);
 
   const startVideoCall = async (event) => {
     if (event) { event.preventDefault(); event.stopPropagation(); }
