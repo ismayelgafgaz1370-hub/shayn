@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>شاین</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-2041">
+  <link rel="stylesheet" href="styles.css?v=20261203-2042">
 </head>
 <body>
   <div class="app">
@@ -44,7 +44,7 @@
 <!-- TEST_BLUE_CIRCLE -->
 <div id="testRedCircle" aria-hidden="true"></div>
 <style>
-#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#0000ff;z-index:2147483647;pointer-events:none;}
+#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#ffff00;z-index:2147483647;pointer-events:none;}
 </style>
 
     <section id="messages" class="messages" aria-live="polite">
@@ -83,7 +83,7 @@
 
     <section id="settingsDrawer" class="settings-drawer" hidden aria-label="تنظیمات">
       <div class="settings-drawer__panel">
-        <div class="settings-drawer__head"><h2>تنظیمات شاین</h2><button id="settingsDrawerClose" class="settings-drawer__close" type="button" data-close aria-label="بستن">×</button></div>
+        <div class="settings-drawer__head" style="position:relative;"><h2>تنظیمات شاین</h2><button id="settingsDrawerClose" class="settings-drawer__close" type="button" data-close aria-label="بستن" style="position:absolute!important;left:8px!important;top:8px!important;width:36px!important;height:36px!important;display:flex!important;align-items:center!important;justify-content:center!important;z-index:999999!important;font-size:26px!important;line-height:1!important;">×</button></div>
         <div class="settings-drawer__body">
           <div class="setting"><div class="setting__label"><span>حالت تاریک</span><small>ظاهر برنامه</small></div><label class="switch"><input id="darkToggle" type="checkbox" onchange="document.documentElement.classList.toggle('dark',this.checked);localStorage.setItem('shayn.dark_mode',this.checked?'1':'0')"><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
           <div class="setting"><div class="setting__label"><span>دستیار شاین</span><small>شخصیت انتخاب‌شده برای چت، صدا و تماس تصویری</small></div><div class="assistant-gender-picker" id="assistantGenderPicker"><button id="assistantFemaleBtn" class="assistant-gender-option" type="button">👩 <span>شاین خانم</span></button><button id="assistantMaleBtn" class="assistant-gender-option" type="button">👨 <span>شاین آقا</span></button></div></div>
