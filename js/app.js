@@ -359,6 +359,7 @@
   const remotePlaceholder = $('remotePlaceholder');
   const videoMicBtn = $('videoMicBtn');
   const videoCameraBtn = $('videoCameraBtn');
+  const switchCameraBtn = $('switchCameraBtn');
   const closeVideoBtn = $('closeVideoBtn');
   const endVideoBtn = $('endVideoBtn');
   let videoStream = null;
@@ -552,6 +553,36 @@
     if (!track) return;
     track.enabled = !track.enabled;
     videoCameraBtn.classList.toggle('is-off', !track.enabled);
+  });
+
+  switchCameraBtn?.addEventListener('click', async () => {
+    if (!videoStream) return;
+    const track = videoStream.getVideoTracks?.()[0];
+    if (!track) return;
+    const current = track.getSettings?.().facingMode || 'user';
+    const next = current === 'environment' ? 'user' : 'environment';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:next}}, audio:false});
+      const nextTrack = stream.getVideoTracks()[0];
+      const oldTrack = videoStream.getVideoTracks?.()[0];
+      if (oldTrack) videoStream.removeTrack(oldTrack);
+      videoStream.addTrack(nextTrack);
+      if (oldTrack) oldTrack.stop();
+      if (localVideo) localVideo.srcObject = videoStream;
+      switchCameraBtn.classList.remove('is-off');
+    } catch {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:next}, audio:false});
+        const nextTrack = stream.getVideoTracks()[0];
+        const oldTrack = videoStream.getVideoTracks?.()[0];
+        if (oldTrack) videoStream.removeTrack(oldTrack);
+        videoStream.addTrack(nextTrack);
+        if (oldTrack) oldTrack.stop();
+        if (localVideo) localVideo.srcObject = videoStream;
+      } catch {
+        setNote('تغییر دوربین انجام نشد.', true);
+      }
+    }
   });
 
 
