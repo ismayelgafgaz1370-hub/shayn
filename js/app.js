@@ -1389,12 +1389,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const pt=e=>({x:e.clientX,y:e.clientY});
     const dist=(a,b)=>Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
     const center=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-    const hit=()=>{
-      const r=selfVideoBox.getBoundingClientRect();
-      const active=[...selfVideoPointers.values()][0];
-      return active && active.x>=r.left && active.x<=r.right && active.y>=r.top && active.y<=r.bottom;
-    };
-
     const pointerDown=e=>{
       if (!videoCall || videoCall.hidden || localIsLarge || !['touch','pen','mouse'].includes(e.pointerType)) return;
       if (e.pointerType==='mouse' && e.button!==0) return;
