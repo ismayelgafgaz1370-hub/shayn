@@ -1007,6 +1007,20 @@
     closeComposerTools();
     fileInput?.click();
   });
+  // Direct global fallbacks for mobile taps: these are used by the tool buttons
+  // themselves so the picker action cannot depend on event delegation.
+  window.__shaynOpenImagePicker = () => {
+    if (!shaynPoweredOn) return false;
+    closeComposerTools();
+    imageInput?.click();
+    return false;
+  };
+  window.__shaynOpenFilePicker = () => {
+    if (!shaynPoweredOn) return false;
+    closeComposerTools();
+    fileInput?.click();
+    return false;
+  };
 
   function showPendingImagePreview(file) {
     let preview = document.getElementById('pendingImagePreview');
