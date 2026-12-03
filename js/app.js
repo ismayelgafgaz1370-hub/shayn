@@ -543,8 +543,16 @@
 
   const sidebar = $('sidebar');
   const scrim = $('scrim');
-  const openSidebar = () => { sidebar?.classList.add('open'); if (scrim) { scrim.hidden = false; scrim.classList.add('visible'); } };
-  const closeSidebar = () => { sidebar?.classList.remove('open'); if (scrim) { scrim.classList.remove('visible'); scrim.hidden = true; } };
+  const openSidebar = () => {
+    if (!sidebar) return;
+    sidebar.classList.add('open');
+    sidebar.style.pointerEvents = 'auto';
+    if (scrim) { scrim.hidden = false; scrim.classList.add('visible'); scrim.style.pointerEvents = 'auto'; }
+  };
+  const closeSidebar = () => {
+    if (sidebar) { sidebar.classList.remove('open'); sidebar.style.pointerEvents = 'none'; }
+    if (scrim) { scrim.classList.remove('visible'); scrim.hidden = true; scrim.style.pointerEvents = 'none'; }
+  };
   $('menuBtn')?.addEventListener('click', openSidebar);
   $('sidebarClose')?.addEventListener('click', closeSidebar);
   scrim?.addEventListener('click', closeSidebar);
@@ -1413,7 +1421,9 @@
     const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','composerPlus','sendBtn','micBtn','imageBtn','fileBtn','videoBtn'];
     const missing = coreIds.filter(id => !$(id));
     if (missing.length) console.warn('[Shayn] Missing controls:', missing);
+    // Closed overlays must not intercept taps; open controls explicitly restore pointer events.
     document.querySelectorAll('.sidebar:not(.open)').forEach(el => { el.style.pointerEvents = 'none'; });
+    if (sidebar?.classList.contains('open')) sidebar.style.pointerEvents = 'auto';
     document.querySelectorAll('.settings-drawer[hidden], .composer-tools[hidden], .video-call[hidden], .scrim[hidden]').forEach(el => {
       el.style.pointerEvents = 'none';
     });
