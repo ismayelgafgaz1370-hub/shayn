@@ -1427,7 +1427,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoX = stage && selfVideoBox
       ? Math.max(18, stage.clientWidth - selfVideoBox.offsetWidth - 18)
       : 18;
-    selfVideoY = 18;
+    selfVideoY = stage && selfVideoBox ? Math.max(18, stage.clientHeight - selfVideoBox.offsetHeight - 18) : 18;
     selfPointers.clear();
     selfGestureMode = null;
     selfDragStart = null;
