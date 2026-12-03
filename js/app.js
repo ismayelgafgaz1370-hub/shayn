@@ -64,6 +64,22 @@
     return row;
   }
 
+  function cleanAssistantText(text) {
+    return String(text || '')
+      .replace(/\r/g, '')
+      .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/^\s*[•◦▪▫■□]\s+/gm, '')
+      .replace(/^\s*\d+[.)]\s+/gm, '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/__(.*?)__/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/_([^_\n]+)_/g, '$1')
+      .replace(/~~(.*?)~~/g, '$1')
+      .replace(/^\s*>\s?/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
   function renderMessage(text, role, persist = true) {
     if (welcome) welcome.hidden = true;
     const row = document.createElement('div');
@@ -132,7 +148,7 @@
         if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
         const result=await bridge.execute({text,history});
         if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
-        const answer=result?.response||result?.error||'مأموریت اجرا نشد.';
+        const answer=cleanAssistantText(result?.response||result?.error||'مأموریت اجرا نشد.');
         pendingAction.querySelector('.msg__bubble').textContent=answer; pendingAction.classList.remove('is-pending');
         history.push({role:'assistant',content:answer}); saveHistory(); if(liveVoice)speakLiveAnswer(answer);
       }catch(error){
@@ -170,7 +186,7 @@
     }
 
     const apiMessages = [
-      { role: 'system', content: 'تو شاین هستی؛ یک دستیار شخصی چندزبانه و «عامل انجام‌دهنده کار» هستی، نه فقط یک چت‌بات. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. شخصیت انتخاب‌شده شاین: ' + (selectedAvatar === 'female' ? 'خانم' : 'آقا') + '. زبان رابط انتخاب‌شده: ' + SHAYN_LANGS[shaynLanguage].name + '. پاسخ را به زبان انتخاب‌شده بده مگر اینکه کاربر صریحاً زبان دیگری بخواهد. غلط‌های واضح را از روی زمینه اصلاح کن. مهم: وقتی کاربر یک هدف عملی می‌دهد مثل «پیدا کن»، «مقایسه کن»، «بخر»، «بخرش»، «رزرو کن»، «سفارش بده»، «ثبت کن» یا ادامه‌ای مثل «بخرش»، آن را به‌عنوان مأموریت واقعی در نظر بگیر و از مسیر عامل/ابزار مربوط استفاده کن. اول هدف را به مراحل کوچک تبدیل کن، سپس تا جایی که ابزارهای متصل و مجاز اجازه می‌دهند واقعاً اجرا کن؛ فقط در مرحله‌ای که پرداخت، رمز، ورود، تأیید نهایی یا اقدام غیرقابل‌برگشت لازم است از کاربر اجازه/اطلاعات لازم را بخواه. هرگز صرفاً به‌خاطر اینکه خرید یا تراکنش مستقیم هنوز به ابزار متصل نشده، پاسخ کلی «من نمی‌توانم خرید کنم» نده. اگر ابزار لازم در دسترس نیست، دقیقاً بگو کدام مرحله قابل اجراست و همان مرحله را انجام بده یا لینک/اطلاعات لازم برای ادامه را آماده کن؛ هرگز وانمود نکن که خرید انجام شده است. در فرمان‌های کوتاه مثل «بخرش»، از آخرین مورد/هدف مرتبط در تاریخچه گفتگو منظور را پیدا کن.' },
+      { role: 'system', content: 'تو شاین هستی؛ یک دستیار شخصی چندزبانه و «عامل انجام‌دهنده کار» هستی، نه فقط یک چت‌بات. از فارسی، انگلیسی، آلمانی، چینی، ژاپنی، فرانسوی، ترکی و عربی پشتیبانی کن. شخصیت انتخاب‌شده شاین: ' + (selectedAvatar === 'female' ? 'خانم' : 'آقا') + '. زبان رابط انتخاب‌شده: ' + SHAYN_LANGS[shaynLanguage].name + '. پاسخ را به زبان انتخاب‌شده بده مگر اینکه کاربر صریحاً زبان دیگری بخواهد. غلط‌های واضح را از روی زمینه اصلاح کن. مهم: وقتی کاربر یک هدف عملی می‌دهد مثل «پیدا کن»، «مقایسه کن»، «بخر»، «بخرش»، «رزرو کن»، «سفارش بده»، «ثبت کن» یا ادامه‌ای مثل «بخرش»، آن را به‌عنوان مأموریت واقعی در نظر بگیر و از مسیر عامل/ابزار مربوط استفاده کن. اول هدف را به مراحل کوچک تبدیل کن، سپس تا جایی که ابزارهای متصل و مجاز اجازه می‌دهند واقعاً اجرا کن؛ فقط در مرحله‌ای که پرداخت، رمز، ورود، تأیید نهایی یا اقدام غیرقابل‌برگشت لازم است از کاربر اجازه/اطلاعات لازم را بخواه. هرگز صرفاً به‌خاطر اینکه خرید یا تراکنش مستقیم هنوز به ابزار متصل نشده، پاسخ کلی «من نمی‌توانم خرید کنم» نده. اگر ابزار لازم در دسترس نیست، دقیقاً بگو کدام مرحله قابل اجراست و همان مرحله را انجام بده یا لینک/اطلاعات لازم برای ادامه را آماده کن؛ هرگز وانمود نکن که خرید انجام شده است. در فرمان‌های کوتاه مثل «بخرش»، از آخرین مورد/هدف مرتبط در تاریخچه گفتگو منظور را پیدا کن. پاسخ‌ها را کاملاً ساده و خوانا بنویس؛ از Markdown، ستاره، هشتگ، بولت، مربع، شماره‌گذاری، جدول، کدبلاک و نشانه‌های تزئینی استفاده نکن. متن معمولی با پاراگراف‌های کوتاه و بدون علامت‌های اضافی بده.' },
       ...history
         .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
         .map(item => ({ role: item.role, content: item.content.trim() })),
@@ -205,7 +221,7 @@
         const detail = data.error?.message || ('HTTP ' + response.status);
         throw new Error(detail);
       }
-      const answer = data.choices?.[0]?.message?.content?.trim();
+      const answer = cleanAssistantText(data.choices?.[0]?.message?.content?.trim());
       if (!answer) throw new Error('پاسخ معتبری از سرویس دریافت نشد.');
       pending.querySelector('.msg__bubble').textContent = answer;
       pending.classList.remove('is-pending');
