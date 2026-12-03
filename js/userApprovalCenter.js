@@ -1,11 +1,2 @@
-// UserApprovalCenter: Centralized system for managing user consent for sensitive or high-risk operations.
-import { taskManager } from './taskManager.js';
-import { GoalMissionEngine } from './goalMissionEngine.js';
-
-const goalMissionEngine = new GoalMissionEngine();
-
-class UserApprovalCenter {
-  // Methods: requestApproval, approve, reject, cancel, getPendingApprovals, getApprovalDetails
-}
-
-export const userApprovalCenter = new UserApprovalCenter();
+class UserApprovalCenter { constructor(){this.pending=new Map();} requestApproval(data={}){const id=crypto.randomUUID?.()||String(Date.now());const x={id,...data,status:'pending',createdAt:new Date().toISOString()};this.pending.set(id,x);window.dispatchEvent(new CustomEvent('shayn:approval-required',{detail:x}));return x;} approve(id){const x=this.pending.get(id);if(!x)return null;x.status='approved';x.resolvedAt=new Date().toISOString();return x;} reject(id,reason='rejected'){const x=this.pending.get(id);if(!x)return null;x.status='rejected';x.reason=reason;x.resolvedAt=new Date().toISOString();return x;} cancel(id){return this.reject(id,'cancelled');} getPendingApprovals(){return [...this.pending.values()].filter(x=>x.status==='pending');} getApprovalDetails(id){return this.pending.get(id)||null;} }
+export const userApprovalCenter=new UserApprovalCenter();
