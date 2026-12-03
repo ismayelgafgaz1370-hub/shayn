@@ -1391,6 +1391,51 @@
     });
   });
 
+  // Android back button: go back exactly one open UI layer at a time.
+  // The explicit Exit buttons keep their existing behavior and are not changed.
+  window.addEventListener('popstate', () => {}, false);
+  window.addEventListener('hashchange', () => {}, false);
+  document.addEventListener('backbutton', (event) => {
+    event.preventDefault?.();
+  }, false);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (videoCall && !videoCall.hidden) { event.preventDefault(); stopVideoCall(); return; }
+    if (settingsDrawer && !settingsDrawer.hidden) { event.preventDefault(); closeSettings(); return; }
+    if (sidebar?.classList.contains('open')) { event.preventDefault(); closeSidebar(); return; }
+    const popup = $('composerPopup');
+    if (popup && !popup.hidden) {
+      event.preventDefault();
+      popup.hidden = true;
+      popup.setAttribute('aria-hidden', 'true');
+      $('composerPlus')?.setAttribute('aria-expanded', 'false');
+      if ($('composerPlus')) $('composerPlus').textContent = '+';
+    }
+  });
+
+  // On Android browsers, the hardware back action is represented by history navigation.
+  // Push one temporary state only when a UI layer is opened, then consume that state here.
+  const shaynBackState = { shaynUi: true };
+  const pushShaynBackState = () => { try { history.pushState(shaynBackState, ''); } catch {} };
+  const consumeShaynBack = () => { try { history.back(); } catch {} };
+  const originalOpenSidebar = openSidebar;
+  const originalCloseSidebar = closeSidebar;
+  const originalCloseSettings = closeSettings;
+  const shaynBackHandler = () => {
+    if (videoCall && !videoCall.hidden) { stopVideoCall(); consumeShaynBack(); return; }
+    if (settingsDrawer && !settingsDrawer.hidden) { originalCloseSettings(); consumeShaynBack(); return; }
+    if (sidebar?.classList.contains('open')) { originalCloseSidebar(); consumeShaynBack(); return; }
+    const popup = $('composerPopup');
+    if (popup && !popup.hidden) {
+      popup.hidden = true;
+      popup.setAttribute('aria-hidden', 'true');
+      $('composerPlus')?.setAttribute('aria-expanded', 'false');
+      if ($('composerPlus')) $('composerPlus').textContent = '+';
+      consumeShaynBack();
+    }
+  };
+  window.addEventListener('popstate', shaynBackHandler);
+
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
   (() => {
     const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','sendBtn'];
