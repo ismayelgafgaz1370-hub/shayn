@@ -124,8 +124,8 @@
       try {
         const parsed = new URL(url);
         const path = parsed.pathname.toLowerCase();
-        const isImage = /\\.(?:png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(path)
-          || /(?:images?\\.|img\\.|photo\\.|cdn\\.|unsplash\\.com$)/i.test(parsed.hostname)
+        const isImage = /\.(?:png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(path)
+          || /(?:images?\.|img\.|photo\.|cdn\.|unsplash\.com$)/i.test(parsed.hostname)
           || /(?:format|fm)=(?:jpg|jpeg|png|webp|gif|avif)/i.test(parsed.search);
         if (isImage && !urls.includes(url)) urls.push(url);
       } catch {}
@@ -733,7 +733,7 @@
     // Use Google TTS for the selected Shayn language instead of Android's
     // default speech voice, which can incorrectly speak Persian as English.
     const ttsLang = ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh-CN',ar:'ar',tr:'tr'})[shaynLanguage] || 'fa';
-    const parts = String(text).match(/.{1,180}(?:\\s|$)/g) || [String(text)];
+    const parts = String(text).match(/.{1,180}(?:\s|$)/g) || [String(text)];
     let index = 0;
 
     const playNext = () => {
@@ -1401,5 +1401,3 @@
   applyPowerState();
   updateSendButton();
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
-})();
-
