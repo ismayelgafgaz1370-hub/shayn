@@ -1593,7 +1593,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       event.stopPropagation();
     };
 
-    selfVideoBox.addEventListener('touchstart', handleNativeTouchStart, { passive: false });
+    // Capture touchstart at document level. On Android/WebView the touch target
+    // can change as the floating camera moves, so the gesture must be claimed
+    // before the browser retargets it to the video/stage layer.
+    const handleNativeTouchStartCapture = (event) => {
+      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
+      if (nativeTouchActive || !event.touches.length) return;
+      const touch = event.touches[0];
+      const rect = selfVideoBox.getBoundingClientRect();
+      const inside = touch.clientX >= rect.left && touch.clientX <= rect.right
+        && touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+      if (!inside) return;
+      handleNativeTouchStart(event);
+    };
+    document.addEventListener('touchstart', handleNativeTouchStartCapture, { passive: false, capture: true });
     document.addEventListener('touchmove', handleNativeTouchMove, { passive: false, capture: true });
     document.addEventListener('touchend', finishNativeTouch, { passive: false, capture: true });
     document.addEventListener('touchcancel', finishNativeTouch, { passive: false, capture: true });
