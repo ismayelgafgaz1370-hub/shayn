@@ -1424,10 +1424,13 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const resetSelfVideoTransform = () => {
     selfVideoScale = 1;
     const stage = getSelfVideoStage();
+    // Always place the user's own camera exactly in the center of the call stage.
     selfVideoX = stage && selfVideoBox
-      ? Math.max(18, stage.clientWidth - selfVideoBox.offsetWidth - 18)
-      : 18;
-    selfVideoY = stage && selfVideoBox ? Math.max(18, stage.clientHeight - selfVideoBox.offsetHeight - 18) : 18;
+      ? Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth) / 2)
+      : 0;
+    selfVideoY = stage && selfVideoBox
+      ? Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight) / 2)
+      : 0;
     selfPointers.clear();
     selfGestureMode = null;
     selfDragStart = null;
@@ -1438,7 +1441,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       requestAnimationFrame(() => {
         const liveStage = getSelfVideoStage();
         if (liveStage && selfVideoBox) {
-          selfVideoY = Math.max(0, liveStage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale - 18);
+          // Re-center after the camera element has its final measured size.
+          selfVideoX = Math.max(0, (liveStage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
+          selfVideoY = Math.max(0, (liveStage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
           clampSelfVideo();
           renderSelfVideoTransform();
         }
