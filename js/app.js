@@ -1243,17 +1243,17 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   const toggleCallSound = (btn) => {
+    const isOff = !btn.classList.contains('is-off');
+    btn.classList.toggle('is-off', isOff);
     const track = videoStream?.getAudioTracks?.()[0];
-    if (!track) return;
-    track.enabled = !track.enabled;
-    btn.classList.toggle('is-off', !track.enabled);
+    if (track) track.enabled = !isOff;
   };
 
   const toggleOwnCamera = (btn) => {
+    const isOff = !btn.classList.contains('is-off');
+    btn.classList.toggle('is-off', isOff);
     const track = videoStream?.getVideoTracks?.()[0];
-    if (!track) return;
-    track.enabled = !track.enabled;
-    btn.classList.toggle('is-off', !track.enabled);
+    if (track) track.enabled = !isOff;
   };
 
   document.addEventListener('click', (e) => {
