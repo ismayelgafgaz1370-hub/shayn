@@ -1284,8 +1284,9 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 /* پیش‌نمایش عکس انتخاب‌شده، شبیه کادر پیوست ChatGPT */
 .pending-image-preview {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
+  right: 10px;
+  left: auto;
+  bottom: calc(100% + 6px);
   width: 76px;
   height: 76px;
   padding: 3px;
@@ -1490,6 +1491,7 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 
 /* Integrated chat composer */
 .composer__inner{
+  position:relative!important;
   max-width:860px;
   min-height:56px;
   align-items:center;
