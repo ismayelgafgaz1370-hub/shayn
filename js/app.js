@@ -486,7 +486,7 @@
     if (!navigator.mediaDevices?.getUserMedia) return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
     try {
       videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      if (localVideo) { localVideo.srcObject = videoStream; localVideo.style.transform = 'scaleX(1)'; localVideo.style.webkitTransform = 'scaleX(1)'; localVideo.style.transformOrigin = 'center center'; }
+      if (localVideo) { localVideo.srcObject = videoStream; localVideo.style.transform = 'scaleX(-1)'; localVideo.style.webkitTransform = 'scaleX(-1)'; localVideo.style.transformOrigin = 'center center'; }
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
       applyVideoLayout();
