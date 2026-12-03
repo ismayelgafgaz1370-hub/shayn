@@ -444,7 +444,7 @@
       remove.setAttribute('aria-label', 'حذف عکس');
       preview.appendChild(remove);
       const composer = document.getElementById('composer');
-      composer?.insertBefore(preview, composer.querySelector('.composer__inner'));
+      composer?.querySelector('.composer__inner')?.insertBefore(preview, composer.querySelector('.composer__inner')?.firstChild || null);
       remove.addEventListener('click', () => {
         pendingImage = null;
         preview.remove();
