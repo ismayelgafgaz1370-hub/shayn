@@ -1379,3 +1379,22 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 
 /* Language switch control in Settings */
 .language-controls{display:flex;align-items:center;gap:6px;flex-shrink:0}.language-toggle{min-width:72px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.language-toggle:active{transform:scale(.97)}.language-toggle:hover{background:var(--border)}
+
+
+/* Selectable live AI video characters */
+.avatar-picker{display:flex;gap:14px;align-items:flex-start;justify-content:center;margin:10px 0 4px}
+.avatar-option{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;border-radius:18px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:105px;cursor:pointer}
+.avatar-option.is-selected{border-color:rgba(255,255,255,.75);box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.ai-avatar{width:88px;height:88px;border-radius:50%;position:relative;overflow:hidden;background:linear-gradient(145deg,#d9e7ff,#8ca9d8);box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.ai-avatar--female{background:linear-gradient(145deg,#ffd6e5,#b77aa4)}
+.ai-avatar--male{background:linear-gradient(145deg,#c7ddff,#5f83b7)}
+.ai-avatar__hair{position:absolute;inset:0 7px 28px;border-radius:48% 48% 42% 42%;background:#3a2634;z-index:2}
+.ai-avatar--male .ai-avatar__hair{background:#202a38;border-radius:48% 48% 32% 32%}
+.ai-avatar__face{position:absolute;left:19px;right:19px;top:24px;bottom:10px;border-radius:46% 46% 44% 44%;background:#f1c3a7;z-index:3}
+.ai-avatar--male .ai-avatar__face{background:#d9a987}
+.ai-avatar__eye{position:absolute;top:32px;width:7px;height:5px;border-radius:50%;background:#24232a}
+.ai-avatar__eye--l{left:16px}.ai-avatar__eye--r{right:16px}
+.ai-avatar__mouth{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:15px;height:4px;border-radius:50%;background:#6f3044;transition:height .08s ease}
+.ai-avatar.is-speaking .ai-avatar__mouth{height:13px;border-radius:45% 45% 55% 55%}
+.avatar-voice-btn{margin-top:7px;border:0;border-radius:999px;padding:9px 16px;background:rgba(255,255,255,.14);color:inherit;font-weight:700;cursor:pointer}
+.avatar-voice-btn.is-active{background:rgba(100,210,150,.25)}
