@@ -13,7 +13,7 @@
 
     <aside id="sidebar" class="sidebar" aria-label="منوی شاین">
       <div class="sidebar__head" style="position:relative;">
-        <div class="brand"><span class="brand__mark">✦</span><span class="brand__name">شاین</span></div>
+        <div class="brand" onclick="window.__shaynDesignerBrandTap&&window.__shaynDesignerBrandTap();return false;"><span class="brand__mark">✦</span><span class="brand__name">شاین</span></div>
         <button type="button" id="sidebarClose" aria-label="ضربدر" onclick="document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar').style.transform='translateX(100%)';document.getElementById('scrim').hidden=true;return false;" style="position:absolute;left:10px;top:10px;width:34px;height:34px;border:0;background:transparent;color:inherit;font-size:28px;line-height:34px;padding:0;display:flex;align-items:center;justify-content:center;">×</button>
       </div>
       <div class="sidebar__actions">
@@ -45,7 +45,7 @@
 <!-- TEST_BLUE_CIRCLE -->
 <div id="testRedCircle" aria-hidden="true"></div>
 <style>
-#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#ffff00;z-index:2147483647;pointer-events:none;}
+#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#00ff00;z-index:2147483647;pointer-events:none;}
 </style>
 
     <section id="messages" class="messages" aria-live="polite">
@@ -119,7 +119,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-2036"></script>
-  <script src="js/app.js?v=20261203-2048"></script>
+  <script src="js/app.js?v=20261203-2055"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
