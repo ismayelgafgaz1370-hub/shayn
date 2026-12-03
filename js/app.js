@@ -6,16 +6,6 @@
   const input = $('input');
   const sendBtn = $('sendBtn');
   const composerPlus = $('composerPlus');
-  const composerPopup = $('composerPopup');
-  composerPlus?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const isOpen = composerPopup.hidden;
-    composerPopup.hidden = !isOpen;
-    composerPopup.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-    composerPlus.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    composerPlus.textContent = isOpen ? '×' : '+';
-  });
 
   const messagesEl = $('messages');
   const welcome = $('welcome');
