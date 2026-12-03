@@ -1391,12 +1391,12 @@
     });
   });
 
-  // Android phone back: close exactly one currently open Shayn layer per press.
+  // Android phone back: every open Shayn stage gets exactly one browser-history step.
   (() => {
     const baseState = { shaynBase: true, shaynDepth: 0 };
     let handlingBack = false;
-    let syncingHistoryClose = false;
-    let lastSignature = '';
+    let internalBack = false;
+    let lastCount = 0;
 
     const getOpenLayers = () => {
       const layers = [];
@@ -1436,29 +1436,36 @@
       return false;
     };
 
-    try { history.replaceState(baseState, ''); } catch {}
-    lastSignature = getOpenLayers().join('|');
+    const addHistoryStep = () => {
+      const depth = Number(history.state?.shaynDepth || 0) + 1;
+      try { history.pushState({ shaynUi: true, shaynDepth: depth }, ''); } catch {}
+    };
 
-    const observer = new MutationObserver(() => {
-      if (handlingBack || syncingHistoryClose) return;
-      const signature = getOpenLayers().join('|');
-      if (signature === lastSignature) return;
-
-      const previous = lastSignature ? lastSignature.split('|').filter(Boolean) : [];
-      const current = getOpenLayers();
-      lastSignature = signature;
-
-      if (current.length > previous.length) {
-        try {
-          history.pushState({ shaynUi: true, shaynDepth: (history.state?.shaynDepth || 0) + 1 }, '');
-        } catch {}
-      } else if (current.length < previous.length && history.state?.shaynUi) {
-        syncingHistoryClose = true;
-        try { history.back(); } catch {}
-        setTimeout(() => { syncingHistoryClose = false; }, 50);
+    const syncOpenedLayers = () => {
+      if (handlingBack || internalBack) return;
+      const count = getOpenLayers().length;
+      if (count > lastCount) {
+        for (let i = lastCount; i < count; i++) addHistoryStep();
+      } else if (count < lastCount && Number(history.state?.shaynDepth || 0) >= (lastCount - count)) {
+        internalBack = true;
+        try { history.go(-(lastCount - count)); } catch {}
       }
-    });
+      lastCount = count;
+    };
 
+    try { history.replaceState(baseState, ''); } catch {}
+    lastCount = getOpenLayers().length;
+
+    // Push the history step before the opener can be handled, so Android Back
+    // cannot race the UI opening.
+    document.addEventListener('click', (event) => {
+      if (handlingBack || internalBack) return;
+      const opener = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn,#composerImageBtn,#composerFileBtn,#composerVoiceBtn,#missionPanelToggle,#videoBtn,#micBtn');
+      if (!opener) return;
+      addHistoryStep();
+    }, true);
+
+    const observer = new MutationObserver(syncOpenedLayers);
     observer.observe(document.documentElement, {
       subtree: true,
       attributes: true,
@@ -1466,15 +1473,16 @@
     });
 
     window.addEventListener('popstate', () => {
-      if (syncingHistoryClose) {
-        syncingHistoryClose = false;
+      if (internalBack) {
+        internalBack = false;
+        lastCount = getOpenLayers().length;
         return;
       }
       handlingBack = true;
       const open = getOpenLayers();
       if (open.length) closeLayer(open[open.length - 1]);
+      lastCount = getOpenLayers().length;
       handlingBack = false;
-      lastSignature = getOpenLayers().join('|');
     });
 
     window.addEventListener('beforeunload', () => observer.disconnect());
