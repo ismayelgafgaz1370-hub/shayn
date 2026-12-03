@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>شاین</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-85">
+  <link rel="stylesheet" href="styles.css?v=20261203-131">
 </head>
 <body>
   <div class="app">
@@ -66,7 +66,7 @@
             <button id="videoBtn" class="composer-tool" type="button" title="تماس ویدیویی" aria-label="تماس ویدیویی" onclick="window.shaynDirectVideo && window.shaynDirectVideo()"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="m16 10 5-3v10l-5-3z"></path></svg></button>
           </div>
           <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنوی…" autocomplete="off"></textarea>
-          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false" onclick="window.shaynDirectTools && window.shaynDirectTools()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></button>
         </div>
         <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.csv" hidden>
@@ -99,9 +99,9 @@
         <div class="video-call__controls">
           <button id="videoMicBtn" class="video-control" type="button" aria-label="میکروفون" onclick="window.shaynDirectMic && window.shaynDirectMic()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm6-3a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V19H8a1 1 0 0 0 0 2h8a1 1 0 1 0 0-2h-3v-2.09A6 6 0 0 0 18 11Z"/></svg></button>
           <button id="videoCameraBtn" class="video-control" type="button" aria-label="دوربین" onclick="window.shaynDirectCamera && window.shaynDirectCamera()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.1l4 2.1a1 1 0 0 0 1.5-.87V7.87A1 1 0 0 0 18 7l-4 2.1V8a2 2 0 0 0-2-2H4Z"/></svg></button>
-          <button id="visionAnalyzeBtn" class="video-control video-control--vision" type="button" aria-label="چشم شاین: تحلیل تصویر زنده">👁</button>
-          <button id="switchCameraBtn" class="video-control" type="button" aria-label="تغییر دوربین"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h8.17L13.59 5.41 15 4l4 4-4 4-4-4-1.41 1.41L15.17 9H7a4 4 0 0 0-4 4v1H1v-1a6 6 0 0 1 6-6Zm10 10H8.83l1.58 1.59L9 20l-4-4 4-4 1.41 1.41L8.83 15H17a4 4 0 0 0 4-4v-1h2v1a6 6 0 0 1-6 6Z"/></svg></button>
-          <button id="endVideoBtn" class="video-control video-control--end" type="button" aria-label="قطع مکالمه ویدیویی"><span class="hangup-icon" aria-hidden="true">📞<i></i></span></button>
+          <button id="visionAnalyzeBtn" class="video-control video-control--vision" type="button" aria-label="چشم شاین: تحلیل تصویر زنده" onclick="window.shaynDirectVision && window.shaynDirectVision()">👁</button>
+          <button id="switchCameraBtn" class="video-control" type="button" aria-label="تغییر دوربین" onclick="window.shaynDirectSwitchCamera && window.shaynDirectSwitchCamera()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h8.17L13.59 5.41 15 4l4 4-4 4-4-4-1.41 1.41L15.17 9H7a4 4 0 0 0-4 4v1H1v-1a6 6 0 0 1 6-6Zm10 10H8.83l1.58 1.59L9 20l-4-4 4-4 1.41 1.41L8.83 15H17a4 4 0 0 0 4-4v-1h2v1a6 6 0 0 1-6 6Z"/></svg></button>
+          <button id="endVideoBtn" class="video-control video-control--end" type="button" aria-label="قطع مکالمه ویدیویی" onclick="window.shaynDirectCloseVideo && window.shaynDirectCloseVideo()"><span class="hangup-icon" aria-hidden="true">📞<i></i></span></button>
         </div>
         <button id="closeVideoBtn" class="video-call__close" type="button" aria-label="بستن" onclick="window.shaynDirectCloseVideo && window.shaynDirectCloseVideo()">×</button>
         <button id="swapVideoBtn" class="video-call__swap" type="button" aria-label="جابجایی تصویرها" onclick="window.shaynDirectSwap && window.shaynDirectSwap()">↔</button>
@@ -109,11 +109,11 @@
     </section>
   </div>
 
-  <script type="module" src="js/actionAgentBridge.js?v=20261203-125"></script>
-  <script src="js/groqResilience.js?v=20261203-125"></script>
-  <script src="js/runtimeFix.js?v=20261203-125"></script>
-  <script src="js/app.js?v=20261203-125"></script>
-  <script src="js/emergencyBoot.js?v=20261203-125"></script>
-  <script src="js/missionPanel.js?v=20261203-125"></script>
+  <script type="module" src="js/actionAgentBridge.js?v=20261203-131"></script>
+  <script src="js/groqResilience.js?v=20261203-131"></script>
+  <script src="js/runtimeFix.js?v=20261203-131"></script>
+  <script src="js/app.js?v=20261203-131"></script>
+  <script src="js/emergencyBoot.js?v=20261203-131"></script>
+  <script src="js/missionPanel.js?v=20261203-131"></script>
 </body>
 </html>
