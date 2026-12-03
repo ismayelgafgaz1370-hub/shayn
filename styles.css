@@ -863,12 +863,7 @@ ul {
   color: var(--muted);
 }
 
-.composer__note {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 6px;
-  text-align: center;
-}
+
 
 /* منوی کناری تنظیمات (دrawer راست‌چین) */
 .settings-drawer {
