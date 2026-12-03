@@ -204,6 +204,24 @@ window.shaynDirectSwitchCamera=async function(){
 })();
 
 
+
+/* v20261203-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
+(function(){
+  function bindPlus(){
+    var b=document.getElementById('composerPlus');
+    if(!b || b.dataset.shaynPlusToggleBound) return;
+    b.dataset.shaynPlusToggleBound='1';
+    b.addEventListener('click',function(){
+      setTimeout(function(){
+        var open=b.getAttribute('aria-expanded')==='true';
+        b.textContent=open?'×':'+';
+      },0);
+    },false);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindPlus,{once:true}); else bindPlus();
+  setTimeout(bindPlus,500);
+})();
+
 /* v20261203-1640: standalone composer tools toggle.
    This does not depend on app.js initialization. */
 
