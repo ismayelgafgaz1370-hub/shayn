@@ -1959,3 +1959,28 @@ html.keyboard-open .composer__input {
   border:0;
   box-shadow:none!important;
 }
+
+
+/* Keep the send control visibly accent-colored in every state, including empty input / disabled state. */
+.composer__inner #sendBtn,
+.composer__inner #sendBtn:disabled,
+.composer__inner #sendBtn[disabled],
+html.keyboard-open .composer__inner #sendBtn:disabled {
+  background:var(--accent)!important;
+  background-color:var(--accent)!important;
+  color:#fff!important;
+  opacity:1!important;
+  filter:none!important;
+  cursor:pointer;
+}
+.composer__inner #sendBtn svg,
+.composer__inner #sendBtn:disabled svg {
+  fill:#fff!important;
+  color:#fff!important;
+  opacity:1!important;
+}
+.composer__inner #sendBtn:hover,
+.composer__inner #sendBtn:disabled:hover {
+  background:var(--accent-hover)!important;
+  background-color:var(--accent-hover)!important;
+}
