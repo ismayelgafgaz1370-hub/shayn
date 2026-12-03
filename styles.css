@@ -2133,3 +2133,21 @@ html body .app main.chat > header.topbar > #powerToggle {
 .video-control, .video-call__close, .video-call__swap { position:relative!important; z-index:2147483006!important; pointer-events:auto!important; touch-action:manipulation!important; }
 .video-call__top { z-index:2147483004!important; pointer-events:none!important; }
 .video-call__remote, .video-call__remote-placeholder, .video-call__self { pointer-events:none!important; }
+
+
+/* v20261203-1505: composer tools panel must keep one fixed appearance while clicking inside */
+.composer-tools,
+.composer-tools:hover,
+.composer-tools:active,
+.composer-tools:focus,
+.composer-tools:focus-visible {
+  background:var(--panel)!important;
+  background-color:var(--panel)!important;
+  color:var(--text)!important;
+  opacity:1!important;
+  filter:none!important;
+  transform:none!important;
+  transition:none!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.18)!important;
+}
+.composer-tools *:active { filter:none!important; }
