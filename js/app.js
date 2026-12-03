@@ -192,14 +192,40 @@
 
     if (!shaynPoweredOn) {
       hardStopShayn();
+
+      // Power OFF means a complete chat reset: remove every saved chat/history key.
+      try {
+        Object.keys(localStorage).forEach((key) => {
+          if (
+            key === HISTORY_KEY ||
+            key === 'shayn.chat_history' ||
+            key.startsWith('shayn.chat_') ||
+            key.startsWith('shayn.history_')
+          ) localStorage.removeItem(key);
+        });
+      } catch {}
+
       if (messagesEl) {
-        messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
-        if (welcome) { welcome.hidden = false; messagesEl.appendChild(welcome); }
+        messagesEl.innerHTML = '';
+        if (welcome) {
+          welcome.hidden = false;
+          messagesEl.appendChild(welcome);
+        }
       }
-      if (input) input.disabled = true;
+      if (input) {
+        input.value = '';
+        input.disabled = true;
+      }
       if (sendBtn) sendBtn.disabled = true;
     } else {
       if (input) input.disabled = false;
+      if (messagesEl) {
+        messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
+        if (welcome) {
+          welcome.hidden = false;
+          messagesEl.appendChild(welcome);
+        }
+      }
       updateSendButton();
     }
 
