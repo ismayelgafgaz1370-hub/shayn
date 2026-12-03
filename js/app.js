@@ -526,6 +526,23 @@
 
   const liveVoiceLang = () => ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
   const liveWhisperLang = () => ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh',ar:'ar',tr:'tr'})[shaynLanguage] || 'fa';
+  const avatarFemaleBtn = $('avatarFemaleBtn');
+  const avatarMaleBtn = $('avatarMaleBtn');
+  const avatarFemale = $('avatarFemale');
+  const avatarMale = $('avatarMale');
+  const avatarName = $('avatarName');
+  const avatarStatus = $('avatarStatus');
+  const avatarVoiceBtn = $('avatarVoiceBtn');
+  let selectedAvatar = localStorage.getItem('shayn.avatar') || 'female';
+  let avatarMode = false;
+  const applyAvatar = (avatar, persist = true) => {
+    selectedAvatar = avatar === 'male' ? 'male' : 'female';
+    if (persist) localStorage.setItem('shayn.avatar', selectedAvatar);
+    avatarFemaleBtn?.classList.toggle('is-selected', selectedAvatar === 'female');
+    avatarMaleBtn?.classList.toggle('is-selected', selectedAvatar === 'male');
+    if (avatarName) avatarName.textContent = selectedAvatar === 'female' ? 'شاین خانم' : 'شاین آقا';
+  };
+  applyAvatar(selectedAvatar, false);
 
   const speakLiveAnswer = (text) => {
     if (!liveVoice || !('speechSynthesis' in window) || !text) return;
@@ -535,12 +552,21 @@
     utterance.rate = 1;
     utterance.pitch = 1;
     liveSpeaking = true;
+    avatarFemale?.classList.toggle('is-speaking', selectedAvatar === 'female');
+    avatarMale?.classList.toggle('is-speaking', selectedAvatar === 'male');
+    if (avatarStatus && avatarMode) avatarStatus.textContent = 'شاین در حال صحبت است…';
     utterance.onend = () => {
       liveSpeaking = false;
+      avatarFemale?.classList.remove('is-speaking');
+      avatarMale?.classList.remove('is-speaking');
+      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
       if (liveVoice && !liveRecorder) startLiveListening();
     };
     utterance.onerror = () => {
       liveSpeaking = false;
+      avatarFemale?.classList.remove('is-speaking');
+      avatarMale?.classList.remove('is-speaking');
+      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
       if (liveVoice && !liveRecorder) startLiveListening();
     };
     window.speechSynthesis.speak(utterance);
@@ -565,6 +591,10 @@
     try { liveRecognition?.stop(); } catch {}
     liveRecognition = null;
     liveSpeaking = false;
+    avatarFemale?.classList.remove('is-speaking');
+    avatarMale?.classList.remove('is-speaking');
+    if (avatarStatus && avatarMode) avatarStatus.textContent = 'گفتگوی زنده متوقف شد';
+    if (avatarVoiceBtn) { avatarVoiceBtn.classList.remove('is-active'); avatarVoiceBtn.textContent = '🎙️ شروع گفتگوی زنده'; }
     window.speechSynthesis?.cancel();
     micBtn?.classList.remove('is-recording');
     micBtn?.classList.remove('is-live');
@@ -704,18 +734,24 @@
     }
   };
 
-  micBtn?.addEventListener('click', () => {
-    if (!shaynPoweredOn) return;
-    if (liveVoice) {
-      stopLiveVoice();
-      return;
-    }
+  const startLiveVoiceSession = () => {
+    if (!shaynPoweredOn || liveVoice) return;
     if (!getApiKey()) return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
     liveSessionId += 1;
     liveVoice = true;
-    micBtn.classList.add('is-live');
+    micBtn?.classList.add('is-live');
+    if (avatarVoiceBtn) { avatarVoiceBtn.classList.add('is-active'); avatarVoiceBtn.textContent = '⏹️ قطع گفتگوی زنده'; }
+    if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
     startLiveListening();
+  };
+  micBtn?.addEventListener('click', () => {
+    if (!shaynPoweredOn) return;
+    if (liveVoice) { stopLiveVoice(); return; }
+    startLiveVoiceSession();
   });
+  avatarFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
+  avatarMaleBtn?.addEventListener('click', () => applyAvatar('male'));
+  avatarVoiceBtn?.addEventListener('click', () => { if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
 
   const closeComposerTools = () => {
     if (composerTools) {
@@ -818,6 +854,8 @@
   });
 
   const stopVideoCall = () => {
+    if (avatarMode && liveVoice) stopLiveVoice();
+    avatarMode = false;
     localScale = 1;
     if (selfVideoBox) selfVideoBox.style.transform = '';
     videoStream?.getTracks().forEach(track => track.stop());
@@ -868,6 +906,8 @@
       if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
       applyVideoLayout();
       if (videoCall) videoCall.hidden = false;
+      avatarMode = true;
+      if (getApiKey()) startLiveVoiceSession();
     } catch (error) {
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
     }
