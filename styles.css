@@ -2136,3 +2136,20 @@ html body .composer__inner{position:relative!important;overflow:visible!importan
 
 
 
+
+/* Shayn: plus sliding panel */
+.composer__inner{position:relative!important;overflow:visible!important;}
+#composerPopup[hidden]{display:none!important;}
+#composerPopup:not([hidden]){
+  position:absolute!important;
+  right:0!important;
+  bottom:52px!important;
+  width:220px!important;
+  height:140px!important;
+  box-sizing:border-box!important;
+  background:var(--surface,#fff)!important;
+  border:1px solid var(--border,#ddd)!important;
+  border-radius:14px!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.18)!important;
+  z-index:9999!important;
+}
