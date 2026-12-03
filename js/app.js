@@ -527,7 +527,10 @@
   };
 
   videoBtn?.addEventListener('click', startVideoCall);
-  swapVideoBtn?.addEventListener('click', () => { localIsLarge = !localIsLarge; applyVideoLayout(); });
+  swapVideoBtn?.addEventListener('click', () => {
+    localIsLarge = !localIsLarge;
+    applyVideoLayout();
+  });
   closeVideoBtn?.addEventListener('click', stopVideoCall);
   endVideoBtn?.addEventListener('click', stopVideoCall);
 
