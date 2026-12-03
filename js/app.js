@@ -1811,6 +1811,55 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     });
   });
 
+  // Close any open window when the user taps an empty area outside that window.
+  // Only the empty/background area closes it; controls and window content stay untouched.
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const mission = $('missionPanel');
+    if (mission && !mission.hidden && target === mission) {
+      window.shaynCloseMissionPanel?.();
+      if (!window.shaynCloseMissionPanel) mission.hidden = true;
+      return;
+    }
+
+    const video = $('videoCall');
+    if (video && !video.hidden && target === video) {
+      stopVideoCall?.();
+      window.shaynDirectCloseVideo?.();
+      return;
+    }
+
+    const settings = $('settingsDrawer');
+    if (settings && !settings.hidden && target === settings) {
+      closeSettings?.();
+      return;
+    }
+
+    const sidebar = $('sidebar');
+    if (sidebar?.classList.contains('open') && !sidebar.contains(target)) {
+      closeSidebar?.();
+      return;
+    }
+
+    const popup = $('composerPopup');
+    if (popup && !popup.hidden && !popup.contains(target)) {
+      popup.hidden = true;
+      popup.setAttribute('aria-hidden', 'true');
+      $('composerPlus')?.setAttribute('aria-expanded', 'false');
+      if ($('composerPlus')) $('composerPlus').textContent = '+';
+      return;
+    }
+
+    const tools = $('composerTools');
+    if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none' && !tools.contains(target)) {
+      tools.hidden = true;
+      tools.setAttribute('aria-hidden', 'true');
+      return;
+    }
+  }, true);
+
   // Android hardware back: keep the current Shayn page alive and close exactly one open layer.
   (() => {
     let handlingBack = false;
