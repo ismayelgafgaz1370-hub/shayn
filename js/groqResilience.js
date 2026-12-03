@@ -51,7 +51,7 @@
     // Final lightweight fallback. This is only used after repeated 429 responses.
     try {
       const data = JSON.parse(body);
-      data.model = 'llama-3.1-8b-instant';
+      data.model = 'openai/gpt-oss-20b';
       data.max_completion_tokens = Math.min(Number(data.max_completion_tokens) || 600, 600);
       body = JSON.stringify(data);
       const fallback = await originalFetch(input, { ...init, body });
