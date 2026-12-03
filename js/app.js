@@ -1501,39 +1501,82 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.style.setProperty('-webkit-touch-callout', 'none', 'important');
     localVideoCanvas?.style.setProperty('pointer-events', 'none', 'important');
 
+    const pointFromTouch = (touch) => ({ x: touch.clientX, y: touch.clientY });
+
+    const syncTouchPointers = (touchList) => {
+      selfPointers.clear();
+      for (let i = 0; i < touchList.length; i++) {
+        const p = touchList[i];
+        selfPointers.set(i, pointFromTouch(p));
+      }
+    };
+
+    // Mouse/trackpad: drag the small self-camera window.
     selfVideoBox.addEventListener('pointerdown', (event) => {
-      if (!videoCall || videoCall.hidden) return;
+      if (!videoCall || videoCall.hidden || event.pointerType === 'touch') return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       try { selfVideoBox.setPointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
-
-      if (selfPointers.size >= 2) beginSelfPinch();
-      else beginSelfDrag(selfPointers.get(event.pointerId));
+      beginSelfDrag(selfPointers.get(event.pointerId));
     }, { passive: false });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       event.preventDefault();
       event.stopPropagation();
       updateSelfGesture();
     }, { passive: false });
 
-    const finishSelfPointer = (event) => {
-      if (!selfPointers.has(event.pointerId)) return;
+    const finishPointer = (event) => {
+      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
       event.stopPropagation();
+      selfGestureMode = null;
+      selfDragStart = null;
+      selfPinchStart = null;
+      selfVideoBox.classList.remove('is-dragging');
+      clampSelfVideo();
+      renderSelfVideoTransform();
+    };
 
+    selfVideoBox.addEventListener('pointerup', finishPointer, { passive: false });
+    selfVideoBox.addEventListener('pointercancel', finishPointer, { passive: false });
+
+    // Android/iPhone: use native touch events for reliable one-finger drag
+    // and two-finger pinch-to-resize without competing PointerEvents.
+    selfVideoBox.addEventListener('touchstart', (event) => {
+      if (!videoCall || videoCall.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      syncTouchPointers(event.touches);
+      const points = getSelfPointerPoints();
+      if (points.length >= 2) beginSelfPinch();
+      else if (points.length === 1) beginSelfDrag(points[0]);
+    }, { passive: false });
+
+    selfVideoBox.addEventListener('touchmove', (event) => {
+      if (!videoCall || videoCall.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      syncTouchPointers(event.touches);
+      updateSelfGesture();
+    }, { passive: false });
+
+    const finishTouch = (event) => {
+      if (!videoCall || videoCall.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      syncTouchPointers(event.touches);
       if (selfPointers.size >= 2) {
         beginSelfPinch();
         updateSelfGesture();
       } else if (selfPointers.size === 1) {
-        const remaining = getSelfPointerPoints()[0];
-        beginSelfDrag(remaining);
+        beginSelfDrag(getSelfPointerPoints()[0]);
       } else {
         selfGestureMode = null;
         selfDragStart = null;
@@ -1544,20 +1587,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       }
     };
 
-    selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
-    selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
-    selfVideoBox.addEventListener('lostpointercapture', (event) => {
-      if (selfPointers.has(event.pointerId)) {
-        selfPointers.delete(event.pointerId);
-        if (!selfPointers.size) {
-          selfGestureMode = null;
-          selfDragStart = null;
-          selfPinchStart = null;
-          selfVideoBox.classList.remove('is-dragging');
-          renderSelfVideoTransform();
-        }
-      }
-    });
+    selfVideoBox.addEventListener('touchend', finishTouch, { passive: false });
+    selfVideoBox.addEventListener('touchcancel', finishTouch, { passive: false });
 
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
