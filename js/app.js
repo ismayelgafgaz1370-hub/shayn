@@ -282,12 +282,37 @@
 
     // Build a valid Groq message list. Images are sent as base64 data URLs
     // to the vision-capable Qwen model; text-only chat keeps the normal model.
+    // During a video call, each spoken turn also includes the current camera frame,
+    // so Shayn can see the user while they are speaking instead of only hearing them.
+    const captureVideoConversationFrame = () => {
+      if (!videoCall || videoCall.hidden || !videoStream || !localVideo || localVideo.readyState < 2 || !localVideo.videoWidth) return null;
+      const track = videoStream.getVideoTracks?.()[0];
+      if (!track || track.readyState !== 'live' || !track.enabled) return null;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 960 / localVideo.videoWidth);
+      canvas.width = Math.max(1, Math.round(localVideo.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(localVideo.videoHeight * scale));
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (!ctx) return null;
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(localVideo, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      return canvas.toDataURL('image/jpeg', 0.72);
+    };
+    const visualConversationFrame = liveVoice ? captureVideoConversationFrame() : null;
     let currentUserContent = text.trim();
     if (imageToSend) {
       const dataUrl = await fileToDataUrl(imageToSend);
       currentUserContent = [
         { type: 'text', text: text.trim() || 'این تصویر را بررسی کن و توضیح بده.' },
         { type: 'image_url', image_url: { url: dataUrl } }
+      ];
+    } else if (visualConversationFrame) {
+      currentUserContent = [
+        { type: 'text', text: text.trim() || 'به تصویر فعلی دوربین نگاه کن و بر اساس آن پاسخ بده.' },
+        { type: 'image_url', image_url: { url: visualConversationFrame } }
       ];
     }
 
@@ -315,7 +340,7 @@
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: imageToSend ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b',
+          model: (imageToSend || visualConversationFrame) ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b',
           messages: apiMessages,
           temperature: imageToSend ? 0.7 : 0.7,
           max_completion_tokens: 1200
