@@ -33,7 +33,9 @@ export class MultiAgentOrchestrator {
 
     // 1. Emergency Stop check
     if (emergencyStop.isEmergencyStopped?.()) {
-      activityMonitor.startActivity?.(taskId, {\n        stage: 'در حال بررسی دستور',\n        detail: 'دستور دریافت شد و در حال بررسی امنیت و مسیر اجراست.',
+      activityMonitor.startActivity?.(taskId, {
+        stage: 'در حال بررسی دستور',
+        detail: 'دستور دریافت شد و در حال بررسی امنیت و مسیر اجراست.',
         capability: capability?.name || 'unknown',
         request: requestData.text || requestData,
         status: 'stopped',
@@ -61,7 +63,9 @@ export class MultiAgentOrchestrator {
         requiredAPI: capability?.requiredAPI
       });
       if (!securityCheck?.allowed) {
-        activityMonitor.updateActivityStatus?.(taskId, 'blocked', {\n          stage: 'متوقف شد',\n          detail: securityCheck?.error || 'اجرای مأموریت توسط بررسی امنیتی متوقف شد.',
+        activityMonitor.updateActivityStatus?.(taskId, 'blocked', {
+          stage: 'متوقف شد',
+          detail: securityCheck?.error || 'اجرای مأموریت توسط بررسی امنیتی متوقف شد.',
           error: securityCheck?.error || 'Security check failed.'
         });
         return {
@@ -71,7 +75,9 @@ export class MultiAgentOrchestrator {
         };
       }
 
-      activityMonitor.updateActivityStatus?.(taskId, 'running', { stage:'بررسی دسترسی', detail:'در حال بررسی دسترسی‌ها و سرویس‌های لازم.' });\n\n      // 4. Permission check
+      activityMonitor.updateActivityStatus?.(taskId, 'running', { stage:'بررسی دسترسی', detail:'در حال بررسی دسترسی‌ها و سرویس‌های لازم.' });
+
+      // 4. Permission check
       if (capability?.requiredPermissions && capability.requiredPermissions.length > 0) {
         const permissionCheck = await accessManager.checkPermission?.(
           capability.requiredPermissions
@@ -107,7 +113,9 @@ export class MultiAgentOrchestrator {
         }
       }
 
-      activityMonitor.updateActivityStatus?.(taskId, 'running', { stage:'اجرای مأموریت', detail:`در حال اجرای Agent مربوط به ${capability?.name || 'مأموریت'} است.` });\n\n      // 6. Find and execute agent
+      activityMonitor.updateActivityStatus?.(taskId, 'running', { stage:'اجرای مأموریت', detail:`در حال اجرای Agent مربوط به ${capability?.name || 'مأموریت'} است.` });
+
+      // 6. Find and execute agent
       const agent = this.agents.get(capability?.name);
       if (!agent) {
         activityMonitor.updateActivityStatus?.(taskId, 'unsupported', {
@@ -158,7 +166,9 @@ export class MultiAgentOrchestrator {
       }
 
       // 8. Log completion
-      activityMonitor.updateActivityStatus?.(taskId, 'completed', {\n        stage: 'انجام شد',\n        detail: 'مأموریت به پایان رسید و نتیجه ثبت شد.',
+      activityMonitor.updateActivityStatus?.(taskId, 'completed', {
+        stage: 'انجام شد',
+        detail: 'مأموریت به پایان رسید و نتیجه ثبت شد.',
         result,
         completedAt: new Date().toISOString()
       });
@@ -172,7 +182,9 @@ export class MultiAgentOrchestrator {
 
     } catch (error) {
       // 9. Log failure
-      activityMonitor.updateActivityStatus?.(taskId, 'failed', {\n        stage: 'خطا',\n        detail: error.message || 'اجرای مأموریت با خطا متوقف شد.',
+      activityMonitor.updateActivityStatus?.(taskId, 'failed', {
+        stage: 'خطا',
+        detail: error.message || 'اجرای مأموریت با خطا متوقف شد.',
         error: error.message,
         failedAt: new Date().toISOString()
       });
