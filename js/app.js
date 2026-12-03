@@ -7,11 +7,10 @@
   const sendBtn = $('sendBtn');
   const messagesEl = $('messages');
   const welcome = $('welcome');
-  const composerNote = document.querySelector('.composer__note');
+  const composerNote = null;
   const apiKeyInput = $('groqApiKey');
   const HISTORY_KEY = 'shayn.chat_history';
   const API_KEY = 'shayn.groq_api_key';
-  const DEFAULT_NOTE = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. برای شروع، کلید API را در تنظیمات وارد کنید.';
   let history = [];
   let sending = false;
   let activeRequestController = null;
@@ -195,7 +194,6 @@
       if (liveVoice) {
         speakLiveAnswer(answer);
       } else {
-        setNote(DEFAULT_NOTE);
       }
     } catch (error) {
       if (requestEpoch !== powerEpoch || !shaynPoweredOn || error.name === 'AbortError') return;
@@ -1141,7 +1139,6 @@
     messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
     if (welcome) welcome.hidden = false;
     closeSettings();
-    setNote(DEFAULT_NOTE);
   });
 
   const startNewChat = () => {
