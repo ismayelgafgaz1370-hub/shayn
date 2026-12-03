@@ -1391,12 +1391,12 @@
     });
   });
 
-  // Android phone back: return exactly one Shayn UI stage at a time, including open windows.
+  // Android phone back: close exactly one currently open Shayn layer per press.
   (() => {
     const baseState = { shaynBase: true, shaynDepth: 0 };
     let handlingBack = false;
-    let suppressBack = 0;
-    let lastOpenCount = 0;
+    let syncingHistoryClose = false;
+    let lastSignature = '';
 
     const getOpenLayers = () => {
       const layers = [];
@@ -1436,41 +1436,45 @@
       return false;
     };
 
-    const syncHistory = () => {
-      if (handlingBack) return;
-      const count = getOpenLayers().length;
-      if (count === lastOpenCount) return;
-
-      if (count > lastOpenCount) {
-        for (let i = lastOpenCount; i < count; i++) {
-          try { history.pushState({ shaynUi: true, shaynDepth: i + 1 }, ''); } catch {}
-        }
-      } else {
-        const delta = lastOpenCount - count;
-        if (history.state?.shaynUi && delta > 0) {
-          suppressBack += delta;
-          try { history.go(-delta); } catch { suppressBack = Math.max(0, suppressBack - delta); }
-        }
-      }
-      lastOpenCount = count;
-    };
-
     try { history.replaceState(baseState, ''); } catch {}
-    lastOpenCount = getOpenLayers().length;
+    lastSignature = getOpenLayers().join('|');
 
-    const observer = new MutationObserver(syncHistory);
-    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'aria-expanded'] });
+    const observer = new MutationObserver(() => {
+      if (handlingBack || syncingHistoryClose) return;
+      const signature = getOpenLayers().join('|');
+      if (signature === lastSignature) return;
+
+      const previous = lastSignature ? lastSignature.split('|').filter(Boolean) : [];
+      const current = getOpenLayers();
+      lastSignature = signature;
+
+      if (current.length > previous.length) {
+        try {
+          history.pushState({ shaynUi: true, shaynDepth: (history.state?.shaynDepth || 0) + 1 }, '');
+        } catch {}
+      } else if (current.length < previous.length && history.state?.shaynUi) {
+        syncingHistoryClose = true;
+        try { history.back(); } catch {}
+        setTimeout(() => { syncingHistoryClose = false; }, 50);
+      }
+    });
+
+    observer.observe(document.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden', 'style', 'aria-expanded']
+    });
 
     window.addEventListener('popstate', () => {
-      if (suppressBack > 0) {
-        suppressBack -= 1;
+      if (syncingHistoryClose) {
+        syncingHistoryClose = false;
         return;
       }
       handlingBack = true;
       const open = getOpenLayers();
       if (open.length) closeLayer(open[open.length - 1]);
-      lastOpenCount = getOpenLayers().length;
       handlingBack = false;
+      lastSignature = getOpenLayers().join('|');
     });
 
     window.addEventListener('beforeunload', () => observer.disconnect());
