@@ -202,3 +202,24 @@ window.shaynDirectSwitchCamera=async function(){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',isolate,{once:true}); else isolate();
   setTimeout(isolate,300);
 })();
+
+
+/* v20261203-1640: standalone composer tools toggle.
+   This does not depend on app.js initialization. */
+window.shaynDirectTools = function(){
+  var panel = document.getElementById('composerTools');
+  var plus = document.getElementById('composerPlus');
+  if (!panel) return false;
+  var opening = panel.hasAttribute('hidden');
+  if (opening) {
+    panel.removeAttribute('hidden');
+    panel.setAttribute('aria-hidden','false');
+    panel.style.setProperty('display','flex','important');
+  } else {
+    panel.setAttribute('hidden','');
+    panel.setAttribute('aria-hidden','true');
+    panel.style.removeProperty('display');
+  }
+  if (plus) plus.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  return false;
+};
