@@ -2133,9 +2133,3 @@ html body #composerPlus:not(.is-open) svg{transform:rotate(0deg)!important;trans
 /* v20261203-1905: clean composer tools layout only */
 html body .composer__inner{position:relative!important;overflow:visible!important;}
 
-/* clean composer tools layout */
-html body .composer__inner{position:relative!important;overflow:visible!important;}
-html body #composerTools[hidden]{display:none!important;}
-html body #composerTools:not([hidden]){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:1px!important;width:157px!important;height:52px!important;padding:6px!important;box-sizing:border-box!important;position:absolute!important;left:0!important;bottom:56px!important;background:var(--surface,#fff)!important;border:1px solid var(--border,#ddd)!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.18)!important;pointer-events:none!important;z-index:2147483640!important;}
-html body #composerTools:not([hidden])>.composer-tool{position:static!important;inset:auto!important;width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;margin:0!important;padding:0!important;pointer-events:auto!important;z-index:2147483647!important;background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:10px!important;touch-action:manipulation!important;}
-html body #composerTools:not([hidden])>.composer-tool svg{pointer-events:none!important;}
