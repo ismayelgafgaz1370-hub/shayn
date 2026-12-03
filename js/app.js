@@ -522,6 +522,7 @@
   let liveRecorder = null;
   let liveRecorderTimer = 0;
   let liveRecorderBusy = false;
+  let liveSessionId = 0;
 
   const liveVoiceLang = () => ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
   const liveWhisperLang = () => ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh',ar:'ar',tr:'tr'})[shaynLanguage] || 'fa';
@@ -557,6 +558,7 @@
 
   const stopLiveVoice = () => {
     liveVoice = false;
+    liveSessionId += 1;
     clearTimeout(liveRestartTimer);
     liveRestartTimer = 0;
     stopLiveRecorder();
@@ -606,11 +608,18 @@
 
   const startLiveRecorder = async () => {
     if (!liveVoice || !shaynPoweredOn || liveSpeaking || liveRecorder) return;
+    const sessionId = liveSessionId;
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       return setNote('ضبط صدای زنده در این مرورگر پشتیبانی نمی‌شود.', true);
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // The user may have tapped the mic button to stop while permission was opening.
+      // Never restart a voice session that has already been cancelled.
+      if (!liveVoice || !shaynPoweredOn || sessionId !== liveSessionId) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const mimeCandidates = ['audio/webm;codecs=opus','audio/webm','audio/mp4'];
       const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported?.(type)) || '';
       const chunks = [];
@@ -702,6 +711,7 @@
       return;
     }
     if (!getApiKey()) return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
+    liveSessionId += 1;
     liveVoice = true;
     micBtn.classList.add('is-live');
     startLiveListening();
