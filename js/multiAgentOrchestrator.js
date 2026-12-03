@@ -131,14 +131,9 @@ export class MultiAgentOrchestrator {
       // 7. Execute with retry/fallback
       let result;
       try {
-        result = await retryFallbackEngine.executeWithRetry?.(
-          async () => {
-            return await agent.execute?.(requestData, capability) ||
-                   await agent.handle?.(requestData, capability) ||
-                   await agent.process?.(requestData, capability);
-          },
-          3
-        );
+        result = await agent.execute?.(requestData, capability) ||
+          await agent.handle?.(requestData, capability) ||
+          await agent.process?.(requestData, capability);
       } catch (retryError) {
         // Try fallback
         const fallback = await retryFallbackEngine.executeFallback?.(
