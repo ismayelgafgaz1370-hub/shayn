@@ -306,7 +306,7 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bindCameraSwitch,500);
 })();
 
-/* v20261204: hard-bind Shayn eye and composer plus controls. */
+/* v20261204: hard-bind Shayn eye toggle + real camera release/reacquire. */
 (function(){
   function bindExtra(){
     var eye=document.getElementById('visionAnalyzeBtn');
@@ -314,10 +314,14 @@ window.shaynDirectCloseVideo=function(){
       eye.dataset.shaynEyeHardBound='1';
       eye.addEventListener('click',function(e){
         e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
-        eye.classList.add('is-off');
-        eye.classList.remove('is-analyzing');
-        var status=document.getElementById('videoCallStatus');
-        if(status) status.textContent='چشم شاین خاموش است';
+        if(typeof window.__shaynToggleEyes === 'function'){
+          window.__shaynToggleEyes(eye);
+        }else{
+          eye.classList.toggle('is-off');
+          eye.classList.remove('is-analyzing');
+          var status=document.getElementById('videoCallStatus');
+          if(status) status.textContent=eye.classList.contains('is-off')?'چشم شاین خاموش است':'چشم شاین روشن است';
+        }
       },true);
     }
     var plus=document.getElementById('composerPlus');
