@@ -1750,3 +1750,20 @@ main.chat > .topbar #powerToggle svg{
   stroke-linecap:round!important;
   stroke-linejoin:round!important;
 }
+
+
+/* Separate top controls */
+main.chat > .topbar #menuBtn{
+  position:absolute!important;
+  right:12px!important;
+  left:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+}
+main.chat > .topbar #powerToggle{
+  position:absolute!important;
+  left:12px!important;
+  right:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+}
