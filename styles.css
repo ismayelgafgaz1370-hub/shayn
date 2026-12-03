@@ -2100,7 +2100,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   gap: 1px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #252529;
+  background: #ffffff;
   box-shadow: 0 10px 30px rgba(0,0,0,.14);
   z-index: 100;
   opacity: 0;
