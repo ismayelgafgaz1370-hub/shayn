@@ -460,19 +460,27 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const sourceStaticText = staticText[shaynLanguage] || staticText.en;
     const englishStaticText = staticText.en || {};
     const tx = Object.fromEntries(Object.entries(englishStaticText).map(([source, english]) => [english, sourceStaticText[source] || english]));
-    // Keep a permanent source key for each static text so switching languages
-    // repeatedly never tries to translate an already-translated string.
+    // Build a reverse lookup from every supported language to the permanent
+    // English source key. This makes the first switch away from Persian work
+    // too, instead of requiring English to be selected first.
+    const staticSourceByText = {};
+    Object.entries(staticText).forEach(([lang, table]) => {
+      Object.entries(table || {}).forEach(([source, value]) => {
+        if (value) staticSourceByText[value] = source;
+      });
+    });
     document.body.querySelectorAll('*').forEach(el => {
       if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
       el.childNodes.forEach(node => {
         if (node.nodeType === Node.TEXT_NODE) {
           const raw = node.nodeValue.trim();
           if (!raw) return;
-          const key = node.parentElement?.dataset.shaynStaticKey || raw;
-          if (node.parentElement && !node.parentElement.dataset.shaynStaticKey && tx[raw]) {
-            node.parentElement.dataset.shaynStaticKey = raw;
+          const sourceKey = node.parentElement?.dataset.shaynStaticKey
+            || staticSourceByText[raw]
+            || raw;
+          if (node.parentElement && !node.parentElement.dataset.shaynStaticKey && staticSourceByText[raw]) {
+            node.parentElement.dataset.shaynStaticKey = sourceKey;
           }
-          const sourceKey = node.parentElement?.dataset.shaynStaticKey || key;
           if (sourceKey && tx[sourceKey]) node.nodeValue = node.nodeValue.replace(raw, tx[sourceKey]);
         }
       });
@@ -480,8 +488,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         const current = el.getAttribute(attr);
         if (!current) return;
         const keyAttr = 'shayn' + attr.charAt(0).toUpperCase() + attr.slice(1) + 'Key';
-        const sourceKey = el.dataset[keyAttr] || current;
-        if (el.dataset[keyAttr] == null) el.dataset[keyAttr] = current;
+        const sourceKey = el.dataset[keyAttr] || staticSourceByText[current] || current;
+        if (el.dataset[keyAttr] == null && staticSourceByText[current]) el.dataset[keyAttr] = sourceKey;
         if (tx[sourceKey]) el.setAttribute(attr, tx[sourceKey]);
       });
     });
