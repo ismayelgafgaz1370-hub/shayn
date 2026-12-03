@@ -1391,10 +1391,10 @@
     });
   });
 
-  // Android hardware back: keep a real one-entry-per-open-layer history stack.
+  // Android hardware back: keep the current Shayn page alive and close exactly one open layer.
   (() => {
     let handlingBack = false;
-    let lastSignature = '';
+    const BASE_ENTRIES = 30;
 
     const getOpenLayers = () => {
       const layers = [];
@@ -1409,8 +1409,6 @@
       if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none') layers.push('composerTools');
       return layers;
     };
-
-    const signature = (layers) => layers.join('|');
 
     const closeLayer = (layer) => {
       if (layer === 'mission') { window.shaynCloseMissionPanel?.(); return true; }
@@ -1436,85 +1434,45 @@
       return false;
     };
 
-    const pushBackEntry = (layers) => {
-      try {
-        history.pushState({ shaynBack: true, shaynLayers: layers.slice() }, '');
-        lastSignature = signature(layers);
-      } catch {}
-    };
-
-    const syncHistory = () => {
-      if (handlingBack) return;
-      const layers = getOpenLayers();
-      const sig = signature(layers);
-      if (sig === lastSignature) return;
-      if (layers.length) pushBackEntry(layers);
-      else lastSignature = '';
+    const keepAlive = () => {
+      try { history.pushState({ shaynBack: true }, ''); } catch {}
     };
 
     try {
       history.replaceState({ shaynBack: true, shaynBase: true }, '');
-      lastSignature = '';
+      for (let i = 0; i < BASE_ENTRIES; i++) keepAlive();
     } catch {}
 
-    const observer = new MutationObserver(syncHistory);
-    observer.observe(document.documentElement, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'hidden', 'style', 'aria-expanded']
-    });
-
-    window.addEventListener('popstate', () => {
-      const open = getOpenLayers();
-      if (!open.length) return;
+    const handleBack = () => {
+      if (handlingBack) return;
       handlingBack = true;
-      closeLayer(open[open.length - 1]);
-      const remaining = getOpenLayers();
-      lastSignature = signature(remaining);
-      handlingBack = false;
-      try {
-        history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
-      } catch {}
-    }, true);
-
-    window.addEventListener('hashchange', () => {
       const open = getOpenLayers();
-      if (!open.length) return;
-      handlingBack = true;
-      closeLayer(open[open.length - 1]);
-      const remaining = getOpenLayers();
-      lastSignature = signature(remaining);
+      if (open.length) closeLayer(open[open.length - 1]);
+      // Always restore a history entry so the next Android Back press stays in Shayn.
+      keepAlive();
       handlingBack = false;
-      try {
-        history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
-      } catch {}
-    }, true);
+    };
 
-    // Android Chrome/standalone back: use the Navigation API when available,
-    // because some Android shells do not deliver a normal popstate for Back.
+    window.addEventListener('popstate', handleBack, true);
+
     if (window.navigation?.addEventListener) {
       window.navigation.addEventListener('navigate', (event) => {
         if (handlingBack || event.navigationType !== 'traverse') return;
         const open = getOpenLayers();
-        if (!open.length) return;
         try {
           event.intercept({
             handler: async () => {
               handlingBack = true;
-              closeLayer(open[open.length - 1]);
-              const remaining = getOpenLayers();
-              lastSignature = signature(remaining);
+              if (open.length) closeLayer(open[open.length - 1]);
+              keepAlive();
               handlingBack = false;
-              try {
-                history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
-              } catch {}
             }
           });
         } catch {}
       });
     }
 
-    window.addEventListener('beforeunload', () => observer.disconnect());
+    window.addEventListener('beforeunload', () => {});
   })();
 
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
