@@ -1510,7 +1510,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // Mouse/trackpad path. Touch is handled separately below because some Android
     // WebViews do not reliably deliver pointermove on a native <button> over video.
     selfVideoBox.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'touch') return;
       if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
@@ -1521,7 +1520,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     selfVideoBox.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
+      if (!selfPointers.has(event.pointerId)) return;
       selfPointers.set(event.pointerId, pointFromEvent(event));
       event.preventDefault();
       event.stopPropagation();
@@ -1529,7 +1528,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }, { passive: false });
 
     const finishSelfPointer = (event) => {
-      if (event.pointerType === 'touch' || !selfPointers.has(event.pointerId)) return;
+      if (!selfPointers.has(event.pointerId)) return;
       selfPointers.delete(event.pointerId);
       try { selfVideoBox.releasePointerCapture(event.pointerId); } catch {}
       event.preventDefault();
@@ -1545,59 +1544,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     selfVideoBox.addEventListener('pointerup', finishSelfPointer, { passive: false });
     selfVideoBox.addEventListener('pointercancel', finishSelfPointer, { passive: false });
 
-    // Android-safe touch path: bind directly to the floating camera itself.
-    // Keeping the gesture target on selfVideoBox prevents the stage/video layers
-    // from stealing the drag gesture after the finger moves.
-    let touchTracking = false;
-    let touchIds = [];
-    let touchStartPoints = [];
-
-    const touchPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
-
-    const syncTouchPointers = (touches) => {
-      selfPointers.clear();
-      touchIds = Array.from(touches).map(t => t.identifier);
-      Array.from(touches).forEach(t => selfPointers.set(t.identifier, touchPoint(t)));
-    };
-
-    const finishTouch = (event) => {
-      if (!touchTracking) return;
-      event.preventDefault();
-      event.stopPropagation();
-      touchTracking = false;
-      selfPointers.clear();
-      touchIds = [];
-      touchStartPoints = [];
-      selfGestureMode = null;
-      selfDragStart = null;
-      selfPinchStart = null;
-      selfVideoBox.classList.remove('is-dragging');
-      clampSelfVideo();
-      renderSelfVideoTransform();
-    };
-
-    selfVideoBox.addEventListener('touchstart', (event) => {
-      if (!videoCall || videoCall.hidden || selfVideoBox.classList.contains('is-large')) return;
-      touchTracking = true;
-      event.preventDefault();
-      event.stopPropagation();
-      syncTouchPointers(event.touches);
-      touchStartPoints = getSelfPointerPoints().map(p => ({...p}));
-      if (getSelfPointerPoints().length >= 2) beginSelfPinch();
-      else beginSelfDrag(getSelfPointerPoints()[0]);
-    }, { passive: false });
-
-    selfVideoBox.addEventListener('touchmove', (event) => {
-      if (!touchTracking) return;
-      event.preventDefault();
-      event.stopPropagation();
-      syncTouchPointers(event.touches);
-      updateSelfGesture();
-    }, { passive: false });
-
-    selfVideoBox.addEventListener('touchend', finishTouch, { passive: false });
-    selfVideoBox.addEventListener('touchcancel', finishTouch, { passive: false });
-
+    // Touch uses the same Pointer Events path as mouse/trackpad.
+    // Pointer capture keeps the self-view moving even when the finger leaves its box.
     selfVideoBox.addEventListener('wheel', (event) => {
       if (!videoCall || videoCall.hidden) return;
       event.preventDefault();
