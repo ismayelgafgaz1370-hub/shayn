@@ -206,21 +206,7 @@ window.shaynDirectSwitchCamera=async function(){
 
 /* v20261203-1640: standalone composer tools toggle.
    This does not depend on app.js initialization. */
-(function(){
-  function bindPlus(){
-    var plus=document.getElementById('composerPlus');
-    if(!plus || plus.dataset.shaynPlusBound) return;
-    plus.dataset.shaynPlusBound='1';
-    plus.onclick=function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      plus.classList.toggle('is-open');
-      plus.setAttribute('aria-expanded', plus.classList.contains('is-open') ? 'true' : 'false');
-    };
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindPlus,{once:true}); else bindPlus();
-  setTimeout(bindPlus,500);
-})();
+
  
 window.shaynDirectTools = function(){
   var panel = document.getElementById('composerTools');
