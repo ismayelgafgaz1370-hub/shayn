@@ -119,13 +119,33 @@
     const text = input.value.trim();
     if ((!text && !pendingImage) || sending || !shaynPoweredOn) return;
     const requestEpoch = powerEpoch;
+    const imageToSend = pendingImage;
+    const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|book|buy|purchase|order|reserve|checkout)/i.test(String(v||''));
+    const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
+    if (isActionMission && window.shaynAgentBridgeReady) {
+      if(welcome) welcome.hidden=true;
+      renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
+      sending=true; updateSendButton(); setNote('شاین مأموریت را تشخیص داد و در حال اجرای مسیر عامل است…');
+      const pendingAction=renderMessage('در حال اجرای مأموریت…','assistant',false); pendingAction.classList.add('is-pending');
+      try{
+        const bridge=await window.shaynAgentBridgeReady;
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
+        const result=await bridge.execute({text,history});
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
+        const answer=result?.response||result?.error||'مأموریت اجرا نشد.';
+        pendingAction.querySelector('.msg__bubble').textContent=answer; pendingAction.classList.remove('is-pending');
+        history.push({role:'assistant',content:answer}); saveHistory(); if(liveVoice)speakLiveAnswer(answer);
+      }catch(error){
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
+        pendingAction.remove(); const message='خطا در اجرای مأموریت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
+      }finally{sending=false;activeRequestController=null;updateSendButton();input.focus();}
+      return;
+    }
     const apiKey = getApiKey();
     if (!apiKey) {
       setNote('ابتدا کلید معتبر Groq را از بخش تنظیمات وارد و ذخیره کنید.', true);
       return;
     }
-
-    const imageToSend = pendingImage;
     if (imageToSend) {
       if (imageToSend.size > 20 * 1024 * 1024) {
         setNote('حجم تصویر باید کمتر از 20 مگابایت باشد.', true);
