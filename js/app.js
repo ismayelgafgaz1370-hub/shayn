@@ -1424,6 +1424,7 @@
 
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
   (() => {
+    const sidebar = $('sidebar');
     const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','composerPlus','sendBtn','micBtn','imageBtn','fileBtn','videoBtn'];
     const missing = coreIds.filter(id => !$(id));
     if (missing.length) console.warn('[Shayn] Missing controls:', missing);
