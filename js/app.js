@@ -118,6 +118,18 @@
     if (text) renderMessage(text, 'user');
     input.value = '';
     pendingImage = null;
+
+    // Groq requires at least one valid message. Drop any malformed/empty history
+    // left by older sessions and use the current user text as the request message.
+    const apiMessages = history
+      .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
+      .map(item => ({ role: item.role, content: item.content.trim() }));
+    if (!apiMessages.length && text) {
+      apiMessages.push({ role: 'user', content: text.trim() });
+    }
+    if (!apiMessages.length) {
+      throw new Error('برای دریافت پاسخ، ابتدا یک پیام متنی ارسال کنید.');
+    }
     input.style.height = '';
     sending = true;
     updateSendButton();
@@ -135,7 +147,7 @@
         },
         body: JSON.stringify({
           model: 'openai/gpt-oss-20b',
-          messages: history.map(item => ({ role: item.role, content: item.content })),
+          messages: apiMessages,
           temperature: 0.7,
           max_tokens: 1200
         })
