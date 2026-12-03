@@ -1409,3 +1409,4 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 
 /* Only the selected AI character remains visible in the video call. */
 .ai-avatar.is-hidden-avatar{display:none!important}
+.avatar-option.is-hidden-avatar-option{display:none!important}
