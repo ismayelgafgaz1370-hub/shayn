@@ -2148,3 +2148,14 @@ html body .app main.chat > header.topbar > #powerToggle {
   white-space: nowrap;
   line-height: 1.4;
 }
+
+
+/* Mobile keyboard stability: keep the composer anchored to the visual viewport. */
+html,body{height:100%;min-height:0;}
+@media (max-width:820px){
+  html,body{overflow:hidden;}
+  .app{height:100dvh;min-height:0;}
+  .chat{min-height:0;height:100%;overflow:hidden;}
+  .messages{min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+  .composer{position:relative;flex:0 0 auto;bottom:auto;}
+}
