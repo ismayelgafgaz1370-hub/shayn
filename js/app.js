@@ -418,9 +418,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     document.documentElement.setAttribute('data-shayn-language', shaynLanguage);
     if (languageSelect) languageSelect.value = shaynLanguage;
     if (languageToggle) languageToggle.textContent = t.name;
-    if (languageToggle) languageToggle.setAttribute('aria-label', (u?.languageToggle || 'تغییر زبان') + ': ' + t.name);
-    if (persist) localStorage.setItem('shayn.language', shaynLanguage);
     const u = SHAYN_UI[shaynLanguage] || SHAYN_UI.fa;
+    if (languageToggle) languageToggle.setAttribute('aria-label', u.languageToggle + ': ' + t.name);
+    if (persist) localStorage.setItem('shayn.language', shaynLanguage);
     const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
     const setAria = (id, value) => { const el = $(id); if (el) el.setAttribute('aria-label', value); };
     const setOpt = (id, value, text) => { const el=$(id); const o=el?.querySelector('option[value="' + value + '"]'); if(o)o.textContent=text; };
