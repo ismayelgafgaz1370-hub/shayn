@@ -43,7 +43,6 @@
     img.className = 'msg__image';
     img.alt = file.name || 'تصویر ارسال‌شده';
     img.src = URL.createObjectURL(file);
-    img.onload = () => URL.revokeObjectURL(img.src);
     bubble.appendChild(img);
     row.appendChild(bubble);
     messagesEl.appendChild(row);
