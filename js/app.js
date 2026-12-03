@@ -1256,6 +1256,30 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
+  window.__shaynVideoControlHandlers = {
+    videoMicBtn: () => { const track = videoStream?.getAudioTracks?.()[0]; if (!track) return; track.enabled = !track.enabled; setVideoControlOff(videoMicBtn, !track.enabled); },
+    videoCameraBtn: () => { const track = videoStream?.getVideoTracks?.()[0]; if (!track) return; track.enabled = !track.enabled; setVideoControlOff(videoCameraBtn, !track.enabled); },
+    visionAnalyzeBtn: () => analyzeCurrentCameraFrame(),
+    switchCameraBtn: async () => {
+      if (!videoStream) return;
+      const track = videoStream.getVideoTracks?.()[0]; if (!track) return;
+      const current = track.getSettings?.().facingMode || 'user'; const next = current === 'environment' ? 'user' : 'environment';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:next}}, audio:false});
+        const nextTrack = stream.getVideoTracks()[0]; const oldTrack = videoStream.getVideoTracks?.()[0];
+        if (oldTrack) videoStream.removeTrack(oldTrack); videoStream.addTrack(nextTrack); if (oldTrack) oldTrack.stop(); if (localVideo) localVideo.srcObject = videoStream; setVideoControlOff(switchCameraBtn,false);
+      } catch {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:next},audio:false});
+          const nextTrack=stream.getVideoTracks()[0]; const oldTrack=videoStream.getVideoTracks?.()[0];
+          if(oldTrack) videoStream.removeTrack(oldTrack); videoStream.addTrack(nextTrack); if(oldTrack) oldTrack.stop(); if(localVideo) localVideo.srcObject=videoStream; setVideoControlOff(switchCameraBtn,false);
+        } catch { setNote('تغییر دوربین انجام نشد.',true); }
+      }
+    },
+    swapVideoBtn: () => { localIsLarge = !localIsLarge; applyVideoLayout(); },
+    closeVideoBtn: () => stopVideoCall(),
+    endVideoBtn: () => stopVideoCall()
+  };
   swapVideoBtn?.addEventListener('click', () => {
     localIsLarge = !localIsLarge;
     applyVideoLayout();
