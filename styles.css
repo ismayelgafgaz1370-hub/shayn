@@ -2236,3 +2236,33 @@ html body #composerTools:not([hidden]):active {
 #composerTools:not([hidden]) > #imageBtn { left: 44px !important; }
 #composerTools:not([hidden]) > #fileBtn { left: 88px !important; }
 #composerTools:not([hidden]) > #videoBtn { left: 132px !important; }
+
+
+/* v20261203-1625: composer tools are real siblings, never children of a clickable panel. */
+.composer__inner { position:relative!important; }
+#composerTools { display:none!important; pointer-events:none!important; }
+.composer__inner > .composer-tool:not([hidden]) {
+  display:inline-flex!important;
+  position:absolute!important;
+  bottom:52px!important;
+  width:38px!important;
+  min-width:38px!important;
+  height:38px!important;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid var(--border)!important;
+  border-radius:10px!important;
+  background:var(--surface)!important;
+  color:var(--text)!important;
+  align-items:center!important;
+  justify-content:center!important;
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+  z-index:2147483647!important;
+  cursor:pointer!important;
+}
+#micBtn:not([hidden]) { left:0!important; }
+#imageBtn:not([hidden]) { left:44px!important; }
+#fileBtn:not([hidden]) { left:88px!important; }
+#videoBtn:not([hidden]) { left:132px!important; }
+.composer__inner > .composer-tool:not([hidden]) svg { width:20px!important;height:20px!important;pointer-events:none!important; }
