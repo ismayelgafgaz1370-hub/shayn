@@ -2465,8 +2465,8 @@ html body .composer__inner #composerTools:not([hidden]){
   flex-direction:row!important;
   align-items:center!important;
   justify-content:flex-start!important;
-  gap:2px!important;
-  width:184px!important;
+  gap:0!important;
+  width:164px!important;
   height:52px!important;
   padding:6px!important;
   box-sizing:border-box!important;
