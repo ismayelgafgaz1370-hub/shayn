@@ -364,7 +364,6 @@
   let videoStream = null;
   let localIsLarge = false;
   let localScale = 1;
-  let localScale = 1;
 
   function applyVideoLayout() {
     if (!localVideo || !remoteVideo || !selfVideoBox) return;
@@ -378,7 +377,7 @@
     } else {
       selfVideoBox.classList.remove('is-large');
       selfVideoBox.classList.add('is-small');
-      selfVideoBox.style.transform = '';
+      selfVideoBox.style.transform = 'scale(' + localScale + ')';
       remoteVideo.classList.remove('is-small');
       remoteVideo.classList.add('is-large');
     }
@@ -561,7 +560,6 @@
     if (!selfVideoBox || !videoCall) return;
     let dragging = false, offsetX = 0, offsetY = 0;
     let pinchStartDistance = 0, pinchStartScale = 1;
-    let localScale = 1;
 
     const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     const applyScale = () => {
