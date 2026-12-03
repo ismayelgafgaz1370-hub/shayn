@@ -2151,3 +2151,34 @@ html body .app main.chat > header.topbar > #powerToggle {
   box-shadow:0 10px 28px rgba(0,0,0,.18)!important;
 }
 .composer-tools *:active { filter:none!important; }
+
+
+/* v20261203-1540: only the actual tool buttons may receive taps; the tools panel itself is non-interactive */
+#composerTools:not([hidden]) {
+  position:absolute!important;
+  pointer-events:none!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  z-index:2147483600!important;
+  touch-action:none!important;
+}
+#composerTools:not([hidden]) > .composer-tool {
+  position:relative!important;
+  pointer-events:auto!important;
+  z-index:2147483601!important;
+  touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent!important;
+  cursor:pointer!important;
+}
+#composerTools:not([hidden]) > .composer-tool:hover,
+#composerTools:not([hidden]) > .composer-tool:focus,
+#composerTools:not([hidden]) > .composer-tool:focus-visible {
+  background:transparent!important;
+  filter:none!important;
+  opacity:1!important;
+}
+#composerTools:not([hidden]) > .composer-tool:active {
+  background:var(--surface)!important;
+  filter:none!important;
+  opacity:1!important;
+}
