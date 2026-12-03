@@ -100,23 +100,8 @@
     if (sendBtn) sendBtn.disabled = sending || (!input.value.trim() && !pendingImage);
   }
 
-  function correctCommonPersianTypos(value) {
-    const text = value.trim();
-    const corrections = new Map([
-      ['سلا', 'سلام'],
-      ['سللام', 'سلام'],
-      ['سلامم', 'سلام'],
-      ['سلاا', 'سلام'],
-      ['سلم', 'سلام'],
-      ['سلمم', 'سلام'],
-      ['سلام؟', 'سلام']
-    ]);
-    return corrections.get(text) || text;
-  }
-
   async function sendMessage() {
-    const originalText = input.value.trim();
-    const text = correctCommonPersianTypos(originalText);
+    const text = input.value.trim();
     if ((!text && !pendingImage) || sending || !shaynPoweredOn) return;
     const requestEpoch = powerEpoch;
     const apiKey = getApiKey();
