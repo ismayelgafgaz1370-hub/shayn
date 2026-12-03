@@ -632,13 +632,14 @@
   window.shaynDirectTools = () => {
     if (!shaynPoweredOn) return false;
     const ids = ['micBtn','imageBtn','fileBtn','videoBtn'];
-    const first = $(ids[0]);
-    const open = !!first?.hasAttribute('hidden');
-    ids.forEach(id => {
-      const el = $(id);
-      if (el) el.toggleAttribute('hidden', !open);
-    });
-    composerTools?.setAttribute('hidden', '');
+    const open = composerTools?.hasAttribute('hidden');
+    if (open) {
+      composerTools?.removeAttribute('hidden');
+      composerTools?.setAttribute('aria-hidden','false');
+      ids.forEach(id => $(id)?.removeAttribute('hidden'));
+    } else {
+      closeComposerTools();
+    }
     composerPlus?.classList.toggle('is-open', open);
     composerPlus?.setAttribute('aria-expanded', String(open));
     return false;
