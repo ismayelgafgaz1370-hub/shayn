@@ -1490,6 +1490,30 @@
       } catch {}
     }, true);
 
+    // Android Chrome/standalone back: use the Navigation API when available,
+    // because some Android shells do not deliver a normal popstate for Back.
+    if (window.navigation?.addEventListener) {
+      window.navigation.addEventListener('navigate', (event) => {
+        if (handlingBack || event.navigationType !== 'traverse') return;
+        const open = getOpenLayers();
+        if (!open.length) return;
+        try {
+          event.intercept({
+            handler: async () => {
+              handlingBack = true;
+              closeLayer(open[open.length - 1]);
+              const remaining = getOpenLayers();
+              lastSignature = signature(remaining);
+              handlingBack = false;
+              try {
+                history.pushState({ shaynBack: true, shaynLayers: remaining.slice() }, '');
+              } catch {}
+            }
+          });
+        } catch {}
+      });
+    }
+
     window.addEventListener('beforeunload', () => observer.disconnect());
   })();
 
