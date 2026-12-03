@@ -2239,7 +2239,7 @@ html body .app main.chat > header.topbar > #powerToggle {
 .video-call__self{touch-action:none!important;pointer-events:auto!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;overflow:hidden!important;will-change:transform,left,top}
 .video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important}
 
-/* Self camera is a floating button: the whole surface moves as one unit. */
-.video-call__self-window{display:block!important;appearance:none!important;-webkit-appearance:none!important;padding:0!important;margin:0!important;border:2px solid rgba(255,255,255,.9)!important;background:#222!important;color:inherit!important;text-align:inherit!important;font:inherit!important;overflow:hidden!important;border-radius:14px!important;}
-.video-call__self-window:focus,.video-call__self-window:focus-visible{outline:none!important;box-shadow:0 6px 24px rgba(0,0,0,.45)!important;}
-.video-call__self-window #localVideo{display:block!important;pointer-events:none!important;width:100%!important;height:100%!important;object-fit:cover!important;}
+/* Self camera is a floating window: the whole surface moves as one unit. */
+.video-call__floating-camera{position:absolute!important;inset:auto!important;display:block!important;display:block!important;appearance:none!important;-webkit-appearance:none!important;padding:0!important;margin:0!important;border:2px solid rgba(255,255,255,.9)!important;background:#222!important;color:inherit!important;text-align:inherit!important;font:inherit!important;overflow:hidden!important;border-radius:14px!important;}
+.video-call__floating-camera:focus,.video-call__floating-camera:focus-visible{outline:none!important;box-shadow:0 6px 24px rgba(0,0,0,.45)!important;}
+.video-call__floating-camera #localVideo{display:block!important;pointer-events:none!important;width:100%!important;height:100%!important;object-fit:cover!important;}
