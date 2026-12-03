@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
@@ -17,23 +17,23 @@
         <button type="button" id="sidebarClose" aria-label="Close" onclick="document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar').style.transform='translateX(100%)';document.getElementById('scrim').hidden=true;return false;" style="position:absolute;left:10px;top:10px;width:34px;height:34px;border:0;background:transparent;color:inherit;font-size:28px;line-height:34px;padding:0;display:flex;align-items:center;justify-content:center;">×</button>
       </div>
       <div class="sidebar__actions">
-        <button id="newChatBtn" class="new-chat" type="button">＋ New chat</button>
+        <button id="newChatBtn" class="new-chat" type="button">＋ گفتگوی جدید</button>
       </div>
       <div class="history">
-        <div class="history__title">Conversations</div>
+        <div class="history__title">گفتگوها</div>
         <div id="historyItems" class="history__items"></div>
       </div>
       <div class="sidebar__foot">
         <button id="settingsBtn" class="side-link" type="button" onclick="if(window.shaynForceSettings){window.shaynForceSettings();}return false;">⚙️ Settings</button>
-        <button id="missionPanelToggle" class="side-link mission-toggle" type="button" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡ Mission status</button>
-        <button id="logoutBtn" class="side-link" type="button" onclick="if(window.shaynLogout){window.shaynLogout();}return false;">🚪 Log out</button>
+        <button id="missionPanelToggle" class="side-link mission-toggle" type="button" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡ وضعیت مأموریت‌ها</button>
+        <button id="logoutBtn" class="side-link" type="button" onclick="if(window.shaynLogout){window.shaynLogout();}return false;">🚪 خروج</button>
       </div>
     </aside>
 
     <main class="chat">
       <section id="missionPanel" class="mission-panel" hidden aria-label="Shayn mission status">
-        <div class="mission-panel__head"><strong>Shayn missions</strong><button id="missionPanelClose" type="button" aria-label="Close">×</button></div>
-        <div id="missionList" class="mission-list"><div class="mission-empty">No mission has been run yet.</div></div>
+        <div class="mission-panel__head"><strong>مأموریت‌های شاین</strong><button id="missionPanelClose" type="button" aria-label="Close">×</button></div>
+        <div id="missionList" class="mission-list"><div class="mission-empty">هنوز مأموریتی اجرا نشده.</div></div>
       </section>
       <header class="topbar">
         <button id="menuBtn" style="position:fixed!important;top:4px!important;right:6px!important;left:auto!important;z-index:2147483647!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="icon-btn menu-btn" type="button" aria-label="منو" onclick="window.shaynOpenSidebar&&window.shaynOpenSidebar();return false;">☰</button>
@@ -51,29 +51,29 @@
     <section id="messages" class="messages" aria-live="polite">
         <div id="welcome" class="welcome">
           <div class="welcome__mark">✦</div>
-          <h1 class="welcome__title">Hello, I am Shayn</h1>
-          <p class="welcome__sub">Write a command or question to get started.</p>
+          <h1 class="welcome__title">سلام، من شاین هستم</h1>
+          <p class="welcome__sub">دستور یا سؤال خودت را بنوی تا شروع کنیم.</p>
           <div class="welcome__chips">
-            <button class="chip" type="button" data-prompt="Hello">Hello</button>
-            <button class="chip" type="button" data-prompt="Introduce yourself">Introduce yourself</button>
-            <button class="chip" type="button" data-prompt="What can you do?">What can you do?</button>
+            <button class="chip" type="button" data-prompt="سلام">سلام</button>
+            <button class="chip" type="button" data-prompt="خودت را معرفی کن">خودت را معرفی کن</button>
+            <button class="chip" type="button" data-prompt="چه کارهایی می‌توانی انجام بدهی؟">چه کارهایی می‌توانی انجام بدهی؟</button>
           </div>
         </div>
       </section>
 
       <form class="composer" id="composer" onsubmit="return false;">
         <div class="composer__inner">
-          <button id="sendBtn" class="send-btn" type="button" aria-label="Send" tabindex="-1" disabled>
+          <button id="sendBtn" class="send-btn" type="button" aria-label="ارسال" tabindex="-1" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.8 10.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4 1.1.7 0 0 0 0 0l7.2-18.7c.3-.8-.4-1.6-1.6-1.3Z"></path><path d="m9.8 14.5 4.4-4.1"></path></svg>
           </button>
-          <textarea id="input" class="composer__input" rows="1" placeholder="Write your message…" autocomplete="off"></textarea>
-          <button id="composerPlus" class="composer-plus" type="button" aria-label="Tools" aria-expanded="false">+</button>
+          <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنویس…" autocomplete="off"></textarea>
+          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false">+</button>
         </div>
         <div id="composerPopup" class="composer-popup" hidden aria-hidden="true">
-          <button type="button" id="composerVideoBtn" class="composer-tool-btn" aria-label="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Video call</span></button>
-          <button type="button" id="composerImageBtn" class="composer-tool-btn" aria-label="Send photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="9" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Send photo</span></button>
-          <button type="button" id="composerFileBtn" class="composer-tool-btn" aria-label="Send file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 13h5M9.5 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Send file</span></button>
-          <button type="button" id="composerVoiceBtn" class="composer-tool-btn" aria-label="Live voice chat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Live voice chat</span></button>
+          <button type="button" id="composerVideoBtn" class="composer-tool-btn" aria-label="تماس ویدیویی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>تماس ویدیویی</span></button>
+          <button type="button" id="composerImageBtn" class="composer-tool-btn" aria-label="ارسال عکس"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="9" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ارسال عکس</span></button>
+          <button type="button" id="composerFileBtn" class="composer-tool-btn" aria-label="ارسال فایل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 13h5M9.5 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>ارسال فایل</span></button>
+          <button type="button" id="composerVoiceBtn" class="composer-tool-btn" aria-label="گفتگوی زنده صوتی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>گفتگوی زنده صوتی</span></button>
         </div>
         <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.csv" hidden>
@@ -84,34 +84,34 @@
 
     <section id="settingsDrawer" class="settings-drawer" hidden aria-label="Settings">
       <div class="settings-drawer__panel">
-        <div class="settings-drawer__head"><h2>Shayn Settings</h2></div>
+        <div class="settings-drawer__head"><h2>تنظیمات شاین</h2></div>
         <div class="settings-drawer__body">
-          <div class="setting"><div class="setting__label"><span>Dark mode</span><small>Appearance</small></div><label class="switch"><input id="darkToggle" type="checkbox" onchange="document.documentElement.classList.toggle('dark',this.checked);localStorage.setItem('shayn.dark_mode',this.checked?'1':'0')"><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
-          <div class="setting"><div class="setting__label"><span>Shayn assistant</span><small>Selected personality for chat, voice and video calls</small></div><div class="assistant-gender-picker" id="assistantGenderPicker"><button id="assistantFemaleBtn" class="assistant-gender-option" type="button">👩 <span>Shayn (female)</span></button><button id="assistantMaleBtn" class="assistant-gender-option" type="button">👨 <span>Shayn (male)</span></button></div></div>
+          <div class="setting"><div class="setting__label"><span>حالت تاریک</span><small>ظاهر برنامه</small></div><label class="switch"><input id="darkToggle" type="checkbox" onchange="document.documentElement.classList.toggle('dark',this.checked);localStorage.setItem('shayn.dark_mode',this.checked?'1':'0')"><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
+          <div class="setting"><div class="setting__label"><span>دستیار شاین</span><small>شخصیت انتخاب‌شده برای چت، صدا و تماس تصویری</small></div><div class="assistant-gender-picker" id="assistantGenderPicker"><button id="assistantFemaleBtn" class="assistant-gender-option" type="button">👩 <span>شاین خانم</span></button><button id="assistantMaleBtn" class="assistant-gender-option" type="button">👨 <span>شاین آقا</span></button></div></div>
           <div class="setting"><div class="setting__label"><span id="languageLabel">زبان</span><small id="languageHint">Shayn interface and response language</small></div><div class="language-controls"><select id="languageSelect" class="select" onchange="localStorage.setItem('shayn.language',this.value);document.documentElement.lang=this.value;document.documentElement.dir=(this.value==='fa'||this.value==='ar')?'rtl':'ltr';if(window.__shaynApplyLanguage)window.__shaynApplyLanguage(this.value)"><option value="fa">فارسی</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="zh">中文</option><option value="ar">العربية</option><option value="tr">Türkçe</option><option value="ru">Русский</option></select><button id="languageToggle" class="language-toggle" type="button">تغییر زبان</button></div></div>
-          <div class="setting"><div class="setting__label"><span>Text size</span><small>Message size</small></div><select id="fontSelect" class="select" onchange="document.documentElement.dataset.fontSize=this.value;localStorage.setItem('shayn.font_size',this.value)"><option value="sm">Small</option><option value="md">Medium</option><option value="lg">Large</option></select></div>
-          <div class="setting" style="display:block"><div class="setting__label"><span>Groq key</span><small>Stored only on this device.</small></div><div class="api-key-field"><input id="groqApiKey" class="api-key-input" type="password" placeholder="gsk_…"><button id="saveGroqKey" class="api-key-save" type="button">ذخیره</button></div></div>
-          <div class="setting" style="display:block"><div class="setting__label"><span>Service keys</span><small>Complete later if needed.</small></div><input id="searchApiKey" class="api-key-input" placeholder="Brave Search API Key" style="margin-top:8px"><input id="imageApiKey" class="api-key-input" placeholder="Image API" style="margin-top:8px"><input id="realtimeApiKey" class="api-key-input" placeholder="Realtime API" style="margin-top:8px"><input id="communicationApiKey" class="api-key-input" placeholder="Communication API" style="margin-top:8px"><input id="shoppingApiKey" class="api-key-input" placeholder="Shopping API" style="margin-top:8px"><input id="travelApiKey" class="api-key-input" placeholder="Travel API" style="margin-top:8px"><input id="financeApiKey" class="api-key-input" placeholder="Finance API" style="margin-top:8px"><input id="iotApiKey" class="api-key-input" placeholder="IoT API" style="margin-top:8px"><button id="saveServiceKeys" class="btn" type="button" style="margin-top:10px">Save keys</button></div>
-          <button id="clearHistory" class="btn btn--danger" type="button">Clear chat history</button>
+          <div class="setting"><div class="setting__label"><span>اندازه متن</span><small>اندازه پیام‌ها</small></div><select id="fontSelect" class="select" onchange="document.documentElement.dataset.fontSize=this.value;localStorage.setItem('shayn.font_size',this.value)"><option value="sm">کوچک</option><option value="md">متوسط</option><option value="lg">بزرگ</option></select></div>
+          <div class="setting" style="display:block"><div class="setting__label"><span>کلید Groq</span><small>فقط روی همین دستگاه ذخیره می‌شود.</small></div><div class="api-key-field"><input id="groqApiKey" class="api-key-input" type="password" placeholder="gsk_…"><button id="saveGroqKey" class="api-key-save" type="button">ذخیره</button></div></div>
+          <div class="setting" style="display:block"><div class="setting__label"><span>کلیدهای سرویس</span><small>در صورت نیاز بعداً تکمیل می‌شوند.</small></div><input id="searchApiKey" class="api-key-input" placeholder="Brave Search API Key" style="margin-top:8px"><input id="imageApiKey" class="api-key-input" placeholder="Image API" style="margin-top:8px"><input id="realtimeApiKey" class="api-key-input" placeholder="Realtime API" style="margin-top:8px"><input id="communicationApiKey" class="api-key-input" placeholder="Communication API" style="margin-top:8px"><input id="shoppingApiKey" class="api-key-input" placeholder="Shopping API" style="margin-top:8px"><input id="travelApiKey" class="api-key-input" placeholder="Travel API" style="margin-top:8px"><input id="financeApiKey" class="api-key-input" placeholder="Finance API" style="margin-top:8px"><input id="iotApiKey" class="api-key-input" placeholder="IoT API" style="margin-top:8px"><button id="saveServiceKeys" class="btn" type="button" style="margin-top:10px">ذخیره کلیدها</button></div>
+          <button id="clearHistory" class="btn btn--danger" type="button">پاک کردن تاریخچه گفتگو</button>
         </div>
       </div>
     </section>
 
-    <section id="videoCall" class="video-call" hidden aria-label="Video call">
+    <section id="videoCall" class="video-call" hidden aria-label="تماس ویدیویی">
       <div class="video-call__stage">
         <video id="remoteVideo" class="video-call__remote" autoplay playsinline></video>
-        <div class="video-call__remote-placeholder" id="remotePlaceholder"><img id="shaynVideoAvatar" class="shayn-video-avatar" src="https://headshotcam.com/images/styles/foundations-clean-modern.jpg" alt="شاین" loading="eager" referrerpolicy="no-referrer"><div class="avatar-picker"><button class="avatar-option is-selected" id="avatarFemaleBtn" type="button"><div class="ai-avatar ai-avatar--female" id="avatarFemale"><img class="ai-avatar__photo" src="https://headshotcam.com/images/styles/foundations-clean-modern.jpg" alt="Shayn (female)" loading="eager" referrerpolicy="no-referrer"></div><span>Shayn (female)</span></button><button class="avatar-option" id="avatarMaleBtn" type="button"><div class="ai-avatar ai-avatar--male" id="avatarMale"><img class="ai-avatar__photo" src="https://starryai.com/cdn-cgi/image/format%3Dauto%2Cquality%3D90/https%3A/cdn.prod.website-files.com/61554cf1696635e97e823d26/699c085981bd53f14fa719bd_6c9c48b7-ab5a-43f0-a4ba-2a53b68817e4_2091608.png" alt="Shayn (male)" loading="eager" referrerpolicy="no-referrer"></div><span>Shayn (male)</span></button></div><strong id="avatarName">Shayn (female)</strong><span id="avatarStatus">Live conversation ready</span></div>
-        <div class="video-call__self" id="selfVideoBox"><video id="localVideo" autoplay playsinline muted aria-hidden="true"></video><canvas id="localVideoCanvas" aria-label="تصویر Camera"></canvas></div>
-        <div class="video-call__top"><strong>شاین</strong><span id="videoCallStatus">Connecting…</span></div>
+        <div class="video-call__remote-placeholder" id="remotePlaceholder"><img id="shaynVideoAvatar" class="shayn-video-avatar" src="https://headshotcam.com/images/styles/foundations-clean-modern.jpg" alt="شاین" loading="eager" referrerpolicy="no-referrer"><div class="avatar-picker"><button class="avatar-option is-selected" id="avatarFemaleBtn" type="button"><div class="ai-avatar ai-avatar--female" id="avatarFemale"><img class="ai-avatar__photo" src="https://headshotcam.com/images/styles/foundations-clean-modern.jpg" alt="شاین خانم" loading="eager" referrerpolicy="no-referrer"></div><span>شاین خانم</span></button><button class="avatar-option" id="avatarMaleBtn" type="button"><div class="ai-avatar ai-avatar--male" id="avatarMale"><img class="ai-avatar__photo" src="https://starryai.com/cdn-cgi/image/format%3Dauto%2Cquality%3D90/https%3A/cdn.prod.website-files.com/61554cf1696635e97e823d26/699c085981bd53f14fa719bd_6c9c48b7-ab5a-43f0-a4ba-2a53b68817e4_2091608.png" alt="شاین آقا" loading="eager" referrerpolicy="no-referrer"></div><span>شاین آقا</span></button></div><strong id="avatarName">شاین خانم</strong><span id="avatarStatus">گفتگوی زنده آماده است</span></div>
+        <div class="video-call__self" id="selfVideoBox"><video id="localVideo" autoplay playsinline muted aria-hidden="true"></video><canvas id="localVideoCanvas" aria-label="تصویر دوربین"></canvas></div>
+        <div class="video-call__top"><strong>شاین</strong><span id="videoCallStatus">در حال اتصال…</span></div>
         <div class="video-call__controls">
-          <button id="videoMicBtn" class="video-control" type="button" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm6-3a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V19H8a1 1 0 0 0 0 2h8a1 1 0 1 0 0-2h-3v-2.09A6 6 0 0 0 18 11Z"/></svg></button>
-          <button id="videoCameraBtn" class="video-control" type="button" aria-label="Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.1l4 2.1a1 1 0 0 0 1.5-.87V7.87A1 1 0 0 0 18 7l-4 2.1V8a2 2 0 0 0-2-2H4Z"/></svg></button>
+          <button id="videoMicBtn" class="video-control" type="button" aria-label="میکروفون"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm6-3a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V19H8a1 1 0 0 0 0 2h8a1 1 0 1 0 0-2h-3v-2.09A6 6 0 0 0 18 11Z"/></svg></button>
+          <button id="videoدوربینBtn" class="video-control" type="button" aria-label="دوربین"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.1l4 2.1a1 1 0 0 0 1.5-.87V7.87A1 1 0 0 0 18 7l-4 2.1V8a2 2 0 0 0-2-2H4Z"/></svg></button>
           <button id="visionAnalyzeBtn" class="video-control video-control--vision" type="button" aria-label="Shayn eye: analyze live image">👁</button>
-          <button id="switchCameraBtn" class="video-control" type="button" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h8.17L13.59 5.41 15 4l4 4-4 4-4-4-1.41 1.41L15.17 9H7a4 4 0 0 0-4 4v1H1v-1a6 6 0 0 1 6-6Zm10 10H8.83l1.58 1.59L9 20l-4-4 4-4 1.41 1.41L8.83 15H17a4 4 0 0 0 4-4v-1h2v1a6 6 0 0 1-6 6Z"/></svg></button>
-          <button id="endVideoBtn" class="video-control video-control--end" type="button" aria-label="End video call"><span class="hangup-icon" aria-hidden="true">📞<i></i></span></button>
+          <button id="switchدوربینBtn" class="video-control" type="button" aria-label="تغییر دوربین"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h8.17L13.59 5.41 15 4l4 4-4 4-4-4-1.41 1.41L15.17 9H7a4 4 0 0 0-4 4v1H1v-1a6 6 0 0 1 6-6Zm10 10H8.83l1.58 1.59L9 20l-4-4 4-4 1.41 1.41L8.83 15H17a4 4 0 0 0 4-4v-1h2v1a6 6 0 0 1-6 6Z"/></svg></button>
+          <button id="endVideoBtn" class="video-control video-control--end" type="button" aria-label="قطع مکالمه ویدیویی"><span class="hangup-icon" aria-hidden="true">📞<i></i></span></button>
         </div>
         <button id="closeVideoBtn" class="video-call__close" type="button" aria-label="Close">×</button>
-        <button id="swapVideoBtn" class="video-call__swap" type="button" aria-label="Swap views">↔</button>
+        <button id="swapVideoBtn" class="video-call__swap" type="button" aria-label="جابجایی تصویرها">↔</button>
       </div>
     </section>
   </div>
@@ -119,7 +119,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-2036"></script>
-  <script src="js/app.js?v=20261204-0017"></script>
+  <script src="js/app.js?v=20261203-2015"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
