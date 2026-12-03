@@ -100,6 +100,38 @@
       startPointer(e, 'drag');
     }, true);
 
+    /* Mobile fallback: handle touch directly so the self-video moves smoothly even when
+       the browser/video element captures pointer gestures. */
+    var touchMode = false, touchStartX = 0, touchStartY = 0, touchStartL = 0, touchStartT = 0;
+    box.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches[0] || e.target === handle || handle.contains(e.target)) return;
+      var t = e.touches[0];
+      ensurePosition();
+      touchMode = true;
+      touchStartX = t.clientX; touchStartY = t.clientY;
+      touchStartL = box.offsetLeft; touchStartT = box.offsetTop;
+      box.classList.add('is-dragging');
+      e.preventDefault();
+      e.stopPropagation();
+    }, {passive:false, capture:true});
+    box.addEventListener('touchmove', function (e) {
+      if (!touchMode || !e.touches || !e.touches[0]) return;
+      var t = e.touches[0], sw = stage.clientWidth, sh = stage.clientHeight;
+      box.style.setProperty('left', clamp(touchStartL + t.clientX - touchStartX, 0, Math.max(0, sw - box.offsetWidth)) + 'px', 'important');
+      box.style.setProperty('top', clamp(touchStartT + t.clientY - touchStartY, 0, Math.max(0, sh - box.offsetHeight)) + 'px', 'important');
+      e.preventDefault();
+      e.stopPropagation();
+    }, {passive:false, capture:true});
+    function endTouch(e) {
+      if (!touchMode) return;
+      touchMode = false;
+      box.classList.remove('is-dragging');
+      keepInBounds();
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+    }
+    box.addEventListener('touchend', endTouch, {passive:false, capture:true});
+    box.addEventListener('touchcancel', endTouch, {passive:false, capture:true});
+
     handle.addEventListener('pointerdown', function (e) {
       startPointer(e, 'resize');
     }, true);
