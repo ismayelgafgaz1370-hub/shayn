@@ -214,7 +214,7 @@ window.shaynDirectSwitchCamera=async function(){
     plus.addEventListener('click',function(e){
       e.preventDefault();
       e.stopImmediatePropagation();
-      plus.textContent = plus.textContent === '+' ? '×' : '+';
+      plus.classList.toggle('is-open'); plus.setAttribute('aria-expanded', plus.classList.contains('is-open') ? 'true' : 'false');
     },true);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindPlus,{once:true}); else bindPlus();
