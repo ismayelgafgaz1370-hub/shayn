@@ -36,14 +36,8 @@
         const root = document.documentElement;
         root.style.setProperty('--shayn-viewport-height', height + 'px');
         root.style.setProperty('--shayn-viewport-top', top + 'px');
-        const wasKeyboardOpen = root.classList.contains('keyboard-open');
         root.classList.add('visual-viewport-ready');
         root.classList.toggle('keyboard-open', keyboardOpen);
-        if (keyboardOpen && !wasKeyboardOpen && messagesEl) {
-          requestAnimationFrame(() => {
-            messagesEl.scrollTop = messagesEl.scrollHeight;
-          });
-        }
       });
     };
     viewport.addEventListener('resize', syncViewport, { passive: true });
@@ -98,7 +92,6 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
-    keepLatestMessageAboveKeyboard();
     return row;
   }
 
@@ -118,7 +111,6 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
-    keepLatestMessageAboveKeyboard();
     return row;
   }
 
@@ -183,25 +175,6 @@
       .replace(/\n{3,}/g, '\n\n')
       .trim();
   }
-  // Mobile keyboard: keep the latest chat content above the IME.
-  function keepLatestMessageAboveKeyboard() {
-    if (!messagesEl) return;
-    requestAnimationFrame(() => {
-      const lastMessage = messagesEl.querySelector('.msg:last-of-type');
-      if (!lastMessage) {
-        messagesEl.scrollTop = messagesEl.scrollHeight;
-        return;
-      }
-      const composer = document.getElementById('composer');
-      const composerTop = composer?.getBoundingClientRect().top;
-      const targetTop = Number.isFinite(composerTop)
-        ? composerTop - lastMessage.getBoundingClientRect().height - 12
-        : 12;
-      const messagesTop = messagesEl.getBoundingClientRect().top;
-      messagesEl.scrollTop += lastMessage.getBoundingClientRect().top - Math.max(messagesTop + 12, targetTop);
-    });
-  }
-
   function renderMessage(text, role, persist = true) {
     if (welcome) welcome.hidden = true;
     const row = document.createElement('div');
@@ -212,7 +185,6 @@
     row.appendChild(bubble);
     messagesEl.appendChild(row);
     messagesEl.scrollTop = messagesEl.scrollHeight;
-    keepLatestMessageAboveKeyboard();
     if (persist) {
       history.push({ role, content: text });
       saveHistory();
@@ -375,10 +347,7 @@
       sending = false;
       activeRequestController = null;
       updateSendButton();
-      input.focus({ preventScroll: true });
-      setTimeout(() => {
-        if (shaynPoweredOn && document.activeElement !== input) input.focus({ preventScroll: true });
-      }, 0);
+      input.focus();
     }
   }
 
