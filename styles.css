@@ -2365,3 +2365,19 @@ html body .composer__inner #composerTools:not([hidden]){position:absolute!import
 html body .composer__inner #composerTools:not([hidden])>.composer-tool{position:relative!important;inset:auto!important;z-index:1001!important;width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;pointer-events:auto!important;background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:10px!important;opacity:1!important;visibility:visible!important;transform:none!important}
 html body .composer__inner #composerTools:not([hidden])>.composer-tool:hover{background:var(--border)!important}
 html body .composer__inner #composerTools:not([hidden])>.composer-tool:active{background:var(--accent)!important;color:#fff!important;transform:scale(.96)!important}
+
+/* v20261203-1730: final hit-test layer for composer tools */
+html body #composerTools:not([hidden]){
+  pointer-events:none!important;
+  z-index:2147483640!important;
+}
+html body #composerTools:not([hidden]) > .composer-tool{
+  pointer-events:auto!important;
+  position:relative!important;
+  z-index:2147483647!important;
+  touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent!important;
+}
+html body #composerTools:not([hidden]) > .composer-tool svg{
+  pointer-events:none!important;
+}
