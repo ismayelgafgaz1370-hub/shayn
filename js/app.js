@@ -355,8 +355,8 @@
     sendBtn.addEventListener('pointerdown', event => {
       event.preventDefault();
       input.focus();
+      sendMessage();
     }, { passive: false });
-    sendBtn.addEventListener('click', sendMessage);
     input.addEventListener('input', () => {
       // Hide the large welcome panel as soon as the user starts writing the first message.
       if (welcome && input.value.trim()) welcome.hidden = true;
