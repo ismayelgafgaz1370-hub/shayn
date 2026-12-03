@@ -321,20 +321,3 @@ window.shaynDirectTools = function(){
 };
 
 
-/* v20261203-2045: hard-bind the + popup video-call button in capture phase. */
-(function(){
-  function bindComposerVideo(){
-    var btn=document.getElementById('composerVideoBtn');
-    if(!btn || btn.dataset.shaynVideoCaptureBound) return;
-    btn.dataset.shaynVideoCaptureBound='1';
-    btn.addEventListener('click',function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      if(typeof window.__shaynStartVideoCall==='function') window.__shaynStartVideoCall(e);
-    },true);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindComposerVideo,{once:true});
-  else bindComposerVideo();
-  setTimeout(bindComposerVideo,500);
-})();
