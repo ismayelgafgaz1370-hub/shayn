@@ -1832,3 +1832,5 @@ main.chat > .topbar #menuBtn svg{
 .mission-steps{display:flex;flex-direction:column;gap:3px;margin-top:7px;padding-top:7px;border-top:1px solid var(--border)}
 .mission-step{font-size:10px;color:var(--muted)}.mission-step.done{color:var(--text)}.mission-step.current{color:#d97706;font-weight:600}
 @media(max-width:600px){.mission-panel{top:104px;width:min(300px,calc(100vw - 24px));}.mission-toggle{top:64px}}
+
+.side-link.mission-toggle{display:inline-flex!important;width:auto!important;margin:0 0 0 8px!important;vertical-align:middle;}
