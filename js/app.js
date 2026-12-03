@@ -212,6 +212,8 @@
   if (sendBtn && input && messagesEl) {
     sendBtn.addEventListener('click', sendMessage);
     input.addEventListener('input', () => {
+      // Hide the large welcome panel as soon as the user starts writing the first message.
+      if (welcome && input.value.trim()) welcome.hidden = true;
       updateSendButton();
       input.style.height = 'auto';
       input.style.height = Math.min(input.scrollHeight, 140) + 'px';
