@@ -156,8 +156,12 @@ export class MultiAgentOrchestrator {
         throw retryError;
       }
 
-      if (!result) {
-        throw new Error(`Agent ${capability.name} returned no result.`);
+      if (result === undefined || result === null || result === '') {
+        if (capability?.name === 'Action' || capability?.name === 'Action Agent') {
+          result = 'مأموریت دریافت شد، اما عامل اجرا نتیجه‌ای برنگرداند. شاین خرید یا انجام عملیات را بدون سرویس واقعی تأیید نمی‌کند.';
+        } else {
+          throw new Error(`Agent ${capability.name} returned no result.`);
+        }
       }
 
       // 8. Log completion
