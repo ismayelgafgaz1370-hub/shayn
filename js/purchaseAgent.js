@@ -35,6 +35,7 @@ class PurchaseAgent {
   }
 
   _cryptoName(text){
+    if(/تتر|usdt|tether/i.test(text)) return 'Tether (USDT)';
     if(/اتریوم|ethereum|\beth\b/i.test(text)) return 'Ethereum';
     return 'Bitcoin';
   }
@@ -85,7 +86,7 @@ class PurchaseAgent {
       attempts:[]
     };
 
-    const crypto=/(بیت ?کوین|بیتکوین|bitcoin|btc|اتریوم|ethereum|eth|کریپتو|رمزارز)/i.test(lower);
+    const crypto=/(بیت ?کوین|بیتکوین|bitcoin|btc|اتریوم|ethereum|eth|تتر|usdt|tether|کریپتو|رمزارز)/i.test(lower);
     const buyIntent=/(بخر|خرید|buy|purchase|سفارش|order|checkout)/i.test(raw+' '+target);
 
     if(crypto&&buyIntent){
@@ -120,7 +121,7 @@ class PurchaseAgent {
     const providers=this._configuredProviders();
     if(!providers.length){
       this.activePurchase.status='blocked_missing_provider';
-      return `مأموریت «${target||raw}» تشخیص داده شد، اما هیچ سرویس اجرای واقعی متصل نیست. شاین می‌تواند چند مسیر و سرویس را پشت‌سرهم امتحان کند، ولی بدون دسترسی واقعی نمی‌تواند نتیجه ساختگی اعلام کند.`;
+      return `مأموریت «${target||raw}» تشخیص داده شد، اما هیچ سرویس اجرای واقعی متصل نیست. شاین باید اول سرویس مالی/صرافی مجاز را پیدا یا به آن متصل کند و بعد خرید را تا مرحله سفارش پیش ببرد؛ بدون دسترسی واقعی فقط ادعای خرید نمی‌کند.`;
     }
 
     this.activePurchase.attempts=providers.map(p=>({provider:p.name,status:'ready_for_adapter'}));
