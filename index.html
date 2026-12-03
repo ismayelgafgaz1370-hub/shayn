@@ -45,14 +45,9 @@
 <!-- TEST_RED_CIRCLE -->
 <div id="testRedCircle" aria-hidden="true"></div>
 <style>
-#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#ff0000;z-index:2147483647;pointer-events:none;}
+#testRedCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#0000ff;z-index:2147483647;pointer-events:none;}
 </style>
 
-<!-- TEST_OVERLAY_CLOSE_BUTTON -->
-<button id="testOverlayClose" type="button" aria-label="بستن پنجره" onclick="window.__shaynCloseSettingsFromTest&&window.__shaynCloseSettingsFromTest();return false;">×</button>
-<style>
-#testOverlayClose{position:fixed;left:20px;top:14px;transform:translate(-50%,-50%);width:32px;height:32px;border:0;border-radius:8px;background:var(--surface,#222);color:var(--text,#fff);font-size:24px;line-height:32px;padding:0;display:flex;align-items:center;justify-content:center;z-index:2147483647;cursor:pointer;pointer-events:auto;}
-</style>
     <section id="messages" class="messages" aria-live="polite">
         <div id="welcome" class="welcome">
           <div class="welcome__mark">✦</div>
@@ -69,7 +64,7 @@
       <form class="composer" id="composer" onsubmit="return false;">
         <div class="composer__inner">
           <button id="sendBtn" class="send-btn" type="button" aria-label="ارسال" tabindex="-1" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.8 10.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0 0 0 0 0l7.2-18.7c.3-.8-.4-1.6-1.6-1.3Z"></path><path d="m9.8 14.5 4.4-4.1"></path></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.8 10.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4 1.1.7 0 0 0 0 0l7.2-18.7c.3-.8-.4-1.6-1.6-1.3Z"></path><path d="m9.8 14.5 4.4-4.1"></path></svg>
           </button>
           <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنوی…" autocomplete="off"></textarea>
           <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false">+</button>
@@ -157,16 +152,5 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 
 
-<script>
-window.__shaynCloseSettingsFromTest=function(){
-  var d=document.getElementById('settingsDrawer');
-  if(!d)return;
-  d.classList.remove('open');
-  d.style.display='none';
-  d.style.visibility='hidden';
-  d.style.transform='translateX(100%)';
-  d.hidden=true;
-};
-</script>
 </body>
 </html>
