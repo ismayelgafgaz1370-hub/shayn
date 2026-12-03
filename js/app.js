@@ -10,8 +10,11 @@
   composerPlus?.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    composerPopup.hidden = !composerPopup.hidden;
-    composerPlus.setAttribute('aria-expanded', composerPopup.hidden ? 'false' : 'true');
+    const isOpen = composerPopup.hidden;
+    composerPopup.hidden = !isOpen;
+    composerPopup.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    composerPlus.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    composerPlus.textContent = isOpen ? '×' : '+';
   });
 
   const messagesEl = $('messages');
