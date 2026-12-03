@@ -1449,3 +1449,9 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .video-call__remote-placeholder .shayn-video-avatar{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:block!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:0!important;z-index:0!important;background:#111!important}
 .video-call__remote-placeholder .avatar-picker{z-index:2!important}
 .video-call__remote-placeholder .avatar-option{z-index:2!important}
+
+/* FINAL VIDEO CALL SURFACE: use only the dedicated Shayn portrait, hide the old picker layer. */
+.video-call__remote-placeholder{z-index:2!important;display:block!important;background:#111!important}
+.video-call__remote-placeholder .avatar-picker{display:none!important}
+.video-call__remote-placeholder .shayn-video-avatar{z-index:1!important;display:block!important;position:absolute!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important;border:0!important;border-radius:0!important}
+.video-call__remote-placeholder #avatarName,.video-call__remote-placeholder #avatarStatus{z-index:5!important}
