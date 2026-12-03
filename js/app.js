@@ -560,6 +560,14 @@
     if (scrim) { scrim.classList.remove('visible'); scrim.hidden = true; scrim.style.pointerEvents = 'none'; }
   };
   $('menuBtn')?.addEventListener('click', openSidebar);
+  // Capture the menu tap before any overlay/document handler can swallow it.
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('#menuBtn');
+    if (!trigger) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openSidebar();
+  }, true);
   $('sidebarClose')?.addEventListener('click', closeSidebar);
   scrim?.addEventListener('click', closeSidebar);
 
