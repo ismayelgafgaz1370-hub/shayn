@@ -2105,6 +2105,24 @@ html body .app main.chat > header.topbar > #powerToggle {
   transition: opacity .18s ease, transform .18s ease;
   pointer-events: none;
 }
+.composer-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.composer-tool-btn:hover {
+  background: rgba(255,255,255,.08);
+}
 .composer-popup:not([hidden]) {
   opacity: 1;
   transform: translateY(0) scale(1);
