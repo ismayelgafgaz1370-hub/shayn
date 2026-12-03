@@ -858,10 +858,15 @@ ul {
 }
 
 .send-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background: var(--surface);
-  color: var(--muted);
+  opacity: 1;
+  cursor: pointer;
+  background: var(--accent);
+  color: #fff;
+}
+
+.send-btn.is-ready {
+  background: var(--accent);
+  color: #fff;
 }
 
 
