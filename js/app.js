@@ -1065,7 +1065,13 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   const startLiveVoiceSession = () => {
     if (!shaynPoweredOn || liveVoice) return;
-    if (!getApiKey()) return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
+    // SpeechRecognition works directly in supported browsers and must not be
+    // blocked by the optional Groq key. The key is only required for the
+    // MediaRecorder/Whisper fallback.
+    const canUseBrowserSpeech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!canUseBrowserSpeech && !getApiKey()) {
+      return setNote('برای مکالمه زنده در این مرورگر، کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
+    }
     liveSessionId += 1;
     liveVoice = true;
     if (avatarVoiceBtn) { avatarVoiceBtn.classList.add('is-active'); avatarVoiceBtn.textContent = '⏹️ قطع گفتگوی زنده'; }
@@ -1129,6 +1135,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     input.focus();
     setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
     event.target.value = '';
+  });
+
+  const composerFileBtn = $('composerFileBtn');
+  composerFileBtn?.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!shaynPoweredOn) {
+      setNote('ابتدا شاین را روشن کن.', true);
+      return;
+    }
+    if (fileInput) {
+      fileInput.value = '';
+      fileInput.click();
+    }
   });
 
   fileInput?.addEventListener('change', event => {
