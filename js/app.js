@@ -494,18 +494,27 @@
       if (localVideoCanvas && localVideo) {
         const drawLocalCamera = () => {
           if (!localVideoCanvas || !localVideo || !videoStream) return;
-          const w = localVideo.videoWidth || 640, h = localVideo.videoHeight || 480;
-          if (localVideoCanvas.width !== w || localVideoCanvas.height !== h) { localVideoCanvas.width = w; localVideoCanvas.height = h; }
+          if (localVideo.readyState < 2 || !localVideo.videoWidth || !localVideo.videoHeight) {
+            localVideoAnimation = requestAnimationFrame(drawLocalCamera);
+            return;
+          }
+          const w = localVideo.videoWidth, h = localVideo.videoHeight;
+          if (localVideoCanvas.width !== w || localVideoCanvas.height !== h) {
+            localVideoCanvas.width = w;
+            localVideoCanvas.height = h;
+          }
           const ctx = localVideoCanvas.getContext('2d');
           ctx.save();
           ctx.clearRect(0,0,w,h);
-          ctx.translate(w,0);
-          ctx.scale(-1,1);
-          ctx.drawImage(localVideo,0,0,w,h);
+          // Front/selfie camera preview: explicitly remove the mirror effect.
+          ctx.translate(w, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(localVideo, 0, 0, w, h);
           ctx.restore();
           localVideoAnimation = requestAnimationFrame(drawLocalCamera);
         };
-        localVideo.addEventListener('loadedmetadata', () => { drawLocalCamera(); }, { once:true });
+        localVideo.addEventListener('loadeddata', drawLocalCamera, { once:true });
+        localVideo.play?.().catch(() => {});
         drawLocalCamera();
       }
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
