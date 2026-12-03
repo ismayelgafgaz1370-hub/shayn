@@ -112,7 +112,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-1800"></script>
-  <script src="js/app.js?v=20261203-1706"></script>
+  <script src="js/app.js?v=20261203-1707"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
@@ -131,5 +131,16 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
-</body>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const plus=document.getElementById('composerPlus'), popup=document.getElementById('composerPopup');
+ if(!plus||!popup)return;
+ plus.addEventListener('click',function(e){
+  e.preventDefault();e.stopPropagation();
+  const open=popup.hasAttribute('hidden');
+  if(open){popup.removeAttribute('hidden');popup.setAttribute('aria-hidden','false');plus.setAttribute('aria-expanded','true');plus.textContent='×';popup.style.setProperty('pointer-events','auto','important');}
+  else{popup.setAttribute('hidden','');popup.setAttribute('aria-hidden','true');plus.setAttribute('aria-expanded','false');plus.textContent='+';popup.style.setProperty('pointer-events','none','important');}
+ });
+});
+</script></body>
 </html>
