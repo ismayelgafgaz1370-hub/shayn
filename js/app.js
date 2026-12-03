@@ -1393,7 +1393,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // The self camera captures its own pointer so the stage/controls cannot steal the gesture.
   let selfVideoScale = 1;
   let selfVideoX = 18;
-  let selfVideoY = stage && selfVideoBox ? Math.max(18, stage.clientHeight - selfVideoBox.offsetHeight - 18) : 18;
+  let selfVideoY = 18;
   const selfPointers = new Map();
   let selfGestureMode = null;
   let selfDragStart = null;
