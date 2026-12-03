@@ -167,5 +167,16 @@
       }, true);
     })();
   </script>
+<script>
+/* v20261203-1746: keep sibling tool buttons synced with popup state */
+(() => {
+  const panel=document.getElementById('composerTools');
+  const inner=panel?.parentElement;
+  if(!panel||!inner)return;
+  const sync=()=>inner.classList.toggle('tools-open',!panel.hasAttribute('hidden'));
+  new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
+  sync();
+})();
+</script>
 </body>
 </html>
