@@ -1488,3 +1488,36 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 .composer__inner .composer__input { order: 2; }
 .composer__inner #composerTools { order: 3; }
 .composer__inner #composerPlus { order: 4; }
+
+
+/* Integrated chat composer */
+.composer__inner{
+  max-width:860px;
+  min-height:56px;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px;
+  border:1px solid var(--border);
+  border-radius:18px;
+  background:var(--surface);
+}
+.composer__input{
+  min-height:42px;
+  max-height:140px;
+  padding:10px 8px;
+  border:0;
+  background:transparent;
+  box-shadow:none!important;
+}
+.composer__input:focus{border:0;box-shadow:none!important}
+.composer__inner #sendBtn,
+.composer__inner #composerPlus{
+  width:40px;
+  height:40px;
+  border-radius:12px;
+  flex:0 0 40px;
+}
+.composer__inner #sendBtn{order:1}
+.composer__inner .composer__input{order:2}
+.composer__inner #composerTools{order:3}
+.composer__inner #composerPlus{order:4}
