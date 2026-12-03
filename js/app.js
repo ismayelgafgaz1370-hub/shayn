@@ -102,6 +102,7 @@
     history = [];
     try { localStorage.removeItem(HISTORY_KEY); } catch {}
     pendingImage = null;
+    if (typeof stopLiveVoice === 'function') stopLiveVoice();
     if (input) { input.value = ''; input.style.height = ''; }
     if (messagesEl) {
       messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
@@ -191,7 +192,11 @@
       pending.classList.remove('is-pending');
       history.push({ role: 'assistant', content: answer });
       saveHistory();
-      setNote(DEFAULT_NOTE);
+      if (liveVoice) {
+        speakLiveAnswer(answer);
+      } else {
+        setNote(DEFAULT_NOTE);
+      }
     } catch (error) {
       if (requestEpoch !== powerEpoch || !shaynPoweredOn || error.name === 'AbortError') return;
       pending.remove();
@@ -497,27 +502,103 @@
     }
   }
 
+  // Live voice conversation: the microphone button toggles a continuous
+  // listen -> send -> speak loop. It uses the browser's Speech Recognition
+  // and Speech Synthesis APIs, so no extra service key is required.
+  let liveVoice = false;
+  let liveRecognition = null;
+  let liveRestartTimer = 0;
+  let liveSpeaking = false;
+
+  const liveVoiceLang = () => ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
+
+  const speakLiveAnswer = (text) => {
+    if (!liveVoice || !('speechSynthesis' in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = liveVoiceLang();
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    liveSpeaking = true;
+    utterance.onend = () => {
+      liveSpeaking = false;
+      if (liveVoice) startLiveListening();
+    };
+    utterance.onerror = () => {
+      liveSpeaking = false;
+      if (liveVoice) startLiveListening();
+    };
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const stopLiveVoice = () => {
+    liveVoice = false;
+    clearTimeout(liveRestartTimer);
+    liveRestartTimer = 0;
+    try { liveRecognition?.stop(); } catch {}
+    liveRecognition = null;
+    liveSpeaking = false;
+    window.speechSynthesis?.cancel();
+    micBtn?.classList.remove('is-recording');
+    micBtn?.classList.remove('is-live');
+    if (shaynPoweredOn) setNote(DEFAULT_NOTE);
+  };
+
+  const startLiveListening = () => {
+    if (!liveVoice || !shaynPoweredOn || liveSpeaking) return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      stopLiveVoice();
+      return setNote('مکالمه صوتی زنده در این مرورگر پشتیبانی نمی‌شود.', true);
+    }
+    try { liveRecognition?.stop(); } catch {}
+    const recognition = new SpeechRecognition();
+    liveRecognition = recognition;
+    recognition.lang = liveVoiceLang();
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+      if (liveVoice) {
+        micBtn?.classList.add('is-recording');
+        micBtn?.classList.add('is-live');
+        setNote('مکالمه صوتی زنده فعال است؛ صحبت کنید…');
+      }
+    };
+    recognition.onresult = event => {
+      const spoken = event.results?.[0]?.[0]?.transcript?.trim() || '';
+      if (!spoken || !liveVoice) return;
+      input.value = spoken;
+      updateSendButton();
+      sendMessage();
+    };
+    recognition.onerror = () => {
+      if (!liveVoice) return;
+      clearTimeout(liveRestartTimer);
+      liveRestartTimer = setTimeout(startLiveListening, 500);
+    };
+    recognition.onend = () => {
+      if (!liveVoice || liveSpeaking) return;
+      clearTimeout(liveRestartTimer);
+      liveRestartTimer = setTimeout(startLiveListening, 250);
+    };
+    try { recognition.start(); } catch {
+      clearTimeout(liveRestartTimer);
+      liveRestartTimer = setTimeout(startLiveListening, 500);
+    }
+  };
+
   micBtn?.addEventListener('click', () => {
     if (!shaynPoweredOn) return;
+    if (liveVoice) {
+      stopLiveVoice();
+      return;
+    }
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return setNote('میکروفون صوتی در این مرورگر پشتیبانی نمی‌شود.', true);
-    const recognition = new SpeechRecognition();
-    recognition.lang = ({fa:'fa-IR',en:'en-US',de:'de-DE',fr:'fr-FR',zh:'zh-CN',ar:'ar-SA',tr:'tr-TR'})[shaynLanguage] || 'fa-IR';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    micBtn.classList.add('is-recording');
-    setNote('در حال شنیدن…');
-    recognition.onresult = event => {
-      input.value = event.results[0][0].transcript || '';
-      updateSendButton();
-      input.focus();
-    };
-    recognition.onerror = () => setNote('دسترسی یا تشخیص صدا انجام نشد.', true);
-    recognition.onend = () => {
-      micBtn.classList.remove('is-recording');
-      if (shaynPoweredOn) setNote(DEFAULT_NOTE);
-    };
-    try { recognition.start(); } catch {}
+    if (!SpeechRecognition) return setNote('مکالمه صوتی زنده در این مرورگر پشتیبانی نمی‌شود.', true);
+    liveVoice = true;
+    micBtn.classList.add('is-live');
+    startLiveListening();
   });
 
   const closeComposerTools = () => {
