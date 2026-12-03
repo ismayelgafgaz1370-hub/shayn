@@ -2219,3 +2219,10 @@ html body .app main.chat > header.topbar > #powerToggle {
 }
 
 
+
+/* FINAL self-camera gesture ownership: only the preview receives pointer input. */
+.video-call{touch-action:none!important;}
+.video-call__stage{touch-action:none!important;}
+.video-call__self{pointer-events:auto!important;touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;cursor:grab!important;}
+.video-call__self.is-dragging{cursor:grabbing!important;}
+.video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important;}
