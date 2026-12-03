@@ -2182,3 +2182,22 @@ html body .app main.chat > header.topbar > #powerToggle {
   filter:none!important;
   opacity:1!important;
 }
+
+
+/* v20261203-1545: the plus tools container is NEVER a hit target; only its buttons are */
+html body #composerTools:not([hidden]) {
+  pointer-events:none!important;
+  touch-action:none!important;
+  z-index:2147483600!important;
+}
+html body #composerTools:not([hidden]) > button.composer-tool {
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+  z-index:2147483601!important;
+  position:relative!important;
+}
+html body #composerTools:not([hidden]):active {
+  background:var(--panel)!important;
+  filter:none!important;
+  transform:none!important;
+}
