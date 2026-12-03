@@ -555,102 +555,85 @@
   });
 
 
-  // Native smooth drag + pinch for the small self video.
+  // Mobile-first smooth drag + pinch: transform-only, pointer events.
   (() => {
     if (!selfVideoBox || !videoCall) return;
     const stage = videoCall.querySelector('.video-call__stage');
     if (!stage) return;
 
-    let dragging = false;
-    let pinch = false;
-    let startX = 0, startY = 0;
-    let startLeft = 0, startTop = 0;
-    let pinchStart = 0, pinchScale = 1;
+    const pts = new Map();
+    let drag = null;
+    let pinchStart = 0;
+    let pinchBase = 1;
     let scale = 1;
-    const active = new Map();
+    let tx = 0, ty = 0;
 
-    const apply = () => {
-      if (localIsLarge) return;
-      selfVideoBox.style.transform = 'translate3d(0,0,0) scale(' + scale + ')';
+    const render = () => {
+      if (!localIsLarge) {
+        selfVideoBox.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + scale + ')';
+      }
     };
 
-    const getDistance = () => {
-      const p = [...active.values()];
-      return p.length >= 2 ? Math.hypot(p[0].clientX-p[1].clientX, p[0].clientY-p[1].clientY) : 0;
+    const distance = () => {
+      const p = [...pts.values()];
+      return p.length > 1 ? Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y) : 0;
     };
 
     const down = (e) => {
       if (localIsLarge) return;
-      active.set(e.pointerId, {clientX:e.clientX, clientY:e.clientY});
+      pts.set(e.pointerId, {x:e.clientX,y:e.clientY});
       selfVideoBox.setPointerCapture?.(e.pointerId);
 
-      if (active.size === 2) {
-        pinch = true;
-        dragging = false;
-        pinchStart = getDistance();
-        pinchScale = scale;
+      if (pts.size === 2) {
+        drag = null;
+        pinchStart = distance();
+        pinchBase = scale;
         e.preventDefault();
         return;
       }
 
-      if (active.size === 1) {
-        const sr = stage.getBoundingClientRect();
-        const br = selfVideoBox.getBoundingClientRect();
-        startX = e.clientX;
-        startY = e.clientY;
-        startLeft = br.left - sr.left;
-        startTop = br.top - sr.top;
-        selfVideoBox.style.left = startLeft + 'px';
-        selfVideoBox.style.top = startTop + 'px';
-        selfVideoBox.style.right = 'auto';
-        dragging = true;
+      if (pts.size === 1) {
+        drag = {x:e.clientX,y:e.clientY,tx,ty};
         selfVideoBox.classList.add('is-dragging');
         e.preventDefault();
       }
     };
 
     const move = (e) => {
-      if (!active.has(e.pointerId)) return;
-      active.set(e.pointerId, {clientX:e.clientX, clientY:e.clientY});
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, {x:e.clientX,y:e.clientY});
 
-      if (active.size >= 2 && !localIsLarge) {
-        if (!pinchStart) {
-          pinchStart = getDistance();
-          pinchScale = scale;
-        }
-        const d = getDistance();
-        if (d && pinchStart) {
-          scale = Math.max(.5, Math.min(2.5, pinchScale * d / pinchStart));
-          apply();
+      if (pts.size === 2) {
+        const d = distance();
+        if (pinchStart && d) {
+          scale = Math.max(.5, Math.min(2.5, pinchBase * d / pinchStart));
+          render();
         }
         e.preventDefault();
         return;
       }
 
-      if (!dragging || active.size !== 1) return;
-      const sr = stage.getBoundingClientRect();
-      const br = selfVideoBox.getBoundingClientRect();
-      const w = br.width;
-      const h = br.height;
-      const nx = Math.max(8, Math.min(sr.width - w - 8, startLeft + e.clientX - startX));
-      const ny = Math.max(8, Math.min(sr.height - h - 8, startTop + e.clientY - startY));
-      selfVideoBox.style.left = nx + 'px';
-      selfVideoBox.style.top = ny + 'px';
+      if (!drag || pts.size !== 1) return;
+      tx = drag.tx + e.clientX - drag.x;
+      ty = drag.ty + e.clientY - drag.y;
+      render();
       e.preventDefault();
     };
 
     const up = (e) => {
-      active.delete(e.pointerId);
+      pts.delete(e.pointerId);
       try { selfVideoBox.releasePointerCapture?.(e.pointerId); } catch {}
-      if (active.size < 2) pinchStart = 0;
-      if (active.size === 0) {
-        dragging = false;
-        pinch = false;
+      if (pts.size < 2) pinchStart = 0;
+      if (!pts.size) {
+        drag = null;
         selfVideoBox.classList.remove('is-dragging');
       }
     };
 
-    selfVideoBox.style.willChange = 'left, top, transform';
+    selfVideoBox.style.left = '18px';
+    selfVideoBox.style.right = 'auto';
+    selfVideoBox.style.top = '18px';
+    selfVideoBox.style.willChange = 'transform';
     selfVideoBox.style.touchAction = 'none';
     selfVideoBox.addEventListener('pointerdown', down);
     selfVideoBox.addEventListener('pointermove', move);
