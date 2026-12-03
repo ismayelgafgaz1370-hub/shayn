@@ -2458,3 +2458,47 @@ html body .composer__inner > #micBtn,
 html body .composer__inner > #imageBtn,
 html body .composer__inner > #fileBtn,
 html body .composer__inner > #videoBtn{display:none!important;}
+
+/* v20261203-1828: four composer tools side-by-side inside popup */
+html body .composer__inner #composerTools:not([hidden]){
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:6px!important;
+  width:184px!important;
+  height:52px!important;
+  padding:6px!important;
+  box-sizing:border-box!important;
+  position:absolute!important;
+  left:0!important;
+  bottom:56px!important;
+  background:var(--surface,#fff)!important;
+  border:1px solid var(--border,#ddd)!important;
+  border-radius:14px!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.18)!important;
+  pointer-events:none!important;
+  z-index:2147483640!important;
+}
+html body .composer__inner #composerTools:not([hidden]) > .composer-tool{
+  position:relative!important;
+  left:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  width:38px!important;
+  min-width:38px!important;
+  height:38px!important;
+  flex:0 0 38px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  pointer-events:auto!important;
+  z-index:2147483647!important;
+  background:var(--surface)!important;
+  border:1px solid var(--border)!important;
+  border-radius:10px!important;
+  touch-action:manipulation!important;
+}
+html body .composer__inner #composerTools:not([hidden]) > .composer-tool svg{pointer-events:none!important;}
