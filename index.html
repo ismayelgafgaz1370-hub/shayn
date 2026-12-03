@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>شاین</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-1935">
+  <link rel="stylesheet" href="styles.css?v=20261203-1945">
 </head>
 <body>
   <div class="app">
@@ -36,8 +36,8 @@
         <div id="missionList" class="mission-list"><div class="mission-empty">هنوز مأموریتی اجرا نشده.</div></div>
       </section>
       <header class="topbar">
-        <button id="menuBtn" style="position:fixed!important;top:4px!important;right:6px!important;left:auto!important;z-index:2147483647!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="icon-btn menu-btn" type="button" aria-label="منو">☰</button>
-        <button id="powerToggle" style="position:fixed!important;top:4px!important;left:6px!important;right:auto!important;z-index:2147483646!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"></path></svg></button>
+        <button id="menuBtn" style="position:fixed!important;top:4px!important;right:6px!important;left:auto!important;z-index:2147483647!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="icon-btn menu-btn" type="button" aria-label="منو" onclick="window.shaynOpenSidebar&&window.shaynOpenSidebar();return false;">☰</button>
+        <button id="powerToggle" style="position:fixed!important;top:4px!important;left:6px!important;right:auto!important;z-index:2147483646!important;width:50px!important;height:50px!important;display:flex!important;align-items:center!important;justify-content:center!important;" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower&&window.__shaynTogglePower();return false;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"></path></svg></button>
         <div id="topbarTitle" class="topbar__title" hidden>شاین</div>
       </header>
 
@@ -112,7 +112,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-1800"></script>
-  <script src="js/app.js?v=20261203-1935"></script>
+  <script src="js/app.js?v=20261203-1945"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded',function(){
   height:96px;
   margin:-48px 0 0 -48px;
   border-radius:50%;
-  background:#2196f3;
+  background:#00bcd4;
   z-index:9999;
   pointer-events:none;
 }
