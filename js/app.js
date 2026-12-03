@@ -1269,17 +1269,19 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         visionRequestController = null;
       }
 
-      // خاموش کردن چشم شاین باید واقعاً منبع دوربین را آزاد کند تا
-      // نشانگر استفاده از دوربین گوشی هم خاموش شود؛ میکروفون تماس دست‌نخورده می‌ماند.
-      const audioTracks = videoStream?.getAudioTracks?.() || [];
-      videoStream?.getVideoTracks?.().forEach(track => track.stop());
-      videoStream = videoStream ? new MediaStream(audioTracks) : null;
+      // خاموش کردن چشم شاین باید تمام منابع رسانه‌ای این تماس را آزاد کند.
+      // هم دوربین و هم میکروفون باید واقعاً stop شوند تا نشانگر ضبط ویدیو/صدا
+      // در نوار وضعیت گوشی خاموش شود.
+      videoStream?.getTracks?.().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+      videoStream = null;
       if (localVideo) {
-        localVideo.srcObject = videoStream;
         localVideo.pause?.();
+        localVideo.srcObject = null;
         localVideo.dataset.shaynFacing = useFrontCamera ? 'user' : 'environment';
       }
-      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین خاموش است؛ دوربین قطع شد';
+      if (videoCallStatus) videoCallStatus.textContent = 'چشم شاین خاموش است؛ دوربین و میکروفون قطع شدند';
       return;
     }
 
