@@ -1391,34 +1391,86 @@
     });
   });
 
-  // Android phone back: close exactly one open Shayn window/panel at a time.
-  const shaynBackState = { shaynUi: true };
-  try { history.replaceState({ shaynBase: true }, ''); } catch {}
-  const pushShaynBackState = () => { try { history.pushState(shaynBackState, ''); } catch {} };
-  const closeOneShaynLayer = () => {
-    const mission = $('missionPanel');
-    if (mission && !mission.hidden && (mission.classList.contains('is-open') || getComputedStyle(mission).display !== 'none')) { window.shaynCloseMissionPanel?.(); return true; }
-    if (videoCall && !videoCall.hidden) { stopVideoCall(); return true; }
-    if (settingsDrawer && !settingsDrawer.hidden) { closeSettings(); return true; }
-    if (sidebar?.classList.contains('open')) { closeSidebar(); return true; }
-    const popup = $('composerPopup');
-    if (popup && !popup.hidden) {
-      popup.hidden = true;
-      popup.setAttribute('aria-hidden', 'true');
-      $('composerPlus')?.setAttribute('aria-expanded', 'false');
-      if ($('composerPlus')) $('composerPlus').textContent = '+';
-      popup.style.setProperty('pointer-events', 'none', 'important');
-      return true;
-    }
-    const tools = $('composerTools');
-    if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none') { tools.hidden = true; tools.style.display = 'none'; $('composerPlus')?.setAttribute('aria-expanded','false'); return true; }
-    return false;
-  };
-  window.addEventListener('popstate', () => { closeOneShaynLayer(); });
-  document.addEventListener('click', (event) => {
-    const target = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn,#missionPanelToggle,#videoBtn,#micBtn');
-    if (target) pushShaynBackState();
-  }, true);
+  // Android phone back: return exactly one Shayn UI stage at a time, including open windows.
+  (() => {
+    const baseState = { shaynBase: true, shaynDepth: 0 };
+    let handlingBack = false;
+    let syncingClosedLayer = false;
+    let lastOpenSignature = '';
+
+    const getOpenLayers = () => {
+      const layers = [];
+      const mission = $('missionPanel');
+      if (mission && !mission.hidden && (mission.classList.contains('is-open') || getComputedStyle(mission).display !== 'none')) layers.push('mission');
+      if (videoCall && !videoCall.hidden && (videoCall.classList.contains('open') || getComputedStyle(videoCall).display !== 'none')) layers.push('video');
+      if (settingsDrawer && !settingsDrawer.hidden && (settingsDrawer.classList.contains('open') || getComputedStyle(settingsDrawer).display !== 'none')) layers.push('settings');
+      if (sidebar?.classList.contains('open')) layers.push('sidebar');
+      const popup = $('composerPopup');
+      if (popup && !popup.hidden) layers.push('composerPopup');
+      const tools = $('composerTools');
+      if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none') layers.push('composerTools');
+      return layers;
+    };
+
+    const closeLayer = (layer) => {
+      if (layer === 'mission') { window.shaynCloseMissionPanel?.(); return true; }
+      if (layer === 'video') { stopVideoCall?.(); window.shaynDirectCloseVideo?.(); return true; }
+      if (layer === 'settings') { closeSettings?.(); return true; }
+      if (layer === 'sidebar') { closeSidebar?.(); return true; }
+      if (layer === 'composerPopup') {
+        const popup = $('composerPopup');
+        popup.hidden = true;
+        popup.setAttribute('aria-hidden', 'true');
+        $('composerPlus')?.setAttribute('aria-expanded', 'false');
+        if ($('composerPlus')) $('composerPlus').textContent = '+';
+        popup.style.setProperty('pointer-events', 'none', 'important');
+        return true;
+      }
+      if (layer === 'composerTools') {
+        const tools = $('composerTools');
+        tools.hidden = true;
+        tools.style.display = 'none';
+        $('composerPlus')?.setAttribute('aria-expanded', 'false');
+        return true;
+      }
+      return false;
+    };
+
+    const syncHistory = () => {
+      if (handlingBack || syncingClosedLayer) return;
+      const open = getOpenLayers();
+      const signature = open.join('|');
+      if (signature === lastOpenSignature) return;
+
+      const previous = lastOpenSignature ? lastOpenSignature.split('|').filter(Boolean) : [];
+      lastOpenSignature = signature;
+
+      if (open.length > previous.length) {
+        const depth = Number(history.state?.shaynDepth || 0) + (open.length - previous.length);
+        try { history.pushState({ shaynUi: true, shaynDepth: depth }, ''); } catch {}
+      } else if (open.length < previous.length && Number(history.state?.shaynDepth || 0) > 0) {
+        syncingClosedLayer = true;
+        try { history.back(); } catch {}
+        setTimeout(() => { syncingClosedLayer = false; }, 0);
+      }
+    };
+
+    try { history.replaceState(baseState, ''); } catch {}
+    lastOpenSignature = getOpenLayers().join('|');
+
+    const observer = new MutationObserver(() => syncHistory());
+    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'aria-expanded'] });
+
+    window.addEventListener('popstate', () => {
+      handlingBack = true;
+      const open = getOpenLayers();
+      if (open.length) closeLayer(open[open.length - 1]);
+      handlingBack = false;
+      lastOpenSignature = getOpenLayers().join('|');
+    });
+
+    window.addEventListener('beforeunload', () => observer.disconnect());
+  })();
 
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
   (() => {
