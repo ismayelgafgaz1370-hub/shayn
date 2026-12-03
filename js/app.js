@@ -278,6 +278,7 @@
     if (text) renderMessage(text, 'user');
     input.value = '';
     pendingImage = null;
+    input.focus();
 
     // Build a valid Groq message list. Images are sent as base64 data URLs
     // to the vision-capable Qwen model; text-only chat keeps the normal model.
@@ -351,6 +352,10 @@
   }
 
   if (sendBtn && input && messagesEl) {
+    sendBtn.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      input.focus();
+    }, { passive: false });
     sendBtn.addEventListener('click', sendMessage);
     input.addEventListener('input', () => {
       // Hide the large welcome panel as soon as the user starts writing the first message.
