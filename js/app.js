@@ -360,7 +360,10 @@
       sending = false;
       activeRequestController = null;
       updateSendButton();
-      input.focus();
+      input.focus({ preventScroll: true });
+      setTimeout(() => {
+        if (shaynPoweredOn && document.activeElement !== input) input.focus({ preventScroll: true });
+      }, 0);
     }
   }
 
