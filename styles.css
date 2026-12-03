@@ -1833,3 +1833,12 @@ main.chat > .topbar #menuBtn svg{
 .mission-step{font-size:10px;color:var(--muted)}.mission-step.done{color:var(--text)}.mission-step.current{color:#d97706;font-weight:600}
 @media(max-width:600px){.mission-panel{top:104px;width:min(300px,calc(100vw - 24px));}}
 
+
+/* Mission view opens as a full content page, not a tiny floating popup. */
+.mission-panel.is-open{position:absolute;inset:66px 12px 12px;width:auto;max-height:none;z-index:60;display:flex;flex-direction:column;border-radius:16px;background:var(--panel)}
+.mission-panel.is-open[hidden]{display:none}
+.mission-panel.is-open .mission-panel__head{height:54px;flex:0 0 54px}
+.mission-panel.is-open .mission-list{flex:1;max-height:none;overflow:auto;padding:14px}
+.mission-panel.is-open .mission-card{padding:14px;margin-bottom:12px}
+.mission-panel.is-open .mission-request{white-space:normal;font-size:14px}
+.mission-panel.is-open .mission-status,.mission-panel.is-open .mission-detail{font-size:12px}
