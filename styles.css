@@ -2502,3 +2502,7 @@ html body .composer__inner #composerTools:not([hidden]) > .composer-tool{
   touch-action:manipulation!important;
 }
 html body .composer__inner #composerTools:not([hidden]) > .composer-tool svg{pointer-events:none!important;}
+
+/* v20261203-1900: final composer tool layout only */
+html body .composer__inner #composerTools:not([hidden]){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:1px!important;width:157px!important;height:52px!important;padding:6px!important;box-sizing:border-box!important;}
+html body .composer__inner #composerTools:not([hidden])>.composer-tool{position:static!important;inset:auto!important;width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;margin:0!important;padding:0!important;}
