@@ -2242,7 +2242,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   will-change:left,top,transform;
 }
 .video-call__self.is-dragging{cursor:grabbing!important;}
-.video-call__self.is-large{pointer-events:none!important;}
+.video-call__self.is-large{pointer-events:auto!important;touch-action:none!important;}
 .video-call__self #localVideoCanvas{pointer-events:none!important;touch-action:none!important;}
 .video-call__controls,.video-call__controls .video-control{pointer-events:auto!important;touch-action:manipulation!important;}
 
