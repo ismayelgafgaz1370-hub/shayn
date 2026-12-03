@@ -1799,3 +1799,9 @@ main.chat > .topbar #menuBtn svg{
   width:27px!important;
   height:27px!important;
 }
+
+
+/* Swap composer plus and send button positions */
+.composer__inner #composerPlus{order:1!important}
+.composer__inner .composer__input{order:2!important}
+.composer__inner #sendBtn{order:3!important}
