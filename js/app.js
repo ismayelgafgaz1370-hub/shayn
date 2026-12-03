@@ -223,7 +223,13 @@
   }
 
   function updateSendButton() {
-    if (sendBtn) sendBtn.disabled = sending || (!input.value.trim() && !pendingImage);
+    if (!sendBtn) return;
+    // Keep the send button visually active at all times. sendMessage() itself
+    // safely ignores empty/sending states, so mobile browsers never get a
+    // greyed-out control that appears broken.
+    sendBtn.disabled = false;
+    sendBtn.setAttribute('aria-disabled', String(sending || (!input.value.trim() && !pendingImage)));
+    sendBtn.classList.toggle('is-ready', !!input.value.trim() || !!pendingImage);
   }
 
   async function sendMessage() {
@@ -516,7 +522,7 @@
         input.value = '';
         input.disabled = true;
       }
-      if (sendBtn) sendBtn.disabled = true;
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.setAttribute('aria-disabled', 'true'); }
     } else {
       if (input) input.disabled = false;
       if (messagesEl) {
