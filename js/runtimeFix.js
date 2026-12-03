@@ -206,26 +206,6 @@ window.shaynDirectSwitchCamera=async function(){
 (function(){var css=document.createElement('style');css.textContent='.composer-tools{pointer-events:none!important;touch-action:none!important;}.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
 
 // v20261203-1413: stable capture handlers for the composer voice/video buttons.
-// v20261203-2120: target-level fallback for current video-call controls only.
-(function(){
-  function bind(){
-    var ids=['videoMicBtn','videoCameraBtn','visionAnalyzeBtn','switchCameraBtn','swapVideoBtn','closeVideoBtn','endVideoBtn'];
-    ids.forEach(function(id){
-      var b=document.getElementById(id);
-      if(!b || b.dataset.shaynTargetFallbackBound) return;
-      b.dataset.shaynTargetFallbackBound='1';
-      b.onclick=function(e){
-        e.preventDefault();
-        e.stopPropagation();
-        var fn=window.__shaynVideoControlHandlers && window.__shaynVideoControlHandlers[id];
-        if(typeof fn==='function') fn();
-      };
-    });
-  }
-  bind();
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
-  setTimeout(bind,500);
-})();
 
 
 (function(){
@@ -252,29 +232,7 @@ window.shaynDirectSwitchCamera=async function(){
   setTimeout(bind,500);
 })();
 
-// v20261203-1412: isolate tool/call controls so taps never bubble into the window.
-(function(){
-  function isolate(){
-    ['composerTools','.video-call__controls','.video-call__top'].forEach(function(sel){
-      document.querySelectorAll(sel).forEach(function(el){
-        if(el.dataset.shaynIsolated) return;
-        el.dataset.shaynIsolated='1';
-        ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(type){
-          el.addEventListener(type,function(e){ e.stopPropagation(); },false);
-        });
-      });
-    });
-    document.querySelectorAll('.composer-tool,.video-control,.video-call__close,.video-call__swap').forEach(function(el){
-      if(el.dataset.shaynControlIsolated) return;
-      el.dataset.shaynControlIsolated='1';
-      el.style.pointerEvents='auto';
-      el.style.touchAction='manipulation';
-      el.addEventListener('pointerdown',function(e){e.stopPropagation();},false);
-    });
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',isolate,{once:true}); else isolate();
-  setTimeout(isolate,300);
-})();
+
 
 
 
