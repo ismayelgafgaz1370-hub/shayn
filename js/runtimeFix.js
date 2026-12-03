@@ -270,6 +270,42 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bind,500);
 })();
 
+/* v20261204: hard-bind front/rear camera switching. */
+(function(){
+  function bindCameraSwitch(){
+    var b=document.getElementById('switchCameraBtn');
+    if(!b || b.dataset.shaynCameraHardBound) return;
+    b.dataset.shaynCameraHardBound='1';
+    b.addEventListener('click',async function(e){
+      e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+      var video=document.getElementById('localVideo');
+      var current=video && video.srcObject;
+      if(!navigator.mediaDevices?.getUserMedia || !video) return;
+      var oldVideo=current?.getVideoTracks?.()[0];
+      var audio=current?.getAudioTracks?.() || [];
+      var facing=video.dataset.shaynFacing === 'environment' ? 'user' : 'environment';
+      try{
+        var next=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+        var track=next.getVideoTracks?.()[0];
+        if(!track) throw new Error('camera track unavailable');
+        oldVideo?.stop();
+        var stream=new MediaStream([track,...audio]);
+        video.srcObject=stream;
+        video.dataset.shaynFacing=facing;
+        window.__shaynVideoStream=stream;
+        await video.play?.();
+        b.classList.remove('is-off');
+      }catch(err){
+        next?.getTracks?.().forEach(function(t){t.stop();});
+        b.classList.add('is-off');
+      }
+    },true);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindCameraSwitch,{once:true});
+  else bindCameraSwitch();
+  setTimeout(bindCameraSwitch,500);
+})();
+
 /* v20261204: hard-bind Shayn eye and composer plus controls. */
 (function(){
   function bindExtra(){
