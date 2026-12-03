@@ -28,7 +28,12 @@
       </div>
     </aside>
 
-    <main class="chat">\n      <button id="missionPanelToggle" class="mission-toggle" type="button" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡</button>\n      <section id="missionPanel" class="mission-panel" hidden aria-label="وضعیت مأموریت‌های شاین">\n        <div class="mission-panel__head"><strong>مأموریت‌های شاین</strong><button id="missionPanelClose" type="button" aria-label="بستن">×</button></div>\n        <div id="missionList" class="mission-list"><div class="mission-empty">هنوز مأموریتی اجرا نشده.</div></div>\n      </section>
+    <main class="chat">
+      <button id="missionPanelToggle" class="mission-toggle" type="button" aria-label="نمایش وضعیت مأموریت‌ها" aria-expanded="false">⚡</button>
+      <section id="missionPanel" class="mission-panel" hidden aria-label="وضعیت مأموریت‌های شاین">
+        <div class="mission-panel__head"><strong>مأموریت‌های شاین</strong><button id="missionPanelClose" type="button" aria-label="بستن">×</button></div>
+        <div id="missionList" class="mission-list"><div class="mission-empty">هنوز مأموریتی اجرا نشده.</div></div>
+      </section>
       <header class="topbar">
         <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="منو">☰</button>
         <button id="powerToggle" class="power-toggle is-on" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" onclick="window.__shaynTogglePower && window.__shaynTogglePower()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"></path><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"></path></svg></button>
@@ -183,7 +188,8 @@
           <button id="switchCameraBtn" class="video-control" type="button" aria-label="تغییر دوربین" title="تغییر دوربین"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h8.17L13.59 5.41 15 4l4 4-4 4-1.41-1.41L15.17 9H7a4 4 0 0 0-4 4v1H1v-1a6 6 0 0 1 6-6Zm10 10H8.83l1.58 1.59L9 20l-4-4 4-4 1.41 1.41L8.83 15H17a4 4 0 0 0 4-4v-1h2v1a6 6 0 0 1-6 6Z"/></svg></button>
           <button id="endVideoBtn" class="video-control video-control--end" type="button" aria-label="قطع مکالمه ویدیویی" title="قطع مکالمه ویدیویی"><span class="hangup-icon" aria-hidden="true">📞<i></i></span></button>
         </div>
-        <button id="closeVideoBtn" class="video-call__close" type="button" aria-label="بستن">×</button>\n        <button id="swapVideoBtn" class="video-call__swap" type="button" aria-label="جابجایی تصویرها" title="جابجایی تصویر بزرگ و کوچک">↔</button>
+        <button id="closeVideoBtn" class="video-call__close" type="button" aria-label="بستن">×</button>
+        <button id="swapVideoBtn" class="video-call__swap" type="button" aria-label="جابجایی تصویرها" title="جابجایی تصویر بزرگ و کوچک">↔</button>
       </div>
     </section>
   </div>
