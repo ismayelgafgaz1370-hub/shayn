@@ -2166,3 +2166,15 @@ html body .app main.chat > header.topbar > #powerToggle {
   box-shadow: none !important;
   -webkit-tap-highlight-color: transparent !important;
 }
+
+/* Remove the temporary blue touch/focus box inside the video-call screen only */
+.video-call,
+.video-call * {
+  -webkit-tap-highlight-color: transparent !important;
+  outline: none !important;
+}
+.video-call,
+.video-call * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
