@@ -468,7 +468,7 @@
   // Main power toggle: pauses Shayn operations without changing stored settings.
   const powerToggle = $('powerToggle');
   let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
-  let powerToggleCount = 0;
+  let powerToggleCount = Number(localStorage.getItem('shayn.power_toggle_count') || '0');
   let designerCreditTimer = 0;
   const designerCredit = $('designerCredit');
   const showDesignerCredit = () => {
@@ -495,7 +495,10 @@
     powerToggleCount += 1;
     if (powerToggleCount >= 10) {
       powerToggleCount = 0;
+      localStorage.removeItem('shayn.power_toggle_count');
       showDesignerCredit();
+    } else {
+      localStorage.setItem('shayn.power_toggle_count', String(powerToggleCount));
     }
     shaynPoweredOn = !shaynPoweredOn;
     localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
