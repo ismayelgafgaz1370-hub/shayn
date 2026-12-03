@@ -104,9 +104,11 @@
       startPointer(e, 'resize');
     }, true);
 
-    box.addEventListener('pointermove', movePointer, true);
-    box.addEventListener('pointerup', endPointer, true);
-    box.addEventListener('pointercancel', endPointer, true);
+    /* Track movement on the document as well as the box so dragging continues
+       even when the pointer leaves the video element or the box. */
+    document.addEventListener('pointermove', movePointer, true);
+    document.addEventListener('pointerup', endPointer, true);
+    document.addEventListener('pointercancel', endPointer, true);
 
     window.addEventListener('resize', keepInBounds);
     var observer = new MutationObserver(function () {
