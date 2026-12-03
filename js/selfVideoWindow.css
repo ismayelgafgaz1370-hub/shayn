@@ -1,4 +1,4 @@
-/* Draggable + resizable self-camera window. */
+/* Shayn self-video: movable and resizable picture-in-picture window. */
 #videoCall .video-call__floating-camera {
   width: 150px !important;
   height: 200px !important;
@@ -15,10 +15,9 @@
   touch-action: none !important;
   cursor: grab !important;
   overflow: hidden !important;
+  user-select: none !important;
 }
-#videoCall .video-call__floating-camera.is-dragging {
-  cursor: grabbing !important;
-}
+#videoCall .video-call__floating-camera.is-dragging { cursor: grabbing !important; }
 #videoCall .video-call__floating-camera #localVideo,
 #videoCall .video-call__floating-camera #localVideoCanvas {
   width: 100% !important;
@@ -30,24 +29,25 @@
 }
 #videoCall .self-video-resize-handle {
   position: absolute !important;
-  left: 0 !important;
+  right: 0 !important;
   bottom: 0 !important;
-  width: 28px !important;
-  height: 28px !important;
-  z-index: 5 !important;
+  left: auto !important;
+  width: 32px !important;
+  height: 32px !important;
+  z-index: 6 !important;
   cursor: nwse-resize !important;
   touch-action: none !important;
-  background: linear-gradient(135deg, transparent 0 42%, rgba(255,255,255,.9) 43% 49%, transparent 50% 58%, rgba(255,255,255,.9) 59% 65%, transparent 66%) !important;
-  border-radius: 0 10px 0 0 !important;
+  background: linear-gradient(135deg, transparent 0 42%, rgba(255,255,255,.95) 43% 49%, transparent 50% 58%, rgba(255,255,255,.95) 59% 65%, transparent 66%) !important;
+  border-radius: 10px 0 0 0 !important;
 }
 #videoCall .self-video-resize-handle::after {
   content: "";
   position: absolute;
-  left: 5px;
+  right: 5px;
   bottom: 5px;
   width: 12px;
   height: 12px;
-  border-left: 2px solid rgba(255,255,255,.9);
+  border-right: 2px solid rgba(255,255,255,.9);
   border-bottom: 2px solid rgba(255,255,255,.9);
   opacity: .9;
 }
