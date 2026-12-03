@@ -1249,3 +1249,19 @@ ul {
 html.shayn-off .messages { opacity:0 !important; pointer-events:none !important; }
 html.shayn-off .composer { opacity:.35 !important; pointer-events:none !important; }
 html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none !important; }
+
+
+/* Power-off must be driven by the button's own visual state too. */
+.chat:has(#powerToggle:not(.is-on)) .messages {
+  visibility:hidden !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+.chat:has(#powerToggle:not(.is-on)) .composer {
+  opacity:.25 !important;
+  pointer-events:none !important;
+}
+.chat:has(#powerToggle:not(.is-on)) .composer__input,
+.chat:has(#powerToggle:not(.is-on)) .send-btn {
+  pointer-events:none !important;
+}
