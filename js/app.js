@@ -647,18 +647,9 @@
 
   const composerTools = $('composerTools');
   composerPlus?.addEventListener('click', (event) => {
+    event.preventDefault();
     event.stopPropagation();
-    const open = composerTools?.hasAttribute('hidden');
-    if (!composerTools) return;
-    if (open) {
-      ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => $(id)?.removeAttribute('hidden'));
-      composerTools?.setAttribute('hidden','');
-    } else {
-      ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => $(id)?.setAttribute('hidden',''));
-      composerTools?.setAttribute('hidden','');
-    }
-    composerPlus.classList.toggle('is-open', open);
-    composerPlus.setAttribute('aria-expanded', String(open));
+    window.shaynDirectTools?.();
   });
 
   // Close the tools drawer whenever the user taps/clicks an empty area
