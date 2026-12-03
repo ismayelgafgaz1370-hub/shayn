@@ -1767,3 +1767,23 @@ main.chat > .topbar #powerToggle{
   top:50%!important;
   transform:translateY(-50%)!important;
 }
+
+
+/* Compact send button active/focus state */
+.composer__inner #sendBtn{
+  width:38px!important;
+  height:38px!important;
+  min-width:38px!important;
+  min-height:38px!important;
+  border-radius:11px!important;
+}
+.composer__inner #sendBtn:focus,
+.composer__inner #sendBtn:focus-visible,
+.composer__inner #sendBtn:active{
+  outline:none!important;
+  box-shadow:none!important;
+}
+.composer__inner #sendBtn::before,
+.composer__inner #sendBtn::after{
+  box-shadow:none!important;
+}
