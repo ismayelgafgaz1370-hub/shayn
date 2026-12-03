@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>شاین</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-1652">
+  <link rel="stylesheet" href="styles.css?v=20261203-1930">
 </head>
 <body>
   <div class="app">
@@ -60,7 +60,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.8 10.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0 0 0 0 0l7.2-18.7c.3-.8-.4-1.6-1.6-1.3Z"></path><path d="m9.8 14.5 4.4-4.1"></path></svg>
           </button>
           <textarea id="input" class="composer__input" rows="1" placeholder="پیامت را بنوی…" autocomplete="off"></textarea>
-          <button id="composerPlus" class="composer-plus" type="button" aria-label="ابزارها" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></button>
         </div>
         <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.csv" hidden>
@@ -109,69 +108,5 @@
   <script src="js/app.js?v=20261203-1652"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
-  <script>
-    /* v20261203-1730: stable composer tools hit handling */
-    (() => {
-      const $ = id => document.getElementById(id);
-      const panel = $('composerTools');
-      const plus = $('composerPlus');
-      if (!panel || !plus) return;
-
-      const openTools = () => {
-        panel.removeAttribute('hidden');
-        panel.setAttribute('aria-hidden','false');
-        plus.classList.add('is-open');
-        plus.setAttribute('aria-expanded','true');
-      };
-      const closeTools = () => {
-        panel.setAttribute('hidden','');
-        panel.setAttribute('aria-hidden','true');
-        plus.classList.remove('is-open');
-        plus.setAttribute('aria-expanded','false');
-      };
-
-      plus.addEventListener('click', e => {
-        e.preventDefault();
-        e.stopPropagation();
-        panel.hidden ? openTools() : closeTools();
-      });
-
-      const activate = id => {
-        if (id === 'imageBtn') { closeTools(); $('imageInput')?.click(); return; }
-        if (id === 'fileBtn') { closeTools(); $('fileInput')?.click(); return; }
-        if (id === 'micBtn') { window.__shaynLiveVoiceToggle?.(); return; }
-        if (id === 'videoBtn') { window.__shaynStartVideoCall?.(); return; }
-      };
-
-      document.addEventListener('pointerdown', e => {
-        if (panel.hidden) return;
-        const x=e.clientX, y=e.clientY;
-        const pr=panel.getBoundingClientRect();
-        if (x<pr.left || x>pr.right || y<pr.top || y>pr.bottom) return;
-        for (const id of ['micBtn','imageBtn','fileBtn','videoBtn']) {
-          const b=$(id);
-          if (!b) continue;
-          const r=b.getBoundingClientRect();
-          if (x>=r.left && x<=r.right && y>=r.top && y<=r.bottom) {
-            e.preventDefault();
-            e.stopPropagation();
-            activate(id);
-            return;
-          }
-        }
-      }, true);
-    })();
-  </script>
-<script>
-/* v20261203-1746: keep sibling tool buttons synced with popup state */
-(() => {
-  const panel=document.getElementById('composerTools');
-  const inner=panel?.parentElement;
-  if(!panel||!inner)return;
-  const sync=()=>inner.classList.toggle('tools-open',!panel.hasAttribute('hidden'));
-  new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
-  sync();
-})();
-</script>
 </body>
 </html>
