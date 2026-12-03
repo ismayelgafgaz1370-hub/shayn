@@ -2201,3 +2201,38 @@ html body #composerTools:not([hidden]):active {
   filter:none!important;
   transform:none!important;
 }
+
+/* v20261203-1610: structural hitbox fix.
+   The tools container has no layout box; only the four real buttons can receive taps. */
+#composerTools:not([hidden]) {
+  display: contents !important;
+  position: static !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+  z-index: auto !important;
+}
+#composerTools:not([hidden]) > .composer-tool {
+  position: absolute !important;
+  bottom: 52px !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  margin: 0 !important;
+  pointer-events: auto !important;
+  z-index: 2147483647 !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+}
+#composerTools:not([hidden]) > #micBtn { left: 0 !important; }
+#composerTools:not([hidden]) > #imageBtn { left: 44px !important; }
+#composerTools:not([hidden]) > #fileBtn { left: 88px !important; }
+#composerTools:not([hidden]) > #videoBtn { left: 132px !important; }
