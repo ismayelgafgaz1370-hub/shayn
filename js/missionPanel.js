@@ -21,6 +21,8 @@
     };
     const open = () => { panel.hidden=false; panel.classList.add('is-open'); toggle.setAttribute('aria-expanded','true'); document.getElementById('messages')?.setAttribute('aria-hidden','true'); };
     const shut = () => { panel.hidden=true; panel.classList.remove('is-open'); toggle.setAttribute('aria-expanded','false'); document.getElementById('messages')?.removeAttribute('aria-hidden'); };
+    window.shaynOpenMissionPanel = open;
+    window.shaynCloseMissionPanel = shut;
     toggle.addEventListener('click', open);
     close.addEventListener('click', shut);
     window.addEventListener('shayn:mission', e => { const a=e.detail; if(a?.taskId){records.set(String(a.taskId),a);render();} });
