@@ -112,7 +112,7 @@
   <script type="module" src="js/actionAgentBridge.js?v=20261203-1530"></script>
   <script src="js/groqResilience.js?v=20261203-1530"></script>
   <script src="js/runtimeFix.js?v=20261203-1800"></script>
-  <script src="js/app.js?v=20261203-1707"></script>
+  <script src="js/app.js?v=20261203-1708"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
 <script>
@@ -142,5 +142,21 @@ document.addEventListener('DOMContentLoaded',function(){
   else{popup.setAttribute('hidden','');popup.setAttribute('aria-hidden','true');plus.setAttribute('aria-expanded','false');plus.textContent='+';popup.style.setProperty('pointer-events','none','important');}
  });
 });
-</script></body>
+</script><!-- TEST_RED_CIRCLE -->
+<div id="testRedCircle" aria-hidden="true"></div>
+<style>
+#testRedCircle{
+  position:fixed;
+  left:50%;
+  top:50%;
+  width:96px;
+  height:96px;
+  margin:-48px 0 0 -48px;
+  border-radius:50%;
+  background:#e53935;
+  z-index:9999;
+  pointer-events:none;
+}
+</style>
+</body>
 </html>
