@@ -2092,7 +2092,7 @@ html body .app main.chat > header.topbar > #powerToggle {
   right: max(16px, calc((100% - 720px) / 2));
   bottom: 62px;
   width: 145px;
-  min-height: 54px;
+  min-height: 27px;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 14px;
