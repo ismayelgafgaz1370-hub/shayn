@@ -1391,7 +1391,7 @@
     });
   });
 
-  // Android back button: close only the currently open Shayn UI layer.
+  // Android phone back: keep one history step for each currently open UI layer.
   const shaynBackState = { shaynUi: true };
   try { history.replaceState({ shaynBase: true }, ''); } catch {}
   const pushShaynBackState = () => { try { history.pushState(shaynBackState, ''); } catch {} };
@@ -1410,7 +1410,11 @@
     }
     return false;
   };
-  window.addEventListener('popstate', () => { closeOneShaynLayer(); });
+  window.addEventListener('popstate', () => {
+    if (!closeOneShaynLayer()) return;
+    // Re-arm the current history step so another phone-back can close the next layer.
+    try { history.pushState(shaynBackState, ''); } catch {}
+  });
   document.addEventListener('click', (event) => {
     const target = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn');
     if (target) pushShaynBackState();
