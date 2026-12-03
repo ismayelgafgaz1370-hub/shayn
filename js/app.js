@@ -1391,11 +1391,13 @@
     });
   });
 
-  // Android phone back: keep one history step for each currently open UI layer.
+  // Android phone back: close exactly one open Shayn window/panel at a time.
   const shaynBackState = { shaynUi: true };
   try { history.replaceState({ shaynBase: true }, ''); } catch {}
   const pushShaynBackState = () => { try { history.pushState(shaynBackState, ''); } catch {} };
   const closeOneShaynLayer = () => {
+    const mission = $('missionPanel');
+    if (mission && !mission.hidden && (mission.classList.contains('is-open') || getComputedStyle(mission).display !== 'none')) { window.shaynCloseMissionPanel?.(); return true; }
     if (videoCall && !videoCall.hidden) { stopVideoCall(); return true; }
     if (settingsDrawer && !settingsDrawer.hidden) { closeSettings(); return true; }
     if (sidebar?.classList.contains('open')) { closeSidebar(); return true; }
@@ -1408,15 +1410,13 @@
       popup.style.setProperty('pointer-events', 'none', 'important');
       return true;
     }
+    const tools = $('composerTools');
+    if (tools && !tools.hidden && getComputedStyle(tools).display !== 'none') { tools.hidden = true; tools.style.display = 'none'; $('composerPlus')?.setAttribute('aria-expanded','false'); return true; }
     return false;
   };
-  window.addEventListener('popstate', () => {
-    if (!closeOneShaynLayer()) return;
-    // Re-arm the current history step so another phone-back can close the next layer.
-    try { history.pushState(shaynBackState, ''); } catch {}
-  });
+  window.addEventListener('popstate', () => { closeOneShaynLayer(); });
   document.addEventListener('click', (event) => {
-    const target = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn');
+    const target = event.target.closest?.('#menuBtn,#settingsBtn,#composerPlus,#composerVideoBtn,#missionPanelToggle,#videoBtn,#micBtn');
     if (target) pushShaynBackState();
   }, true);
 
