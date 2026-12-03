@@ -95,6 +95,25 @@
     return row;
   }
 
+  function renderAssistantImage(dataUrl, alt = 'تصویر ساخته‌شده توسط شاین') {
+    if (!dataUrl) return null;
+    if (welcome) welcome.hidden = true;
+    const row = document.createElement('div');
+    row.className = 'msg msg--assistant';
+    const bubble = document.createElement('div');
+    bubble.className = 'msg__bubble msg__image-bubble';
+    const img = document.createElement('img');
+    img.className = 'msg__image';
+    img.alt = alt;
+    img.src = dataUrl;
+    img.loading = 'lazy';
+    bubble.appendChild(img);
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
   function cleanAssistantText(text) {
     return String(text || '')
       .replace(/\r/g, '')
@@ -168,8 +187,9 @@
     const requestEpoch = powerEpoch;
     const imageToSend = pendingImage;
     const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|در بیار|درآر|درآور|جستجو کن|جست‌وجو کن|قیمت|هتل|hotel|اقامتگاه|book|buy|purchase|order|reserve|checkout|search)/i.test(String(v||''));
+    const wantsImage = !!text && /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|generate|create|make|draw)|(?:بساز|تولید کن|ایجاد کن|draw|generate|create).*(?:عکس|تصویر|image|picture|photo)/i.test(text) && !imageToSend;
     const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
-    if (isActionMission && window.shaynAgentBridgeReady) {
+    if ((isActionMission || wantsImage) && window.shaynAgentBridgeReady) {
       if(welcome) welcome.hidden=true;
       renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
       sending=true; updateSendButton(); setNote('شاین مأموریت را تشخیص داد و در حال اجرای مسیر عامل است…');
@@ -179,7 +199,10 @@
         if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
         const result=await bridge.execute({text,history});
         if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
-        const answer=cleanAssistantText(result?.response||result?.error||'مأموریت اجرا نشد.');
+        const imageData = result?.imageDataUrl || result?.image_url || result?.imageUrl || result?.dataUrl || result?.response?.imageDataUrl || result?.response?.image_url || result?.response?.imageUrl || result?.response?.dataUrl;
+        const rawResponse = (typeof result?.response === 'string') ? result.response : (result?.response?.text || result?.response?.message || '');
+        const answer=cleanAssistantText(result?.error || rawResponse || (imageData ? 'تصویر آماده شد.' : 'مأموریت اجرا نشد.'));
+        if (imageData) renderAssistantImage(imageData);
         pendingAction.querySelector('.msg__bubble').textContent=answer; pendingAction.classList.remove('is-pending');
         history.push({role:'assistant',content:answer}); saveHistory(); if(liveVoice)speakLiveAnswer(answer);
       }catch(error){
