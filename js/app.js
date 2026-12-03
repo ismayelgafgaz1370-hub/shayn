@@ -36,8 +36,14 @@
         const root = document.documentElement;
         root.style.setProperty('--shayn-viewport-height', height + 'px');
         root.style.setProperty('--shayn-viewport-top', top + 'px');
+        const wasKeyboardOpen = root.classList.contains('keyboard-open');
         root.classList.add('visual-viewport-ready');
         root.classList.toggle('keyboard-open', keyboardOpen);
+        if (keyboardOpen && !wasKeyboardOpen && messagesEl) {
+          requestAnimationFrame(() => {
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+          });
+        }
       });
     };
     viewport.addEventListener('resize', syncViewport, { passive: true });
