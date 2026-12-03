@@ -1239,7 +1239,7 @@ ul {
 
 
 /* Shayn power toggle - clean */
-.topbar__left{display:flex;align-items:center;gap:8px;direction:ltr;}
+.topbar__left{display:flex;align-items:center;gap:2px;direction:ltr;}
 .power-toggle{width:36px;height:36px;border:0;border-radius:10px;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative;color:#22c55e;}
 .power-toggle.is-on{color:#22c55e}.power-toggle:not(.is-on){color:#ef4444;opacity:1}.power-toggle:active{transform:scale(.94)}
 .power-icon{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
