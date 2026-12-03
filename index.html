@@ -132,5 +132,41 @@
       $('videoCameraBtn')?.addEventListener('click',e=>{stop(e);const t=$('localVideo')?.srcObject?.getVideoTracks?.()[0];if(t)t.enabled=!t.enabled;},true);
       $('switchCameraBtn')?.addEventListener('click',async e=>{stop(e);const v=$('localVideo'),s=v?.srcObject,o=s?.getVideoTracks?.()[0];if(!o||!navigator.mediaDevices?.getUserMedia)return;const f=o.getSettings?.().facingMode==='environment'?'user':'environment';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:f},audio:false}),n=ns.getVideoTracks()[0];s.removeTrack(o);s.addTrack(n);o.stop();}catch{}},true);
     })();
-  </script></body>
+  </script>
+<script>
+/* v20261203-1600: coordinate-safe composer tool activation.
+   If a mobile WebView reports the tools panel as the hit target, map the tap
+   to the visible button by geometry and invoke that button directly. */
+(() => {
+  const $ = id => document.getElementById(id);
+  const run = (id) => {
+    const b = $(id);
+    if (!b) return;
+    if (id === 'imageBtn') { $('composerTools')?.setAttribute('hidden',''); $('imageInput')?.click(); return; }
+    if (id === 'fileBtn') { $('composerTools')?.setAttribute('hidden',''); $('fileInput')?.click(); return; }
+    if (id === 'micBtn') { if (typeof window.__shaynLiveVoiceToggle === 'function') window.__shaynLiveVoiceToggle(); return; }
+    if (id === 'videoBtn') { if (typeof window.__shaynStartVideoCall === 'function') window.__shaynStartVideoCall(); return; }
+  };
+  document.addEventListener('pointerup', (e) => {
+    const panel = $('composerTools');
+    if (!panel || panel.hidden) return;
+    if (e.target?.closest?.('#composerTools .composer-tool')) return;
+    const r = panel.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    const ids = ['micBtn','imageBtn','fileBtn','videoBtn'];
+    for (const id of ids) {
+      const b = $(id);
+      if (!b) continue;
+      const br = b.getBoundingClientRect();
+      if (e.clientX >= br.left && e.clientX <= br.right && e.clientY >= br.top && e.clientY <= br.bottom) {
+        e.preventDefault();
+        e.stopPropagation();
+        run(id);
+        return;
+      }
+    }
+  }, true);
+})();
+</script>
+</body>
 </html>
