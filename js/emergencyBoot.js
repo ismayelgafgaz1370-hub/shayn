@@ -71,10 +71,6 @@
         input.focus();
       }
     });
-    $('composerPlus')?.addEventListener('click',()=>{
-      const tools=$('composerTools');
-      if(tools) tools.toggleAttribute('hidden');
-    });
     input.addEventListener('input',sync);
     input.addEventListener('keydown',e=>{
       if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send.click();}
