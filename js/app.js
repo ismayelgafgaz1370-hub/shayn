@@ -1411,8 +1411,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
     const stageRect = stage.getBoundingClientRect();
     const boxRect = selfVideoBox.getBoundingClientRect();
-    const stageWidth = Math.max(stage.clientWidth, Math.round(stageRect.width), window.innerWidth || 0);
-    const stageHeight = Math.max(stage.clientHeight, Math.round(stageRect.height), window.innerHeight || 0);
+    const stageWidth = Math.max(0, stage.clientWidth || Math.round(stageRect.width));
+    const stageHeight = Math.max(0, stage.clientHeight || Math.round(stageRect.height));
     const boxWidth = selfVideoBox.offsetWidth || Math.round(boxRect.width / Math.max(selfVideoScale, 0.01));
     const boxHeight = selfVideoBox.offsetHeight || Math.round(boxRect.height / Math.max(selfVideoScale, 0.01));
 
