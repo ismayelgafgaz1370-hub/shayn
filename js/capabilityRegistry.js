@@ -40,6 +40,7 @@ export function getCapabilityRegistry() {
     DeviceControl:{name:'Phone & App Control',status:'permission_required',enabled:true,requiredPermissions:['Device APIs'],requiredAPI:'Browser/Native bridge'},
     Sensors:{name:'Sensors',status:'permission_required',enabled:true,requiredPermissions:['Sensors'],requiredAPI:'Browser/Device APIs'},
     ExternalDevices:{name:'External Device Control',status:'permission_required',enabled:true,requiredPermissions:['Bluetooth/USB'],requiredAPI:'Web APIs'},
+    Action:{name:'Action Agent',status:'enabled',enabled:true,requiredAPI:'Client-Side Agent Router'},
     Purchase:{name:'Purchase Agent',status:has('shopping')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Shopping/Commerce API',apiKeyName:'shopping'},
     Travel:{name:'Travel Agent',status:has('travel')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Travel API',apiKeyName:'travel'},
     Finance:{name:'Financial Agent',status:has('finance')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Financial API',apiKeyName:'finance'},
