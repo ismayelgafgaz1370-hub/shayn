@@ -115,5 +115,21 @@
   <script src="js/app.js?v=20261203-1701"></script>
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
+<script>
+document.addEventListener('click', function(e) {
+  const popup = document.getElementById('composerPopup');
+  const plus = document.getElementById('composerPlus');
+  if (!popup || popup.hasAttribute('hidden')) return;
+  if (!popup.contains(e.target) && e.target !== plus && !plus?.contains(e.target)) {
+    popup.setAttribute('hidden', '');
+    popup.setAttribute('aria-hidden', 'true');
+    if (plus) {
+      plus.setAttribute('aria-expanded', 'false');
+      plus.textContent = '+';
+    }
+    popup.style.setProperty('pointer-events', 'none', 'important');
+  }
+});
+</script>
 </body>
 </html>
