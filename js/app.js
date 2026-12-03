@@ -760,7 +760,18 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         remoteVideo.classList.remove('is-small');
         remoteVideo.classList.add('is-large');
       }
-      if (typeof renderSelfVideoTransform === 'function') renderSelfVideoTransform();
+      if (typeof renderSelfVideoTransform === 'function') {
+        renderSelfVideoTransform();
+        requestAnimationFrame(() => {
+          const stage = getSelfVideoStage();
+          if (stage && selfVideoBox) {
+            selfVideoX = Math.max(0, (stage.clientWidth - selfVideoBox.offsetWidth * selfVideoScale) / 2);
+            selfVideoY = Math.max(0, (stage.clientHeight - selfVideoBox.offsetHeight * selfVideoScale) / 2);
+            clampSelfVideo();
+            renderSelfVideoTransform();
+          }
+        });
+      }
     }
   }
 
