@@ -186,10 +186,6 @@
     });
     on('imageBtn', () => $('imageInput')?.click());
     on('fileBtn', () => $('fileInput')?.click());
-    on('sendBtn', () => {
-      const b=$('sendBtn');
-      if (b && !b.disabled) b.dispatchEvent(new MouseEvent('click',{bubbles:true}));
-    });
     on('newChatBtn', () => {
       $('messages')?.querySelectorAll('.msg').forEach(e=>e.remove());
       const w=$('welcome'); if(w)w.hidden=false;
