@@ -2155,3 +2155,14 @@ html body .app main.chat > header.topbar > #powerToggle {
 /* v20261203-2132: video stage must not capture taps; only controls may receive them. */
 .video-call__stage{pointer-events:none!important;}
 .video-call__stage .video-control{pointer-events:auto!important;}
+
+/* Remove the blue focus box that appears when the bottom chat field is touched */
+#input:focus,
+#input:focus-visible,
+.composer__input:focus,
+.composer__input:focus-visible {
+  outline: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
