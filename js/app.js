@@ -415,9 +415,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     const t = SHAYN_LANGS[shaynLanguage];
     document.documentElement.lang = shaynLanguage;
     document.documentElement.dir = t.dir;
+    document.documentElement.setAttribute('data-shayn-language', shaynLanguage);
     if (languageSelect) languageSelect.value = shaynLanguage;
     if (languageToggle) languageToggle.textContent = t.name;
-    if (languageToggle) languageToggle.setAttribute('aria-label', 'تغییر زبان: ' + t.name);
+    if (languageToggle) languageToggle.setAttribute('aria-label', (u?.languageToggle || 'تغییر زبان') + ': ' + t.name);
     if (persist) localStorage.setItem('shayn.language', shaynLanguage);
     const u = SHAYN_UI[shaynLanguage] || SHAYN_UI.fa;
     const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
@@ -434,17 +435,29 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       tr:{'منوی شاین':'Shayn menüsü','ضربدر':'Kapat','＋ گفتگوی جدید':'＋ Yeni sohbet','گفتگوها':'Sohbetler','⚙️ تنظیمات':'⚙️ Ayarlar','⚡ وضعیت مأموریت‌ها':'⚡ Görev durumu','🚪 خروج':'Çıkış','مأموریت‌های شاین':'Shayn görevleri','بستن':'Kapat','هنوز مأموریتی اجرا نشده.':'Henüz görev çalıştırılmadı.','سلام، من شاین هستم':'Merhaba, ben Shayn','دستور یا سؤال خودت را بنوی تا شروع کنیم.':'Başlamak için bir komut veya soru yaz.','سلام':'Merhaba','خودت را معرفی کن':'Kendini tanıt','چه کارهایی می‌توانی انجام بدهی؟':'Neler yapabilirsin?','ارسال':'Gönder','ابزارها':'Araçlar','تماس ویدیویی':'Görüntülü arama','ارسال عکس':'Fotoğraf gönder','ارسال فایل':'Dosya gönder','گفتگوی زنده صوتی':'Canlı sesli sohbet','برنامه نویس و طراح: اسماعیل حسین زاده عربلوی یکان':'Programcı ve tasarımcı: Esmaeil Hosseinzadeh Arabloy Yekan','گفتگوی زنده آماده است':'Canlı görüşme hazır','در حال اتصال…':'Bağlanıyor…','قطع مکالمه ویدیویی':'Görüntülü aramayı bitir','جابجایی تصویرها':'Görünümleri değiştir','تغییر دوربین':'Kamerayı değiştir','میکروفون':'Mikrofon','دوربین':'Kamera','چشم شاین: تحلیل تصویر زنده':'Shayn gözü: canlı görüntüyü analiz et'}      ,ru:{'منوی شاین':'Меню Shayn','ضربدر':'Закрыть','＋ گفتگوی جدید':'＋ Новый чат','گفتگوها':'Диалоги','⚙️ تنظیمات':'⚙️ Настройки','⚡ وضعیت مأموریت‌ها':'⚡ Статус заданий','🚪 خروج':'Выйти','مأموریت‌های شاین':'Задания Shayn','بستن':'Закрыть','هنوز مأموریتی اجرا نشده.':'Заданий пока не выполнялось.','سلام، من شاین هستم':'Здравствуйте, я Shayn','دستور یا سؤال خودت را بنوی تا شروع کنیم.':'Напишите команду или вопрос, чтобы начать.','سلام':'Здравствуйте','خودت را معرفی کن':'Представься','چه کارهایی می‌توانی انجام بدهی؟':'Что ты умеешь?','ارسال':'Отправить','ابزارها':'Инструменты','تماس ویدیویی':'Видеозвонок','ارسال عکس':'Отправить фото','ارسال فایل':'Отправить файл','گفتگوی زنده صوتی':'Живой голосовой чат','برنامه نویس و طراح: اسماعیل حسین زاده عربلوی یکان':'Программист и дизайнер: Esmaeil Hosseinzadeh Arabloy Yekan','گفتگوی زنده آماده است':'Живой разговор готов','در حال اتصال…':'Подключение…','قطع مکالمه ویدیویی':'Завершить видеозвонок','جابجایی تصویرها':'Переключить вид','تغییر دوربین':'Сменить камеру','میکروفون':'Микрофон','دوربین':'Камера','چشم شاین: تحلیل تصویر زنده':'Глаз Shayn: анализ изображения в реальном времени'}
     };
     const tx = staticText[shaynLanguage] || staticText.fa;
+    // Keep a permanent source key for each static text so switching languages
+    // repeatedly never tries to translate an already-translated string.
     document.body.querySelectorAll('*').forEach(el => {
       if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
       el.childNodes.forEach(node => {
         if (node.nodeType === Node.TEXT_NODE) {
           const raw = node.nodeValue.trim();
-          if (raw && tx[raw]) node.nodeValue = node.nodeValue.replace(raw, tx[raw]);
+          if (!raw) return;
+          const key = node.parentElement?.dataset.shaynStaticKey || raw;
+          if (node.parentElement && !node.parentElement.dataset.shaynStaticKey && tx[raw]) {
+            node.parentElement.dataset.shaynStaticKey = raw;
+          }
+          const sourceKey = node.parentElement?.dataset.shaynStaticKey || key;
+          if (sourceKey && tx[sourceKey]) node.nodeValue = node.nodeValue.replace(raw, tx[sourceKey]);
         }
       });
       ['aria-label','title','placeholder'].forEach(attr => {
-        const raw = el.getAttribute(attr);
-        if (raw && tx[raw]) el.setAttribute(attr, tx[raw]);
+        const current = el.getAttribute(attr);
+        if (!current) return;
+        const keyAttr = 'shayn' + attr.charAt(0).toUpperCase() + attr.slice(1) + 'Key';
+        const sourceKey = el.dataset[keyAttr] || current;
+        if (el.dataset[keyAttr] == null) el.dataset[keyAttr] = current;
+        if (tx[sourceKey]) el.setAttribute(attr, tx[sourceKey]);
       });
     });
     setText('topbarTitle', t.title);
@@ -500,7 +513,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         fr:['Bonjour','Présente-toi','Que peux-tu faire ?'],
         zh:['你好','介绍一下你自己','你能做什么？'],
         ar:['مرحبًا','عرّف بنفسك','ماذا يمكنك أن تفعل؟'],
-        tr:['Merhaba','Kendini tanıt','Neler yapabilirsin?']
+        tr:['Merhaba','Kendini tanıt','Neler yapabilirsin?'],
+        ru:['Здравствуйте','Представься','Что ты умеешь?']
       };
       button.textContent = prompts[shaynLanguage][i];
       button.dataset.prompt = prompts[shaynLanguage][i];
@@ -520,7 +534,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   });
   languageToggle?.addEventListener('click', () => {
-    const order = ['fa','en','de','fr','zh','ar','tr'];
+    const order = ['fa','en','de','fr','zh','ar','tr','ru'];
     const next = order[(order.indexOf(shaynLanguage) + 1) % order.length];
     applyLanguage(next);
   });
