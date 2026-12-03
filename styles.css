@@ -1251,5 +1251,8 @@ ul {
 .topbar .topbar__left { display:flex !important; align-items:center !important; gap:8px !important; }
 .topbar .power-toggle { display:inline-flex !important; visibility:visible !important; opacity:1 !important; position:relative !important; z-index:20 !important; flex:0 0 auto !important; }
 
-/* Explicit power icon visibility */
-.topbar .power-toggle__dot{display:block !important;font-size:20px !important;line-height:1 !important;font-weight:700 !important;}
+/* Stable power button */
+.topbar .power-toggle{width:34px!important;height:34px!important;border:0!important;border-radius:10px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;position:relative!important;flex:0 0 34px!important;padding:0!important;background:transparent!important;cursor:pointer!important;}
+.topbar .power-toggle__dot{width:18px!important;height:18px!important;border:2px solid currentColor!important;border-radius:50%!important;display:block!important;box-sizing:border-box!important;position:relative!important;font-size:0!important;}
+.topbar .power-toggle__dot::after{content:"";position:absolute;width:2px;height:9px;border-radius:2px;background:currentColor;top:-5px;left:6px;}
+.topbar .power-toggle.is-on{color:#22c55e!important}.topbar .power-toggle:not(.is-on){color:#ef4444!important;opacity:.8}
