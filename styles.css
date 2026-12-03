@@ -1468,11 +1468,6 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
 /* Final video avatar sizing override */
 .video-call__remote-placeholder .shayn-video-avatar{position:absolute!important;left:0!important;top:0!important;inset:0!important;transform:none!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center center!important;border-radius:0!important;box-shadow:none!important;z-index:2!important}
 
-/* Composer button positions: send right, plus left */
-.composer__inner #sendBtn { order: 1; }
-.composer__inner .composer__input { order: 2; }
-.composer__inner #composerPlus { order: 4; }
-
 
 /* Integrated chat composer */
 .composer__inner{
@@ -1501,10 +1496,6 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
   border-radius:12px;
   flex:0 0 40px;
 }
-.composer__inner #sendBtn{order:1}
-.composer__inner .composer__input{order:2}
-.composer__inner #composerPlus{order:4}
-
 
 /* Final integrated composer layout */
 .composer{padding:10px 12px 14px!important}
@@ -1541,10 +1532,6 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
   margin:0!important;
   border-radius:12px!important;
 }
-.composer__inner #sendBtn{order:1!important}
-.composer__inner .composer__input{order:2!important}
-.composer__inner #composerPlus{order:3!important}
-
 
 /* Send icon points upward like Telegram */
 .composer__inner #sendBtn svg{
@@ -1784,16 +1771,11 @@ main.chat > .topbar #menuBtn svg{
 }
 
 
-/* Swap composer plus and send button positions */
+
+/* Composer button positions: plus left, input center, send right */
 .composer__inner #composerPlus{order:1!important}
 .composer__inner .composer__input{order:2!important}
 .composer__inner #sendBtn{order:3!important}
-
-
-/* Swap plus and send button positions */
-.composer__inner #sendBtn{order:3!important}
-.composer__inner #composerPlus{order:1!important}
-.composer__inner .composer__input{order:2!important}
 
 /* Compact live mission status window */
 .mission-toggle{position:relative;top:auto;left:auto;z-index:auto;width:100%;height:auto;border:0;border-radius:0;background:transparent;color:inherit;box-shadow:none;font-size:inherit;text-align:inherit}
