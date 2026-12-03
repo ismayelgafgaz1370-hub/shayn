@@ -427,7 +427,6 @@
     if (input) input.placeholder = t.placeholder;
     if (composerNote && !sending) composerNote.textContent = getApiKey() ? DEFAULT_NOTE : t.note;
     $('menuBtn')?.setAttribute('aria-label', t.menu);
-    $('composerPlus')?.setAttribute('aria-label', t.tools);
     $('sendBtn')?.setAttribute('aria-label', t.send);
     document.querySelectorAll('[data-prompt]').forEach((button, i) => {
       const prompts = {
@@ -627,30 +626,11 @@
     applyFont();
   }
 
-
-  const composerPlus = $('composerPlus');
-  const composerTools = $('composerTools');
-
-  // Close the tools drawer whenever the user taps/clicks an empty area
-  // outside the drawer. Taps on the composer controls themselves stay open.
-  document.addEventListener('pointerdown', (event) => {
-    if (!composerTools || composerTools.hasAttribute('hidden')) return;
-    const target = event.target;
-    if (target instanceof Node && (
-      composerTools.contains(target) ||
-      composerPlus?.contains(target) ||
-      target.closest?.('#micBtn,#imageBtn,#fileBtn,#videoBtn')
-    )) return;
-    closeComposerTools();
-  }, true);
-
-  // Chat media controls: microphone, image/file picker, and local camera preview.
-  const micBtn = $('micBtn');
+  // Chat media inputs and local camera preview.
   const imageBtn = $('imageBtn');
   const fileBtn = $('fileBtn');
   const imageInput = $('imageInput');
   const fileInput = $('fileInput');
-  const videoBtn = $('videoBtn');
   const videoCall = $('videoCall');
   const localVideo = $('localVideo');
   const localVideoCanvas = $('localVideoCanvas');
@@ -813,8 +793,6 @@
     if (avatarStatus && avatarMode) avatarStatus.textContent = 'گفتگوی زنده متوقف شد';
     if (avatarVoiceBtn) { avatarVoiceBtn.classList.remove('is-active'); avatarVoiceBtn.textContent = '🎙️ شروع گفتگوی زنده'; }
     window.speechSynthesis?.cancel();
-    micBtn?.classList.remove('is-recording');
-    micBtn?.classList.remove('is-live');
     if (shaynPoweredOn) setNote(DEFAULT_NOTE);
   };
 
@@ -872,8 +850,6 @@
       const chunks = [];
       const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : undefined);
       liveRecorder = recorder;
-      micBtn?.classList.add('is-recording');
-      micBtn?.classList.add('is-live');
       setNote('مکالمه صوتی زنده فعال است؛ صحبت کنید…');
       recorder.ondataavailable = event => {
         if (event.data?.size) chunks.push(event.data);
@@ -919,8 +895,6 @@
     recognition.maxAlternatives = 1;
     recognition.onstart = () => {
       if (liveVoice) {
-        micBtn?.classList.add('is-recording');
-        micBtn?.classList.add('is-live');
         setNote('مکالمه صوتی زنده فعال است؛ صحبت کنید…');
       }
     };
@@ -957,12 +931,10 @@
     if (!getApiKey()) return setNote('ابتدا کلید معتبر Groq را در تنظیمات وارد و ذخیره کنید.', true);
     liveSessionId += 1;
     liveVoice = true;
-    micBtn?.classList.add('is-live');
     if (avatarVoiceBtn) { avatarVoiceBtn.classList.add('is-active'); avatarVoiceBtn.textContent = '⏹️ قطع گفتگوی زنده'; }
     if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
     startLiveListening();
   };
-  micBtn?.addEventListener('click', () => {
     if (!shaynPoweredOn) return;
     if (liveVoice) { stopLiveVoice(); return; }
     startLiveVoiceSession();
@@ -977,41 +949,6 @@
   assistantFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
   assistantMaleBtn?.addEventListener('click', () => applyAvatar('male'));
   avatarVoiceBtn?.addEventListener('click', () => { if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
-
-  const closeComposerTools = () => {
-    if (composerTools) {
-      composerTools.setAttribute('hidden', '');
-      composerTools.setAttribute('aria-hidden', 'true');
-      composerTools.style.removeProperty('display');
-    }
-    composerPlus?.classList.remove('is-open');
-    composerPlus?.setAttribute('aria-expanded', 'false');
-  };
-
-  imageBtn?.addEventListener('click', () => {
-    if (!shaynPoweredOn) return;
-    closeComposerTools();
-    imageInput?.click();
-  });
-  fileBtn?.addEventListener('click', () => {
-    if (!shaynPoweredOn) return;
-    closeComposerTools();
-    fileInput?.click();
-  });
-  // Direct global fallbacks for mobile taps: these are used by the tool buttons
-  // themselves so the picker action cannot depend on event delegation.
-  window.__shaynOpenImagePicker = () => {
-    if (!shaynPoweredOn) return false;
-    closeComposerTools();
-    imageInput?.click();
-    return false;
-  };
-  window.__shaynOpenFilePicker = () => {
-    if (!shaynPoweredOn) return false;
-    closeComposerTools();
-    fileInput?.click();
-    return false;
-  };
 
   function showPendingImagePreview(file) {
     let preview = document.getElementById('pendingImagePreview');
@@ -1056,12 +993,6 @@
     input.focus();
     setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
     event.target.value = '';
-    if (composerTools) {
-      composerTools.setAttribute('hidden', '');
-      composerTools.style.removeProperty('display');
-    }
-    composerPlus?.classList.remove('is-open');
-    composerPlus?.setAttribute('aria-expanded', 'false');
   });
 
   fileInput?.addEventListener('change', event => {
@@ -1077,12 +1008,6 @@
       updateSendButton();
       input.focus();
       setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
-      if (composerTools) {
-        composerTools.setAttribute('hidden', '');
-        composerTools.style.display = 'none';
-      }
-      composerPlus?.classList.remove('is-open');
-      composerPlus?.setAttribute('aria-expanded', 'false');
     } else {
       input.value = '📎 ' + file.name;
       updateSendButton();
@@ -1224,8 +1149,6 @@
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
     }
   };
-
-  videoBtn?.addEventListener('click', startVideoCall);
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
   swapVideoBtn?.addEventListener('click', () => {
@@ -1446,13 +1369,13 @@
 
   // Startup interaction watchdog: clear stale overlay states and verify core controls exist.
   (() => {
-    const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','composerPlus','sendBtn','micBtn','imageBtn','fileBtn','videoBtn'];
+    const coreIds = ['menuBtn','newChatBtn','newChatBtnTop','settingsBtn','logoutBtn','powerToggle','sendBtn'];
     const missing = coreIds.filter(id => !$(id));
     if (missing.length) console.warn('[Shayn] Missing controls:', missing);
     // Closed overlays must not intercept taps; open controls explicitly restore pointer events.
     document.querySelectorAll('.sidebar:not(.open)').forEach(el => { el.style.pointerEvents = 'none'; });
     if (sidebar?.classList.contains('open')) sidebar.style.pointerEvents = 'auto';
-    document.querySelectorAll('.settings-drawer[hidden], .composer-tools[hidden], .video-call[hidden], .scrim[hidden]').forEach(el => {
+    document.querySelectorAll('.settings-drawer[hidden], .video-call[hidden], .scrim[hidden]').forEach(el => {
       el.style.pointerEvents = 'none';
     });
     if (shaynPoweredOn && input) input.disabled = false;
