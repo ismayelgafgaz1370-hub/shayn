@@ -30,7 +30,7 @@ export class Router {
     return name&&this.capabilityRegistry[name]?this.capabilityRegistry[name]:null;
   }
   _isActionRequest(t) {
-    return ['بخر','بخرش','خرید','خریدش','رزرو','رزروش','ثبت کن','انجام بده','انجامش بده','پیدا کن','مقایسه کن','سفارش بده','book','buy','purchase','order','reserve','checkout']
+    return ['بخر','بخرش','خرید','خریدش','رزرو','رزروش','ثبت کن','انجام بده','انجامش بده','پیدا کن','مقایسه کن','سفارش بده','در بیار','درآر','درآور','جستجو کن','جست‌وجو کن','قیمت','هتل','hotel','اقامتگاه','book','buy','purchase','order','reserve','checkout','search']
       .some(w=>t.includes(w));
   }
   routeRequest(request) {
