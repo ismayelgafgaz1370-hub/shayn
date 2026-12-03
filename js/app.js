@@ -1013,7 +1013,7 @@
         signal: controller.signal,
         headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+          model: 'qwen/qwen3.8-27b',
           messages: [
             { role: 'system', content: 'تو چشم بینایی شاین هستی. فقط بر اساس همین یک فریم تصویر پاسخ بده؛ چیزهایی را که واضح نیستند حدس نزن. اشیا، متن‌های خوانا، صحنه و جزئیات قابل مشاهده را توصیف کن. اگر کاربر نظر خواست، نظر متعادل و محترمانه بده. درباره هویت افراد، ویژگی‌های حساس، تشخیص پزشکی یا چیزهای نامطمئن ادعای قطعی نکن. پاسخ را به زبان رابط انتخاب‌شده بده: ' + SHAYN_LANGS[shaynLanguage].name + '. تصویر فقط برای همین درخواست تحلیل شده و نباید ادعا کنی که دوربین را دائماً می‌بینی.' },
             { role: 'user', content: [
