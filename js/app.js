@@ -635,11 +635,11 @@
     const open = composerTools?.hasAttribute('hidden');
     if (!composerTools) return;
     if (open) {
-      composerTools.removeAttribute('hidden');
-      composerTools.style.removeProperty('display');
+      ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => $(id)?.removeAttribute('hidden'));
+      composerTools?.setAttribute('hidden','');
     } else {
-      composerTools.setAttribute('hidden', '');
-      composerTools.style.removeProperty('display');
+      ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id => $(id)?.setAttribute('hidden',''));
+      composerTools?.setAttribute('hidden','');
     }
     composerPlus.classList.toggle('is-open', open);
     composerPlus.setAttribute('aria-expanded', String(open));
