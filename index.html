@@ -89,6 +89,120 @@
       <!-- کادر پیام -->
       <div class="composer">
         <div class="composer__inner">
+          <button class="composer-plus" id="composerPlus" type="button" aria-label="ابزارهای بیشتر" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <div class="composer-tools" id="composerTools" hidden>
+            <button class="composer-tool" id="micBtn" type="button" aria-label="میکروفون" title="میکروفون"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/></svg></button>
+            <button class="composer-tool" id="imageBtn" type="button" aria-label="ارسال عکس" title="ارسال عکس"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 16 5-5 4 4 2-2 7 6"/></svg></button>
+            <button class="composer-tool" id="fileBtn" type="button" aria-label="ارسال فایل" title="ارسال فایل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></button>
+            <button class="composer-tool" id="videoBtn" type="button" aria-label="تماس ویدیویی" title="تماس ویدیویی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/></svg></button>
+          </div>
+          <textarea id="input" class="composer__input" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea>
+          <button class="send-btn" id="sendBtn" aria-label="ارسال پیام" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7 7-17z"/></svg></button>
+        </div>
+        <input id="imageInput" type="file" accept="image/*" hidden>
+        <input id="fileInput" type="file" hidden>
+        <div class="video-call" id="videoCall" hidden>
+          <div class="video-call__panel">
+            <div class="video-call__head"><strong>تماس ویدیویی</strong><button class="icon-btn" id="closeVideoBtn" type="button" aria-label="بستن">×</button></div>
+            <video id="localVideo" autoplay playsinline muted></video>
+            <p id="videoCallNote">دوربین آماده نیست.</p>
+            <button class="btn btn--secondary" id="endVideoBtn" type="button">پایان تماس</button>
+          </div>
+        </div>
+        <p class="composer__note">پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.</p>
+      </div>TYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#212121" />
+  <title>شاین</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <link rel="stylesheet" href="styles.css?v=media3" />
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- نوار کناری: تاریخچه گفتگوها و تنظیمات -->
+    <aside class="sidebar" id="sidebar" aria-label="منوی کناری">
+      <div class="sidebar__head">
+        <button class="icon-btn sidebar__close" id="sidebarClose" aria-label="بستن منو">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">✦</span>
+          <span class="brand__name">شاین</span>
+        </div>
+      </div>
+
+      <div class="sidebar__actions">
+        <button class="new-chat" id="newChatBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>شروع چت جدید</span>
+        </button>
+      </div>
+
+      <nav class="history" id="historyList" aria-label="تاریخچه گفتگوها">
+        <div class="history__title">گفتگوهای اخیر</div>
+        <ul class="history__items" id="historyItems"></ul>
+      </nav>
+
+      <div class="sidebar__foot">
+        <button class="side-link" id="settingsBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.1a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/>
+          </svg>
+          <span>تنظیمات</span>
+        </button>
+        <div class="side-link side-link--static">
+          <span class="avatar">م</span>
+          <span>کاربر مهمان</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ناحیه اصلی چت -->
+    <main class="chat" id="chat">
+      <header class="topbar">
+        <div class="topbar__left">
+          <button class="power-toggle is-on" id="powerToggle" type="button" aria-label="روشن/خاموش کردن شاین" aria-pressed="true" title="روشن/خاموش" onclick="window.__shaynTogglePower && window.__shaynTogglePower()" >
+            <svg class="power-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"></path><path d="M7.05 5.95a9 9 0 1 0 9.9 0"></path></svg>
+          </button>
+          <button class="icon-btn" id="menuBtn" aria-label="باز کردن منو">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+        </div>
+        <div class="topbar__title" id="topbarTitle"></div>
+        <button class="icon-btn" id="newChatBtnTop" aria-label="چت جدید">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </header>
+
+      <div class="messages" id="messages">
+        <!-- صفحه خوش‌آمد -->
+        <section class="welcome" id="welcome">
+          <div class="welcome__mark" aria-hidden="true">✦</div>
+          <h1 class="welcome__title">سلام، من شاین هستم.</h1>
+          <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
+          <div class="welcome__chips">
+            <button class="chip" data-prompt="یک ایده برای پروژه‌ی بعدی معرفی کن">ایده‌ی پروژه</button>
+            <button class="chip" data-prompt="خلاصه کن و نکات کلیدی را بنویس">خلاصه‌سازی</button>
+            <button class="chip" data-prompt="یک برنامه‌ی هفتگی ساده پیشنهاد بده">برنامه‌ی هفتگی</button>
+            <button class="chip" data-prompt="کد را توضیح بده و مرحله به مرحله تحلیل کن">توضیح کد</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- کادر پیام -->
+      <div class="composer">
+        <div class="composer__inner">
           <button class="composer-tool" id="micBtn" type="button" aria-label="میکروفون" title="میکروفون">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/></svg>
           </button>
