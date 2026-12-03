@@ -304,6 +304,17 @@
   }
 
 
+  const composerPlus = $('composerPlus');
+  const composerTools = $('composerTools');
+  composerPlus?.addEventListener('click', () => {
+    const open = composerTools?.hasAttribute('hidden');
+    if (!composerTools) return;
+    if (open) composerTools.removeAttribute('hidden');
+    else composerTools.setAttribute('hidden', '');
+    composerPlus.classList.toggle('is-open', open);
+    composerPlus.setAttribute('aria-expanded', String(open));
+  });
+
   // Chat media controls: microphone, image/file picker, and local camera preview.
   const micBtn = $('micBtn');
   const imageBtn = $('imageBtn');
