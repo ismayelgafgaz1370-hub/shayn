@@ -154,6 +154,31 @@ window.shaynDirectSwitchCamera=async function(){
 // Keep video controls clickable above the call stage.
 (function(){var css=document.createElement('style');css.textContent='.composer-tools,.composer-tool,.video-call__controls,.video-control,.video-call__close,.video-call__swap{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;} .video-call.open,.video-call:not([hidden]){pointer-events:auto!important;}';document.head.appendChild(css);})();
 
+// v20261203-1413: stable capture handlers for the composer voice/video buttons.
+(function(){
+  function bind(){
+    var mic=document.getElementById('micBtn');
+    var video=document.getElementById('videoBtn');
+    [mic,video].forEach(function(btn){
+      if(!btn || btn.dataset.shaynStableBound) return;
+      btn.dataset.shaynStableBound='1';
+      ['pointerdown','touchstart'].forEach(function(type){btn.addEventListener(type,function(e){e.stopPropagation();},true);});
+      btn.addEventListener('click',function(e){
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        if(btn===mic){ if(window.__shaynLiveVoiceToggle) window.__shaynLiveVoiceToggle(); }
+        else { if(window.__shaynStartVideoCall) window.__shaynStartVideoCall(); }
+      },true);
+    });
+    var drawer=document.getElementById('composerTools');
+    if(drawer && !drawer.dataset.shaynDrawerBound){
+      drawer.dataset.shaynDrawerBound='1';
+      ['pointerdown','touchstart','click'].forEach(function(type){drawer.addEventListener(type,function(e){e.stopPropagation();},true);});
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true}); else bind();
+  setTimeout(bind,500);
+})();
+
 // v20261203-1412: isolate tool/call controls so taps never bubble into the window.
 (function(){
   function isolate(){
