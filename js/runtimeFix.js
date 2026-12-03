@@ -270,6 +270,48 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bind,500);
 })();
 
+/* v20261204: hard-bind Shayn eye and composer plus controls. */
+(function(){
+  function bindExtra(){
+    var eye=document.getElementById('visionAnalyzeBtn');
+    if(eye && !eye.dataset.shaynEyeHardBound){
+      eye.dataset.shaynEyeHardBound='1';
+      eye.addEventListener('click',function(e){
+        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+        eye.classList.add('is-off');
+        eye.classList.remove('is-analyzing');
+        var status=document.getElementById('videoCallStatus');
+        if(status) status.textContent='چشم شاین خاموش است';
+      },true);
+    }
+    var plus=document.getElementById('composerPlus');
+    var popup=document.getElementById('composerPopup');
+    if(plus && popup && !plus.dataset.shaynPlusHardBound){
+      plus.dataset.shaynPlusHardBound='1';
+      plus.addEventListener('click',function(e){
+        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+        var opening=popup.hasAttribute('hidden');
+        if(opening){
+          popup.removeAttribute('hidden');
+          popup.setAttribute('aria-hidden','false');
+          popup.style.setProperty('pointer-events','auto','important');
+          plus.setAttribute('aria-expanded','true');
+          plus.textContent='×';
+        }else{
+          popup.setAttribute('hidden','');
+          popup.setAttribute('aria-hidden','true');
+          popup.style.setProperty('pointer-events','none','important');
+          plus.setAttribute('aria-expanded','false');
+          plus.textContent='+';
+        }
+      },true);
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindExtra,{once:true});
+  else bindExtra();
+  setTimeout(bindExtra,500);
+})();
+
 /* v20261204-video-fallback-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
 (function(){
   function bindPlus(){
