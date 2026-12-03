@@ -116,87 +116,57 @@
   <script src="js/emergencyBoot.js?v=20261203-1530"></script>
   <script src="js/missionPanel.js?v=20261203-1530"></script>
   <script>
-    /* v20261203-1530: hard-direct media controls */
+    /* v20261203-1730: stable composer tools hit handling */
     (() => {
-      const $=id=>document.getElementById(id), stop=e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();};
-      const tools=$('composerTools'), plus=$('composerPlus');
-      window.shaynDirectTools=()=>{const p=$('composerTools');if(!p)return false;const open=p.hasAttribute('hidden');if(open){if(p.parentElement!==document.body)document.body.appendChild(p);p.removeAttribute('hidden');p.setAttribute('aria-hidden','false');p.style.cssText+=';display:flex!important;position:fixed!important;left:12px!important;bottom:72px!important;width:184px!important;height:52px!important;box-sizing:border-box!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;padding:8px!important;pointer-events:none!important;';['micBtn','imageBtn','fileBtn','videoBtn'].forEach((id,n)=>{const b=$(id);if(!b)return;b.removeAttribute('hidden');b.style.cssText+=';display:inline-flex!important;position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;inset:auto!important;width:38px!important;min-width:38px!important;height:38px!important;flex:0 0 38px!important;margin:0!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;';});}else{p.setAttribute('hidden','');p.setAttribute('aria-hidden','true');p.style.setProperty('display','none','important');['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id=>$(id)?.setAttribute('hidden',''));}plus?.classList.toggle('is-open',open);plus?.setAttribute('aria-expanded',String(open));return false;};
-      plus?.addEventListener('click',e=>{stop(e);window.shaynDirectTools();},true);
-      [['imageBtn','imageInput'],['fileBtn','fileInput']].forEach(([b,i])=>$(b)?.addEventListener('click',e=>{stop(e);['micBtn','imageBtn','fileBtn','videoBtn'].forEach(id=>$(id)?.setAttribute('hidden',''));tools?.setAttribute('hidden','');$(i)?.click();},true));
-      $('micBtn')?.addEventListener('click',e=>{stop(e);if(typeof window.__shaynLiveVoiceToggle==='function'){window.__shaynLiveVoiceToggle();return;}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('مکالمه صوتی در این مرورگر در دسترس نیست.');return;}const r=new SR();r.lang='fa-IR';r.continuous=true;r.interimResults=false;r.onresult=x=>{const t=x.results[x.results.length-1]?.[0]?.transcript?.trim(),i=$('input');if(t&&i){i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}));}};try{r.start();}catch{}},true);
-      $('videoBtn')?.addEventListener('click',e=>{stop(e);if(typeof window.__shaynStartVideoCall==='function'){window.__shaynStartVideoCall();return;}const b=$('videoCall'),v=$('localVideo');if(!b||!navigator.mediaDevices?.getUserMedia)return;navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(s=>{v.srcObject=s;b.hidden=false;v.play?.();}).catch(()=>alert('دسترسی دوربین و میکروفون داده نشد.'));},true);
-      const stopVideo=()=>{if(typeof window.__shaynStopVideoCall==='function'){window.__shaynStopVideoCall();return;}const v=$('localVideo'),b=$('videoCall');v?.srcObject?.getTracks?.().forEach(t=>t.stop());if(v)v.srcObject=null;if(b)b.hidden=true;};
-      ['closeVideoBtn','endVideoBtn'].forEach(id=>$(id)?.addEventListener('click',e=>{stop(e);stopVideo();},true));
-      $('swapVideoBtn')?.addEventListener('click',e=>{stop(e);$('selfVideoBox')?.classList.toggle('is-large');},true);
-      $('videoMicBtn')?.addEventListener('click',e=>{stop(e);const t=$('localVideo')?.srcObject?.getAudioTracks?.()[0];if(t)t.enabled=!t.enabled;},true);
-      $('videoCameraBtn')?.addEventListener('click',e=>{stop(e);const t=$('localVideo')?.srcObject?.getVideoTracks?.()[0];if(t)t.enabled=!t.enabled;},true);
-      $('switchCameraBtn')?.addEventListener('click',async e=>{stop(e);const v=$('localVideo'),s=v?.srcObject,o=s?.getVideoTracks?.()[0];if(!o||!navigator.mediaDevices?.getUserMedia)return;const f=o.getSettings?.().facingMode==='environment'?'user':'environment';try{const ns=await navigator.mediaDevices.getUserMedia({video:{facingMode:f},audio:false}),n=ns.getVideoTracks()[0];s.removeTrack(o);s.addTrack(n);o.stop();}catch{}},true);
-    })();
-  </script>
-<script>
-/* v20261203-1600: coordinate-safe composer tool activation.
-   If a mobile WebView reports the tools panel as the hit target, map the tap
-   to the visible button by geometry and invoke that button directly. */
-(() => {
-  const $ = id => document.getElementById(id);
-  const run = (id) => {
-    const b = $(id);
-    if (!b) return;
-    if (id === 'imageBtn') { $('composerTools')?.setAttribute('hidden',''); $('imageInput')?.click(); return; }
-    if (id === 'fileBtn') { $('composerTools')?.setAttribute('hidden',''); $('fileInput')?.click(); return; }
-    if (id === 'micBtn') { if (typeof window.__shaynLiveVoiceToggle === 'function') window.__shaynLiveVoiceToggle(); return; }
-    if (id === 'videoBtn') { if (typeof window.__shaynStartVideoCall === 'function') window.__shaynStartVideoCall(); return; }
-  };
-  document.addEventListener('pointerup', (e) => {
-    const panel = $('composerTools');
-    if (!panel || panel.hidden) return;
-    if (e.target?.closest?.('#composerTools .composer-tool')) return;
-    const r = panel.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-    const ids = ['micBtn','imageBtn','fileBtn','videoBtn'];
-    for (const id of ids) {
-      const b = $(id);
-      if (!b) continue;
-      const br = b.getBoundingClientRect();
-      if (e.clientX >= br.left && e.clientX <= br.right && e.clientY >= br.top && e.clientY <= br.bottom) {
+      const $ = id => document.getElementById(id);
+      const panel = $('composerTools');
+      const plus = $('composerPlus');
+      if (!panel || !plus) return;
+
+      const openTools = () => {
+        panel.removeAttribute('hidden');
+        panel.setAttribute('aria-hidden','false');
+        plus.classList.add('is-open');
+        plus.setAttribute('aria-expanded','true');
+      };
+      const closeTools = () => {
+        panel.setAttribute('hidden','');
+        panel.setAttribute('aria-hidden','true');
+        plus.classList.remove('is-open');
+        plus.setAttribute('aria-expanded','false');
+      };
+
+      plus.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
-        run(id);
-        return;
-      }
-    }
-  }, true);
-})();
-</script>
+        panel.hidden ? openTools() : closeTools();
+      });
 
-<script>
-/* v20261203-1538: isolate the tools popup from its visual parent.
-   The popup itself is never an interactive surface; only its four buttons are. */
-(() => {
-  const panel = document.getElementById('composerTools');
-  if (!panel) return;
-  const buttons = panel.querySelectorAll('.composer-tool');
-  const blockBubble = (e) => {
-    e.stopPropagation();
-  };
-  buttons.forEach(btn => {
-    ['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend'].forEach(type => {
-      btn.addEventListener(type, blockBubble, true);
-    });
-  });
-  panel.addEventListener('pointerdown', e => {
-    if (e.target === panel) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-  panel.addEventListener('click', e => {
-    if (e.target === panel) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-})();
-</script>
+      const activate = id => {
+        if (id === 'imageBtn') { closeTools(); $('imageInput')?.click(); return; }
+        if (id === 'fileBtn') { closeTools(); $('fileInput')?.click(); return; }
+        if (id === 'micBtn') { window.__shaynLiveVoiceToggle?.(); return; }
+        if (id === 'videoBtn') { window.__shaynStartVideoCall?.(); return; }
+      };
+
+      document.addEventListener('pointerdown', e => {
+        if (panel.hidden) return;
+        const x=e.clientX, y=e.clientY;
+        const pr=panel.getBoundingClientRect();
+        if (x<pr.left || x>pr.right || y<pr.top || y>pr.bottom) return;
+        for (const id of ['micBtn','imageBtn','fileBtn','videoBtn']) {
+          const b=$(id);
+          if (!b) continue;
+          const r=b.getBoundingClientRect();
+          if (x>=r.left && x<=r.right && y>=r.top && y<=r.bottom) {
+            e.preventDefault();
+            e.stopPropagation();
+            activate(id);
+            return;
+          }
+        }
+      }, true);
+    })();
+  </script>
 </body>
 </html>
