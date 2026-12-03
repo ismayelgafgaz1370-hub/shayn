@@ -349,6 +349,8 @@
   const videoBtn = $('videoBtn');
   const videoCall = $('videoCall');
   const localVideo = $('localVideo');
+  const localVideoCanvas = $('localVideoCanvas');
+  let localVideoAnimation = 0;
   const selfVideoBox = $('selfVideoBox');
   const swapVideoBtn = $('swapVideoBtn');
   const videoCallNote = $('videoCallNote');
@@ -476,6 +478,8 @@
     videoStream?.getTracks().forEach(track => track.stop());
     videoStream = null;
     if (localVideo) localVideo.srcObject = null;
+    if (localVideoAnimation) { cancelAnimationFrame(localVideoAnimation); localVideoAnimation = 0; }
+    if (localVideoCanvas) { const ctx = localVideoCanvas.getContext('2d'); ctx?.clearRect(0,0,localVideoCanvas.width,localVideoCanvas.height); }
     if (remoteVideo) remoteVideo.srcObject = null;
     if (remotePlaceholder) remotePlaceholder.style.display = '';
     if (videoCall) videoCall.hidden = true;
@@ -486,7 +490,24 @@
     if (!navigator.mediaDevices?.getUserMedia) return setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
     try {
       videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      if (localVideo) { localVideo.srcObject = videoStream; localVideo.style.setProperty('transform', 'none', 'important'); localVideo.style.setProperty('-webkit-transform', 'none', 'important'); localVideo.style.transformOrigin = 'center center'; }
+      if (localVideo) { localVideo.srcObject = videoStream; }
+      if (localVideoCanvas && localVideo) {
+        const drawLocalCamera = () => {
+          if (!localVideoCanvas || !localVideo || !videoStream) return;
+          const w = localVideo.videoWidth || 640, h = localVideo.videoHeight || 480;
+          if (localVideoCanvas.width !== w || localVideoCanvas.height !== h) { localVideoCanvas.width = w; localVideoCanvas.height = h; }
+          const ctx = localVideoCanvas.getContext('2d');
+          ctx.save();
+          ctx.clearRect(0,0,w,h);
+          ctx.translate(w,0);
+          ctx.scale(-1,1);
+          ctx.drawImage(localVideo,0,0,w,h);
+          ctx.restore();
+          localVideoAnimation = requestAnimationFrame(drawLocalCamera);
+        };
+        localVideo.addEventListener('loadedmetadata', () => { drawLocalCamera(); }, { once:true });
+        drawLocalCamera();
+      }
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       if (remotePlaceholder) remotePlaceholder.style.display = 'flex';
       applyVideoLayout();
