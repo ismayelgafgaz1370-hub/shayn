@@ -555,13 +555,24 @@
   });
 
 
-  // Drag + two-finger pinch zoom for the small self video.
+  // Smooth drag + two-finger pinch zoom for the small self video.
   (() => {
     if (!selfVideoBox || !videoCall) return;
     let dragging = false, offsetX = 0, offsetY = 0;
     let pinchStartDistance = 0, pinchStartScale = 1;
+    let localScale = 1;
+    let targetX = 0, targetY = 0, raf = 0;
 
     const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const renderPosition = () => {
+      raf = 0;
+      if (localIsLarge || !dragging) return;
+      selfVideoBox.style.left = targetX + 'px';
+      selfVideoBox.style.top = targetY + 'px';
+    };
+    const requestPosition = () => {
+      if (!raf) raf = requestAnimationFrame(renderPosition);
+    };
     const applyScale = () => {
       if (!localIsLarge) selfVideoBox.style.transform = 'scale(' + localScale + ')';
     };
@@ -572,9 +583,10 @@
       if (!stage) return;
       const sr = stage.getBoundingClientRect();
       const br = selfVideoBox.getBoundingClientRect();
-      selfVideoBox.style.left = Math.max(8, Math.min(x - sr.left - offsetX, sr.width - br.width - 8)) + 'px';
-      selfVideoBox.style.top = Math.max(8, Math.min(y - sr.top - offsetY, sr.height - br.height - 8)) + 'px';
+      targetX = Math.max(8, Math.min(x - sr.left - offsetX, sr.width - br.width - 8));
+      targetY = Math.max(8, Math.min(y - sr.top - offsetY, sr.height - br.height - 8));
       selfVideoBox.style.right = 'auto';
+      requestPosition();
     };
 
     const onStart = (e) => {
@@ -590,6 +602,8 @@
       const r = selfVideoBox.getBoundingClientRect();
       offsetX = p.clientX - r.left;
       offsetY = p.clientY - r.top;
+      targetX = r.left - videoCall.querySelector('.video-call__stage').getBoundingClientRect().left;
+      targetY = r.top - videoCall.querySelector('.video-call__stage').getBoundingClientRect().top;
       dragging = true;
       selfVideoBox.classList.add('is-dragging');
       e.preventDefault();
