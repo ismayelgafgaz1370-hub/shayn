@@ -100,7 +100,7 @@
     <section id="videoCall" class="video-call" hidden aria-label="تماس ویدیویی">
       <div class="video-call__stage">
         
-        <button type="button" class="video-call__self video-call__self-button" id="selfVideoBox" aria-label="جابجایی تصویر دوربین من"><video id="localVideo" autoplay playsinline muted aria-hidden="true"></video><canvas id="localVideoCanvas" aria-label="تصویر دوربین"></canvas></button>
+        <div class="video-call__self video-call__self-window" id="selfVideoBox" role="dialog" aria-label="پنجره شناور دوربین من"><video id="localVideo" autoplay playsinline muted aria-hidden="true"></video><canvas id="localVideoCanvas" aria-label="تصویر دوربین"></canvas></div>
         <div class="video-call__top"><strong>شاین</strong><span id="videoCallStatus">در حال اتصال…</span></div>
         <div class="video-call__controls">
           <button id="endVideoBtn" type="button" class="video-control video-control--placeholder" aria-label="قطع تماس"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 9.8c3.9-2.2 9.7-2.2 13.6 0l-1.5 3.2-2.4-.7a1.6 1.6 0 0 1-1.1-1.1l-.2-.7a7.5 7.5 0 0 0-3.8 0l-.2.7a1.6 1.6 0 0 1-1.1 1.1l-2.4.7z" fill="currentColor"/></svg></button>
