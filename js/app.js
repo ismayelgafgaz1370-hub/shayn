@@ -474,6 +474,12 @@
       updateSendButton();
       input.focus();
       setNote('عکس آماده ارسال است؛ دکمه ارسال را بزنید.');
+      if (composerTools) {
+        composerTools.setAttribute('hidden', '');
+        composerTools.style.display = 'none';
+      }
+      composerPlus?.classList.remove('is-open');
+      composerPlus?.setAttribute('aria-expanded', 'false');
     } else {
       input.value = '📎 ' + file.name;
       updateSendButton();
