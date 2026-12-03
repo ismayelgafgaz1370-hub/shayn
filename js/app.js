@@ -630,7 +630,6 @@
 
   const composerPlus = $('composerPlus');
   const composerTools = $('composerTools');
-  const composerPlus = $('composerPlus');
 
   window.shaynDirectTools = () => {
     if (!shaynPoweredOn || !composerTools) return false;
