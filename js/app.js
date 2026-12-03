@@ -263,7 +263,7 @@
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: imageToSend ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-20b',
+          model: imageToSend ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b',
           messages: apiMessages,
           temperature: imageToSend ? 0.7 : 0.7,
           max_completion_tokens: 1200
