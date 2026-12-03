@@ -14,7 +14,7 @@ export function getCapabilityRegistry() {
     Voice:{name:'Voice / TTS',status:'enabled',enabled:true,requiredAPI:'Browser API'},
     LiveVoice:{name:'Live Voice',status:has('realtime')?'enabled':'requires_api_key',enabled:true,requiredPermissions:['Microphone'],requiredAPI:'Browser/Realtime API',apiKeyName:'realtime'},
     Vision:{name:'Vision',status:has('groq')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Groq Vision',apiKeyName:'groq'},
-    ImageGeneration:{name:'Image Generation & Editing',status:has('image')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Image API',apiKeyName:'image'},
+    ImageGeneration:{name:'Image Generation & Editing',status:has('image')?'enabled':'requires_api_key',enabled:true,requiredAPI:'OpenAI Image API',apiKeyName:'image'},
     WebSearch:{name:'Web Search',status:has('search')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Search API',apiKeyName:'search'},
     Research:{name:'Research Agent',status:has('search')?'enabled':'requires_api_key',enabled:true,requiredAPI:'Search API',apiKeyName:'search'},
     WebExtraction:{name:'Website Extraction',status:'enabled',enabled:true,requiredAPI:'Browser/Fetch'},
