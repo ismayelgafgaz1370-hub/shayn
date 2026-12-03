@@ -1324,3 +1324,8 @@ html.shayn-off .composer__input, html.shayn-off .send-btn { pointer-events:none 
   line-height: 22px;
   cursor: pointer;
 }
+
+
+/* نمایش عکس ارسالی داخل حباب گفتگو، شبیه ChatGPT */
+.msg__image-bubble { padding: 6px !important; overflow: hidden; }
+.msg__image { display:block; width:auto; max-width:min(320px, 75vw); max-height:420px; height:auto; border-radius:12px; margin:0; object-fit:contain; }
