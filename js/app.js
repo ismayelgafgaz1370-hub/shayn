@@ -2061,7 +2061,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   const restoreTavilyKey = () => {
-    if (!tavilyKeyInput) return;
+    if (!tavilyKeyInput || tavilyKeyInput.dataset.shaynExplicitlyCleared === '1') return;
     let value = '';
     try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
     if (!value) {
@@ -2099,7 +2099,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   });
   tavilyKeyInput?.addEventListener('input', saveTavilyKey);
-  tavilyKeyInput?.addEventListener('paste', () => setTimeout(saveTavilyKey, 0));
+  tavilyKeyInput?.addEventListener('paste', () => {
+    tavilyKeyInput.dataset.shaynExplicitlyCleared = '0';
+    setTimeout(saveTavilyKey, 0);
+  });
   tavilyKeyInput?.addEventListener('change', saveTavilyKey);
   tavilyKeyInput?.addEventListener('blur', saveTavilyKey);
   window.addEventListener('pagehide', saveTavilyKey);
@@ -2130,9 +2133,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       }
       Object.entries(serviceKeyMap).forEach(([name, el]) => {
-        // Tavily is persisted exclusively by saveTavilyKey() so an empty or
-        // temporarily unavailable field can never erase the saved key.
-        if (el && name !== 'tavily') localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
+        // Never erase a saved key just because a field is temporarily empty.
+        // Explicit keyboard deletion is handled by the field's own keydown path.
+        if (!el || name === 'tavily') return;
+        const value = (el.value || '').trim();
+        if (value) localStorage.setItem('shayn.api.' + name, value);
+        else {
+          const saved = localStorage.getItem('shayn.api.' + name) || '';
+          if (saved && el.dataset.shaynExplicitlyCleared !== '1') el.value = saved;
+        }
       });
     } catch (error) {
       console.warn('Could not persist Shayn settings drafts:', error);
@@ -2140,12 +2149,25 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   Object.entries(serviceKeyMap).forEach(([name, el]) => {
-    if (name === 'tavily') return;
-    el?.addEventListener('input', () => {
+    if (name === 'tavily' || !el) return;
+    el.addEventListener('keydown', (event) => {
+      if (!el.value || (event.key !== 'Backspace' && event.key !== 'Delete')) return;
+      const start = typeof el.selectionStart === 'number' ? el.selectionStart : 0;
+      const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : 0;
+      if ((start === 0 && end === el.value.length) ||
+          (event.key === 'Backspace' && start === 0 && end === 0 && el.value.length === 1) ||
+          (event.key === 'Delete' && start === el.value.length && end === el.value.length && el.value.length === 1)) {
+        el.dataset.shaynExplicitlyCleared = '1';
+        try { localStorage.removeItem('shayn.api.' + name); } catch {}
+      }
+    });
+    el.addEventListener('input', () => {
       try {
         const value = (el.value || '').trim();
-        if (value) localStorage.setItem('shayn.api.' + name, value);
-        else {
+        if (value) {
+          el.dataset.shaynExplicitlyCleared = '0';
+          localStorage.setItem('shayn.api.' + name, value);
+        } else if (el.dataset.shaynExplicitlyCleared !== '1') {
           const saved = localStorage.getItem('shayn.api.' + name) || '';
           if (saved) el.value = saved;
         }
