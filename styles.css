@@ -2252,8 +2252,8 @@ html.keyboard-open .messages {
   min-width: 82px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #06b6d4, #0891b2);
-  box-shadow: 0 8px 28px rgba(6, 182, 212, .28);
+  background: linear-gradient(145deg, #22c55e, #16a34a);
+  box-shadow: 0 8px 28px rgba(34, 197, 94, .28);
   z-index: 3;
   pointer-events: none;
 }
@@ -2276,8 +2276,3 @@ html.keyboard-open .messages {
 .feature-access-switch{flex:0 0 auto}
 @media(max-width:520px){.feature-access-modal{padding:8px}.feature-access-modal__panel{width:100%;max-height:92vh;border-radius:16px}.feature-access-row{min-height:52px;padding:7px 4px}.feature-access-name{font-size:13px}}
 
-/* Shayn overlay pages: always appear above the main UI. */
-.settings-drawer:not([hidden]){z-index:2147483646!important;}
-.mission-panel.is-open{z-index:2147483645!important;}
-.video-call{z-index:2147483644!important;}
-.designer-credit{z-index:2147483643!important;}
