@@ -107,14 +107,14 @@ window.SHAYN_USER_LABEL = 'مدیر';
   }
 
   function getRealtimeKey() {
-    return (
-      localStorage.getItem('shayn.api.realtime') ||
-      window.SHAYN_REALTIME_API_KEY ||
-      localStorage.getItem('shayn.api.openai') ||
-      window.OPENAI_API_KEY ||
-      window.SHAYN_OPENAI_API_KEY ||
-      ''
-    ).trim();
+    const clean = (value) => String(value || '')
+      .trim()
+      .replace(/^Bearer\\s+/i, '')
+      .replace(/^['"`]|['"`]$/g, '')
+      .trim();
+    const realtime = clean(localStorage.getItem('shayn.api.realtime') || window.SHAYN_REALTIME_API_KEY);
+    const openai = clean(localStorage.getItem('shayn.api.openai') || window.OPENAI_API_KEY || window.SHAYN_OPENAI_API_KEY);
+    return realtime || openai || '';
   }
 
   function fileToDataUrl(file) {
