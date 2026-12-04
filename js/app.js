@@ -1318,6 +1318,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         });
         setNote('گفتگوی زنده با OpenAI فعال است؛ صحبت کن…');
         if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        sendRealtimeEvent({
+          type: 'response.create',
+          response: { instructions: 'گفتگوی ویدیویی تازه شروع شده است. قبل از هر چیز فقط و با لحن صمیمی بگو: سلام!' }
+        });
         if (videoCall && !videoCall.hidden) startVideoFrameSharing();
       };
 
