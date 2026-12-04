@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>Shayn</title>
-  <link rel="stylesheet" href="styles.css?v=20261204-image-fix1">
+  <link rel="stylesheet" href="styles.css?v=20261204-api-keys1">
   <link rel="stylesheet" href="js/selfVideoWindow.css?v=20261204-fix5">
 </head>
 <body>
@@ -90,6 +90,16 @@
           <div class="setting"><div class="setting__label"><span id="languageLabel">زبان</span><small id="languageHint">Shayn interface and response language</small></div><div class="language-controls"><select id="languageSelect" class="select" onchange="localStorage.setItem('shayn.language',this.value);document.documentElement.lang=this.value;document.documentElement.dir=(this.value==='fa'||this.value==='ar')?'rtl':'ltr';if(window.__shaynApplyLanguage)window.__shaynApplyLanguage(this.value)"><option value="fa">فارسی</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="zh">中文</option><option value="ar">العربية</option><option value="tr">Türkçe</option><option value="ru">Русский</option></select><button id="languageToggle" class="language-toggle" type="button">تغییر زبان</button></div></div>
           <div class="setting"><div class="setting__label"><span>اندازه متن</span><small>اندازه پیام‌ها</small></div><select id="fontSelect" class="select" onchange="document.documentElement.dataset.fontSize=this.value;localStorage.setItem('shayn.font_size',this.value)"><option value="sm">کوچک</option><option value="md">متوسط</option><option value="lg">بزرگ</option></select></div>
           <div class="setting" style="display:block"><div class="setting__label"><span>کلید Groq</span><small>فقط روی همین دستگاه ذخیره می‌شود.</small></div><div class="api-key-field"><input id="groqApiKey" class="api-key-input" type="password" placeholder="gsk_…"><button id="saveGroqKey" class="api-key-save" type="button">ذخیره</button></div></div>
+          <div class="setting" style="display:block">
+  <div class="setting__label"><span>کلیدهای اصلی شاین</span><small>کلیدهای سرویس‌های اصلی؛ فقط روی همین دستگاه ذخیره می‌شوند.</small></div>
+  <div class="api-key-field"><input id="openaiApiKey" class="api-key-input" type="password" placeholder="OpenAI API Key" autocomplete="off"></div>
+  <div class="api-key-field"><input id="githubApiKey" class="api-key-input" type="password" placeholder="GitHub Token" autocomplete="off" style="margin-top:8px"></div>
+  <div class="api-key-field"><input id="telegramApiKey" class="api-key-input" type="password" placeholder="Telegram Bot Token" autocomplete="off" style="margin-top:8px"></div>
+  <div class="api-key-field"><input id="replicateApiKey" class="api-key-input" type="password" placeholder="Replicate API Token" autocomplete="off" style="margin-top:8px"></div>
+  <div class="api-key-field"><input id="tavilyMainApiKey" class="api-key-input" type="password" placeholder="Tavily API Key" autocomplete="off" style="margin-top:8px"></div>
+  <div class="api-key-field"><input id="groqMainApiKey" class="api-key-input" type="password" placeholder="Groq API Key" autocomplete="off" style="margin-top:8px"></div>
+  <button id="saveMainServiceKeys" class="btn" type="button" style="margin-top:10px">ذخیره کلیدهای اصلی</button>
+</div>
           <div class="setting" style="display:block"><div class="setting__label"><span>کلیدهای سرویس</span><small>در صورت نیاز بعداً تکمیل می‌شوند.</small></div><input id="searchApiKey" class="api-key-input" placeholder="Brave Search API Key" style="margin-top:8px"><input id="tavilyApiKey" class="api-key-input" placeholder="Tavily API Key" autocomplete="off" style="margin-top:8px"><input id="imageApiKey" class="api-key-input" placeholder="Image API" style="margin-top:8px"><input id="realtimeApiKey" class="api-key-input" placeholder="Realtime API" style="margin-top:8px"><input id="communicationApiKey" class="api-key-input" placeholder="Communication API" style="margin-top:8px"><input id="shoppingApiKey" class="api-key-input" placeholder="Shopping API" style="margin-top:8px"><input id="travelApiKey" class="api-key-input" placeholder="Travel API" style="margin-top:8px"><input id="financeApiKey" class="api-key-input" placeholder="Finance API" style="margin-top:8px"><input id="iotApiKey" class="api-key-input" placeholder="IoT API" style="margin-top:8px"><button id="saveServiceKeys" class="btn" type="button" style="margin-top:10px">ذخیره کلیدها</button></div>
           <button id="clearHistory" class="btn btn--danger" type="button">پاک کردن تاریخچه گفتگو</button>
         </div>
