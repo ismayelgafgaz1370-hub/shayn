@@ -81,6 +81,14 @@ window.SHAYN_USER_LABEL = 'مدیر';
     ).trim();
   }
 
+  function getRealtimeKey() {
+    return (
+      localStorage.getItem('shayn.api.realtime') ||
+      window.SHAYN_REALTIME_API_KEY ||
+      ''
+    ).trim();
+  }
+
   function fileToDataUrl(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1116,9 +1124,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   const startLiveVoiceSession = async (existingStream = null) => {
     if (!shaynPoweredOn || liveVoice) return;
-    const apiKey = getOpenAIKey();
+    const apiKey = getRealtimeKey();
     if (!apiKey) {
-      return setNote('برای گفتگوی زنده، ابتدا کلید OpenAI را در تنظیمات وارد و ذخیره کن.', true);
+      return setNote('برای گفتگوی زنده، کلید مخصوص تماس زنده صوتی را در تنظیمات وارد و ذخیره کن.', true);
     }
     if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) {
       return setNote('مرورگر این دستگاه از گفتگوی زنده صوتی پشتیبانی نمی‌کند.', true);
@@ -1669,7 +1677,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       applyVideoLayout();
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       avatarMode = true;
-      if (getOpenAIKey()) startLiveVoiceSession(videoStream);
+      if (getRealtimeKey()) startLiveVoiceSession(videoStream);
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
       videoStream = null;
@@ -1969,6 +1977,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // never erase a saved key.
   const mainServiceKeyMap = {
     openai: $('openaiApiKey'),
+    realtime: $('realtimeApiKey'),
     github: $('githubApiKey'),
     telegram: $('telegramApiKey'),
     replicate: $('replicateApiKey')
