@@ -29,7 +29,7 @@ export class ShaynBrain {
       return {intent:'image_generation',confidence:.98,tool:'ImageGeneration',needs_clarification:false,reply:''};
     if (/(این عکس|این تصویر|عکس رو بررسی|تصویر رو بررسی|چی توی عکس|داخل تصویر چیه)/i.test(t))
       return {intent:'vision',confidence:.96,tool:'Vision',needs_clarification:false,reply:''};
-    if (/(موقعیت|لوکیشن|کجایم|کجا هستم|کجایم|مکان من|من کجام|الان کجام|مختصات من|gps من|موقیعت|لوکیش|where am i|my location)/i.test(t))
+    if (/(موقعیت|موقیعت|وقعیت|لوکیشن|لوکیش|کجایم|کجا هستم|مکان من|من کجام|الان کجام|مختصات من|gps من|where am i|my location)/i.test(t))
       return {intent:'location',confidence:.99,tool:'Location',needs_clarification:false,reply:''};
     if (/(نقشه|مسیریابی|مسیر تا|مسیر به|نزدیک من|اطراف من|روی نقشه|directions)/i.test(t))
       return {intent:'web_search',confidence:.9,tool:'Action',needs_clarification:false,reply:''};
