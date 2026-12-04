@@ -4,7 +4,7 @@ import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain5';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
-import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix1';
+import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix2';
 
 const router=new Router();
 const registry=getCapabilityRegistry();
