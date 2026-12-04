@@ -2112,7 +2112,8 @@ html body .app main.chat > header.topbar > #powerToggle {
 .composer__inner { position: relative; }
 .composer-popup {
   position: absolute;
-  right: max(16px, calc((100% - 720px) / 2));
+  left: max(16px, calc((100% - 720px) / 2));
+  right: auto !important;
   bottom: 62px;
   width: 176px;
   min-height: 0;
