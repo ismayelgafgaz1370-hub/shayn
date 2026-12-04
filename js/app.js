@@ -1897,6 +1897,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // Live voice button is handled by its explicit HTML action to keep Android tap handling reliable.
 
   window.__shaynStartVideoCall = startVideoCall;
+  window.shaynDirectVideo = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
   // Self-camera interaction: direct drag + pinch path owned by the camera box itself.
   // The self camera captures its own pointer so the stage/controls cannot steal the gesture.
