@@ -1783,7 +1783,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     localIsLarge = false;
     useFrontCamera = true;
     shaynEyesOn = true;
-    videoCall?.hidden = false;
+    if (videoCall) videoCall.hidden = false;
     resetSelfVideoTransform();
 
     const resetButtonStates = () => {
@@ -1793,6 +1793,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
     if (videoCallStatus) videoCallStatus.textContent = 'در حال درخواست دسترسی دوربین و میکروفون…';
     if (!navigator.mediaDevices?.getUserMedia) {
+      if (videoCall) videoCall.hidden = true;
       if (videoCallStatus) videoCallStatus.textContent = 'تماس ویدیویی در این مرورگر در دسترس نیست.';
       setNote('تماس ویدیویی در این مرورگر در دسترس نیست.', true);
       return;
