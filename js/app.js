@@ -1504,7 +1504,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   const setShaynAudioLevel = (level) => {
     if (!shaynAudioAnimator) return;
-    shaynAudioAnimator.style.setProperty('--voice-level', Math.max(0, Math.min(1, Number(level) || 0)).toFixed(3));
+    const value = Math.max(0, Math.min(1, Number(level) || 0));
+    shaynAudioAnimator.style.setProperty('--voice-level', value.toFixed(3));
+    shaynAudioAnimator.style.setProperty('--voice-scale', (0.92 + value * 0.28).toFixed(3));
+    shaynAudioAnimator.style.setProperty('--voice-glow', (10 + value * 34).toFixed(1) + 'px');
+    shaynAudioAnimator.style.setProperty('--voice-ring-scale', (0.95 + value * 0.42).toFixed(3));
+    shaynAudioAnimator.style.setProperty('--voice-ring-opacity', (0.22 + value * 0.68).toFixed(3));
   };
 
   const readShaynAnalyserLevel = (analyser, data) => {
@@ -1567,7 +1572,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       shaynLiveKitRemoteContext = new AudioCtx();
       shaynLiveKitRemoteAnalyser = shaynLiveKitRemoteContext.createAnalyser();
       shaynLiveKitRemoteAnalyser.fftSize = 512;
-      shaynLiveKitRemoteRemoteAnalyser = shaynLiveKitRemoteAnalyser;
       shaynLiveKitRemoteData = new Uint8Array(shaynLiveKitRemoteAnalyser.fftSize);
       const remoteStream = new MediaStream([track.mediaStreamTrack]);
       shaynLiveKitRemoteSource = shaynLiveKitRemoteContext.createMediaStreamSource(remoteStream);
