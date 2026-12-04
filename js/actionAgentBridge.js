@@ -2,7 +2,7 @@
 import { Router } from './router.js?v=20261203-108';
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain7';
-import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
+import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-live-search-fix1';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
 import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix4';
 
@@ -42,6 +42,20 @@ window.shaynAgentBridgeReady=Promise.resolve({
     if(hubKind && shayn70Hub.localCapability(hubKind)){
       const localResult=await shayn70Hub.executeLocal(hubKind,request.text);
       if(localResult) return {...localResult,intent:hubKind};
+    }
+
+    // Deterministic live-data routing: current prices, exchange rates and news must
+    // reach the real search agent even if the language model misclassifies the intent.
+    const liveSearchRequest=/(?:قیمت|نرخ|دلار|یورو|پوند|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|امروز|الان|لحظه.?ای|آخرین|جدیدترین|اخبار|خبر|current price|exchange rate|latest|breaking news|today)/i.test(request.text);
+    if(liveSearchRequest && registry.Action?.enabled){
+      const liveResult=await orchestrator.delegateTask(request,registry.Action);
+      return {
+        ...liveResult,
+        intent:'web_search',
+        response:typeof liveResult?.response==='string'
+          ? liveResult.response
+          : (liveResult?.response?.message||liveResult?.response?.response||liveResult?.error||'نتیجه جستجوی زنده دریافت نشد.')
+      };
     }
 
     const decision=await shaynBrain.decide(request);
