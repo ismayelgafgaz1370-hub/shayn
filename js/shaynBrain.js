@@ -14,7 +14,13 @@ export class ShaynBrain {
   }
 
   _fallback(text) {
-    const t=String(text||'').toLowerCase().trim();
+    const t=String(corrected||text||'').toLowerCase().trim();
+    const corrected=t
+      .replace(/ي/g,'ی').replace(/ك/g,'ک')
+      .replace(/([اآ]?)کح/g,'$1کج')
+      .replace(/لوکیش/g,'لوکیشن')
+      .replace(/موقیعت/g,'موقعیت')
+      .replace(/مکانم?م?م/g,'مکانم');
     if (/(تماس|مکالمه|صحبت|بیا|بیای).*?(تصویری|ویدیویی|دوربین)|(?:تصویری|ویدیویی).*(?:بیا|صحبت|تماس|مکالمه)|video call|video chat/i.test(t))
       return {intent:'video_call',confidence:.98,tool:'video_call',needs_clarification:false,reply:''};
     if (/(عکس|تصویر|پوستر|لوگو|آواتار).*(بساز|تولید|ایجاد|درست)|(?:بساز|تولید|ایجاد|درست).*(عکس|تصویر|پوستر|لوگو|آواتار)/i.test(t))
