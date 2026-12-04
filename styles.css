@@ -2245,7 +2245,7 @@ html.keyboard-open .messages {
 }
 
 
-/* Temporary center test circle requested for Shayn chat */
+/* Temporary center test circle requested for Shayn chat — current live-search build */
 .shayn-center-test-circle {
   position: absolute;
   left: 50%;
@@ -2283,4 +2283,4 @@ html.keyboard-open .messages {
 
 /* Extracted from index.html during safe code organization. */
 .video-mic-signal{display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.10);font-size:11px;color:#d1d5db;transition:.15s}.video-mic-signal.is-heard{background:rgba(34,197,94,.22);color:#86efac;box-shadow:0 0 12px rgba(34,197,94,.25)}.video-mic-signal.is-speaking{background:rgba(250,204,21,.22);color:#fde68a}
-.shayn-center-test-circle{background:linear-gradient(145deg,#60a5fa,#1d4ed8)!important;box-shadow:0 0 22px rgba(59,130,246,.65)!important}
+.shayn-center-test-circle{background:linear-gradient(145deg,#f472b6,#be185d)!important;box-shadow:0 0 22px rgba(236,72,153,.72)!important}
