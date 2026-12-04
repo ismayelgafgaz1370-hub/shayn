@@ -1840,10 +1840,8 @@ main.chat > .topbar #menuBtn svg{
 @keyframes shaynVisionPulse{50%{transform:scale(.92);opacity:.8}}
 
 
-/* SHAYN MOBILE KEYBOARD LAYOUT — single viewport system.
-   The page is fixed to the top of the visual viewport.
-   Only the available height changes when Android opens the keyboard.
-   Do not position or translate the composer during keyboard use. */
+/* SHAYN MOBILE KEYBOARD LAYOUT — keep the page top fixed.
+   Android overlays the keyboard; only the composer is lifted above it. */
 html, body {
   width: 100%;
   height: 100%;
@@ -1861,12 +1859,11 @@ body {
   display: flex;
   flex-direction: column;
   position: fixed;
-  inset: 0 0 auto 0;
+  inset: 0;
   width: 100%;
   max-width: 100vw;
-  height: var(--shayn-visual-height, 100dvh);
+  height: 100dvh;
   min-height: 0;
-  max-height: var(--shayn-visual-height, 100dvh);
   overflow: hidden;
 }
 
@@ -1895,15 +1892,18 @@ body {
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  scroll-padding-bottom: 12px;
+  scroll-padding-bottom: calc(var(--shayn-composer-height, 76px) + var(--shayn-keyboard-height, 0px) + 12px);
+  padding-bottom: calc(16px + var(--shayn-composer-height, 76px) + var(--shayn-keyboard-height, 0px));
 }
 
 .composer {
   flex: 0 0 auto;
-  position: relative;
-  inset: auto;
-  bottom: auto;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--shayn-keyboard-height, 0px);
   margin: 0;
+  z-index: 1000;
 }
 
 .composer__inner,
