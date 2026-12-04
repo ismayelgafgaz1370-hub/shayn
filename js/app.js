@@ -1078,6 +1078,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let liveAudioOnlyStream = null;
   let liveRemoteAudio = null;
   let liveAssistantTranscript = '';
+  let liveRecorder = null;
+  let liveRecorderChunks = [];
+  let liveAudioContext = null;
+  let liveAnalyser = null;
+  let liveVadData = null;
+  let liveVadTimer = null;
+  let liveSpeechActive = false;
+  let liveLastSpeechAt = 0;
+  let liveTtsAudio = null;
 
   const liveVoiceLang = () => ({fa:'fa',en:'en',de:'de',fr:'fr',zh:'zh',ar:'ar',tr:'tr',ru:'ru'})[shaynLanguage] || 'fa';
   const avatarFemaleBtn = $('avatarFemaleBtn');
@@ -1192,17 +1201,33 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     stopVideoFrameSharing();
     liveVoice = false;
     liveGreetingPending = false;
+    liveSessionId += 1;
+    if (liveVadTimer) cancelAnimationFrame(liveVadTimer);
+    liveVadTimer = null;
+    liveSpeechActive = false;
+    liveLastSpeechAt = 0;
+    try { if (liveRecorder && liveRecorder.state !== 'inactive') liveRecorder.stop(); } catch {}
+    liveRecorder = null;
+    liveRecorderChunks = [];
+    if (liveAudioContext) { try { liveAudioContext.close(); } catch {} }
+    liveAudioContext = null;
+    liveAnalyser = null;
+    liveVadData = null;
+    if (liveTtsAudio) { try { liveTtsAudio.pause(); } catch {} liveTtsAudio = null; }
+    try { window.speechSynthesis?.cancel(); } catch {}
     if (liveMicSignalTimer) clearTimeout(liveMicSignalTimer);
     liveMicSignalTimer = null;
     if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: خاموش'; liveMicSignal.classList.remove('is-heard','is-speaking'); }
     liveMicSignal = null;
-    liveSessionId += 1;
     try { liveDataChannel?.close(); } catch {}
     liveDataChannel = null;
     try { livePeer?.close(); } catch {}
     livePeer = null;
     liveMicStream?.getTracks().forEach(track => { try { track.stop(); } catch {} });
     liveMicStream = null;
+    if (liveAudioOnlyStream && liveAudioOnlyStream !== videoStream) {
+      liveAudioOnlyStream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+    }
     liveAudioOnlyStream = null;
     if (liveRemoteAudio) {
       try { liveRemoteAudio.pause(); } catch {}
@@ -1219,13 +1244,13 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   const startLiveVoiceSession = async (existingStream = null) => {
     if (!shaynPoweredOn || liveVoice) return;
-    const apiKey = getRealtimeKey();
-    setNote('LIVE-DIAG 1/8: اجرای گفتگوی زنده و بررسی کلید.');
+    const apiKey = getApiKey();
+    setNote('LIVE-DIAG 1/8: اجرای گفتگوی زنده Groq و بررسی کلید.');
     if (!apiKey) {
-      return setNote('برای گفتگوی زنده، کلید مخصوص تماس زنده صوتی را در تنظیمات وارد و ذخیره کن.', true);
+      return setNote('برای گفتگوی زنده، کلید Groq را در تنظیمات وارد و ذخیره کن.', true);
     }
-    if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) {
-      return setNote('مرورگر این دستگاه از گفتگوی زنده صوتی پشتیبانی نمی‌کند.', true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      return setNote('مرورگر این دستگاه از ضبط صدای زنده پشتیبانی نمی‌کند.', true);
     }
 
     liveSessionId += 1;
@@ -1233,208 +1258,213 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     liveVoice = true;
     liveAssistantTranscript = '';
     if (avatarVoiceBtn) { avatarVoiceBtn.classList.add('is-active'); avatarVoiceBtn.textContent = '⏹️ قطع گفتگوی زنده'; }
-    if (avatarStatus && avatarMode) avatarStatus.textContent = 'در حال اتصال به OpenAI…';
-    setNote('در حال اتصال گفتگوی زنده به OpenAI…');
+    if (avatarStatus && avatarMode) avatarStatus.textContent = 'در حال اتصال به Groq…';
+    setNote('در حال اتصال گفتگوی زنده به Groq…');
 
     try {
-      const pc = new RTCPeerConnection();
-      livePeer = pc;
-      setNote('LIVE-DIAG 2/8: WebRTC ساخته شد.');
-
-      liveRemoteAudio = document.createElement('audio');
-      liveRemoteAudio.autoplay = true;
-      liveRemoteAudio.playsInline = true;
-      liveRemoteAudio.setAttribute('playsinline', '');
-      liveRemoteAudio.setAttribute('autoplay', '');
-      liveRemoteAudio.muted = false;
-      liveRemoteAudio.volume = 1;
-      liveRemoteAudio.style.position = 'fixed';
-      liveRemoteAudio.style.width = '1px';
-      liveRemoteAudio.style.height = '1px';
-      liveRemoteAudio.style.opacity = '0.01';
-      liveRemoteAudio.style.pointerEvents = 'none';
-      liveRemoteAudio.style.zIndex = '2147483646';
-      document.body.appendChild(liveRemoteAudio);
-
-      const retryRemoteAudioPlayback = () => {
-        if (!liveRemoteAudio || !liveRemoteAudio.srcObject) return;
-        liveRemoteAudio.muted = false;
-        liveRemoteAudio.volume = 1;
-        const promise = liveRemoteAudio.play?.();
-        if (promise?.catch) {
-          promise.catch(error => {
-            console.warn('[Shayn LiveVoice] خروجی صدا پخش نشد:', error);
-            setNote('صدای شاین دریافت شد اما مرورگر پخش آن را متوقف کرده است؛ یک‌بار روی صفحه لمس کن و دوباره صحبت کن.', true);
-          });
-        }
-      };
-
-      const retryOnUserGesture = () => retryRemoteAudioPlayback();
-      document.addEventListener('pointerdown', retryOnUserGesture, { passive: true });
-      document.addEventListener('touchstart', retryOnUserGesture, { passive: true });
-
-      pc.ontrack = event => {
-        setNote('LIVE-DIAG 8/8: صدای خروجی از OpenAI دریافت شد.');
-        if (!liveRemoteAudio) return;
-        const stream = event.streams?.[0] || new MediaStream([event.track]);
-        liveRemoteAudio.srcObject = stream;
-        liveRemoteAudio.onloadedmetadata = retryRemoteAudioPlayback;
-        liveRemoteAudio.oncanplay = retryRemoteAudioPlayback;
-        retryRemoteAudioPlayback();
-      };
-
       if (existingStream?.getAudioTracks?.().length) {
-        // Never hand the combined camera+mic stream to the Realtime session.
-        // Realtime owns only its cloned audio stream; the video call keeps the camera.
         liveAudioOnlyStream = new MediaStream(existingStream.getAudioTracks());
-        liveMicStream = liveAudioOnlyStream;
       } else {
-        liveAudioOnlyStream = null;
-        liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        liveAudioOnlyStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
       }
-      setNote('LIVE-DIAG 3/8: میکروفون آماده شد.');
+      liveMicStream = liveAudioOnlyStream;
       liveMicSignal = document.getElementById('videoMicSignal');
       if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: فعال'; liveMicSignal.classList.remove('is-heard','is-speaking'); }
-      if (!liveVoice || sessionId !== liveSessionId) {
-        liveMicStream.getTracks().forEach(track => track.stop());
-        return;
-      }
-      liveMicStream.getTracks().forEach(track => pc.addTrack(track, liveMicStream));
 
-      liveDataChannel = pc.createDataChannel('oai-events');
-      liveDataChannel.onopen = () => {
-        setNote('LIVE-DIAG 6/8: کانال داده WebRTC باز شد.');
-        sendRealtimeEvent({
-          type: 'session.update',
-          session: {
-            type: 'realtime',
-            model: 'gpt-realtime-2.1',
-            instructions: 'تو شاین هستی؛ یک دستیار فارسی‌زبان صمیمی، کوتاه و دقیق. پاسخ‌ها را طبیعی و محاوره‌ای بده. وقتی کاربر صحبتش تمام شد سریع پاسخ بده و اگر لازم نیست توضیح اضافه نده.',
-            audio: {
-              input: {
-                noise_reduction: { type: 'near_field' },
-                transcription: { model: 'gpt-realtime-whisper', language: liveVoiceLang() },
-                turn_detection: {
-                  type: 'server_vad',
-                  threshold: 0.5,
-                  prefix_padding_ms: 300,
-                  silence_duration_ms: 500,
-                  create_response: false,
-                  interrupt_response: true
-                }
-              },
-              output: { voice: 'marin', speed: 1 }
-            }
-          }
-        });
-        setNote('گفتگوی زنده با OpenAI فعال است؛ صحبت کن…');
-        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-        // Do not request audio until OpenAI confirms that session.update was applied.
-        // Sending response.create immediately after session.update can race the session
-        // configuration and result in a connected call with no spoken output.
-        liveGreetingPending = true;
-        if (videoCall && !videoCall.hidden) startVideoFrameSharing();
+      liveAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+      liveAnalyser = liveAudioContext.createAnalyser();
+      liveAnalyser.fftSize = 1024;
+      liveAnalyser.smoothingTimeConstant = 0.72;
+      const source = liveAudioContext.createMediaStreamSource(liveAudioOnlyStream);
+      source.connect(liveAnalyser);
+      liveVadData = new Uint8Array(liveAnalyser.fftSize);
+
+      setNote('LIVE-DIAG 3/8: میکروفون Groq آماده شد.');
+      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+      if (videoCall && !videoCall.hidden && videoCallStatus) videoCallStatus.textContent = 'تماس تصویری فعال — گوش می‌دهم…';
+
+      const preferredMime = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type => MediaRecorder.isTypeSupported?.(type)) || '';
+      liveRecorder = preferredMime
+        ? new MediaRecorder(liveAudioOnlyStream, { mimeType: preferredMime })
+        : new MediaRecorder(liveAudioOnlyStream);
+
+      liveRecorder.ondataavailable = event => {
+        if (event.data?.size) liveRecorderChunks.push(event.data);
       };
 
-      liveDataChannel.onmessage = event => {
-        let data;
-        try { data = JSON.parse(event.data); } catch { return; }
+      liveRecorder.onstop = async () => {
         if (sessionId !== liveSessionId || !liveVoice) return;
-
-        if (data.type === 'input_audio_buffer.speech_started') {
-          if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: شنیده شد'; liveMicSignal.classList.add('is-heard','is-speaking'); }
-          if (liveMicSignalTimer) clearTimeout(liveMicSignalTimer);
-          liveMicSignalTimer = setTimeout(() => { if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: فعال'; liveMicSignal.classList.remove('is-speaking'); } }, 900);
+        const blob = new Blob(liveRecorderChunks, { type: liveRecorder.mimeType || 'audio/webm' });
+        liveRecorderChunks = [];
+        liveSpeechActive = false;
+        if (blob.size < 1200) {
+          startLiveRecorderLoop(sessionId);
+          return;
+        }
+        try {
           setLiveSpeaking(false);
-          if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-        } else if (data.type === 'session.updated' && liveGreetingPending) {
-          liveGreetingPending = false;
-          sendRealtimeEvent({
-            type: 'response.create',
-            response: { instructions: 'گفتگوی ویدیویی تازه شروع شده است. قبل از هر چیز فقط و با لحن صمیمی بگو: سلام!' }
-          });
-        } else if (data.type === 'input_audio_buffer.speech_stopped') {
-          if (videoCall && !videoCall.hidden && typeof captureVideoConversationFrame === 'function') {
-            const frame = captureVideoConversationFrame();
-            if (frame) {
-              sendRealtimeEvent({
-                type: 'conversation.item.create',
-                item: {
-                  type: 'message',
-                  role: 'user',
-                  content: [
-                    { type: 'input_image', image_url: frame, detail: 'low' }
-                  ]
-                }
-              });
-            }
+          if (liveMicSignal) { liveMicSignal.textContent = '🎙️ در حال پردازش صدای شما…'; liveMicSignal.classList.add('is-heard'); }
+          const transcript = await transcribeGroqAudio(blob, apiKey);
+          if (sessionId !== liveSessionId || !liveVoice) return;
+          if (!transcript) {
+            startLiveRecorderLoop(sessionId);
+            return;
           }
-          sendRealtimeEvent({ type: 'response.create' });
-        } else if (data.type === 'output_audio_buffer.started') {
-          setLiveSpeaking(true);
-        } else if (data.type === 'output_audio_buffer.stopped') {
-          setLiveSpeaking(false);
-        } else if (data.type === 'conversation.item.input_audio_transcription.completed') {
-          appendLiveTranscript(data.transcript, 'user');
-        } else if (data.type === 'response.output_audio_transcript.delta') {
-          liveAssistantTranscript += data.delta || '';
-        } else if (data.type === 'response.output_audio_transcript.done') {
-          const transcript = String(data.transcript || liveAssistantTranscript).trim();
-          liveAssistantTranscript = '';
-          appendLiveTranscript(transcript, 'assistant');
-        } else if (data.type === 'error') {
-          setNote('خطای OpenAI: ' + (data.error?.message || 'خطای نامشخص'), true);
+          appendLiveTranscript(transcript, 'user');
+          const answer = await getGroqLiveAnswer(transcript, apiKey);
+          if (sessionId !== liveSessionId || !liveVoice) return;
+          if (!answer) {
+            startLiveRecorderLoop(sessionId);
+            return;
+          }
+          liveAssistantTranscript = answer;
+          appendLiveTranscript(answer, 'assistant');
+          await speakGroqLiveAnswer(answer, apiKey);
+        } catch (error) {
+          if (sessionId === liveSessionId && liveVoice) setNote('خطای گفتگوی زنده Groq: ' + (error?.message || 'خطای نامشخص'), true);
+        } finally {
+          if (sessionId === liveSessionId && liveVoice) startLiveRecorderLoop(sessionId);
         }
       };
 
-      liveDataChannel.onerror = () => {
-        if (liveVoice) setNote('ارتباط صوتی OpenAI دچار خطا شد.', true);
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') {
-          setNote('LIVE-DIAG 7/8: WebRTC متصل شد؛ منتظر صدای شما…');
-          if (videoCall && !videoCall.hidden && videoCallStatus) videoCallStatus.textContent = 'گفتگوی تصویری فعال — منتظر صدای شما…';
-        }
-        if (['failed','closed','disconnected'].includes(pc.connectionState) && liveVoice) {
-          setNote('ارتباط گفتگوی زنده قطع شد.', true);
-          stopLiveVoice();
-        }
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      const form = new FormData();
-      form.append('sdp', new Blob([offer.sdp], {type:'application/sdp'}), 'offer.sdp');
-      form.append('session', new Blob([JSON.stringify({
-        type: 'realtime',
-        model: 'gpt-realtime-2.1',
-        audio: {
-          input: {
-            noise_reduction: { type: 'near_field' },
-            transcription: { model: 'gpt-realtime-whisper', language: liveVoiceLang() },
-            turn_detection: { type: 'server_vad', threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 500, create_response: false, interrupt_response: true }
-          },
-          output: { voice: 'marin', speed: 1 }
-        }
-      })], {type:'application/json'}), 'session.json');
-
-      setNote('LIVE-DIAG 4/8: درخواست اتصال به OpenAI ارسال شد.');
-      const response = await fetch('https://api.openai.com/v1/realtime/calls', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + apiKey },
-        body: form
-      });
-      const answer = await response.text();
-      if (!response.ok) throw new Error(answer || ('HTTP ' + response.status));
-      setNote('LIVE-DIAG 5/8: پاسخ OpenAI دریافت شد.');
-      await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+      setNote('LIVE-DIAG 4/8: گفتگوی زنده Groq فعال شد؛ صحبت کن…');
+      if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+      startLiveRecorderLoop(sessionId);
     } catch (error) {
       if (sessionId === liveSessionId) {
         stopLiveVoice();
-        setNote('اتصال گفتگوی زنده OpenAI ناموفق بود: ' + (error.message || 'خطای نامشخص'), true);
+        setNote('اتصال گفتگوی زنده Groq ناموفق بود: ' + (error?.message || 'خطای نامشخص'), true);
       }
+    }
+  };
+
+  const startLiveRecorderLoop = (sessionId) => {
+    if (sessionId !== liveSessionId || !liveVoice || !liveRecorder) return;
+    try {
+      liveRecorderChunks = [];
+      liveSpeechActive = false;
+      liveLastSpeechAt = 0;
+      if (liveRecorder.state === 'inactive') liveRecorder.start();
+      monitorLiveVoiceLevel(sessionId);
+    } catch (error) {
+      setNote('ضبط صدای زنده Groq شروع نشد: ' + (error?.message || 'خطای نامشخص'), true);
+    }
+  };
+
+  const monitorLiveVoiceLevel = (sessionId) => {
+    if (sessionId !== liveSessionId || !liveVoice || !liveRecorder || !liveAnalyser) return;
+    const now = performance.now();
+    liveAnalyser.getByteTimeDomainData(liveVadData);
+    let sum = 0;
+    for (let i = 0; i < liveVadData.length; i++) {
+      const centered = (liveVadData[i] - 128) / 128;
+      sum += centered * centered;
+    }
+    const rms = Math.sqrt(sum / liveVadData.length);
+    const threshold = 0.025;
+
+    if (rms > threshold) {
+      if (!liveSpeechActive) {
+        liveSpeechActive = true;
+        setLiveSpeaking(false);
+        if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: شنیده شد'; liveMicSignal.classList.add('is-heard','is-speaking'); }
+        if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+      }
+      liveLastSpeechAt = now;
+    } else if (liveSpeechActive && liveLastSpeechAt && now - liveLastSpeechAt > 850) {
+      if (liveRecorder.state === 'recording') liveRecorder.stop();
+      if (liveMicSignal) liveMicSignal.textContent = '🎙️ در حال پردازش…';
+      return;
+    }
+
+    liveVadTimer = requestAnimationFrame(() => monitorLiveVoiceLevel(sessionId));
+  };
+
+  const transcribeGroqAudio = async (blob, apiKey) => {
+    const form = new FormData();
+    const extension = blob.type.includes('mp4') ? 'm4a' : 'webm';
+    form.append('file', blob, 'shayn-live.' + extension);
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('language', liveVoiceLang());
+    form.append('response_format', 'json');
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey },
+      body: form
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error?.message || ('HTTP ' + response.status));
+    return String(data?.text || '').trim();
+  };
+
+  const getGroqLiveAnswer = async (transcript, apiKey) => {
+    const recent = history.slice(-12).map(item => ({ role: item.role, content: String(item.content || '').slice(0, 1200) }));
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b',
+        temperature: 0.35,
+        max_completion_tokens: 500,
+        messages: [
+          { role: 'system', content: 'تو شاین هستی؛ یک دستیار فارسی‌زبان صمیمی، کوتاه و دقیق. پاسخ گفتگوی زنده را کوتاه و طبیعی بده تا سریع با صدا پخش شود. از Markdown و فهرست و نشانه‌های تزئینی استفاده نکن.' },
+          ...recent,
+          { role: 'user', content: transcript }
+        ]
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error?.message || ('HTTP ' + response.status));
+    return cleanAssistantText(data?.choices?.[0]?.message?.content || '');
+  };
+
+  const speakGroqLiveAnswer = async (text, apiKey) => {
+    const value = String(text || '').trim();
+    if (!value) return;
+    const lang = liveVoiceLang();
+    if (!['en','ar'].includes(lang)) {
+      if (!window.speechSynthesis) return;
+      await new Promise(resolve => {
+        const utterance = new SpeechSynthesisUtterance(value);
+        utterance.lang = lang === 'fa' ? 'fa-IR' : (lang === 'tr' ? 'tr-TR' : lang);
+        utterance.rate = 1.02;
+        utterance.onend = resolve;
+        utterance.onerror = resolve;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      });
+      return;
+    }
+    const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: lang === 'ar' ? 'canopylabs/orpheus-arabic-saudi' : 'canopylabs/orpheus-v1-english',
+        voice: lang === 'ar' ? 'noura' : 'hannah',
+        input: value.slice(0, 200),
+        response_format: 'wav'
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(detail || ('HTTP ' + response.status));
+    }
+    const audioBlob = await response.blob();
+    const url = URL.createObjectURL(audioBlob);
+    try {
+      await new Promise(resolve => {
+        liveTtsAudio = new Audio(url);
+        liveTtsAudio.autoplay = true;
+        liveTtsAudio.volume = 1;
+        liveTtsAudio.onended = resolve;
+        liveTtsAudio.onerror = resolve;
+        liveTtsAudio.play().catch(resolve);
+      });
+    } finally {
+      if (liveTtsAudio) { liveTtsAudio.pause(); liveTtsAudio = null; }
+      URL.revokeObjectURL(url);
     }
   };
 
