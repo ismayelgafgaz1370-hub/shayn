@@ -67,35 +67,9 @@ window.SHAYN_USER_LABEL = 'مدیر';
     rememberKeyboardState();
   })();
 
-  // Use the browser's visual viewport as the source of truth on mobile.
-  // Keep the app fitted to it at all times; keyboard detection only adjusts spacing.
-  (() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    let raf = 0;
-    const syncViewport = () => {
-      if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const height = Math.max(1, Math.round(viewport.height));
-        const top = Math.max(0, Math.round(viewport.offsetTop || 0));
-        const layoutHeight = Math.max(
-          document.documentElement.clientHeight || 0,
-          window.innerHeight || 0
-        );
-        const keyboardOpen = layoutHeight - (height + top) > 90;
-        const root = document.documentElement;
-        root.style.setProperty('--shayn-viewport-height', height + 'px');
-        root.style.setProperty('--shayn-viewport-top', top + 'px');
-        root.classList.add('visual-viewport-ready');
-        root.classList.toggle('keyboard-open', keyboardOpen);
-      });
-    };
-    viewport.addEventListener('resize', syncViewport, { passive: true });
-    viewport.addEventListener('scroll', syncViewport, { passive: true });
-    window.addEventListener('resize', syncViewport, { passive: true });
-    window.addEventListener('orientationchange', syncViewport, { passive: true });
-    syncViewport();
-  })();
+  // Keyboard layout is controlled by the browser's overlay mode. Shayn does not resize
+  // the app from visualViewport events, so opening the keyboard cannot trigger a
+  // second app resize/focus cycle. The phone's native keyboard controls remain authoritative.
 
 
   function setNote(message, isError = false) {
