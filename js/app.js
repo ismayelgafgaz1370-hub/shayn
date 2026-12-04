@@ -1148,7 +1148,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (!liveDataChannel || liveDataChannel.readyState !== 'open') return false;
     const track = videoStream?.getVideoTracks?.()[0];
     if (!track || track.readyState !== 'live' || !track.enabled) return false;
-    const frame = captureVideoConversationFrame();
+    const w = localVideo.videoWidth;
+    const h = localVideo.videoHeight;
+    const scale = Math.min(1, 960 / w);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return false;
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(localVideo, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    const frame = canvas.toDataURL('image/jpeg', 0.72);
     if (!frame) return false;
     sendRealtimeEvent({
       type: 'conversation.item.create',
