@@ -100,6 +100,9 @@ window.SHAYN_USER_LABEL = 'مدیر';
     return (
       localStorage.getItem('shayn.api.realtime') ||
       window.SHAYN_REALTIME_API_KEY ||
+      localStorage.getItem('shayn.api.openai') ||
+      window.OPENAI_API_KEY ||
+      window.SHAYN_OPENAI_API_KEY ||
       ''
     ).trim();
   }
