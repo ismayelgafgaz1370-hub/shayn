@@ -44,6 +44,17 @@ window.shaynAgentBridgeReady=Promise.resolve({
       if(localResult) return {...localResult,intent:hubKind};
     }
 
+    // Deterministic casual-chat routing: short greetings and everyday check-ins
+    // must never be misclassified as translation, dictionary, or another tool.
+    const casualChatText=request.text.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[؟?!،؛,:.]/g,' ').replace(/\s+/g,' ').trim();
+    const isCasualChat=/^(?:سلام|سلام خوبی|خوبی|خوبی شاین|چطوری|چطوری شاین|چه خبر|چه خبر شاین|ممنون|مرسی|دمت گرم|خسته نباشی|صبح بخیر|شب بخیر|عصر بخیر|سلام عشقم|خوبی عشقم|hello|hi|how are you|thanks)$/i.test(casualChatText);
+    if(isCasualChat && registry.Chat?.enabled){
+      const chatResult=await orchestrator.delegateTask(request,registry.Chat);
+      return {...chatResult,intent:'chat',response:typeof chatResult?.response==='string'
+        ? chatResult.response
+        : (chatResult?.response?.message||chatResult?.response?.response||chatResult?.error||'سلام! خوبی؟')};
+    }
+
     // Deterministic live-data routing: current prices, exchange rates and news must
     // reach the real search agent even if the language model misclassifies the intent.
     const liveSearchRequest=/(?:قیمت|نرخ|دلار|یورو|پوند|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|امروز|الان|لحظه.?ای|آخرین|جدیدترین|اخبار|خبر|current price|exchange rate|latest|breaking news|today)/i.test(request.text);
