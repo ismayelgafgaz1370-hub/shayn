@@ -1716,8 +1716,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         videoCall?.querySelector('.video-call__stage')?.appendChild(element);
       } else {
         element.autoplay = true;
+        element.playsInline = true;
+        element.muted = false;
+        element.setAttribute('aria-hidden', 'true');
         element.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
-        videoCall?.appendChild(element);
+        (videoCall || document.body)?.appendChild(element);
       }
       shaynLiveKitRemoteElements.push(element);
       element.play?.().catch?.(() => {});
@@ -1726,12 +1729,22 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       try { track?.detach?.().forEach?.(el => el.remove()); } catch {}
       shaynLiveKitRemoteElements = shaynLiveKitRemoteElements.filter(el => el?.isConnected);
     });
+    room.on(LK.RoomEvent?.AudioPlaybackStatusChanged || 'audioPlaybackChanged', () => {
+      if (!room.canPlaybackAudio && videoCallStatus && !videoCall?.hidden) {
+        videoCallStatus.textContent = 'صدای شاین آماده است؛ برای فعال‌کردن صدا یک بار روی صفحه ضربه بزن';
+      }
+    });
     room.on(LK.RoomEvent?.Disconnected || 'disconnected', () => {
       if (shaynLiveKitRoom === room) shaynLiveKitRoom = null;
       if (videoCallStatus && !videoCall?.hidden) videoCallStatus.textContent = 'اتصال LiveKit قطع شد';
     });
 
     await room.connect(credentials.serverUrl, credentials.participantToken);
+    // Browser autoplay policies can block a remote agent voice track. Because
+    // this connection is initiated from the user's tap and the microphone was
+    // already opened, explicitly unlock LiveKit audio when possible.
+    try { await room.startAudio(); } catch {}
+
 
     const mediaTracks = [];
     const videoTrack = stream?.getVideoTracks?.()[0];
