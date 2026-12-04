@@ -2969,3 +2969,4 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // This prevents a second send handler from being attached to the same button.
   window.__shaynAppReady = true;
   setNote(getApiKey() ? DEFAULT_NOTE : 'برای استفاده از چت، کلید API Groq را در تنظیمات وارد کنید.');
+})();
