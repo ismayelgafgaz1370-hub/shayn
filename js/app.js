@@ -1491,19 +1491,47 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let shaynLiveKitMicContext = null;
   let shaynLiveKitMicAnalyser = null;
   let shaynLiveKitMicData = null;
+  let shaynLiveKitMicSource = null;
+  let shaynLiveKitRemoteContext = null;
+  let shaynLiveKitRemoteAnalyser = null;
+  let shaynLiveKitRemoteData = null;
+  let shaynLiveKitRemoteSource = null;
   let shaynLiveKitMicFrame = 0;
 
   const setShaynAudioAnimator = (active) => {
     shaynAudioAnimator?.classList.toggle('is-audio-active', !!active);
   };
 
+  const setShaynAudioLevel = (level) => {
+    if (!shaynAudioAnimator) return;
+    shaynAudioAnimator.style.setProperty('--voice-level', Math.max(0, Math.min(1, Number(level) || 0)).toFixed(3));
+  };
+
+  const readShaynAnalyserLevel = (analyser, data) => {
+    if (!analyser || !data) return 0;
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = (data[i] - 128) / 128;
+      sum += v * v;
+    }
+    return Math.min(1, Math.sqrt(sum / data.length) * 4.2);
+  };
+
   const stopShaynLiveKitMicAnimator = () => {
     if (shaynLiveKitMicFrame) cancelAnimationFrame(shaynLiveKitMicFrame);
     shaynLiveKitMicFrame = 0;
     try { shaynLiveKitMicContext?.close?.(); } catch {}
+    try { shaynLiveKitRemoteContext?.close?.(); } catch {}
     shaynLiveKitMicContext = null;
     shaynLiveKitMicAnalyser = null;
     shaynLiveKitMicData = null;
+    shaynLiveKitMicSource = null;
+    shaynLiveKitRemoteContext = null;
+    shaynLiveKitRemoteAnalyser = null;
+    shaynLiveKitRemoteData = null;
+    shaynLiveKitRemoteSource = null;
+    setShaynAudioLevel(0);
     setShaynAudioAnimator(false);
   };
 
@@ -1511,28 +1539,41 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     stopShaynLiveKitMicAnimator();
     if (!stream?.getAudioTracks?.().length || !shaynAudioAnimator) return;
     try {
-      shaynLiveKitMicContext = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      shaynLiveKitMicContext = new AudioCtx();
       shaynLiveKitMicAnalyser = shaynLiveKitMicContext.createAnalyser();
       shaynLiveKitMicAnalyser.fftSize = 512;
       shaynLiveKitMicAnalyser.smoothingTimeConstant = 0.78;
       shaynLiveKitMicData = new Uint8Array(shaynLiveKitMicAnalyser.fftSize);
-      const source = shaynLiveKitMicContext.createMediaStreamSource(stream);
-      source.connect(shaynLiveKitMicAnalyser);
+      shaynLiveKitMicSource = shaynLiveKitMicContext.createMediaStreamSource(stream);
+      shaynLiveKitMicSource.connect(shaynLiveKitMicAnalyser);
       const tick = () => {
         if (!shaynLiveKitMicAnalyser || !shaynLiveKitMicData) return;
-        shaynLiveKitMicAnalyser.getByteTimeDomainData(shaynLiveKitMicData);
-        let sum = 0;
-        for (let i = 0; i < shaynLiveKitMicData.length; i++) {
-          const v = (shaynLiveKitMicData[i] - 128) / 128;
-          sum += v * v;
-        }
+        const micLevel = readShaynAnalyserLevel(shaynLiveKitMicAnalyser, shaynLiveKitMicData);
+        const remoteLevel = readShaynAnalyserLevel(shaynLiveKitRemoteAnalyser, shaynLiveKitRemoteData);
+        setShaynAudioLevel(Math.max(micLevel, remoteLevel));
         setShaynAudioAnimator(true);
         shaynLiveKitMicFrame = requestAnimationFrame(tick);
       };
       tick();
-    } catch {
-      setShaynAudioAnimator(true);
-    }
+    } catch { setShaynAudioAnimator(true); }
+  };
+
+  const startShaynLiveKitRemoteAnimator = (track) => {
+    if (!track?.mediaStreamTrack || !shaynAudioAnimator) return;
+    try {
+      try { shaynLiveKitRemoteContext?.close?.(); } catch {}
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      shaynLiveKitRemoteContext = new AudioCtx();
+      shaynLiveKitRemoteAnalyser = shaynLiveKitRemoteContext.createAnalyser();
+      shaynLiveKitRemoteAnalyser.fftSize = 512;
+      shaynLiveKitRemoteRemoteAnalyser = shaynLiveKitRemoteAnalyser;
+      shaynLiveKitRemoteData = new Uint8Array(shaynLiveKitRemoteAnalyser.fftSize);
+      const remoteStream = new MediaStream([track.mediaStreamTrack]);
+      shaynLiveKitRemoteSource = shaynLiveKitRemoteContext.createMediaStreamSource(remoteStream);
+      shaynLiveKitRemoteSource.connect(shaynLiveKitRemoteAnalyser);
+      try { shaynLiveKitRemoteContext.resume?.(); } catch {}
+    } catch {}
   };
 
   window.shaynDirectVoice = () => {
@@ -1807,12 +1848,21 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         (videoCall || document.body)?.appendChild(element);
       }
       shaynLiveKitRemoteElements.push(element);
+      if (track.kind === 'audio') startShaynLiveKitRemoteAnimator(track);
       try { await room.startAudio?.(); } catch {}
       try { await element.play?.(); } catch {}
+      try { shaynLiveKitRemoteContext?.resume?.(); } catch {}
       if (videoCallStatus && !videoCall?.hidden) videoCallStatus.textContent = track.kind === 'audio' ? 'صدای شاین وصل شد' : 'تصویر شاین وصل شد';
     });
     room.on(LK.RoomEvent?.TrackUnsubscribed || 'trackUnsubscribed', (track) => {
       try { track?.detach?.().forEach?.(el => el.remove()); } catch {}
+      if (track?.kind === 'audio') {
+        try { shaynLiveKitRemoteContext?.close?.(); } catch {}
+        shaynLiveKitRemoteContext = null;
+        shaynLiveKitRemoteAnalyser = null;
+        shaynLiveKitRemoteData = null;
+        shaynLiveKitRemoteSource = null;
+      }
       shaynLiveKitRemoteElements = shaynLiveKitRemoteElements.filter(el => el?.isConnected);
     });
     room.on(LK.RoomEvent?.AudioPlaybackStatusChanged || 'audioPlaybackChanged', () => {
