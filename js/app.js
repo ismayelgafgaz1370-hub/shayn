@@ -1222,7 +1222,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       await pc.setLocalDescription(offer);
 
       const form = new FormData();
-      form.append('sdp', offer.sdp, new Blob([], {type:'application/sdp'}));
+      form.append('sdp', new Blob([offer.sdp], {type:'application/sdp'}), 'offer.sdp');
       form.append('session', new Blob([JSON.stringify({
         type: 'realtime',
         model: 'gpt-realtime-2.1',
