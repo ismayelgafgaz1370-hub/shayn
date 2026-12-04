@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#141416">
   <title>Shayn</title>
-  <link rel="stylesheet" href="styles.css?v=20261204-circlefix2">
+  <link rel="stylesheet" href="styles.css?v=20261204-circlefix3">
   <link rel="stylesheet" href="js/selfVideoWindow.css?v=20261204-videofix7">
 <style>.video-mic-signal{display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.10);font-size:11px;color:#d1d5db;transition:.15s}.video-mic-signal.is-heard{background:rgba(34,197,94,.22);color:#86efac;box-shadow:0 0 12px rgba(34,197,94,.25)}.video-mic-signal.is-speaking{background:rgba(250,204,21,.22);color:#fde68a}</style></head>
 <body>
@@ -97,9 +97,18 @@
 </div>
 
           <button id="clearHistory" class="btn btn--danger" type="button">پاک کردن تاریخچه گفتگو</button>
+          <button id="featureAccessBtn" class="btn feature-access-btn" type="button">🔐 دسترسی و امکانات</button>
         </div>
       </div>
     </section>
+
+    <section id="featureAccessModal" class="feature-access-modal" hidden aria-hidden="true">
+  <div class="feature-access-modal__panel" role="dialog" aria-modal="true" aria-labelledby="featureAccessTitle">
+    <div class="feature-access-modal__head"><h2 id="featureAccessTitle">دسترسی و امکانات</h2><button id="featureAccessClose" type="button" class="feature-access-modal__close" aria-label="بستن">×</button></div>
+    <p class="feature-access-modal__hint">از اینجا مشخص کن شاین اجازه استفاده از هر قابلیت را داشته باشد یا نه.</p>
+    <div id="featureAccessList" class="feature-access-list"></div>
+  </div>
+</section>
 
     <section id="videoCall" class="video-call" hidden aria-label="تماس ویدیویی">
       <div class="video-call__stage">
@@ -170,5 +179,14 @@ window.addEventListener('scroll',positionPopup,{passive:true});
 </script>
 
 
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+const features=['چت هوشمند','حافظه بلندمدت کاربر','جست‌وجوی زنده اینترنت','اخبار لحظه‌ای','تحلیل و درک تصاویر','ساخت تصاویر با هوش مصنوعی','ارسال، دریافت و تحلیل فایل','پشتیبانی از PDF، Word، Excel و PowerPoint','خلاصه‌سازی و استخراج اطلاعات از فایل‌ها','مکالمه صوتی زنده','تبدیل صدا به متن','تبدیل متن به صدا','ترجمه چندزبانه','نوشتن، بازنویسی و اصلاح متن','مدیریت ایمیل','اتصال به تقویم','یادآوری و کارهای زمان‌بندی‌شده','جست‌وجو و مقایسه محصولات','خرید آنلاین با تأیید کاربر','جست‌وجو، رزرو و خرید بلیت','جست‌وجو و رزرو هتل','پیدا کردن و رزرو رستوران','پیدا کردن مکان‌ها و خدمات','تبدیل ارز و واحدها','تحلیل داده و ساخت نمودار','قابلیت آموزشی و آموزش مرحله‌به‌مرحله','کمک به ساخت موسیقی و ترانه','کمک در کار با گوشی و اپلیکیشن‌ها','اعلان‌های هوشمند','مدیریت، دسته‌بندی و جست‌وجوی تاریخچه چت‌ها','ادامه دادن کارهای نیمه‌تمام','اتصال به API و سرویس‌های خارجی','پشتیبانی از چند زبان','شخصی‌سازی ظاهر و رفتار دستیار','امنیت و مدیریت حساب کاربری','اجرای بعضی وظایف در پس‌زمینه','قابلیت‌های آفلاین در حد امکان','اشتراک‌گذاری پاسخ‌ها و فایل‌ها','تحلیل بازارهای مالی و کریپتو','اتصال اختیاری به صرافی‌ها و سرویس‌های مالی','اجرای معاملات فقط با مجوز و تأیید کاربر','پرداخت و خرید واقعی در سرویس‌های پشتیبانی‌شده با تأیید کاربر','انجام کارهای چندمرحله‌ای برای رسیدن به هدف','حالت «انجامش بده» برای اجرای وظایف کاربر','قابلیت Agent برای برنامه‌ریزی و اجرای مراحل لازم یک کار','امکان استفاده از ابزارهای مختلف برای رسیدن به نتیجه','تأیید کاربر قبل از اقدامات حساس مثل پرداخت، خرید یا معامله','توقف فوری تمام عملیات با دکمه Power','خروج سریع از حساب کاربری','رابط کاربری ساده، سریع و کاملاً فارسی','کنترل مستقیم گوشی با اجازه کاربر','کنترل کامپیوتر و مرورگر با اجازه کاربر','برقراری تماس تلفنی با تأیید کاربر','ارسال SMS و پیام در سرویس‌های متصل با تأیید کاربر','مدیریت کامل ایمیل‌ها','مدیریت فایل‌های دستگاه','پیگیری مداوم قیمت‌ها، اخبار یا موضوعات دلخواه','مدیریت قبض‌ها و پرداخت‌های دوره‌ای با تأیید کاربر','مقایسه چند فروشگاه و انتخاب بهترین گزینه خرید','مدیریت کامل سفر؛ پرواز، هتل، برنامه سفر و یادآوری','ساخت برنامه یادگیری شخصی و پیگیری پیشرفت','کنترل خانه هوشمند در صورت اتصال به سیستم‌های سازگار','ارتباط با خودروهای متصل در صورت پشتیبانی','فعال‌سازی با فرمان صوتی اختصاصی در صورت پشتیبانی سیستم‌عامل','پروفایل‌های مختلف برای حالت کاری، شخصی، سفر و غیره','مرکز تأیید عملیات حساس','صف کارها برای مدیریت چند وظیفه','بازیابی خودکار کارهای نیمه‌تمام پس از قطع اینترنت یا بسته‌شدن برنامه','حساب‌های خانوادگی با سطح دسترسی جداگانه','سیستم افزونه برای اضافه‌کردن قابلیت‌های جدید بدون بازسازی کل برنامه'];
+const KEY='shayn.feature_permissions',read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return{}}},write=v=>{try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}};
+const list=document.getElementById('featureAccessList'),modal=document.getElementById('featureAccessModal'),open=document.getElementById('featureAccessBtn'),close=document.getElementById('featureAccessClose'); if(!list||!modal||!open)return;
+features.forEach((name,i)=>{const n=i+1,row=document.createElement('div');row.className='feature-access-row';row.innerHTML='<div class="feature-access-name"><span class="feature-access-number">'+n+'</span><span>'+name+'</span></div><label class="switch feature-access-switch"><input type="checkbox" data-feature="'+n+'" '+(read()[n]!==false?'checked':'')+'><span class="switch__track"><span class="switch__thumb"></span></span></label>';row.querySelector('input').addEventListener('change',e=>{const s=read();s[n]=e.target.checked;write(s);window.dispatchEvent(new CustomEvent('shayn:feature-permission-changed',{detail:{feature:n,enabled:e.target.checked}}));});list.appendChild(row);});
+const show=()=>{modal.hidden=false;modal.setAttribute('aria-hidden','false');},hide=()=>{modal.hidden=true;modal.setAttribute('aria-hidden','true');};open.addEventListener('click',show);close?.addEventListener('click',hide);modal.addEventListener('click',e=>{if(e.target===modal)hide()});window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)hide()});window.shaynFeaturePermissionEnabled=n=>read()[n]!==false;
+});
+</script>
 </body>
 </html>
