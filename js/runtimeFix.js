@@ -271,7 +271,7 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bind,500);
 })();
 
-/* v20261204: hard-bind front/rear camera switching. */
+/* Camera safety layer: front/rear switching remains isolated from stage gestures. */
 (function(){
   function bindCameraSwitch(){
     var b=document.getElementById('switchCameraBtn');
@@ -307,7 +307,7 @@ window.shaynDirectCloseVideo=function(){
   setTimeout(bindCameraSwitch,500);
 })();
 
-/* v20261204: hard-bind Shayn eye toggle + real camera release/reacquire. */
+/* Vision/eye safety layer plus composer toggle fallback. */
 (function(){
   function bindExtra(){
     var eye=document.getElementById('visionAnalyzeBtn');
@@ -352,73 +352,6 @@ window.shaynDirectCloseVideo=function(){
   else bindExtra();
   setTimeout(bindExtra,500);
 })();
-
-/* v20261204-video-fallback-plus-toggle: keep only the composer + icon state in sync with aria-expanded. */
-(function(){
-  function bindPlus(){
-    var b=document.getElementById('composerPlus');
-    if(!b || b.dataset.shaynPlusToggleBound) return;
-    b.dataset.shaynPlusToggleBound='1';
-    b.addEventListener('click',function(){
-      setTimeout(function(){
-        var open=b.getAttribute('aria-expanded')==='true';
-        b.textContent=open?'×':'+';
-      },0);
-    },false);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindPlus,{once:true}); else bindPlus();
-  setTimeout(bindPlus,500);
-})();
-
-/* v20261203-1640: standalone composer tools toggle.
-   This does not depend on app.js initialization. */
-
- 
-window.shaynDirectTools = function(){
-  var panel = document.getElementById('composerTools');
-  var plus = document.getElementById('composerPlus');
-  if (!panel) return false;
-  var opening = panel.hasAttribute('hidden');
-  if (opening) {
-    if (panel.parentElement !== document.body) document.body.appendChild(panel);
-    panel.removeAttribute('hidden');
-    panel.setAttribute('aria-hidden','false');
-    panel.style.setProperty('display','flex','important');
-    panel.style.setProperty('position','fixed','important');
-    panel.style.setProperty('left','12px','important');
-    panel.style.setProperty('bottom','72px','important');
-    panel.style.setProperty('width','184px','important');
-    panel.style.setProperty('height','52px','important');
-    panel.style.setProperty('pointer-events','none','important');
-    ['micBtn','imageBtn','fileBtn','videoBtn'].forEach(function(id){
-      var b=document.getElementById(id);
-      if(b) {
-        b.removeAttribute('hidden');
-        b.style.setProperty('display','inline-flex','important');
-        b.style.setProperty('visibility','visible','important');
-        b.style.setProperty('opacity','1','important');
-        b.style.setProperty('pointer-events','auto','important');
-        b.style.setProperty('position','relative','important');
-        b.style.removeProperty('left');
-        b.style.removeProperty('top');
-        b.style.removeProperty('bottom');
-      }
-    });
-  } else {
-    panel.setAttribute('hidden','');
-    panel.setAttribute('aria-hidden','true');
-    panel.style.setProperty('display','none','important');
-  }
-  if (plus) {
-    plus.classList.toggle('is-open', opening);
-    plus.setAttribute('aria-expanded', opening ? 'true' : 'false');
-    plus.textContent = opening ? '×' : '+';
-  }
-  return false;
-};
-
-
-
 
 /* v20261204-persistent-settings: keep every visible API-key field populated from device storage. */
 (function(){
