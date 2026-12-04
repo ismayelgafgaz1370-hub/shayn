@@ -417,3 +417,79 @@ window.shaynDirectTools = function(){
 };
 
 
+
+
+/* v20261204-persistent-settings: keep every visible API-key field populated from device storage. */
+(function(){
+  var IDS = ['groqApiKey','openaiApiKey','githubApiKey','telegramApiKey','replicateApiKey','tavilyApiKey'];
+  var KEYS = {
+    groqApiKey: ['shayn.api.groq','shayn.groq_api_key'],
+    openaiApiKey: ['shayn.api.openai'],
+    githubApiKey: ['shayn.api.github'],
+    telegramApiKey: ['shayn.api.telegram'],
+    replicateApiKey: ['shayn.api.replicate'],
+    tavilyApiKey: ['shayn.api.tavily']
+  };
+
+  function readStored(id){
+    var names = KEYS[id] || [];
+    for(var i=0;i<names.length;i++){
+      try {
+        var value = localStorage.getItem(names[i]) || '';
+        if(value) return value;
+      } catch(e){}
+    }
+    return '';
+  }
+
+  function restore(){
+    IDS.forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el) return;
+      var saved=readStored(id);
+      if(saved) el.value=saved;
+    });
+  }
+
+  function save(){
+    IDS.forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el) return;
+      var value=(el.value||'').trim();
+      if(!value) return;
+      var names=KEYS[id]||[];
+      names.forEach(function(name){
+        try{ localStorage.setItem(name,value); }catch(e){}
+      });
+      if(id==='groqApiKey') window.GROQ_API_KEY=value;
+    });
+  }
+
+  function bind(){
+    IDS.forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el || el.dataset.shaynPermanentKeyBound) return;
+      el.dataset.shaynPermanentKeyBound='1';
+      el.addEventListener('input',save);
+      el.addEventListener('change',save);
+      el.addEventListener('blur',save);
+      el.addEventListener('paste',function(){setTimeout(save,0);});
+    });
+    restore();
+    window.shaynRestorePersistentKeys=restore;
+    window.shaynSavePersistentKeys=save;
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
+  else bind();
+  setTimeout(function(){ bind(); restore(); },500);
+  setTimeout(function(){ bind(); restore(); },1500);
+  window.addEventListener('pageshow',restore);
+  window.addEventListener('focus',restore);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible') restore();
+    else save();
+  });
+  window.addEventListener('pagehide',save);
+  window.addEventListener('beforeunload',save);
+})();
