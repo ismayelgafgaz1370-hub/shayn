@@ -492,6 +492,40 @@
     });
   }
 
+  if (apiKeyInput && !apiKeyInput.dataset.shaynPersistentKeyBound) {
+    apiKeyInput.dataset.shaynPersistentKeyBound = '1';
+    const restoreGroqKey = () => {
+      if (apiKeyInput.value.trim()) return;
+      const saved = localStorage.getItem('shayn.api.groq') || localStorage.getItem(API_KEY) || '';
+      if (saved) apiKeyInput.value = saved;
+    };
+    restoreGroqKey();
+    apiKeyInput.addEventListener('keydown', (event) => {
+      if (!apiKeyInput.value || (event.key !== 'Backspace' && event.key !== 'Delete')) return;
+      const start = apiKeyInput.selectionStart || 0;
+      const end = apiKeyInput.selectionEnd || 0;
+      if ((start === 0 && end === apiKeyInput.value.length) ||
+          (event.key === 'Backspace' && start === 0 && end === 0 && apiKeyInput.value.length === 1) ||
+          (event.key === 'Delete' && start === apiKeyInput.value.length && end === apiKeyInput.value.length && apiKeyInput.value.length === 1)) {
+        apiKeyInput.dataset.shaynExplicitlyCleared = '1';
+        localStorage.removeItem(API_KEY);
+        localStorage.removeItem('shayn.api.groq');
+        window.GROQ_API_KEY = '';
+      }
+    });
+    apiKeyInput.addEventListener('input', () => {
+      const value = apiKeyInput.value.trim();
+      if (value) {
+        apiKeyInput.dataset.shaynExplicitlyCleared = '0';
+        localStorage.setItem(API_KEY, value);
+        localStorage.setItem('shayn.api.groq', value);
+        window.GROQ_API_KEY = value;
+      } else if (apiKeyInput.dataset.shaynExplicitlyCleared !== '1') {
+        restoreGroqKey();
+      }
+    });
+  }
+
   const saveKeyBtn = $('saveGroqKey');
   if (saveKeyBtn && apiKeyInput) {
     saveKeyBtn.addEventListener('click', () => {
@@ -501,8 +535,7 @@
       localStorage.setItem(API_KEY, key);
       localStorage.setItem('shayn.api.groq', key);
       window.GROQ_API_KEY = key;
-      apiKeyInput.value = '';
-      setNote('کلید API با موفقیت ذخیره شد.');
+      setNote('کلید API با موفقیت ذخیره شد و تا حذف دستی با کیبورد باقی می‌ماند.');
     });
   }
 
@@ -1869,38 +1902,87 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (!centerSelfVideo()) requestAnimationFrame(() => centerSelfVideo());
     });
   }
-  // Main Shayn API-key fields. These are stored locally on this device.
+  // Main Shayn API-key fields. Keys are persistent until the user explicitly
+  // clears a field with the keyboard. Closing/reloading/visibility changes can
+  // never erase a saved key.
   const mainServiceKeyMap = {
     openai: $('openaiApiKey'),
     github: $('githubApiKey'),
     telegram: $('telegramApiKey'),
     replicate: $('replicateApiKey')
   };
-  Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
-    if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
-  });
 
-  // Keep the four main service fields persisted immediately as well as through
-  // the Save button, so reload/close never loses an entered key.
-  Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
-    el?.addEventListener('input', () => {
+  const keyWasExplicitlyCleared = new WeakMap();
+
+  function bindPersistentKeyField(name, el) {
+    if (!el || el.dataset.shaynPersistentKeyBound) return;
+    el.dataset.shaynPersistentKeyBound = '1';
+    const storageKey = 'shayn.api.' + name;
+
+    const restore = () => {
+      try {
+        const saved = localStorage.getItem(storageKey) || '';
+        if (saved && !keyWasExplicitlyCleared.get(el) && !el.value.trim()) {
+          el.value = saved;
+        }
+      } catch {}
+    };
+
+    restore();
+
+    el.addEventListener('keydown', (event) => {
+      if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+      const value = el.value || '';
+      const start = typeof el.selectionStart === 'number' ? el.selectionStart : 0;
+      const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : 0;
+      if (value && ((start === 0 && end === value.length) ||
+          (event.key === 'Backspace' && start === 0 && end === 0 && value.length === 1) ||
+          (event.key === 'Delete' && start === value.length && end === value.length && value.length === 1))) {
+        keyWasExplicitlyCleared.set(el, true);
+        try { localStorage.removeItem(storageKey); } catch {}
+      }
+    });
+
+    el.addEventListener('input', () => {
       try {
         const value = (el.value || '').trim();
-        if (value) localStorage.setItem('shayn.api.' + name, value);
-        else {
-          const saved = localStorage.getItem('shayn.api.' + name) || '';
-          if (saved) el.value = saved;
+        if (value) {
+          keyWasExplicitlyCleared.set(el, false);
+          localStorage.setItem(storageKey, value);
+        } else if (keyWasExplicitlyCleared.get(el)) {
+          localStorage.removeItem(storageKey);
+        } else {
+          restore();
         }
       } catch {}
     });
-  });
+
+    el.addEventListener('paste', () => {
+      setTimeout(() => {
+        keyWasExplicitlyCleared.set(el, false);
+        const value = (el.value || '').trim();
+        if (value) {
+          try { localStorage.setItem(storageKey, value); } catch {}
+        }
+      }, 0);
+    });
+
+    el.addEventListener('blur', restore);
+    el.addEventListener('change', restore);
+  }
+
+  Object.entries(mainServiceKeyMap).forEach(([name, el]) => bindPersistentKeyField(name, el));
+
   const persistMainServiceKeys = () => {
     Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
       if (!el) return;
-      const value = (el.value || '').trim();
       try {
+        const value = (el.value || '').trim();
         if (value) localStorage.setItem('shayn.api.' + name, value);
-        else localStorage.removeItem('shayn.api.' + name);
+        else if (!keyWasExplicitlyCleared.get(el)) {
+          const saved = localStorage.getItem('shayn.api.' + name) || '';
+          if (saved) el.value = saved;
+        }
       } catch {}
     });
   };
@@ -1963,10 +2045,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (!tavilyKeyInput) return;
     const value = (tavilyKeyInput.value || '').trim();
     if (!value) {
-      try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
-      if (value) tavilyKeyInput.value = value;
+      try {
+        const saved = localStorage.getItem('shayn.api.tavily') || '';
+        if (saved && !tavilyKeyInput.dataset.shaynExplicitlyCleared) tavilyKeyInput.value = saved;
+      } catch {}
+      return;
     }
-    if (!value) return;
     try { localStorage.setItem('shayn.api.tavily', value); } catch {}
     try { document.cookie = 'shayn_api_tavily=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; SameSite=Lax'; } catch {}
     try {
@@ -2003,6 +2087,17 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       } catch {}
     }
   };
+  tavilyKeyInput?.addEventListener('keydown', (event) => {
+    if (!tavilyKeyInput.value || (event.key !== 'Backspace' && event.key !== 'Delete')) return;
+    const start = typeof tavilyKeyInput.selectionStart === 'number' ? tavilyKeyInput.selectionStart : 0;
+    const end = typeof tavilyKeyInput.selectionEnd === 'number' ? tavilyKeyInput.selectionEnd : 0;
+    if ((start === 0 && end === tavilyKeyInput.value.length) ||
+        (event.key === 'Backspace' && start === 0 && end === 0 && tavilyKeyInput.value.length === 1) ||
+        (event.key === 'Delete' && start === tavilyKeyInput.value.length && end === tavilyKeyInput.value.length && tavilyKeyInput.value.length === 1)) {
+      tavilyKeyInput.dataset.shaynExplicitlyCleared = '1';
+      try { localStorage.removeItem('shayn.api.tavily'); } catch {}
+    }
+  });
   tavilyKeyInput?.addEventListener('input', saveTavilyKey);
   tavilyKeyInput?.addEventListener('paste', () => setTimeout(saveTavilyKey, 0));
   tavilyKeyInput?.addEventListener('change', saveTavilyKey);
