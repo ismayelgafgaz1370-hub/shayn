@@ -70,10 +70,33 @@ function featureForKind(kind){
   return FEATURES.filter(x=>x[2]===kind).map(x=>x[0]);
 }
 
+function editDistance(a,b){
+  const prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    let cur=[i];
+    for(let j=1;j<=b.length;j++) cur[j]=Math.min(cur[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    for(let j=0;j<=b.length;j++) prev[j]=cur[j];
+  }
+  return prev[b.length];
+}
+function typoTolerantMatch(text,phrase){
+  const t=normalize(text), p=normalize(phrase);
+  if(t.includes(p)) return true;
+  if(p.length<4) return false;
+  const tokens=t.split(/\s+/).filter(Boolean);
+  const target=p.split(/\s+/).filter(Boolean);
+  if(target.length===1){
+    return tokens.some(token=>{
+      const limit=p.length>=7?2:1;
+      return Math.abs(token.length-p.length)<=limit && editDistance(token,p)<=limit;
+    });
+  }
+  return target.every(word=>word.length<4 ? t.includes(word) : tokens.some(token=>Math.abs(token.length-word.length)<=1 && editDistance(token,word)<=1));
+}
 function detectKind(text){
   const t=normalize(text);
   for(const [kind,words] of Object.entries(WORDS)){
-    if(words.some(w=>t.includes(normalize(w)))) return kind;
+    if(words.some(w=>typoTolerantMatch(t,w))) return kind;
   }
   return null;
 }
