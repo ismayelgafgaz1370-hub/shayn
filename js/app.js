@@ -67,42 +67,9 @@ window.SHAYN_USER_LABEL = 'مدیر';
     rememberKeyboardState();
   })();
 
-  // Use the browser's visual viewport as the source of truth on mobile.
-  // Keep the app fitted to it at all times; keyboard detection only adjusts spacing.
-  (() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    let raf = 0;
-    let lastKeyboardOpen = false;
-    const syncViewport = () => {
-      if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const height = Math.max(1, Math.round(viewport.height));
-        const top = Math.max(0, Math.round(viewport.offsetTop || 0));
-        const layoutHeight = Math.max(
-          document.documentElement.clientHeight || 0,
-          window.innerHeight || 0
-        );
-        const keyboardOpen = layoutHeight - (height + top) > 90;
-        const root = document.documentElement;
-
-        // Only change the app viewport geometry when the keyboard state changes.
-        // Rewriting the fixed app height on every visualViewport resize/scroll
-        // causes Android to animate the whole Shayn page up/down while typing.
-        if (keyboardOpen !== lastKeyboardOpen || !root.classList.contains('visual-viewport-ready')) {
-          root.style.setProperty('--shayn-viewport-height', height + 'px');
-          root.style.setProperty('--shayn-viewport-top', top + 'px');
-        }
-        root.classList.add('visual-viewport-ready');
-        root.classList.toggle('keyboard-open', keyboardOpen);
-        lastKeyboardOpen = keyboardOpen;
-      });
-    };
-    viewport.addEventListener('resize', syncViewport, { passive: true });
-    window.addEventListener('resize', syncViewport, { passive: true });
-    window.addEventListener('orientationchange', syncViewport, { passive: true });
-    syncViewport();
-  })();
+  // Mobile keyboard layout is handled natively by the viewport meta's
+  // interactive-widget=resizes-content behavior. Do not resize/fix the app
+  // from visualViewport events; Android can otherwise animate the whole page.
 
 
   function setNote(message, isError = false) {
