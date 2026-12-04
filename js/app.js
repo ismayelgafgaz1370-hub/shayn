@@ -1114,7 +1114,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (shaynPoweredOn) setNote(DEFAULT_NOTE);
   };
 
-  const startLiveVoiceSession = async () => {
+  const startLiveVoiceSession = async (existingStream = null) => {
     if (!shaynPoweredOn || liveVoice) return;
     const apiKey = getOpenAIKey();
     if (!apiKey) {
@@ -1146,7 +1146,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         if (liveRemoteAudio) liveRemoteAudio.srcObject = event.streams[0];
       };
 
-      liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      liveMicStream = existingStream?.getAudioTracks?.().length ? existingStream : await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!liveVoice || sessionId !== liveSessionId) {
         liveMicStream.getTracks().forEach(track => track.stop());
         return;
@@ -1170,7 +1170,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
                   threshold: 0.5,
                   prefix_padding_ms: 300,
                   silence_duration_ms: 500,
-                  create_response: true,
+                  create_response: false,
                   interrupt_response: true
                 }
               },
@@ -1190,6 +1190,23 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         if (data.type === 'input_audio_buffer.speech_started') {
           setLiveSpeaking(false);
           if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        } else if (data.type === 'input_audio_buffer.speech_stopped') {
+          if (videoCall && !videoCall.hidden && typeof captureVideoConversationFrame === 'function') {
+            const frame = captureVideoConversationFrame();
+            if (frame) {
+              sendRealtimeEvent({
+                type: 'conversation.item.create',
+                item: {
+                  type: 'message',
+                  role: 'user',
+                  content: [
+                    { type: 'input_image', image_url: frame, detail: 'low' }
+                  ]
+                }
+              });
+            }
+          }
+          sendRealtimeEvent({ type: 'response.create' });
         } else if (data.type === 'output_audio_buffer.started') {
           setLiveSpeaking(true);
         } else if (data.type === 'output_audio_buffer.stopped') {
@@ -1230,7 +1247,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
           input: {
             noise_reduction: { type: 'near_field' },
             transcription: { model: 'gpt-realtime-whisper', language: liveVoiceLang() },
-            turn_detection: { type: 'server_vad', threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 500, create_response: true, interrupt_response: true }
+            turn_detection: { type: 'server_vad', threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 500, create_response: false, interrupt_response: true }
           },
           output: { voice: 'marin', speed: 1 }
         }
@@ -1647,7 +1664,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       applyVideoLayout();
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       avatarMode = true;
-      if (getApiKey()) startLiveVoiceSession();
+      if (getOpenAIKey()) startLiveVoiceSession(videoStream);
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
       videoStream = null;
