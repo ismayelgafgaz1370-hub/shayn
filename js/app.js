@@ -1584,8 +1584,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     event.target.value = '';
   });
 
-  const composerFileBtn = $('composerFileBtn');
-  composerFileBtn?.addEventListener('click', event => {
+  const composerFilePickerBtn = $('composerFileBtn');
+  composerFilePickerBtn?.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
     if (!shaynPoweredOn) {
