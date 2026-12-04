@@ -1802,11 +1802,21 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const tavilyKeyInput = $('tavilyApiKey');
   const saveTavilyKey = () => {
     if (!tavilyKeyInput) return;
-    try { localStorage.setItem('shayn.api.tavily', (tavilyKeyInput.value || '').trim()); } catch {}
+    const value = (tavilyKeyInput.value || '').trim();
+    try { localStorage.setItem('shayn.api.tavily', value); } catch {}
+    try { document.cookie = 'shayn_api_tavily=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; SameSite=Lax'; } catch {}
   };
   const restoreTavilyKey = () => {
     if (!tavilyKeyInput) return;
-    try { tavilyKeyInput.value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
+    let value = '';
+    try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
+    if (!value) {
+      try {
+        const match = document.cookie.match(/(?:^|; )shayn_api_tavily=([^;]*)/);
+        if (match) value = decodeURIComponent(match[1]);
+      } catch {}
+    }
+    tavilyKeyInput.value = value;
   };
   tavilyKeyInput?.addEventListener('input', saveTavilyKey);
   tavilyKeyInput?.addEventListener('paste', () => setTimeout(saveTavilyKey, 0));
