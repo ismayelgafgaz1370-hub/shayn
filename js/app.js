@@ -2009,10 +2009,33 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
 
     try {
-      videoStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
-        audio: true
-      });
+      // Android browsers can reject a combined camera+microphone request even when
+      // the two individual permission requests are allowed. Try the combined path first,
+      // then fall back to requesting each device separately.
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: true
+        });
+      } catch (combinedError) {
+        const parts = [];
+        try {
+          const cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' }
+          });
+          parts.push(...cameraStream.getVideoTracks());
+        } catch (cameraError) {
+          throw cameraError;
+        }
+        try {
+          const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          parts.push(...micStream.getAudioTracks());
+        } catch (micError) {
+          parts.forEach(track => { try { track.stop(); } catch {} });
+          throw micError;
+        }
+        videoStream = new MediaStream(parts);
+      }
 
       if (localVideo) {
         localVideo.srcObject = videoStream;
