@@ -309,38 +309,45 @@ window.SHAYN_USER_LABEL = 'مدیر';
     }).join('\\n\\n');
     if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
 
-    // Internet results are context for Groq, not a separate dead-end answer.
-    // This lets Groq formulate the final Persian response while Tavily supplies live web data.
+    // Fresh web results are synthesized by OpenAI first, with Groq as fallback.
+    // The final model is explicitly told to use only the live search data.
+    const openaiKey = getOpenAIKey();
     const groqKey = getApiKey();
-    if (groqKey) {
+    const context = [answer, sources].filter(Boolean).join('\\n\\n').slice(0, 12000);
+    if (openaiKey || groqKey) {
       try {
-        const context = [answer, sources].filter(Boolean).join('\\n\\n').slice(0, 9000);
-        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + groqKey
-          },
-          body: JSON.stringify({
-            model: 'openai/gpt-oss-20b',
-            temperature: 0.2,
-            messages: [
-              {
-                role: 'system',
-                content: 'تو شاین هستی. پاسخ را به فارسی و کوتاه و دقیق بده. داده‌های زیر نتیجه جستجوی زنده اینترنت هستند. فقط بر اساس همین داده‌ها پاسخ بده؛ اگر داده کافی نیست، صادقانه بگو. لینک منابع را در صورت مرتبط بودن حفظ کن.'
-              },
-              {
-                role: 'user',
-                content: 'درخواست کاربر:\n' + String(query).trim().slice(0, 400) + '\n\\nنتایج جستجوی زنده:\n' + context
-              }
-            ]
-          })
-        });
-        const groqData = await groqResponse.json().catch(() => ({}));
-        const finalAnswer = String(groqData?.choices?.[0]?.message?.content || '').trim();
-        if (groqResponse.ok && finalAnswer) return finalAnswer;
+        const useOpenAI = !!openaiKey;
+        const response = await fetch(
+          useOpenAI ? 'https://api.openai.com/v1/chat/completions' : 'https://api.groq.com/openai/v1/chat/completions',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + (useOpenAI ? openaiKey : groqKey)
+            },
+            body: JSON.stringify({
+              model: useOpenAI ? 'gpt-4.1-mini' : 'openai/gpt-oss-120b',
+              temperature: 0.1,
+              messages: [
+                {
+                  role: 'system',
+                  content: 'تو شاین هستی. پاسخ را به فارسی و کوتاه و دقیق بده. اطلاعات زیر مستقیماً از جستجوی زنده اینترنت آمده است. برای سؤال‌های قیمت، نرخ، دلار، طلا، اخبار و موارد مشابه فقط از همین داده‌های تازه استفاده کن و هرگز به دانش قبلی یا ادعای نداشتن اینترنت تکیه نکن. اگر داده کافی نیست، صادقانه بگو. اگر منبع یا لینک در داده‌ها وجود دارد، حفظش کن.'
+                },
+                {
+                  role: 'user',
+                  content: 'درخواست کاربر:\n' + String(query).trim().slice(0, 400) + '\n\nنتایج جستجوی زنده:\n' + context
+                }
+              ],
+              max_completion_tokens: 900
+            })
+          }
+        );
+        const data = await response.json().catch(() => ({}));
+        const finalAnswer = String(data?.choices?.[0]?.message?.content || '').trim();
+        if (response.ok && finalAnswer) return finalAnswer;
+        console.warn('Live-search synthesis failed:', data?.error?.message || response.status);
       } catch (error) {
-        console.warn('Groq web-context synthesis failed; returning Tavily result:', error);
+        console.warn('Live-search synthesis failed:', error);
       }
     }
 
