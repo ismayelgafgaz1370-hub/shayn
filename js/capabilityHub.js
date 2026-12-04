@@ -50,7 +50,7 @@ const WORDS = {
   Phone:['تماس تلفنی','زنگ بزن','با شماره','call'],
   Messaging:['sms','پیامک','پیام بده','ارسال پیام'],
   Maps:['مکان','آدرس','نزدیک','خدمات','maps'],
-  Location:['موقعیت من','موقعیت فعلی','لوکیشن من','لوکیشن فعلی','مکان من','مکان فعلی','موقعیتم','لوکیشنم','مکانم','کجایم','کجا هستم','من کجام','الان کجام','الان کجا هستم','موقعیت کجاست','لوکیشن کجاست','where am i','my location','location'],
+  Location:['موقعیت مکانی من','موقعیت مکانیم','موقعیت مکانی','موقعیت من','موقعیت فعلی','لوکیشن من','لوکیشن فعلی','لوکیشنم','مکان من','مکان فعلی','موقعیتم','مکانم','کجایم','کجا هستم','من کجام','الان کجام','الان کجا هستم','موقعیت کجاست','لوکیشن کجاست','gps من','gps','where am i','my location','location'],
   Currency:['تبدیل ارز','دلار به','یورو به','نرخ ارز','currency'],
   Shopping:['محصول','فروشگاه','خرید','ارزان‌ترین','مقایسه فروشگاه'],
   Finance:['بورس','کریپتو','بیت کوین','اتریوم','رمزارز','مالی'],
@@ -104,7 +104,7 @@ function detectKind(text){
 function localCapability(kind){
   if(kind==='Currency') return true;
   if(kind==='Maps') return true;
-  if(kind==='Location') return typeof navigator!=='undefined' && !!navigator.geolocation;
+  if(kind==='Location') return typeof navigator!=='undefined' && !!navigator.geolocation && (globalThis.isSecureContext || location.hostname==='localhost' || location.hostname==='127.0.0.1');
   if(kind==='Share') return typeof navigator!=='undefined' && typeof navigator.share==='function';
   if(kind==='Phone') return true;
   if(kind==='Messaging') return true;
@@ -136,23 +136,34 @@ async function executeLocal(kind,text){
     if(typeof navigator==='undefined' || !navigator.geolocation) {
       return {success:false,status:'unsupported',error:'دسترسی موقعیت مکانی در این دستگاه/مرورگر در دسترس نیست.',feature:73};
     }
+    if(!globalThis.isSecureContext && location.hostname!=='localhost' && location.hostname!=='127.0.0.1') {
+      return {success:false,status:'insecure_context',error:'برای دریافت GPS، شاین باید از لینک امن HTTPS باز شود.',feature:73};
+    }
     const position=await new Promise(resolve=>{
       navigator.geolocation.getCurrentPosition(
         p=>resolve({success:true,status:'success',position:p}),
-        e=>resolve({success:false,status:'error',error:e?.message||'دسترسی به موقعیت مکانی رد شد.',code:e?.code}),
-        {enableHighAccuracy:true,timeout:12000,maximumAge:30000}
+        e=>{
+          const messages={
+            1:'اجازه موقعیت مکانی داده نشد. در تنظیمات گوشی یا مرورگر، Location را برای شاین روی Allow بگذار.',
+            2:'موقعیت فعلاً در دسترس نیست. GPS و سرویس مکان‌یابی گوشی را روشن کن و دوباره تلاش کن.',
+            3:'دریافت موقعیت بیش از حد طول کشید. GPS را روشن کن و دوباره امتحان کن.'
+          };
+          resolve({success:false,status:'error',error:messages[e?.code]||'دریافت موقعیت مکانی ناموفق بود.',code:e?.code});
+        },
+        {enableHighAccuracy:true,timeout:20000,maximumAge:0}
       );
     });
     if(!position.success) return {...position,feature:73};
     const lat=position.position.coords.latitude;
     const lon=position.position.coords.longitude;
+    const accuracy=Math.round(position.position.coords.accuracy||0);
     return {
       success:true,
       status:'success',
-      response:'موقعیت فعلی دریافت شد.\nعرض جغرافیایی: '+lat+'\nطول جغرافیایی: '+lon,
+      response:'موقعیت GPS گوشی با اجازه شما دریافت شد.\nعرض جغرافیایی: '+lat.toFixed(6)+'\nطول جغرافیایی: '+lon.toFixed(6)+'\nدقت تقریبی: '+accuracy+' متر\nنمایش روی نقشه: https://www.google.com/maps?q='+lat+','+lon,
       latitude:lat,
       longitude:lon,
-      accuracy:position.position.coords.accuracy,
+      accuracy,
       feature:73
     };
   }
