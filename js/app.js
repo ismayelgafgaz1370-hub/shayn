@@ -2196,7 +2196,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     realtime: $('realtimeApiKey'),
     github: $('githubApiKey'),
     telegram: $('telegramApiKey'),
-    replicate: $('replicateApiKey')
+    replicate: $('replicateApiKey'),
+    livekitApiKey: $('livekitApiKey'),
+    livekitApiSecret: $('livekitApiSecret')
   };
 
   const keyWasExplicitlyCleared = new WeakMap();
