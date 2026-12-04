@@ -425,11 +425,11 @@ window.SHAYN_USER_LABEL = 'مدیر';
       return;
     }
 
-    if ((isActionMission || wantsImage) && window.shaynAgentBridgeReady) {
+    // All normal text now goes through the central Shayn Brain. Uploaded-image turns keep the existing vision path.\n    if (text && !imageToSend && window.shaynAgentBridgeReady) {
       if(welcome) welcome.hidden=true;
       renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
-      sending=true; updateSendButton(); setNote('شاین مأموریت را تشخیص داد و در حال اجرای مسیر عامل است…');
-      const pendingAction=renderMessage('در حال اجرای مأموریت…','assistant',false); pendingAction.classList.add('is-pending');
+      sending=true; updateSendButton(); setNote('شاین در حال فهم درخواست و انتخاب بهترین مسیر است…');
+      const pendingAction=renderMessage('در حال بررسی درخواست…','assistant',false); pendingAction.classList.add('is-pending');
       try{
         const bridge=await window.shaynAgentBridgeReady;
         if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
