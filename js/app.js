@@ -1793,6 +1793,24 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   Object.entries(serviceKeyMap).forEach(([name, el]) => {
     if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
   });
+  // Tavily key: save immediately on every edit/paste/blur and restore on page return.
+  const tavilyKeyInput = $('tavilyApiKey');
+  const saveTavilyKey = () => {
+    if (!tavilyKeyInput) return;
+    try { localStorage.setItem('shayn.api.tavily', (tavilyKeyInput.value || '').trim()); } catch {}
+  };
+  const restoreTavilyKey = () => {
+    if (!tavilyKeyInput) return;
+    try { tavilyKeyInput.value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
+  };
+  tavilyKeyInput?.addEventListener('input', saveTavilyKey);
+  tavilyKeyInput?.addEventListener('paste', () => setTimeout(saveTavilyKey, 0));
+  tavilyKeyInput?.addEventListener('change', saveTavilyKey);
+  tavilyKeyInput?.addEventListener('blur', saveTavilyKey);
+  window.addEventListener('pagehide', saveTavilyKey);
+  window.addEventListener('pageshow', restoreTavilyKey);
+  restoreTavilyKey();
+
   $('saveServiceKeys')?.addEventListener('click', () => {
     Object.entries(serviceKeyMap).forEach(([name, el]) => {
       if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
