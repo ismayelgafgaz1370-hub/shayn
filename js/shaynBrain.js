@@ -23,7 +23,7 @@ export class ShaynBrain {
       return {intent:'web_search',confidence:.85,tool:'Action',needs_clarification:false,reply:''};
     if (/(بخر|خرید|رزرو|سفارش|ثبت کن|انجام بده|انجامش بده|مقایسه کن|درستش کن|پیداش کن|برام انجام بده|برام پیدا کن|book|buy|order|reserve|do it|find it)/i.test(t))
       return {intent:'action',confidence:.85,tool:'Action',needs_clarification:false,reply:''};
-    if (/(موقعیت|لوکیشن|کجایم|کجا هستم|مکان من|where am i|my location|location)/i.test(t)) return {intent:'location',confidence:.98,tool:'Location',needs_clarification:false,reply:''};
+    if (/(موقعیت|لوکیشن|کجایم|کجا هستم|کحایم|مکان من|من کجام|من کحام|الان کجام|الان کحام|where am i|my location|location)/i.test(t)) return {intent:'location',confidence:.98,tool:'Location',needs_clarification:false,reply:''};
     if (/(ترجمه|ترجم|translate)/i.test(t)) return {intent:'translation',confidence:.95,tool:'Translation',needs_clarification:false,reply:''};
     if (/(بنویس|نویس|بازنویسی|اصلاح کن|متن|write|rewrite)/i.test(t)) return {intent:'writing',confidence:.9,tool:'Writing',needs_clarification:false,reply:''};
     return {intent:'chat',confidence:.5,tool:'Chat',needs_clarification:false,reply:''};
