@@ -1710,7 +1710,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // The image action is a native label bound to #imageInput. Do not call .click() here again: on some Android browsers that can open the picker twice or block it.
   composerImageBtn?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); composerImageBtn.click(); } });
   composerFileBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fileInput?.click(); });
-  composerVoiceBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (liveVoice) stopLiveVoice(); else startLiveVoiceSession(); });
+  // Live voice button is handled by its explicit HTML action to keep Android tap handling reliable.
 
   window.__shaynStartVideoCall = startVideoCall;
   window.__shaynStopVideoCall = stopVideoCall;
