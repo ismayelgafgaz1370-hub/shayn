@@ -262,8 +262,9 @@ window.SHAYN_USER_LABEL = 'مدیر';
     powerEpoch += 1;
     sending = false;
     if (activeRequestController) { activeRequestController.abort(); activeRequestController = null; }
-    history = [];
-    try { localStorage.removeItem(HISTORY_KEY); } catch {}
+    // Stopping Shayn must stop active work, but must NOT delete the user's chat history.
+    // The conversation is restored when Shayn is opened again.
+    saveHistory();
     pendingImage = null;
     if (typeof stopLiveVoice === 'function') stopLiveVoice();
     if (input) { input.value = ''; input.style.height = ''; }
@@ -272,7 +273,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
       if (welcome) { welcome.hidden = false; messagesEl.appendChild(welcome); }
     }
     updateSendButton();
-    setNote('شاین خاموش است؛ تمام اجرا و گفت‌وگوی فعال متوقف و پاک شد.');
+    setNote('شاین خاموش است؛ عملیات فعال متوقف شد. گفتگوها حفظ شدند.');
   }
 
   function updateSendButton() {
@@ -870,17 +871,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (!shaynPoweredOn) {
       hardStopShayn();
 
-      // Power OFF means a complete chat reset: remove every saved chat/history key.
-      try {
-        Object.keys(localStorage).forEach((key) => {
-          if (
-            key === HISTORY_KEY ||
-            key === 'shayn.chat_history' ||
-            key.startsWith('shayn.chat_') ||
-            key.startsWith('shayn.history_')
-          ) localStorage.removeItem(key);
-        });
-      } catch {}
+      // Power OFF stops execution only. Never delete saved conversations.
+      // Chat history stays in localStorage and is restored when Shayn is turned on again.
+      saveHistory();
 
       if (messagesEl) {
         messagesEl.innerHTML = '';
@@ -898,11 +891,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (input) input.disabled = false;
       if (messagesEl) {
         messagesEl.querySelectorAll('.msg').forEach(el => el.remove());
-        if (welcome) {
-          welcome.hidden = false;
-          messagesEl.appendChild(welcome);
-        }
+        if (welcome) welcome.hidden = false;
       }
+      // Restore the previous conversation instead of starting from an empty chat.
+      restoreHistory();
       updateSendButton();
     }
 
@@ -2481,10 +2473,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       const currentTavily = (tavilyKeyInput?.value || '').trim();
       if (currentTavily) localStorage.setItem('shayn.api.tavily', currentTavily);
     } catch {}
+    // Logging out must not erase conversations. Keep the history so the same
+    // device can show the chats again after Shayn is opened/logged in.
     try {
-      localStorage.removeItem(HISTORY_KEY);
       localStorage.removeItem('shayn.power');
       localStorage.removeItem('shayn.active_session');
+      saveHistory();
     } catch {}
     history = [];
     pendingImage = null;
