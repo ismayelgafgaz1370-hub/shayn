@@ -1,7 +1,7 @@
 // Shayn Action/Brain Bridge
 import { Router } from './router.js?v=20261203-108';
 import { getCapabilityRegistry } from './capabilityRegistry.js';
-import { shaynBrain } from './shaynBrain.js?v=20261204-brain6';
+import { shaynBrain } from './shaynBrain.js?v=20261204-brain7';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
 import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix3';
