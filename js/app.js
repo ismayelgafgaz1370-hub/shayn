@@ -1565,7 +1565,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
-  const composerImageBtn = $('composerImageBtn');
+  const composerImageLabel = $('composerImageBtn');
   // #composerImageBtn is a native <label> for the hidden #imageInput.
   // Do not intercept its click: preventDefault() here blocks Android's
   // native gallery/file-picker activation.
