@@ -2376,10 +2376,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       } catch {}
     });
+    }
+    backupLiveKitKeys();
   };
-  // Also keep the LiveKit credentials backed up when the main settings are persisted.
-  const originalPersistMainServiceKeys = persistMainServiceKeys;
-  persistMainServiceKeys = () => { originalPersistMainServiceKeys(); backupLiveKitKeys(); };
   window.addEventListener('pagehide', persistMainServiceKeys);
   window.addEventListener('beforeunload', persistMainServiceKeys);
   document.addEventListener('visibilitychange', () => {
