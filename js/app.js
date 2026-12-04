@@ -426,7 +426,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
     const groqApiKey = getApiKey();
     const openaiApiKey = getOpenAIKey();
     const wantsOpenAIText = !!openaiApiKey && !imageToSend;
-    const apiKey = wantsOpenAIText ? openaiApiKey : groqApiKey;
+    const apiKey = openaiApiKey || groqApiKey;
     if (!apiKey) {
       setNote('تصویر به چت منتقل شد؛ برای دریافت پاسخ شاین، کلید معتبر OpenAI یا Groq را وارد کنید.', true);
       pendingImage = null;
