@@ -233,25 +233,61 @@
   }
 
   async function sendTavilySearch(query) {
-    const key = (localStorage.getItem('shayn.api.tavily') || window.SHAYN_TAVILY_API_KEY || '').trim();
-    if (!key) throw new Error('کلید Tavily وارد نشده است.');
-    if (!/^tvly-/i.test(key)) throw new Error('کلید Tavily نامعتبر است؛ کلید باید با tvly- شروع شود.');
-    const response = await fetch('https://api.tavily.com/search', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: String(query), search_depth: 'basic', max_results: 5, include_answer: true })
-    });
-    const data = await response.json().catch(() => ({}));
+    const rawKey = (localStorage.getItem('shayn.api.tavily') || window.SHAYN_TAVILY_API_KEY || '').trim();
+    const key = rawKey.replace(/^['"]|['"]$/g, '').trim();
+    const endpoint = 'https://api.tavily.com/search';
+    const baseBody = {
+      query: String(query).trim().slice(0, 400),
+      search_depth: /(?:خبر|اخبار|news|آخرین|جدیدترین|امروز|today|latest)/i.test(String(query)) ? 'basic' : 'basic',
+      max_results: 7,
+      include_answer: true
+    };
+
+    const callSearch = async (useKey) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (useKey) headers.Authorization = 'Bearer ' + useKey;
+        else headers['X-Tavily-Access-Mode'] = 'keyless';
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(baseBody),
+          signal: controller.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        return { response, data };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    let result;
+    if (key && /^tvly-/i.test(key)) {
+      result = await callSearch(key);
+      // If the saved key is expired/revoked, automatically fall back to Tavily
+      // keyless browser search instead of leaving Shayn unable to search.
+      if (result.response.status === 401) result = await callSearch('');
+    } else {
+      // Tavily supports browser keyless search. This keeps Internet Search
+      // functional even when the optional personal key is missing.
+      result = await callSearch('');
+    }
+
+    const { response, data } = result;
     if (!response.ok) {
       const detail = data?.detail?.error || data?.error?.message || ('HTTP ' + response.status);
+      if (response.status === 429) throw new Error('جستجوی اینترنتی موقتاً به سقف درخواست رسیده است؛ کمی بعد دوباره امتحان کن.');
       throw new Error('Tavily: ' + detail);
     }
+
     const answer = String(data?.answer || '').trim();
     const results = Array.isArray(data?.results) ? data.results : [];
     const sources = results.map((item, index) => {
       const title = String(item?.title || 'منبع ' + (index + 1)).trim();
       const url = String(item?.url || '').trim();
-      const content = String(item?.content || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+      const content = String(item?.content || '').replace(/\s+/g, ' ').trim().slice(0, 1100);
       return (index + 1) + '. ' + title + (url ? '\n' + url : '') + (content ? '\n' + content : '');
     }).join('\\n\\n');
     if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
