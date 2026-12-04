@@ -2252,8 +2252,8 @@ html.keyboard-open .messages {
   min-width: 82px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #f97316, #ea580c);
-  box-shadow: 0 8px 28px rgba(249, 115, 22, .28);
+  background: linear-gradient(145deg, #ec4899, #db2777);
+  box-shadow: 0 8px 28px rgba(236, 72, 153, .28);
   z-index: 3;
   pointer-events: none;
 }
