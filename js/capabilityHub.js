@@ -159,6 +159,23 @@ async function executeLocal(kind,text){
     if(!globalThis.isSecureContext && location.hostname!=='localhost' && location.hostname!=='127.0.0.1') {
       return {success:false,status:'insecure_context',error:'برای دریافت GPS، شاین باید از لینک امن HTTPS باز شود.',feature:73};
     }
+    // Read the browser permission state first. A "prompt" state is deliberately
+    // left to getCurrentPosition below, which triggers the native browser consent prompt.
+    let geoPermissionState='unknown';
+    if(navigator.permissions && typeof navigator.permissions.query==='function'){
+      try{
+        const permission=await navigator.permissions.query({name:'geolocation'});
+        geoPermissionState=permission.state;
+      }catch{}
+    }
+    if(geoPermissionState==='denied'){
+      return {
+        success:false,
+        status:'permission_denied',
+        error:'مجوز مکان‌یابی قبلاً برای شاین رد شده است. از تنظیمات مجوزهای همین سایت در مرورگر، Location را روی Allow بگذار و صفحه را دوباره باز کن.',
+        feature:73
+      };
+    }
     const position=await new Promise(resolve=>{
       navigator.geolocation.getCurrentPosition(
         p=>resolve({success:true,status:'success',position:p}),
