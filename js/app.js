@@ -1781,6 +1781,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
     search: $('searchApiKey'),
+    tavily: $('tavilyApiKey'),
     image: $('imageApiKey'),
     realtime: $('realtimeApiKey'),
     communication: $('communicationApiKey'),
