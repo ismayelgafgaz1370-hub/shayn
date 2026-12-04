@@ -1836,7 +1836,7 @@ main.chat > .topbar #menuBtn svg{
 .mission-panel.is-open .mission-request{white-space:normal;font-size:14px}
 .mission-panel.is-open .mission-status,.mission-panel.is-open .mission-detail{font-size:12px}
 
-.mission-panel.is-open{position:fixed!important;inset:12px!important;width:auto!important;max-height:none!important;z-index:9999!important;display:flex!important;flex-direction:column!important;background:var(--panel)!important}
+.mission-panel.is-open{position:fixed!important;inset:0!important;width:auto!important;max-height:none!important;z-index:2147483646!important;display:flex!important;flex-direction:column!important;background:var(--panel)!important;border-radius:0!important}
 .mission-panel.is-open[hidden]{display:none!important}
 .mission-panel.is-open .mission-list{flex:1!important;max-height:none!important;overflow:auto!important}
 
@@ -2252,8 +2252,8 @@ html.keyboard-open .messages {
   min-width: 82px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #22c55e, #16a34a);
-  box-shadow: 0 8px 28px rgba(34, 197, 94, .28);
+  background: linear-gradient(145deg, #facc15, #eab308);
+  box-shadow: 0 8px 28px rgba(250, 204, 21, .28);
   z-index: 3;
   pointer-events: none;
 }
