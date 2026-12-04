@@ -2367,3 +2367,6 @@ html.keyboard-open .messages {
 
 /* SHAYN AUTO-SCROLL TEST CIRCLE v20261204-autoscroll-fix */
 .shayn-center-test-circle{background:linear-gradient(145deg,#22d3ee,#0e7490)!important;box-shadow:0 0 22px rgba(34,211,238,.72)!important}
+
+/* SHAYN AUTO-SCROLL FAST TEST v20261204 */
+.shayn-center-test-circle{background:linear-gradient(145deg,#facc15,#ca8a04)!important;box-shadow:0 0 22px rgba(250,204,21,.72)!important}
