@@ -7,20 +7,22 @@
   let powerEpoch = 0;
   let pendingImage = null;
 
-  // Keep the app pinned to the top of the visual viewport and resize only its
-  // available height. This prevents Android's keyboard from pushing the whole
-  // chat upward while keeping the composer above the keyboard.
+  // Single mobile-keyboard viewport controller.
+  // The app never moves; only its height follows the visual viewport.
   (() => {
-    const setViewportHeight = () => {
+    const root = document.documentElement;
+    const updateVisualHeight = () => {
       const vv = window.visualViewport;
       const height = vv ? vv.height : window.innerHeight;
-      document.documentElement.style.setProperty('--shayn-viewport-height', height + 'px');
-      window.scrollTo(0, 0);
+      root.style.setProperty('--shayn-visual-height', Math.max(1, Math.round(height)) + 'px');
     };
-    setViewportHeight();
+
+    updateVisualHeight();
+
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', setViewportHeight, { passive: true });
+      window.visualViewport.addEventListener('resize', updateVisualHeight, { passive: true });
     }
-    window.addEventListener('resize', setViewportHeight, { passive: true });
+    window.addEventListener('resize', updateVisualHeight, { passive: true });
+    window.addEventListener('orientationchange', updateVisualHeight, { passive: true });
   })();
 
