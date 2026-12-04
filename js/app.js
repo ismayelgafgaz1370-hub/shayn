@@ -1143,7 +1143,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       document.body.appendChild(liveRemoteAudio);
 
       pc.ontrack = event => {
-        if (liveRemoteAudio) liveRemoteAudio.srcObject = event.streams[0];
+        if (!liveRemoteAudio) return;
+        liveRemoteAudio.srcObject = event.streams[0];
+        liveRemoteAudio.volume = 1;
+        const playRemoteAudio = () => liveRemoteAudio?.play?.().catch(() => {});
+        playRemoteAudio();
+        liveRemoteAudio.onloadedmetadata = playRemoteAudio;
       };
 
       liveMicStream = existingStream?.getAudioTracks?.().length ? existingStream : await navigator.mediaDevices.getUserMedia({ audio: true });
