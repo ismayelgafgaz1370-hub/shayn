@@ -483,7 +483,10 @@ window.SHAYN_USER_LABEL = 'مدیر';
     pending.classList.add('is-pending');
 
     try {
-      const useOpenAI = wantsOpenAIText;
+      // OpenAI is the primary model for both normal text and visual turns.
+      // Uploaded images and live-video frames are sent as image inputs to OpenAI.
+      // If OpenAI fails, the existing Groq path remains the fallback.
+      const useOpenAI = !!openaiApiKey;
       const endpoint = useOpenAI
         ? 'https://api.openai.com/v1/chat/completions'
         : 'https://api.groq.com/openai/v1/chat/completions';
@@ -495,7 +498,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
         method: 'POST',
         signal: (activeRequestController = new AbortController()).signal,
         headers: {
-          'Authorization': 'Bearer ' + apiKey,
+          'Authorization': 'Bearer ' + (useOpenAI ? openaiApiKey : groqApiKey),
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -506,11 +509,10 @@ window.SHAYN_USER_LABEL = 'مدیر';
         })
       });
 
-      // OpenAI is primary for text chat when its saved key exists.
-      // Groq remains the automatic fallback if OpenAI temporarily fails.
+      // Keep Groq as a complete fallback for text and vision if OpenAI fails.
       if (!response.ok && useOpenAI && groqApiKey) {
         const failedData = await response.json().catch(() => ({}));
-        console.warn('[Shayn] OpenAI chat failed; falling back to Groq:', failedData?.error?.message || response.status);
+        console.warn('[Shayn] OpenAI request failed; falling back to Groq:', failedData?.error?.message || response.status);
         response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           signal: (activeRequestController = new AbortController()).signal,
@@ -519,7 +521,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: 'openai/gpt-oss-120b',
+            model: (imageToSend || visualConversationFrame) ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b',
             messages: apiMessages,
             temperature: 0.7,
             max_completion_tokens: 1200
