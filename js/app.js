@@ -1874,9 +1874,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     openai: $('openaiApiKey'),
     github: $('githubApiKey'),
     telegram: $('telegramApiKey'),
-    replicate: $('replicateApiKey'),
-    tavily: $('tavilyMainApiKey'),
-    groq: $('groqMainApiKey')
+    replicate: $('replicateApiKey')
   };
   Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
     if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
@@ -1899,7 +1897,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // generic service-key loader overwrite it during app startup.
     if (el && name !== 'tavily') el.value = localStorage.getItem('shayn.api.' + name) || '';
   });
-  // Save the six main service keys from Settings.
+  // Save the main service keys from Settings.
   const saveMainServiceKeys = () => {
     Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
       if (!el) return;
@@ -1907,20 +1905,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (value) localStorage.setItem('shayn.api.' + name, value);
       else localStorage.removeItem('shayn.api.' + name);
     });
-    const mainTavily = $('tavilyMainApiKey');
-    if (mainTavily && tavilyKeyInput) {
-      tavilyKeyInput.value = (mainTavily.value || '').trim();
-      saveTavilyKey();
-    }
-    const mainGroq = $('groqMainApiKey');
-    if (mainGroq) {
-      const value = (mainGroq.value || '').trim();
-      if (value) {
-        localStorage.setItem('shayn.api.groq', value);
-        localStorage.setItem(API_KEY, value);
-        window.GROQ_API_KEY = value;
-      }
-    }
     setNote('کلیدهای اصلی شاین ذخیره شدند.');
   };
   $('saveMainServiceKeys')?.addEventListener('click', saveMainServiceKeys);
