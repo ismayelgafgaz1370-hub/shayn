@@ -217,6 +217,7 @@ window.shaynDirectCloseVideo=function(){
     on('endVideoBtn',function(){
       var s=window.__shaynVideoStream;
       if(s){s.getTracks().forEach(function(t){t.stop();});window.__shaynVideoStream=null;}
+      if(typeof window.__shaynStopVideoCall==='function') window.__shaynStopVideoCall();
       var v=document.getElementById('localVideo');
       if(v) v.srcObject=null;
       panel.hidden=true;
