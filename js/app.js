@@ -1488,8 +1488,52 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   let shaynLiveKitVoiceStream = null;
   const shaynAudioAnimator = document.getElementById('shaynCenterTestCircle');
+  let shaynLiveKitMicContext = null;
+  let shaynLiveKitMicAnalyser = null;
+  let shaynLiveKitMicData = null;
+  let shaynLiveKitMicFrame = 0;
+
   const setShaynAudioAnimator = (active) => {
     shaynAudioAnimator?.classList.toggle('is-audio-active', !!active);
+  };
+
+  const stopShaynLiveKitMicAnimator = () => {
+    if (shaynLiveKitMicFrame) cancelAnimationFrame(shaynLiveKitMicFrame);
+    shaynLiveKitMicFrame = 0;
+    try { shaynLiveKitMicContext?.close?.(); } catch {}
+    shaynLiveKitMicContext = null;
+    shaynLiveKitMicAnalyser = null;
+    shaynLiveKitMicData = null;
+    setShaynAudioAnimator(false);
+  };
+
+  const startShaynLiveKitMicAnimator = (stream) => {
+    stopShaynLiveKitMicAnimator();
+    if (!stream?.getAudioTracks?.().length || !shaynAudioAnimator) return;
+    try {
+      shaynLiveKitMicContext = new (window.AudioContext || window.webkitAudioContext)();
+      shaynLiveKitMicAnalyser = shaynLiveKitMicContext.createAnalyser();
+      shaynLiveKitMicAnalyser.fftSize = 512;
+      shaynLiveKitMicAnalyser.smoothingTimeConstant = 0.78;
+      shaynLiveKitMicData = new Uint8Array(shaynLiveKitMicAnalyser.fftSize);
+      const source = shaynLiveKitMicContext.createMediaStreamSource(stream);
+      source.connect(shaynLiveKitMicAnalyser);
+      const tick = () => {
+        if (!shaynLiveKitMicAnalyser || !shaynLiveKitMicData) return;
+        shaynLiveKitMicAnalyser.getByteTimeDomainData(shaynLiveKitMicData);
+        let sum = 0;
+        for (let i = 0; i < shaynLiveKitMicData.length; i++) {
+          const v = (shaynLiveKitMicData[i] - 128) / 128;
+          sum += v * v;
+        }
+        const level = Math.sqrt(sum / shaynLiveKitMicData.length);
+        setShaynAudioAnimator(level > 0.035);
+        shaynLiveKitMicFrame = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      setShaynAudioAnimator(true);
+    }
   };
 
   window.shaynDirectVoice = () => {
@@ -1510,7 +1554,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       await disconnectShaynLiveKit();
       shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
       shaynLiveKitVoiceStream = null;
-      setShaynAudioAnimator(false);
+      stopShaynLiveKitMicAnimator();
       if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit متوقف شد';
       return;
     }
@@ -1520,6 +1564,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
       if (videoCall) videoCall.hidden = true;
+      startShaynLiveKitMicAnimator(shaynLiveKitVoiceStream);
       if (videoCallStatus) videoCallStatus.textContent = 'میکروفون فعال؛ در حال اتصال به شاین…';
       await connectShaynLiveKit(shaynLiveKitVoiceStream);
       if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit وصل شد؛ منتظر شاین…';
@@ -1527,6 +1572,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     } catch (error) {
       shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
       shaynLiveKitVoiceStream = null;
+      stopShaynLiveKitMicAnimator();
       await disconnectShaynLiveKit();
       if (videoCall) videoCall.hidden = true;
       setShaynAudioAnimator(false);
