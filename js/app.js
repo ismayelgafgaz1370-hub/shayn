@@ -232,6 +232,36 @@
     sendBtn.classList.toggle('is-ready', !!input.value.trim() || !!pendingImage);
   }
 
+  async function sendTavilySearch(query) {
+    const key = (localStorage.getItem('shayn.api.tavily') || window.SHAYN_TAVILY_API_KEY || '').trim();
+    if (!key) throw new Error('کلید Tavily وارد نشده است.');
+    if (!/^tvly-/i.test(key)) throw new Error('کلید Tavily نامعتبر است؛ کلید باید با tvly- شروع شود.');
+    const response = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: String(query), search_depth: 'basic', max_results: 5, include_answer: true })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = data?.detail?.error || data?.error?.message || ('HTTP ' + response.status);
+      throw new Error('Tavily: ' + detail);
+    }
+    const answer = String(data?.answer || '').trim();
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const sources = results.map((item, index) => {
+      const title = String(item?.title || 'منبع ' + (index + 1)).trim();
+      const url = String(item?.url || '').trim();
+      const content = String(item?.content || '').replace(/\\s+/g, ' ').trim().slice(0, 900);
+      return (index + 1) + '. ' + title + (url ? '\\n' + url : '') + (content ? '\\n' + content : '');
+    }).join('\\n\\n');
+    if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
+    return [answer, sources].filter(Boolean).join('\\n\\n');
+  }
+
+  function isWebSearchRequest(text) {
+    return /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|قیمت|نرخ|دلار|یورو|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|قیمت ?لحظه.?ای|نرخ ?لحظه.?ای|search|web search|look up|latest|news|price|rate)/i.test(String(text || ''));
+  }
+
   async function sendMessage() {
     const text = input.value.trim();
     if ((!text && !pendingImage) || sending || !shaynPoweredOn) return;
@@ -240,6 +270,25 @@
     const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|در بیار|درآر|درآور|جستجو کن|جست‌وجو کن|قیمت|هتل|hotel|اقامتگاه|book|buy|purchase|order|reserve|checkout|search)/i.test(String(v||''));
     const wantsImage = !!text && /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|بده|بفرست|ارسال کن|generate|create|make|draw|give|send)|(?:بساز|تولید کن|ایجاد کن|درست کن|draw|generate|create|make).*(?:عکس|تصویر|image|picture|photo)/i.test(text) && !imageToSend;
     const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
+    const isWebSearchMission = !!text && isWebSearchRequest(text) && !imageToSend;
+    if (isWebSearchMission) {
+      if(welcome) welcome.hidden=true;
+      renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
+      sending=true; updateSendButton(); setNote('شاین در حال جستجوی اینترنت است…');
+      const pendingSearch=renderMessage('در حال جستجوی اینترنت…','assistant',false); pendingSearch.classList.add('is-pending');
+      try {
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
+        const answer=cleanAssistantText(await sendTavilySearch(text));
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn)return;
+        const displayedAnswer=renderAssistantResponse(pendingSearch,answer); pendingSearch.classList.remove('is-pending');
+        history.push({role:'assistant',content:displayedAnswer}); saveHistory(); if(liveVoice)speakLiveAnswer(displayedAnswer);
+      } catch(error) {
+        if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
+        pendingSearch.remove(); const message='خطا در جستجوی اینترنت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
+      } finally { sending=false; activeRequestController=null; updateSendButton(); input.focus(); }
+      return;
+    }
+
     if ((isActionMission || wantsImage) && window.shaynAgentBridgeReady) {
       if(welcome) welcome.hidden=true;
       renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
