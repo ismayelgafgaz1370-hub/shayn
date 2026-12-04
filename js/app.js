@@ -1869,6 +1869,19 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       if (!centerSelfVideo()) requestAnimationFrame(() => centerSelfVideo());
     });
   }
+  // Main Shayn API-key fields. These are stored locally on this device.
+  const mainServiceKeyMap = {
+    openai: $('openaiApiKey'),
+    github: $('githubApiKey'),
+    telegram: $('telegramApiKey'),
+    replicate: $('replicateApiKey'),
+    tavily: $('tavilyMainApiKey'),
+    groq: $('groqMainApiKey')
+  };
+  Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
+    if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
+  });
+
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
     search: $('searchApiKey'),
@@ -1886,6 +1899,32 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // generic service-key loader overwrite it during app startup.
     if (el && name !== 'tavily') el.value = localStorage.getItem('shayn.api.' + name) || '';
   });
+  // Save the six main service keys from Settings.
+  const saveMainServiceKeys = () => {
+    Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
+      if (!el) return;
+      const value = (el.value || '').trim();
+      if (value) localStorage.setItem('shayn.api.' + name, value);
+      else localStorage.removeItem('shayn.api.' + name);
+    });
+    const mainTavily = $('tavilyMainApiKey');
+    if (mainTavily && tavilyKeyInput) {
+      tavilyKeyInput.value = (mainTavily.value || '').trim();
+      saveTavilyKey();
+    }
+    const mainGroq = $('groqMainApiKey');
+    if (mainGroq) {
+      const value = (mainGroq.value || '').trim();
+      if (value) {
+        localStorage.setItem('shayn.api.groq', value);
+        localStorage.setItem(API_KEY, value);
+        window.GROQ_API_KEY = value;
+      }
+    }
+    setNote('کلیدهای اصلی شاین ذخیره شدند.');
+  };
+  $('saveMainServiceKeys')?.addEventListener('click', saveMainServiceKeys);
+
   // Tavily key: save immediately on every edit/paste/blur and restore on page return.
   const tavilyKeyInput = $('tavilyApiKey');
   const TAVILY_DB = 'shayn-settings-db';
