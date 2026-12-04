@@ -1982,6 +1982,26 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   Object.entries(mainServiceKeyMap).forEach(([name, el]) => bindPersistentKeyField(name, el));
 
+  // Restore every saved credential whenever Settings is reopened or logout completes.
+  // Stored credentials are never cleared by logout; only explicit keyboard deletion can remove them.
+  const restoreAllPersistentKeys = () => {
+    try {
+      Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
+        if (!el || keyWasExplicitlyCleared.get(el)) return;
+        const saved = localStorage.getItem('shayn.api.' + name) || '';
+        if (saved) el.value = saved;
+      });
+      if (apiKeyInput && apiKeyInput.dataset.shaynExplicitlyCleared !== '1') {
+        const savedGroq = localStorage.getItem('shayn.api.groq') || localStorage.getItem(API_KEY) || '';
+        if (savedGroq) {
+          apiKeyInput.value = savedGroq;
+          window.GROQ_API_KEY = savedGroq;
+        }
+      }
+      restoreTavilyKey?.();
+    } catch {}
+  };
+
   const persistMainServiceKeys = () => {
     Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
       if (!el) return;
@@ -2210,6 +2230,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     // including values currently being edited, before changing session state.
     try { persistMainServiceKeys(); } catch {}
     try { saveTavilyKey(); } catch {}
+    try { restoreAllPersistentKeys(); } catch {}
     try {
       if (apiKeyInput) {
         const groqValue = (apiKeyInput.value || '').trim();
@@ -2245,6 +2266,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         messagesEl.appendChild(welcome);
       }
     }
+    restoreAllPersistentKeys();
     closeSidebar();
     updateSendButton();
     applyPowerState();
