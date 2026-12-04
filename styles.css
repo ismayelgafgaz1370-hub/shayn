@@ -1840,8 +1840,9 @@ main.chat > .topbar #menuBtn svg{
 @keyframes shaynVisionPulse{50%{transform:scale(.92);opacity:.8}}
 
 
-/* SHAYN MOBILE KEYBOARD LAYOUT — keep the page top fixed.
-   Android overlays the keyboard; only the composer is lifted above it. */
+/* SHAYN MOBILE KEYBOARD LAYOUT — move the entire Shayn UI upward.
+   When the keyboard opens, the whole app moves together by the keyboard height.
+   No individual chat control is repositioned. */
 html, body {
   width: 100%;
   height: 100%;
@@ -1865,6 +1866,9 @@ body {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
+  transform: translate3d(0, calc(var(--shayn-keyboard-height, 0px) * -1), 0);
+  transform-origin: top left;
+  will-change: transform;
 }
 
 .chat {
@@ -1892,18 +1896,14 @@ body {
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  scroll-padding-bottom: calc(var(--shayn-composer-height, 76px) + var(--shayn-keyboard-height, 0px) + 12px);
-  padding-bottom: calc(16px + var(--shayn-composer-height, 76px) + var(--shayn-keyboard-height, 0px));
 }
 
 .composer {
   flex: 0 0 auto;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--shayn-keyboard-height, 0px);
+  position: relative;
+  inset: auto;
+  bottom: auto;
   margin: 0;
-  z-index: 1000;
 }
 
 .composer__inner,
