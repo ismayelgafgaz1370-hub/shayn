@@ -7,22 +7,37 @@
   let powerEpoch = 0;
   let pendingImage = null;
 
-  // Single mobile-keyboard viewport controller.
-  // The app never moves; only its height follows the visual viewport.
+  // Mobile keyboard controller: keep the page fixed and lift only the composer
+  // by the amount of the keyboard overlay. The top of the chat never moves.
   (() => {
     const root = document.documentElement;
-    const updateVisualHeight = () => {
+    const composer = document.getElementById('composer');
+
+    const updateKeyboardLayout = () => {
       const vv = window.visualViewport;
-      const height = vv ? vv.height : window.innerHeight;
-      root.style.setProperty('--shayn-visual-height', Math.max(1, Math.round(height)) + 'px');
+      const keyboardHeight = vv
+        ? Math.max(0, window.innerHeight - (vv.height + vv.offsetTop))
+        : 0;
+
+      root.style.setProperty('--shayn-keyboard-height', Math.round(keyboardHeight) + 'px');
+
+      if (composer) {
+        const height = composer.getBoundingClientRect().height;
+        root.style.setProperty('--shayn-composer-height', Math.round(height) + 'px');
+      }
     };
 
-    updateVisualHeight();
+    updateKeyboardLayout();
+
+    if (window.ResizeObserver && composer) {
+      new ResizeObserver(updateKeyboardLayout).observe(composer);
+    }
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', updateVisualHeight, { passive: true });
+      window.visualViewport.addEventListener('resize', updateKeyboardLayout, { passive: true });
+      window.visualViewport.addEventListener('scroll', updateKeyboardLayout, { passive: true });
     }
-    window.addEventListener('resize', updateVisualHeight, { passive: true });
-    window.addEventListener('orientationchange', updateVisualHeight, { passive: true });
+    window.addEventListener('resize', updateKeyboardLayout, { passive: true });
+    window.addEventListener('orientationchange', updateKeyboardLayout, { passive: true });
   })();
 
