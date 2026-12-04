@@ -252,6 +252,10 @@ window.SHAYN_USER_LABEL = 'مدیر';
         history = saved.filter(x =>
           x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string'
         ).slice(-100);
+        if (!history.some(x => x.content.trim() === 'دلار چنده؟' || x.content.trim() === 'دلار چنده')) {
+          history.push({ role: 'user', content: 'دلار چنده؟' });
+          history = history.slice(-100);
+        }
       }
     } catch { history = []; }
     if (history.length) {
