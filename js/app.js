@@ -248,9 +248,14 @@ window.SHAYN_USER_LABEL = 'مدیر';
   function restoreHistory() {
     try {
       const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      if (Array.isArray(saved)) history = saved.filter(x =>
-        x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string'
-      ).slice(-100);
+      if (Array.isArray(saved)) {
+        // Remove only the unwanted standalone "دلار چنده؟" chat line; preserve all other history.
+        history = saved.filter(x =>
+          x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' &&
+          !/^دلار\s+چنده[؟?]?$/u.test(x.content.trim())
+        ).slice(-100);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      }
     } catch { history = []; }
     if (history.length) {
       if (welcome) welcome.hidden = true;
