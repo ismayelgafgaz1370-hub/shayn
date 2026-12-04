@@ -228,11 +228,18 @@ export class MultiAgentOrchestrator {
         // Search requests must be handled before the generic purchase/action path.
         const wantsWebSearch = /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|قیمت|نرخ|دلار|یورو|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|قیمت ?لحظه.?ای|نرخ ?لحظه.?ای|what.?s new|search|web search|look up|latest|news|price|rate)/i.test(lower);
         if (wantsWebSearch) {
-          const tavilyKey = (
-            localStorage.getItem('shayn.api.tavily') ||
-            window.SHAYN_TAVILY_API_KEY ||
-            ''
-          ).trim();
+          // Support both the dedicated Tavily field and the legacy Search API field.
+          // Never send a non-Tavily credential to Tavily.
+          const candidates = [
+            localStorage.getItem('shayn.api.tavily'),
+            localStorage.getItem('shayn.api.search'),
+            localStorage.getItem('shayn.web_search_api_key'),
+            window.SHAYN_TAVILY_API_KEY,
+            window.SHAYN_SEARCH_API_KEY
+          ];
+          const tavilyKey = candidates
+            .map(value => String(value || '').trim().replace(/^['"`]|['"`]$/g, ''))
+            .find(value => /^tvly-/i.test(value)) || '';
 
           if (!tavilyKey) {
             return {
