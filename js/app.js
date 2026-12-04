@@ -1191,21 +1191,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
           setLiveSpeaking(false);
           if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
         } else if (data.type === 'input_audio_buffer.speech_stopped') {
-          if (videoCall && !videoCall.hidden && typeof captureVideoConversationFrame === 'function') {
-            const frame = captureVideoConversationFrame();
-            if (frame) {
-              sendRealtimeEvent({
-                type: 'conversation.item.create',
-                item: {
-                  type: 'message',
-                  role: 'user',
-                  content: [
-                    { type: 'input_image', image_url: frame, detail: 'low' }
-                  ]
-                }
-              });
-            }
-          }
           sendRealtimeEvent({ type: 'response.create' });
         } else if (data.type === 'output_audio_buffer.started') {
           setLiveSpeaking(true);
