@@ -1138,6 +1138,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const startLiveVoiceSession = async (existingStream = null) => {
     if (!shaynPoweredOn || liveVoice) return;
     const apiKey = getRealtimeKey();
+    setNote('LIVE-DIAG 1/8: اجرای گفتگوی زنده و بررسی کلید.');
     if (!apiKey) {
       return setNote('برای گفتگوی زنده، کلید مخصوص تماس زنده صوتی را در تنظیمات وارد و ذخیره کن.', true);
     }
@@ -1156,6 +1157,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     try {
       const pc = new RTCPeerConnection();
       livePeer = pc;
+      setNote('LIVE-DIAG 2/8: WebRTC ساخته شد.');
 
       liveRemoteAudio = document.createElement('audio');
       liveRemoteAudio.autoplay = true;
@@ -1164,6 +1166,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       document.body.appendChild(liveRemoteAudio);
 
       pc.ontrack = event => {
+        setNote('LIVE-DIAG 8/8: صدای خروجی از OpenAI دریافت شد.');
         if (!liveRemoteAudio) return;
         liveRemoteAudio.srcObject = event.streams[0];
         liveRemoteAudio.volume = 1;
@@ -1173,6 +1176,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       };
 
       liveMicStream = existingStream?.getAudioTracks?.().length ? existingStream : await navigator.mediaDevices.getUserMedia({ audio: true });
+      setNote('LIVE-DIAG 3/8: میکروفون آماده شد.');
       if (!liveVoice || sessionId !== liveSessionId) {
         liveMicStream.getTracks().forEach(track => track.stop());
         return;
@@ -1181,6 +1185,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
       liveDataChannel = pc.createDataChannel('oai-events');
       liveDataChannel.onopen = () => {
+        setNote('LIVE-DIAG 6/8: کانال داده WebRTC باز شد.');
         sendRealtimeEvent({
           type: 'session.update',
           session: {
@@ -1255,6 +1260,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       };
 
       pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') setNote('LIVE-DIAG 7/8: WebRTC متصل شد؛ منتظر صدای شما…');
         if (['failed','closed','disconnected'].includes(pc.connectionState) && liveVoice) {
           setNote('ارتباط گفتگوی زنده قطع شد.', true);
           stopLiveVoice();
@@ -1279,6 +1285,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       })], {type:'application/json'}), 'session.json');
 
+      setNote('LIVE-DIAG 4/8: درخواست اتصال به OpenAI ارسال شد.');
       const response = await fetch('https://api.openai.com/v1/realtime/calls', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + apiKey },
@@ -1286,6 +1293,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       });
       const answer = await response.text();
       if (!response.ok) throw new Error(answer || ('HTTP ' + response.status));
+      setNote('LIVE-DIAG 5/8: پاسخ OpenAI دریافت شد.');
       await pc.setRemoteDescription({ type: 'answer', sdp: answer });
     } catch (error) {
       if (sessionId === liveSessionId) {
