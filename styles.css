@@ -2257,3 +2257,21 @@ html.keyboard-open .messages {
   z-index: 3;
   pointer-events: none;
 }
+
+/* Feature access permissions panel */
+.feature-access-btn{margin-top:10px;width:100%}
+.feature-access-modal{position:fixed;inset:0;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl}
+.feature-access-modal[hidden]{display:none}
+.feature-access-modal__panel{width:min(720px,94vw);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.35);text-align:right}
+.feature-access-modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
+.feature-access-modal__head h2{margin:0;font-size:19px}
+.feature-access-modal__close{width:36px;height:36px;border:0;border-radius:10px;background:var(--surface);color:var(--text);font-size:25px;line-height:1;cursor:pointer}
+.feature-access-modal__hint{margin:0;padding:12px 18px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--border)}
+.feature-access-list{overflow:auto;padding:6px 12px 14px}
+.feature-access-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px;direction:rtl;border-bottom:1px solid var(--border)}
+.feature-access-row:last-child{border-bottom:0}
+.feature-access-name{display:flex;align-items:center;gap:9px;min-width:0;font-size:14px}
+.feature-access-name>span:last-child{line-height:1.55}
+.feature-access-number{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:700}
+.feature-access-switch{flex:0 0 auto}
+@media(max-width:520px){.feature-access-modal{padding:8px}.feature-access-modal__panel{width:100%;max-height:92vh;border-radius:16px}.feature-access-row{min-height:52px;padding:7px 4px}.feature-access-name{font-size:13px}}
