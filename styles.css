@@ -2133,7 +2133,8 @@ html body .app main.chat > header.topbar > #powerToggle {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 190px;
+  width: max-content;
+  min-width: 0;
 }
 .composer-tool-btn {
   display: flex;
