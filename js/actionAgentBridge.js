@@ -1,7 +1,7 @@
 // Shayn Action/Brain Bridge
 import { Router } from './router.js?v=20261203-108';
 import { getCapabilityRegistry } from './capabilityRegistry.js';
-import { shaynBrain } from './shaynBrain.js?v=20261204-brain3';
+import { shaynBrain } from './shaynBrain.js?v=20261204-brain4';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
 import { shayn70Hub } from './capabilityHub.js?v=20261204-smart2';
@@ -27,12 +27,15 @@ const intentToCapability={
 window.shaynAgentBridgeReady=Promise.resolve({
   async execute({text='',history=[],imageDataUrl=null}={}) {
     const request={text:String(text),history:Array.isArray(history)?history:[],imageDataUrl};
-    const decision=await shaynBrain.decide(request);
+    // High-confidence local capabilities are resolved immediately, before the remote brain,
+    // so simple requests such as location do not wait for or depend on an AI/API response.
     const hubKind=shayn70Hub.detectKind(request.text);
     if(hubKind && shayn70Hub.localCapability(hubKind)){
       const localResult=await shayn70Hub.executeLocal(hubKind,request.text);
       if(localResult) return {...localResult,intent:hubKind};
     }
+
+    const decision=await shaynBrain.decide(request);
 
 
     // Direct UI capability: the brain decides that "تصویری بیا" means live video,
