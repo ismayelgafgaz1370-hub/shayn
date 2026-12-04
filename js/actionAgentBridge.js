@@ -4,7 +4,7 @@ import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain6';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
-import { shayn70Hub } from './capabilityHub.js?v=20261204-intent3';
+import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix3';
 
 const router=new Router();
 const registry=getCapabilityRegistry();
@@ -29,6 +29,13 @@ window.shaynAgentBridgeReady=Promise.resolve({
     const request={text:String(text),history:Array.isArray(history)?history:[],imageDataUrl};
     // High-confidence local capabilities are resolved immediately, before the remote brain,
     // so simple requests such as location do not wait for or depend on an AI/API response.
+    const locationText=request.text.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f]/g,' ').replace(/\s+/g,' ').trim();
+    // GPS intent has a dedicated high-priority route, including common Persian typos.
+    const explicitLocation=/(?:موقعیت|موقیعت|وقعیت|لوکیشن|لوکیش|مکان).{0,22}(?:من|م کج|کجاست|کجا|پیدا|بگیر|نشون|نشان|مختصات|gps)|(?:کجایم|کجا هستم|من کجام|الان کجام|وقعیت من|موقیعت من|لوکیشنم)|(?:where am i|my location)/i.test(locationText);
+    if(explicitLocation){
+      const locationResult=await shayn70Hub.executeLocal('Location',request.text);
+      if(locationResult) return {...locationResult,intent:'Location'};
+    }
     const hubKind=shayn70Hub.detectKind(request.text);
     if(hubKind && shayn70Hub.localCapability(hubKind)){
       const localResult=await shayn70Hub.executeLocal(hubKind,request.text);
