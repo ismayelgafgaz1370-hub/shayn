@@ -29,7 +29,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
   // Always keep the conversation pinned to the newest visible message.
   function autoScrollChatToLatest() {
     if (!messagesEl) return;
-    const scroll = () => { autoScrollChatToLatest(); };
+    const scroll = () => { messagesEl.scrollTop = messagesEl.scrollHeight; };
     scroll();
     requestAnimationFrame(scroll);
     setTimeout(scroll, 50);
