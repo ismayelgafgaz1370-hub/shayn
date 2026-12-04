@@ -1868,7 +1868,17 @@ html.keyboard-open body {
   overflow:hidden;
   overscroll-behavior:none;
 }
-html.keyboard-open .app { height:var(--shayn-viewport-height, 100vh); min-height:0; }
+html.keyboard-open .app {
+  top:var(--shayn-viewport-top, 0px) !important;
+  bottom:0 !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+}
+html.keyboard-open .chat {
+  height:100% !important;
+  min-height:0 !important;
+}
 html.keyboard-open .chat { flex:1 1 auto; min-height:0; overflow:hidden; }
 html.keyboard-open .topbar { flex:0 0 48px; height:48px; min-height:48px; }
 html.keyboard-open .messages {
