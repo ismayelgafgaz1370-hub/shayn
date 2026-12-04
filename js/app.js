@@ -720,10 +720,21 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     settingsDrawer.style.zIndex = '99999';
     settingsDrawer.style.pointerEvents = 'auto';
     settingsDrawer.classList.add('open');
-    // Always restore the Tavily key when Settings is opened, so the field cannot appear empty after returning to the app.
+    // Always restore Tavily from localStorage first, then cookie fallback.
+    // Never overwrite a valid saved key with an empty value when Settings opens.
     try {
       const tavily = document.getElementById('tavilyApiKey');
-      if (tavily) tavily.value = localStorage.getItem('shayn.api.tavily') || '';
+      if (tavily) {
+        let value = '';
+        try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
+        if (!value) {
+          try {
+            const match = document.cookie.match(/(?:^|; )shayn_api_tavily=([^;]*)/);
+            if (match) value = decodeURIComponent(match[1]);
+          } catch {}
+        }
+        tavily.value = value;
+      }
     } catch {}
   };
   window.shaynOpenSettings = openSettings;
@@ -1830,6 +1841,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     Object.entries(serviceKeyMap).forEach(([name, el]) => {
       if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
     });
+    saveTavilyKey();
     setNote('کلیدهای سرویس‌های شاین ذخیره شدند.');
   });
 
