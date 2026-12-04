@@ -1,17 +1,67 @@
-// Shayn Action Agent Bridge
+// Shayn Action/Brain Bridge
 import { Router } from './router.js?v=20261203-108';
+import { getCapabilityRegistry } from './capabilityRegistry.js';
+import { shaynBrain } from './shaynBrain.js?v=20261204-brain1';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
+
 const router=new Router();
+const registry=getCapabilityRegistry();
 const orchestrator=new MultiAgentOrchestrator();
 await orchestrator.initialize();
+
+const intentToCapability={
+  chat:'Chat',
+  web_search:'Action',
+  action:'Action',
+  image_generation:'ImageGeneration',
+  vision:'Vision',
+  translation:'Translation',
+  writing:'Writing',
+  voice:'Voice',
+  file:'TXT',
+  location:'Location'
+};
+
 window.shaynAgentBridgeReady=Promise.resolve({
-  async execute({text='',history=[]}={}){
-    const request={text:String(text),history:Array.isArray(history)?history:[]};
-    const routed=router.routeRequest(request);
-    if(!routed.success)return routed;
-    const capability = routed.capability?.name === 'Action Agent' ? {...routed.capability,name:'Action'} : routed.capability;
+  async execute({text='',history=[],imageDataUrl=null}={}) {
+    const request={text:String(text),history:Array.isArray(history)?history:[],imageDataUrl};
+    const decision=await shaynBrain.decide(request);
+
+    // Direct UI capability: the brain decides that "تصویری بیا" means live video,
+    // never image generation. The existing video UI remains the executor.
+    if(decision.intent==='video_call'){
+      if(typeof window.shaynDirectVideo==='function'){
+        await window.shaynDirectVideo();
+        return {success:true,status:'success',response:'تماس تصویری باز شد.',intent:'video_call'};
+      }
+      return {success:false,status:'unsupported',error:'قابلیت تماس تصویری در این صفحه در دسترس نیست.',intent:'video_call'};
+    }
+
+    const capabilityName=intentToCapability[decision.intent] || 'Chat';
+    let capability=registry[capabilityName];
+
+    // Safety fallback: if the brain produces an unknown capability, use the
+    // existing deterministic Router instead of inventing an execution path.
+    if(!capability){
+      const routed=router.routeRequest(request);
+      if(!routed.success) return routed;
+      capability=routed.capability;
+    }
+
+    if(!capability?.enabled){
+      return {success:false,status:'requires_configuration',error:`قابلیت «${capabilityName}» در دسترس نیست.`,intent:decision.intent};
+    }
+
     const result=await orchestrator.delegateTask(request,capability);
-    if(!result || (result.success===false && !result.response && result.error)){ return {...result,response:result.error||'مأموریت اجرا نشد.'}; }
-    return {...result,response:typeof result?.response==='string'?result.response:(result?.response?.message||result?.response?.response||result?.error||'مأموریت اجرا نشد.')};
+    if(!result || (result.success===false && !result.response && result.error)){
+      return {...result,response:result.error||'مأموریت اجرا نشد.',intent:decision.intent};
+    }
+    return {
+      ...result,
+      intent:decision.intent,
+      response:typeof result.response==='string'
+        ? result.response
+        : (result.response?.message||result.response?.response||result.error||'مأموریت اجرا نشد.')
+    };
   }
 });
