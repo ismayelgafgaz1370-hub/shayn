@@ -1655,11 +1655,90 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   }
 
+  // LiveKit development-token media bridge. The token server ID is safe to embed for development only.
+  const SHAYN_LIVEKIT_TOKEN_SERVER_ID = 'shayn-1bvhs3';
+  const SHAYN_LIVEKIT_ROOM = 'shayn-live-call';
+  let shaynLiveKitRoom = null;
+  let shaynLiveKitTracks = [];
+  let shaynLiveKitRemoteElements = [];
+
+  const getLiveKitClient = () => window.LivekitClient || window.LiveKitClient || window.livekitClient || null;
+
+  const connectShaynLiveKit = async (stream) => {
+    const LK = getLiveKitClient();
+    if (!LK?.Room || !LK?.TokenSource) throw new Error('LiveKit client library is not available.');
+    if (shaynLiveKitRoom) return shaynLiveKitRoom;
+
+    const tokenSource = LK.TokenSource.developmentTokenServer(SHAYN_LIVEKIT_TOKEN_SERVER_ID);
+    const credentials = await tokenSource.fetch({ roomName: SHAYN_LIVEKIT_ROOM });
+    if (!credentials?.serverUrl || !credentials?.participantToken) throw new Error('LiveKit credentials were not returned.');
+
+    const room = new LK.Room();
+    shaynLiveKitRoom = room;
+    room.on(LK.RoomEvent?.TrackSubscribed || 'trackSubscribed', (track) => {
+      if (!track?.attach) return;
+      const element = track.attach();
+      element.dataset.shaynLiveKitRemote = 'true';
+      if (element.tagName === 'VIDEO') {
+        element.autoplay = true;
+        element.playsInline = true;
+        element.muted = false;
+        element.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;border-radius:inherit;';
+        videoCall?.querySelector('.video-call__stage')?.appendChild(element);
+      } else {
+        element.autoplay = true;
+        element.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
+        videoCall?.appendChild(element);
+      }
+      shaynLiveKitRemoteElements.push(element);
+      element.play?.().catch?.(() => {});
+    });
+    room.on(LK.RoomEvent?.TrackUnsubscribed || 'trackUnsubscribed', (track) => {
+      try { track?.detach?.().forEach?.(el => el.remove()); } catch {}
+      shaynLiveKitRemoteElements = shaynLiveKitRemoteElements.filter(el => el?.isConnected);
+    });
+    room.on(LK.RoomEvent?.Disconnected || 'disconnected', () => {
+      if (shaynLiveKitRoom === room) shaynLiveKitRoom = null;
+      if (videoCallStatus && !videoCall?.hidden) videoCallStatus.textContent = 'اتصال LiveKit قطع شد';
+    });
+
+    await room.connect(credentials.serverUrl, credentials.participantToken);
+
+    const mediaTracks = [];
+    const videoTrack = stream?.getVideoTracks?.()[0];
+    const audioTrack = stream?.getAudioTracks?.()[0];
+    if (videoTrack) mediaTracks.push({ track: videoTrack, source: LK.Track?.Source?.Camera, name: 'shayn-camera' });
+    if (audioTrack) mediaTracks.push({ track: audioTrack, source: LK.Track?.Source?.Microphone, name: 'shayn-microphone' });
+    for (const item of mediaTracks) {
+      await room.localParticipant.publishTrack(item.track, { source: item.source, name: item.name });
+      shaynLiveKitTracks.push(item.track);
+    }
+    return room;
+  };
+
+  const disconnectShaynLiveKit = async () => {
+    try {
+      shaynLiveKitRemoteElements.forEach(el => { try { el.remove(); } catch {} });
+      shaynLiveKitRemoteElements = [];
+      if (shaynLiveKitRoom) {
+        for (const track of shaynLiveKitTracks) {
+          try { await shaynLiveKitRoom.localParticipant.unpublishTrack(track, false); } catch {}
+        }
+        shaynLiveKitRoom.disconnect();
+      }
+    } catch {}
+    shaynLiveKitTracks = [];
+    shaynLiveKitRoom = null;
+  };
+
+  window.__shaynLiveKitRoom = () => shaynLiveKitRoom;
+
   // Video-call controls: one clean implementation, all existing buttons preserved.
   let useFrontCamera = true;
   let shaynEyesOn = true;
 
   const stopVideoCall = () => {
+    disconnectShaynLiveKit();
     if (visionRequestController) {
       visionRequestController.abort();
       visionRequestController = null;
@@ -1883,13 +1962,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
       drawLocalCamera();
       applyVideoLayout();
-      if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
+      if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال؛ در حال اتصال به LiveKit…';
       avatarMode = true;
-      if (getApiKey()) {
-        if (videoCallStatus) videoCallStatus.textContent = 'در حال اتصال تماس تصویری به Groq…';
-        startLiveVoiceSession(videoStream);
-      } else if (videoCallStatus) {
-        videoCallStatus.textContent = 'دوربین فعال است؛ کلید Groq وارد نشده';
+      try {
+        await connectShaynLiveKit(videoStream);
+        if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی و تصویری LiveKit وصل شد';
+      } catch (error) {
+        disconnectShaynLiveKit();
+        if (videoCallStatus) videoCallStatus.textContent = 'اتصال LiveKit انجام نشد';
+        setNote('اتصال LiveKit انجام نشد: ' + (error?.message || 'خطای نامشخص'), true);
       }
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
