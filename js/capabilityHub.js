@@ -49,8 +49,8 @@ const WORDS = {
   Travel:['پرواز','بلیط','بلیت','هتل','سفر','flight','ticket','hotel','travel'],
   Phone:['تماس تلفنی','زنگ بزن','با شماره','call'],
   Messaging:['sms','پیامک','پیام بده','ارسال پیام'],
-  Maps:['مکان','آدرس','نزدیک','خدمات','maps'],
   Location:['موقعیت مکانی من','موقعیت مکانیم','موقعیت مکانی','موقعیت من','موقعیت فعلی','لوکیشن من','لوکیشن فعلی','لوکیشنم','مکان من','مکان فعلی','موقعیتم','مکانم','کجایم','کجا هستم','من کجام','الان کجام','الان کجا هستم','موقعیت کجاست','لوکیشن کجاست','gps من','gps','where am i','my location','location'],
+  Maps:['نقشه','نزدیک','خدمات اطراف','آدرس یک مکان','maps'],
   Currency:['تبدیل ارز','دلار به','یورو به','نرخ ارز','currency'],
   Shopping:['محصول','فروشگاه','خرید','ارزان‌ترین','مقایسه فروشگاه'],
   Finance:['بورس','کریپتو','بیت کوین','اتریوم','رمزارز','مالی'],
@@ -104,7 +104,7 @@ function detectKind(text){
 function localCapability(kind){
   if(kind==='Currency') return true;
   if(kind==='Maps') return true;
-  if(kind==='Location') return typeof navigator!=='undefined' && !!navigator.geolocation && (globalThis.isSecureContext || location.hostname==='localhost' || location.hostname==='127.0.0.1');
+  if(kind==='Location') return typeof navigator!=='undefined' && !!navigator.geolocation;
   if(kind==='Share') return typeof navigator!=='undefined' && typeof navigator.share==='function';
   if(kind==='Phone') return true;
   if(kind==='Messaging') return true;
