@@ -251,15 +251,17 @@
     const sources = results.map((item, index) => {
       const title = String(item?.title || 'منبع ' + (index + 1)).trim();
       const url = String(item?.url || '').trim();
-      const content = String(item?.content || '').replace(/\\s+/g, ' ').trim().slice(0, 900);
-      return (index + 1) + '. ' + title + (url ? '\\n' + url : '') + (content ? '\\n' + content : '');
+      const content = String(item?.content || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+      return (index + 1) + '. ' + title + (url ? '\n' + url : '') + (content ? '\n' + content : '');
     }).join('\\n\\n');
     if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
     return [answer, sources].filter(Boolean).join('\\n\\n');
   }
 
   function isWebSearchRequest(text) {
-    return /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|قیمت|نرخ|دلار|یورو|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|قیمت ?لحظه.?ای|نرخ ?لحظه.?ای|search|web search|look up|latest|news|price|rate)/i.test(String(text || ''));
+    const value = String(text || '').trim();
+    if (!value) return false;
+    return /(?:سرچ|جستجو|جست‌وجو|جست.?وجو کن|در اینترنت|توی اینترنت|روی اینترنت|از اینترنت|اینترنتی|در وب|توی وب|روی وب|وب ?سایت|وب‌سایت|خبر|اخبار|آخرین|جدیدترین|به ?روز|آپدیت|قیمت|نرخ|دلار|یورو|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|قیمت ?لحظه.?ای|نرخ ?لحظه.?ای|پیدا کن|بررسی کن|اطلاعات پیدا کن|چه خبر|امروز|الان|search|web search|look up|browse|latest|newest|news|price|rate|find online|search online)/i.test(value);
   }
 
   async function sendMessage() {
