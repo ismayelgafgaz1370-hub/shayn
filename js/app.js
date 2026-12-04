@@ -1175,17 +1175,43 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       liveRemoteAudio = document.createElement('audio');
       liveRemoteAudio.autoplay = true;
       liveRemoteAudio.playsInline = true;
-      liveRemoteAudio.style.display = 'none';
+      liveRemoteAudio.setAttribute('playsinline', '');
+      liveRemoteAudio.setAttribute('autoplay', '');
+      liveRemoteAudio.muted = false;
+      liveRemoteAudio.volume = 1;
+      liveRemoteAudio.style.position = 'fixed';
+      liveRemoteAudio.style.width = '1px';
+      liveRemoteAudio.style.height = '1px';
+      liveRemoteAudio.style.opacity = '0.01';
+      liveRemoteAudio.style.pointerEvents = 'none';
+      liveRemoteAudio.style.zIndex = '-1';
       document.body.appendChild(liveRemoteAudio);
+
+      const retryRemoteAudioPlayback = () => {
+        if (!liveRemoteAudio || !liveRemoteAudio.srcObject) return;
+        liveRemoteAudio.muted = false;
+        liveRemoteAudio.volume = 1;
+        const promise = liveRemoteAudio.play?.();
+        if (promise?.catch) {
+          promise.catch(error => {
+            console.warn('[Shayn LiveVoice] خروجی صدا پخش نشد:', error);
+            setNote('صدای شاین دریافت شد اما مرورگر پخش آن را متوقف کرده است؛ یک‌بار روی صفحه لمس کن و دوباره صحبت کن.', true);
+          });
+        }
+      };
+
+      const retryOnUserGesture = () => retryRemoteAudioPlayback();
+      document.addEventListener('pointerdown', retryOnUserGesture, { passive: true });
+      document.addEventListener('touchstart', retryOnUserGesture, { passive: true });
 
       pc.ontrack = event => {
         setNote('LIVE-DIAG 8/8: صدای خروجی از OpenAI دریافت شد.');
         if (!liveRemoteAudio) return;
-        liveRemoteAudio.srcObject = event.streams[0];
-        liveRemoteAudio.volume = 1;
-        const playRemoteAudio = () => liveRemoteAudio?.play?.().catch(() => {});
-        playRemoteAudio();
-        liveRemoteAudio.onloadedmetadata = playRemoteAudio;
+        const stream = event.streams?.[0] || new MediaStream([event.track]);
+        liveRemoteAudio.srcObject = stream;
+        liveRemoteAudio.onloadedmetadata = retryRemoteAudioPlayback;
+        liveRemoteAudio.oncanplay = retryRemoteAudioPlayback;
+        retryRemoteAudioPlayback();
       };
 
       liveMicStream = existingStream?.getAudioTracks?.().length ? existingStream : await navigator.mediaDevices.getUserMedia({ audio: true });
