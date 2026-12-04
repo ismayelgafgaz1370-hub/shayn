@@ -43,17 +43,17 @@ const FEATURES = [
 ];
 
 const WORDS = {
-  Email:['ایمیل','میل','email','mail'],
-  Calendar:['تقویم','calendar','جلسه','قرار'],
-  Restaurant:['رستوران','غذا','restaurant'],
-  Travel:['پرواز','بلیط','بلیت','هتل','سفر','flight','ticket','hotel','travel'],
+  Email:['ایمیل','ایمیلم','ایمیل هام','ایمیل‌ها','میل','email','mail','inbox'],
+  Calendar:['تقویم','calendar','جلسه','قرار','برنامه امروز','وقت ملاقات'],
+  Restaurant:['رستوران','غذا','غذاخوری','کافه','restaurant','food'],
+  Travel:['پرواز','بلیط','بلیت','هتل','سفر','مسافرت','رزرو پرواز','رزرو هتل','flight','ticket','hotel','travel'],
   Phone:['تماس تلفنی','زنگ بزن','با شماره','call'],
   Messaging:['sms','پیامک','پیام بده','ارسال پیام'],
   Location:['موقعیت مکانی من','موقعیت مکانیم','موقعیت مکانی','موقعیت من','موقعیت فعلی','لوکیشن من','لوکیشن فعلی','لوکیشنم','مکان من','مکان فعلی','موقعیتم','مکانم','کجایم','کجا هستم','من کجام','الان کجام','الان کجا هستم','موقعیت کجاست','لوکیشن کجاست','gps من','gps','where am i','my location','location'],
-  Maps:['نقشه','نزدیک','خدمات اطراف','آدرس یک مکان','maps'],
+  Maps:['نقشه','روی نقشه','مسیر تا','مسیر به','نزدیک من','اطراف من','خدمات اطراف','آدرس یک مکان','مسیریابی','maps','directions'],
   Currency:['تبدیل ارز','دلار به','یورو به','نرخ ارز','currency'],
-  Shopping:['محصول','فروشگاه','خرید','ارزان‌ترین','مقایسه فروشگاه'],
-  Finance:['بورس','کریپتو','بیت کوین','اتریوم','رمزارز','مالی'],
+  Shopping:['محصول','فروشگاه','خرید','بخر','ارزان‌ترین','ارزون‌ترین','ارزان تر','مقایسه فروشگاه','سفارش'],
+  Finance:['بورس','کریپتو','بیت کوین','اتریوم','رمزارز','ارز دیجیتال','سهام','سرمایه گذاری','مالی'],
   Share:['اشتراک‌گذاری','share','بفرست برای'],
   DeviceControl:['گوشی','اپلیکیشن','برنامه را باز','phone'],
   SmartHome:['خانه هوشمند','چراغ','ترموستات','smart home'],
@@ -64,7 +64,7 @@ const WORDS = {
   Vision:['این عکس','این تصویر','عکس را بررسی','تصویر را بررسی']
 };
 
-function normalize(value){return String(value||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/کح/g,'کج').trim();}
+function normalize(value){return String(value||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u202a-\u202e]/g,' ').replace(/[؟?!،؛,:.]/g,' ').replace(/\s+/g,' ').replace(/کح/g,'کج').replace(/موقیعت/g,'موقعیت').replace(/لوکیش/g,'لوکیشن').trim();}
 
 function featureForKind(kind){
   return FEATURES.filter(x=>x[2]===kind).map(x=>x[0]);
@@ -95,10 +95,30 @@ function typoTolerantMatch(text,phrase){
 }
 function detectKind(text){
   const t=normalize(text);
-  for(const [kind,words] of Object.entries(WORDS)){
-    if(words.some(w=>typoTolerantMatch(t,w))) return kind;
-  }
-  return null;
+  if(!t) return null;
+
+  // Explicit intent patterns take precedence over broad vocabulary matches.
+  if(/(?:موقعیت|لوکیشن|مکان).{0,18}(?:من|منو|م کج|کجاست|پیدا|بگیر|نشون|نشان|مختصات|gps)|(?:کجایم|کجا هستم|من کجام|الان کجام|موقیعت|لوکیشنم)|(?:where am i|my location|share my location)/i.test(t)) return 'Location';
+  if(/(?:نقشه|مسیریابی|مسیر تا|مسیر به|نزدیک من|اطراف من|روی نقشه|directions)/i.test(t)) return 'Maps';
+  if(/(?:عکس|تصویر|پوستر|لوگو).{0,24}(?:بساز|تولید|ایجاد|درست)|(?:بساز|تولید|ایجاد|درست).{0,24}(?:عکس|تصویر|پوستر|لوگو)/i.test(t)) return 'ImageGeneration';
+  if(/(?:این عکس|این تصویر|عکس رو|تصویر رو).{0,24}(?:بررسی|تحلیل|توضیح|بگو)|(?:چی توی عکس|داخل تصویر چیه)/i.test(t)) return 'Vision';
+  if(/(?:مکالمه|گفتگو|صحبت).{0,16}(?:زنده|صوتی)|(?:صوتی|صدا).{0,16}(?:زنده|مکالمه|گفتگو)/i.test(t)) return 'LiveVoice';
+
+  const scores=Object.entries(WORDS).map(([kind,words])=>({
+    kind,
+    score:words.reduce((sum,w)=>{
+      const phrase=normalize(w);
+      if(!phrase) return sum;
+      if(t===phrase) return sum+5+phrase.length/12;
+      if(t.includes(phrase)) return sum+3+phrase.length/20;
+      return typoTolerantMatch(t,phrase)?sum+1:sum;
+    },0)
+  })).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+  if(!scores.length) return null;
+  // Reject weak, ambiguous matches instead of routing on one generic word.
+  if(scores[0].score<2) return null;
+  if(scores[1] && scores[0].score-scores[1].score<0.5) return null;
+  return scores[0].kind;
 }
 
 function localCapability(kind){
