@@ -1506,14 +1506,17 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       shaynLiveKitVoiceStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
-      await connectShaynLiveKit(shaynLiveKitVoiceStream);
       if (videoCall) videoCall.hidden = false;
+      if (videoCallStatus) videoCallStatus.textContent = 'میکروفون فعال؛ در حال اتصال به شاین…';
+      await connectShaynLiveKit(shaynLiveKitVoiceStream);
       if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit وصل شد؛ منتظر شاین…';
       setNote('تماس صوتی LiveKit وصل شد؛ منتظر شاین…');
     } catch (error) {
       shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
       shaynLiveKitVoiceStream = null;
       await disconnectShaynLiveKit();
+      if (videoCall) videoCall.hidden = false;
+      if (videoCallStatus) videoCallStatus.textContent = 'اتصال تماس صوتی LiveKit ناموفق بود';
       setNote('اتصال تماس صوتی LiveKit ناموفق بود: ' + (error?.message || 'خطای نامشخص'), true);
     }
   };
