@@ -30,14 +30,8 @@
         root.classList.add('visual-viewport-ready');
         root.classList.toggle('keyboard-open', keyboardOpen);
 
-        // Keep the bottom of the chat attached to the top edge of the
-        // keyboard while it opens/closes. Do not disturb the user's scroll
-        // position except during the keyboard transition itself.
-        if (keyboardOpen && !wasKeyboardOpen) {
-          requestAnimationFrame(() => {
-            messagesEl?.scrollTo({ top: messagesEl.scrollHeight, behavior: 'auto' });
-          });
-        }
+        // Keyboard opening only changes the available viewport height.
+        // Do not programmatically scroll the conversation.
         wasKeyboardOpen = keyboardOpen;
       });
     };
