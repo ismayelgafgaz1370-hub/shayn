@@ -1880,6 +1880,33 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
   });
 
+  // Keep the four main service fields persisted immediately as well as through
+  // the Save button, so reload/close never loses an entered key.
+  Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
+    el?.addEventListener('input', () => {
+      try {
+        const value = (el.value || '').trim();
+        if (value) localStorage.setItem('shayn.api.' + name, value);
+        else localStorage.removeItem('shayn.api.' + name);
+      } catch {}
+    });
+  });
+  const persistMainServiceKeys = () => {
+    Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
+      if (!el) return;
+      const value = (el.value || '').trim();
+      try {
+        if (value) localStorage.setItem('shayn.api.' + name, value);
+        else localStorage.removeItem('shayn.api.' + name);
+      } catch {}
+    });
+  };
+  window.addEventListener('pagehide', persistMainServiceKeys);
+  window.addEventListener('beforeunload', persistMainServiceKeys);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') persistMainServiceKeys();
+  });
+
   // Centralized Luna/Shayn service-key storage. Keys are local to this device.
   const serviceKeyMap = {
     search: $('searchApiKey'),
@@ -1899,12 +1926,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   });
   // Save the main service keys from Settings.
   const saveMainServiceKeys = () => {
-    Object.entries(mainServiceKeyMap).forEach(([name, el]) => {
-      if (!el) return;
-      const value = (el.value || '').trim();
-      if (value) localStorage.setItem('shayn.api.' + name, value);
-      else localStorage.removeItem('shayn.api.' + name);
-    });
+    persistMainServiceKeys();
     setNote('کلیدهای اصلی شاین ذخیره شدند.');
   };
   $('saveMainServiceKeys')?.addEventListener('click', saveMainServiceKeys);
