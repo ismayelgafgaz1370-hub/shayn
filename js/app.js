@@ -1731,8 +1731,22 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     });
     room.on(LK.RoomEvent?.TrackSubscribed || 'trackSubscribed', async (track) => {
       if (!track?.attach) return;
+      // Keep exactly one remote Shayn audio player during video calls.
+      if (track.kind === 'audio') {
+        const alreadyAttached = shaynLiveKitRemoteElements.some(el =>
+          el?.dataset?.shaynLiveKitTrackSid === String(track.sid || '') && el.isConnected
+        );
+        if (alreadyAttached) return;
+        shaynLiveKitRemoteElements
+          .filter(el => el?.tagName === 'AUDIO')
+          .forEach(el => {
+            try { el.pause(); el.srcObject = null; el.remove(); } catch {}
+          });
+        shaynLiveKitRemoteElements = shaynLiveKitRemoteElements.filter(el => el?.tagName !== 'AUDIO');
+      }
       const element = track.attach();
       element.dataset.shaynLiveKitRemote = 'true';
+      element.dataset.shaynLiveKitTrackSid = String(track.sid || '');
       if (element.tagName === 'VIDEO') {
         element.autoplay = true;
         element.playsInline = true;
