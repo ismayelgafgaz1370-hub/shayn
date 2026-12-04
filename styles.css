@@ -2240,3 +2240,16 @@ html.keyboard-open .messages {
   justify-content: center;
   scroll-padding-bottom: 20px;
 }
+
+
+/* Temporary center test circle requested for Shayn chat */
+.shayn-center-test-circle {
+  width: 82px;
+  height: 82px;
+  min-width: 82px;
+  border-radius: 50%;
+  margin: 18px auto 0;
+  background: linear-gradient(145deg, #7c3aed, #2563eb);
+  box-shadow: 0 8px 28px rgba(37, 99, 235, .28);
+  flex: 0 0 auto;
+}
