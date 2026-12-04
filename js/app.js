@@ -1799,6 +1799,46 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     setNote('کلیدهای سرویس‌های شاین ذخیره شدند.');
   });
 
+  // Persist settings drafts so closing/reloading the app never loses unsaved changes.
+  const persistSettingsDrafts = () => {
+    try {
+      if (apiKeyInput) {
+        const groqDraft = (apiKeyInput.value || '').trim();
+        if (groqDraft && groqDraft.startsWith('gsk_')) {
+          localStorage.setItem(API_KEY, groqDraft);
+          localStorage.setItem('shayn.api.groq', groqDraft);
+          window.GROQ_API_KEY = groqDraft;
+        }
+      }
+      Object.entries(serviceKeyMap).forEach(([name, el]) => {
+        if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
+      });
+    } catch (error) {
+      console.warn('Could not persist Shayn settings drafts:', error);
+    }
+  };
+
+  Object.entries(serviceKeyMap).forEach(([name, el]) => {
+    el?.addEventListener('input', () => {
+      try { localStorage.setItem('shayn.api.' + name, (el.value || '').trim()); } catch {}
+    });
+  });
+  apiKeyInput?.addEventListener('input', () => {
+    const value = (apiKeyInput.value || '').trim();
+    if (value.startsWith('gsk_')) {
+      try {
+        localStorage.setItem(API_KEY, value);
+        localStorage.setItem('shayn.api.groq', value);
+        window.GROQ_API_KEY = value;
+      } catch {}
+    }
+  });
+  window.addEventListener('pagehide', persistSettingsDrafts);
+  window.addEventListener('beforeunload', persistSettingsDrafts);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') persistSettingsDrafts();
+  });
+
   // Local-app logout: clear the local session/chat state without touching the GitHub project.
   const logoutShayn = () => {
     try {
