@@ -286,70 +286,76 @@ window.SHAYN_USER_LABEL = 'مدیر';
   }
 
   async function sendTavilySearch(query) {
+    const cleanQuery = String(query || '').trim().slice(0, 400);
     const rawKey = (localStorage.getItem('shayn.api.tavily') || window.SHAYN_TAVILY_API_KEY || '').trim();
     const key = rawKey.replace(/^['"]|['"]$/g, '').trim();
-    const endpoint = 'https://api.tavily.com/search';
-    const baseBody = {
-      query: String(query).trim().slice(0, 400),
-      search_depth: /(?:خبر|اخبار|news|آخرین|جدیدترین|امروز|today|latest)/i.test(String(query)) ? 'basic' : 'basic',
-      max_results: 7,
-      include_answer: true
+
+    const buildText = (data) => {
+      const answer = String(data?.answer || '').trim();
+      const results = Array.isArray(data?.results) ? data.results : [];
+      const sources = results.map((item, index) => {
+        const title = String(item?.title || 'منبع ' + (index + 1)).trim();
+        const url = String(item?.url || '').trim();
+        const content = String(item?.content || '').replace(/\\s+/g, ' ').trim().slice(0, 1100);
+        return (index + 1) + '. ' + title + (url ? '\\n' + url : '') + (content ? '\\n' + content : '');
+      }).join('\\n\\n');
+      return { answer, sources, text: [answer, sources].filter(Boolean).join('\\n\\n') };
     };
 
-    const callSearch = async (useKey) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+    // Primary provider: Tavily. If it is unavailable in the browser, use the
+    // public Jina Reader as a browser-safe live-web fallback.
+    if (key && /^tvly-/i.test(key)) {
       try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (useKey) headers.Authorization = 'Bearer ' + useKey;
-        else headers['X-Tavily-Access-Mode'] = 'keyless';
-        const response = await fetch(endpoint, {
+        const response = await fetch('https://api.tavily.com/search', {
           method: 'POST',
-          headers,
-          body: JSON.stringify(baseBody),
-          signal: controller.signal
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+          body: JSON.stringify({
+            query: cleanQuery,
+            search_depth: 'basic',
+            max_results: 7,
+            include_answer: true
+          }),
+          signal: AbortSignal.timeout(20000)
         });
         const data = await response.json().catch(() => ({}));
-        return { response, data };
-      } finally {
-        clearTimeout(timer);
+        if (response.ok) {
+          const parsed = buildText(data);
+          if (parsed.text) return await synthesizeLiveSearch(cleanQuery, parsed.text);
+        }
+      } catch (error) {
+        console.warn('Tavily search failed; using live-web fallback:', error);
       }
-    };
-
-    let result;
-    if (key && /^tvly-/i.test(key)) {
-      result = await callSearch(key);
-      // If the saved key is expired/revoked, automatically fall back to Tavily
-      // keyless browser search instead of leaving Shayn unable to search.
-      if (result.response.status === 401) result = await callSearch('');
-    } else {
-      // Tavily supports browser keyless search. This keeps Internet Search
-      // functional even when the optional personal key is missing.
-      result = await callSearch('');
     }
 
-    const { response, data } = result;
-    if (!response.ok) {
-      const detail = data?.detail?.error || data?.error?.message || ('HTTP ' + response.status);
-      if (response.status === 429) throw new Error('جستجوی اینترنتی موقتاً به سقف درخواست رسیده است؛ کمی بعد دوباره امتحان کن.');
-      throw new Error('Tavily: ' + detail);
+    // No API key is required for this fallback. Jina fetches a live search
+    // result page server-side and returns readable text with source URLs.
+    try {
+      const searchUrl = 'https://www.google.com/search?hl=fa&num=8&q=' + encodeURIComponent(cleanQuery);
+      const response = await fetch('https://r.jina.ai/' + searchUrl, {
+        method: 'GET',
+        headers: { 'Accept': 'text/plain' },
+        signal: AbortSignal.timeout(25000)
+      });
+      const text = await response.text();
+      if (response.ok && text.trim()) {
+        const compact = text
+          .replace(/\\r/g, '')
+          .replace(/\\n{3,}/g, '\\n\\n')
+          .slice(0, 14000);
+        return await synthesizeLiveSearch(cleanQuery, compact);
+      }
+    } catch (error) {
+      console.warn('Jina live-web fallback failed:', error);
     }
 
-    const answer = String(data?.answer || '').trim();
-    const results = Array.isArray(data?.results) ? data.results : [];
-    const sources = results.map((item, index) => {
-      const title = String(item?.title || 'منبع ' + (index + 1)).trim();
-      const url = String(item?.url || '').trim();
-      const content = String(item?.content || '').replace(/\s+/g, ' ').trim().slice(0, 1100);
-      return (index + 1) + '. ' + title + (url ? '\n' + url : '') + (content ? '\n' + content : '');
-    }).join('\\n\\n');
-    if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
+    throw new Error('سرویس جستجوی زنده در دسترس نیست؛ اتصال اینترنت شاین را بررسی کن.');
+  }
 
-    // Fresh web results are synthesized by OpenAI first, with Groq as fallback.
-    // The final model is explicitly told to use only the live search data.
+  async function synthesizeLiveSearch(query, context) {
     const openaiKey = getOpenAIKey();
     const groqKey = getApiKey();
-    const context = [answer, sources].filter(Boolean).join('\\n\\n').slice(0, 12000);
+    const cleanContext = String(context || '').slice(0, 12000);
+
     if (openaiKey || groqKey) {
       try {
         const useOpenAI = !!openaiKey;
@@ -367,11 +373,11 @@ window.SHAYN_USER_LABEL = 'مدیر';
               messages: [
                 {
                   role: 'system',
-                  content: 'تو شاین هستی. پاسخ را به فارسی و کوتاه و دقیق بده. اطلاعات زیر مستقیماً از جستجوی زنده اینترنت آمده است. برای سؤال‌های قیمت، نرخ، دلار، طلا، اخبار و موارد مشابه فقط از همین داده‌های تازه استفاده کن و هرگز به دانش قبلی یا ادعای نداشتن اینترنت تکیه نکن. اگر داده کافی نیست، صادقانه بگو. اگر منبع یا لینک در داده‌ها وجود دارد، حفظش کن.'
+                  content: 'تو شاین هستی. فقط بر اساس داده زنده‌ای که در پیام کاربر آمده پاسخ بده. به فارسی کوتاه و دقیق پاسخ بده. برای قیمت، نرخ، اخبار و موارد زمان‌حساس فقط از همین داده استفاده کن و هرگز نگو اینترنت نداری وقتی داده جستجو وجود دارد. اگر منبع یا لینک وجود دارد حفظش کن.'
                 },
                 {
                   role: 'user',
-                  content: 'درخواست کاربر:\n' + String(query).trim().slice(0, 400) + '\n\nنتایج جستجوی زنده:\n' + context
+                  content: 'درخواست کاربر:\\n' + query + '\\n\\nداده زنده وب:\\n' + cleanContext
                 }
               ],
               max_completion_tokens: 900
@@ -381,13 +387,13 @@ window.SHAYN_USER_LABEL = 'مدیر';
         const data = await response.json().catch(() => ({}));
         const finalAnswer = String(data?.choices?.[0]?.message?.content || '').trim();
         if (response.ok && finalAnswer) return finalAnswer;
-        console.warn('Live-search synthesis failed:', data?.error?.message || response.status);
       } catch (error) {
         console.warn('Live-search synthesis failed:', error);
       }
     }
 
-    return [answer, sources].filter(Boolean).join('\\n\\n');
+    // Still useful without an AI key: return the live search text itself.
+    return cleanContext || 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
   }
 
   function isWebSearchRequest(text) {
