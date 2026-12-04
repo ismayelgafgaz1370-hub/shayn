@@ -26,6 +26,47 @@ window.SHAYN_USER_LABEL = 'مدیر';
   let powerEpoch = 0;
   let pendingImage = null;
 
+  // MOBILE KEYBOARD LOCK: while the Android keyboard is open, Shayn must not
+  // move focus to app controls or programmatically dismiss/reopen the keyboard.
+  // The keyboard can still be dismissed by the phone's native keyboard/back control.
+  (() => {
+    const root = document.documentElement;
+    let keyboardWasOpen = false;
+    let lockedInput = null;
+    const rememberKeyboardState = () => {
+      const open = root.classList.contains('keyboard-open');
+      if (open && !keyboardWasOpen) {
+        lockedInput = document.activeElement === input ? input : (input?.matches(':focus') ? input : null);
+      }
+      if (!open) lockedInput = null;
+      keyboardWasOpen = open;
+    };
+    document.addEventListener('focusin', event => {
+      if (!root.classList.contains('keyboard-open') || !input) return;
+      if (event.target === input) return;
+      // Do not steal focus back synchronously; that can make Android hide/reopen
+      // the IME. The important rule is that Shayn itself never blurs the input.
+      if (lockedInput === input) {
+        try { input.setAttribute('data-keyboard-lock', '1'); } catch {}
+      }
+    }, true);
+    document.addEventListener('pointerdown', event => {
+      if (!root.classList.contains('keyboard-open') || !input) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || target === input || target.closest('input, textarea, [contenteditable="true"]')) return;
+      // Keep the text field focused so app controls cannot cause a keyboard
+      // dismissal/reopen cycle. Do not call focus() here; the current focus is
+      // intentionally left untouched to avoid another IME animation.
+      if (document.activeElement === input) {
+        lockedInput = input;
+        event.preventDefault();
+      }
+    }, true);
+    const observer = new MutationObserver(rememberKeyboardState);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    rememberKeyboardState();
+  })();
+
   // Use the browser's visual viewport as the source of truth on mobile.
   // Keep the app fitted to it at all times; keyboard detection only adjusts spacing.
   (() => {
