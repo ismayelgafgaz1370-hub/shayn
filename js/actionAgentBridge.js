@@ -4,6 +4,7 @@ import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain1';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
+import { shayn70Hub } from './capabilityHub.js?v=20261204-70cap1';
 
 const router=new Router();
 const registry=getCapabilityRegistry();
@@ -27,6 +28,12 @@ window.shaynAgentBridgeReady=Promise.resolve({
   async execute({text='',history=[],imageDataUrl=null}={}) {
     const request={text:String(text),history:Array.isArray(history)?history:[],imageDataUrl};
     const decision=await shaynBrain.decide(request);
+    const hubKind=shayn70Hub.detectKind(request.text);
+    if(hubKind && shayn70Hub.localCapability(hubKind)){
+      const localResult=await shayn70Hub.executeLocal(hubKind,request.text);
+      if(localResult) return {...localResult,intent:hubKind};
+    }
+
 
     // Direct UI capability: the brain decides that "تصویری بیا" means live video,
     // never image generation. The existing video UI remains the executor.
