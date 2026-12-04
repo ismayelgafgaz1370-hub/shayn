@@ -73,6 +73,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
     const viewport = window.visualViewport;
     if (!viewport) return;
     let raf = 0;
+    let lastKeyboardOpen = false;
     const syncViewport = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -84,14 +85,20 @@ window.SHAYN_USER_LABEL = 'مدیر';
         );
         const keyboardOpen = layoutHeight - (height + top) > 90;
         const root = document.documentElement;
-        root.style.setProperty('--shayn-viewport-height', height + 'px');
-        root.style.setProperty('--shayn-viewport-top', top + 'px');
+
+        // Only change the app viewport geometry when the keyboard state changes.
+        // Rewriting the fixed app height on every visualViewport resize/scroll
+        // causes Android to animate the whole Shayn page up/down while typing.
+        if (keyboardOpen !== lastKeyboardOpen || !root.classList.contains('visual-viewport-ready')) {
+          root.style.setProperty('--shayn-viewport-height', height + 'px');
+          root.style.setProperty('--shayn-viewport-top', top + 'px');
+        }
         root.classList.add('visual-viewport-ready');
         root.classList.toggle('keyboard-open', keyboardOpen);
+        lastKeyboardOpen = keyboardOpen;
       });
     };
     viewport.addEventListener('resize', syncViewport, { passive: true });
-    viewport.addEventListener('scroll', syncViewport, { passive: true });
     window.addEventListener('resize', syncViewport, { passive: true });
     window.addEventListener('orientationchange', syncViewport, { passive: true });
     syncViewport();
