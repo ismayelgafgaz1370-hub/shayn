@@ -393,7 +393,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
       } catch(error) {
         if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
         pendingSearch.remove(); const message='خطا در جستجوی اینترنت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
-      } finally { sending=false; activeRequestController=null; updateSendButton(); input.focus(); }
+      } finally { sending=false; activeRequestController=null; updateSendButton();  }
       return;
     }
 
@@ -569,14 +569,13 @@ window.SHAYN_USER_LABEL = 'مدیر';
       sending = false;
       activeRequestController = null;
       updateSendButton();
-      input.focus();
+      
     }
   }
 
   if (sendBtn && input && messagesEl) {
     sendBtn.addEventListener('pointerdown', event => {
       event.preventDefault();
-      input.focus();
       sendMessage();
     }, { passive: false });
     input.addEventListener('input', () => {
