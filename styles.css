@@ -2400,3 +2400,6 @@ html.keyboard-open .messages {
 
 /* SHAYN LIVEKIT AUDIO FIX TEST v20261204-audio1 */
 .shayn-center-test-circle{background:linear-gradient(145deg,#22c55e,#15803d)!important;box-shadow:0 0 22px rgba(34,197,94,.72)!important}
+
+/* SHAYN LIVEKIT MEDIA DIAGNOSTIC v20261204-audio2 */
+.shayn-center-test-circle{background:linear-gradient(145deg,#16a34a,#166534)!important;box-shadow:0 0 22px rgba(34,197,94,.72)!important}
