@@ -4,7 +4,7 @@ import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain7';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
 import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
-import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix3';
+import { shayn70Hub } from './capabilityHub.js?v=20261204-gpsfix4';
 
 const router=new Router();
 const registry=getCapabilityRegistry();
@@ -33,10 +33,12 @@ window.shaynAgentBridgeReady=Promise.resolve({
     // GPS intent has a dedicated high-priority route, including common Persian typos.
     const explicitLocation=/(?:موقعیت|موقیعت|وقعیت|لوکیشن|لوکیش|مکان).{0,22}(?:من|م کج|کجاست|کجا|پیدا|بگیر|نشون|نشان|مختصات|gps)|(?:کجایم|کجا هستم|من کجام|الان کجام|وقعیت من|موقیعت من|لوکیشنم)|(?:where am i|my location)/i.test(locationText);
     if(explicitLocation){
+      if(!shaynFeaturePermissions.enabled(73)) return shaynFeaturePermissions.denied(73);
       const locationResult=await shayn70Hub.executeLocal('Location',request.text);
       if(locationResult) return {...locationResult,intent:'Location'};
     }
     const hubKind=shayn70Hub.detectKind(request.text);
+    if(hubKind==='Location' && !shaynFeaturePermissions.enabled(73)) return shaynFeaturePermissions.denied(73);
     if(hubKind && shayn70Hub.localCapability(hubKind)){
       const localResult=await shayn70Hub.executeLocal(hubKind,request.text);
       if(localResult) return {...localResult,intent:hubKind};
