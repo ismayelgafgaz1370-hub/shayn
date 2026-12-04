@@ -3,6 +3,15 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+
+// Shayn owner role: this device is the administrator/owner and logout must not downgrade it.
+try {
+  localStorage.setItem('shayn.user.role', 'admin');
+  localStorage.setItem('shayn.user.label', 'مدیر');
+} catch {}
+window.SHAYN_USER_ROLE = 'admin';
+window.SHAYN_USER_LABEL = 'مدیر';
+
   const input = $('input');
   const sendBtn = $('sendBtn');
   const messagesEl = $('messages');
