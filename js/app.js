@@ -1069,6 +1069,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let livePeer = null;
   let liveMicStream = null;
   let liveDataChannel = null;
+  let liveGreetingPending = false;
   // Video calls use a dedicated audio-only stream for Realtime so stopping
   // the voice session never stops the camera track owned by the video call.
   let liveAudioOnlyStream = null;
@@ -1187,6 +1188,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const stopLiveVoice = () => {
     stopVideoFrameSharing();
     liveVoice = false;
+    liveGreetingPending = false;
     liveSessionId += 1;
     try { liveDataChannel?.close(); } catch {}
     liveDataChannel = null;
@@ -1244,7 +1246,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       liveRemoteAudio.style.height = '1px';
       liveRemoteAudio.style.opacity = '0.01';
       liveRemoteAudio.style.pointerEvents = 'none';
-      liveRemoteAudio.style.zIndex = '-1';
+      liveRemoteAudio.style.zIndex = '2147483646';
       document.body.appendChild(liveRemoteAudio);
 
       const retryRemoteAudioPlayback = () => {
@@ -1318,10 +1320,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         });
         setNote('گفتگوی زنده با OpenAI فعال است؛ صحبت کن…');
         if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
-        sendRealtimeEvent({
-          type: 'response.create',
-          response: { instructions: 'گفتگوی ویدیویی تازه شروع شده است. قبل از هر چیز فقط و با لحن صمیمی بگو: سلام!' }
-        });
+        // Do not request audio until OpenAI confirms that session.update was applied.
+        // Sending response.create immediately after session.update can race the session
+        // configuration and result in a connected call with no spoken output.
+        liveGreetingPending = true;
         if (videoCall && !videoCall.hidden) startVideoFrameSharing();
       };
 
@@ -1330,7 +1332,13 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         try { data = JSON.parse(event.data); } catch { return; }
         if (sessionId !== liveSessionId || !liveVoice) return;
 
-        if (data.type === 'input_audio_buffer.speech_started') {
+        if (data.type === 'session.updated' && liveGreetingPending) {
+          liveGreetingPending = false;
+          sendRealtimeEvent({
+            type: 'response.create',
+            response: { instructions: 'گفتگوی ویدیویی تازه شروع شده است. قبل از هر چیز فقط و با لحن صمیمی بگو: سلام!' }
+          });
+        } else if (data.type === 'input_audio_buffer.speech_started') {
           setLiveSpeaking(false);
           if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
         } else if (data.type === 'input_audio_buffer.speech_stopped') {
