@@ -2381,3 +2381,6 @@ html.keyboard-open .messages {
 
 /* SHAYN GROQ VIDEO CALL TEST v20261204-2 */
 .shayn-center-test-circle{background:linear-gradient(145deg,#8b5cf6,#5b21b6)!important;box-shadow:0 0 22px rgba(139,92,246,.72)!important}
+
+/* SHAYN LIVEKIT KEY TEST v20261204 */
+.shayn-center-test-circle{background:linear-gradient(145deg,#f59e0b,#b45309)!important;box-shadow:0 0 22px rgba(245,158,11,.72)!important}
