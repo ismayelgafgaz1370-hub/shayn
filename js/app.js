@@ -1069,6 +1069,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let livePeer = null;
   let liveMicStream = null;
   let liveDataChannel = null;
+  // Video calls use a dedicated audio-only stream for Realtime so stopping
+  // the voice session never stops the camera track owned by the video call.
+  let liveAudioOnlyStream = null;
   let liveRemoteAudio = null;
   let liveAssistantTranscript = '';
 
@@ -1140,6 +1143,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     livePeer = null;
     liveMicStream?.getTracks().forEach(track => { try { track.stop(); } catch {} });
     liveMicStream = null;
+    liveAudioOnlyStream = null;
     if (liveRemoteAudio) {
       try { liveRemoteAudio.pause(); } catch {}
       liveRemoteAudio.srcObject = null;
@@ -1219,7 +1223,15 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         retryRemoteAudioPlayback();
       };
 
-      liveMicStream = existingStream?.getAudioTracks?.().length ? existingStream : await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (existingStream?.getAudioTracks?.().length) {
+        // Never hand the combined camera+mic stream to the Realtime session.
+        // Realtime owns only its cloned audio stream; the video call keeps the camera.
+        liveAudioOnlyStream = new MediaStream(existingStream.getAudioTracks());
+        liveMicStream = liveAudioOnlyStream;
+      } else {
+        liveAudioOnlyStream = null;
+        liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       setNote('LIVE-DIAG 3/8: میکروفون آماده شد.');
       if (!liveVoice || sessionId !== liveSessionId) {
         liveMicStream.getTracks().forEach(track => track.stop());
@@ -1532,6 +1544,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       videoStream.getTracks().forEach(track => track.stop());
       videoStream = null;
     }
+    window.__shaynVideoStream = null;
     if (localVideo) localVideo.srcObject = null;
     if (localVideoAnimation) {
       cancelAnimationFrame(localVideoAnimation);
@@ -1619,6 +1632,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         try { track.stop(); } catch {}
       });
       videoStream = new MediaStream([newVideoTrack, ...newAudioTracks]);
+      window.__shaynVideoStream = videoStream;
 
       if (localVideo) {
         localVideo.srcObject = videoStream;
@@ -1754,6 +1768,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
       videoStream = null;
+      window.__shaynVideoStream = null;
       if (videoCall) videoCall.hidden = true;
       if (videoCallStatus) videoCallStatus.textContent = 'دسترسی دوربین/میکروفون داده نشد';
       setNote('دسترسی دوربین/میکروفون داده نشد.', true);
