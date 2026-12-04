@@ -720,22 +720,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     settingsDrawer.style.zIndex = '99999';
     settingsDrawer.style.pointerEvents = 'auto';
     settingsDrawer.classList.add('open');
-    // Always restore Tavily from localStorage first, then cookie fallback.
-    // Never overwrite a valid saved key with an empty value when Settings opens.
-    try {
-      const tavily = document.getElementById('tavilyApiKey');
-      if (tavily) {
-        let value = '';
-        try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
-        if (!value) {
-          try {
-            const match = document.cookie.match(/(?:^|; )shayn_api_tavily=([^;]*)/);
-            if (match) value = decodeURIComponent(match[1]);
-          } catch {}
-        }
-        tavily.value = value;
-      }
-    } catch {}
+    // Restore the saved Tavily key from all persistent storage layers.
+    try { restoreTavilyKey(); } catch {}
   };
   window.shaynOpenSettings = openSettings;
   document.addEventListener('click', (event) => {
