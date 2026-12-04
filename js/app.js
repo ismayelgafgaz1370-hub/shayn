@@ -73,9 +73,19 @@ window.SHAYN_USER_LABEL = 'مدیر';
 
 
   function setNote(message, isError = false) {
-    if (!composerNote) return;
-    composerNote.textContent = message;
-    composerNote.style.color = isError ? '#ef4444' : '';
+    if (composerNote) {
+      composerNote.textContent = message;
+      composerNote.style.color = isError ? '#ef4444' : '';
+    }
+    if (liveVoice) {
+      const btn = document.getElementById('composerVoiceBtn');
+      if (btn) {
+        const label = btn.querySelector('span');
+        if (label && message) label.textContent = message;
+        btn.setAttribute('title', message || '');
+        btn.setAttribute('aria-label', message || 'گفتگوی زنده صوتی');
+      }
+    }
   }
 
   function getApiKey() {
