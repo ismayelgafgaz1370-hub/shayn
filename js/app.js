@@ -1452,19 +1452,37 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       throw new Error(detail || ('HTTP ' + response.status));
     }
     const audioBlob = await response.blob();
-    const url = URL.createObjectURL(audioBlob);
-    try {
+    if (!audioBlob.size) throw new Error('Groq TTS صدای خالی برگرداند');
+    const arrayBuffer = await audioBlob.arrayBuffer();
+    if (liveAudioContext && liveAudioContext.state === 'suspended') {
+      await liveAudioContext.resume().catch(() => {});
+    }
+    if (liveAudioContext) {
+      const audioBuffer = await liveAudioContext.decodeAudioData(arrayBuffer.slice(0));
       await new Promise(resolve => {
-        liveTtsAudio = new Audio(url);
-        liveTtsAudio.autoplay = true;
-        liveTtsAudio.volume = 1;
-        liveTtsAudio.onended = resolve;
-        liveTtsAudio.onerror = resolve;
-        liveTtsAudio.play().catch(resolve);
+        const source = liveAudioContext.createBufferSource();
+        const gain = liveAudioContext.createGain();
+        gain.gain.value = 1;
+        source.buffer = audioBuffer;
+        source.connect(gain);
+        gain.connect(liveAudioContext.destination);
+        source.onended = resolve;
+        source.start(0);
       });
-    } finally {
-      if (liveTtsAudio) { liveTtsAudio.pause(); liveTtsAudio = null; }
-      URL.revokeObjectURL(url);
+    } else {
+      const url = URL.createObjectURL(audioBlob);
+      try {
+        await new Promise(resolve => {
+          liveTtsAudio = new Audio(url);
+          liveTtsAudio.volume = 1;
+          liveTtsAudio.onended = resolve;
+          liveTtsAudio.onerror = resolve;
+          liveTtsAudio.play().catch(resolve);
+        });
+      } finally {
+        if (liveTtsAudio) { liveTtsAudio.pause(); liveTtsAudio = null; }
+        URL.revokeObjectURL(url);
+      }
     }
   };
 
