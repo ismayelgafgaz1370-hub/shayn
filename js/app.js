@@ -73,6 +73,14 @@ window.SHAYN_USER_LABEL = 'مدیر';
     ).trim();
   }
 
+  function getOpenAIKey() {
+    return (
+      localStorage.getItem('shayn.api.openai') ||
+      window.SHAYN_OPENAI_API_KEY ||
+      ''
+    ).trim();
+  }
+
   function fileToDataUrl(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -408,9 +416,12 @@ window.SHAYN_USER_LABEL = 'مدیر';
     }
     if (text) renderMessage(text, 'user');
 
-    const apiKey = getApiKey();
+    const groqApiKey = getApiKey();
+    const openaiApiKey = getOpenAIKey();
+    const wantsOpenAIText = !!openaiApiKey && !imageToSend && !visualConversationFrame;
+    const apiKey = wantsOpenAIText ? openaiApiKey : groqApiKey;
     if (!apiKey) {
-      setNote('تصویر به چت منتقل شد؛ برای دریافت پاسخ شاین، کلید معتبر Groq را وارد کنید.', true);
+      setNote('تصویر به چت منتقل شد؛ برای دریافت پاسخ شاین، کلید معتبر OpenAI یا Groq را وارد کنید.', true);
       pendingImage = null;
       input.value = '';
       updateSendButton();
@@ -472,7 +483,15 @@ window.SHAYN_USER_LABEL = 'مدیر';
     pending.classList.add('is-pending');
 
     try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const useOpenAI = wantsOpenAIText;
+      const endpoint = useOpenAI
+        ? 'https://api.openai.com/v1/chat/completions'
+        : 'https://api.groq.com/openai/v1/chat/completions';
+      const model = useOpenAI
+        ? 'gpt-4.1-mini'
+        : ((imageToSend || visualConversationFrame) ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b');
+
+      let response = await fetch(endpoint, {
         method: 'POST',
         signal: (activeRequestController = new AbortController()).signal,
         headers: {
@@ -480,20 +499,41 @@ window.SHAYN_USER_LABEL = 'مدیر';
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: (imageToSend || visualConversationFrame) ? 'qwen/qwen3.8-27b' : 'openai/gpt-oss-120b',
+          model,
           messages: apiMessages,
-          temperature: imageToSend ? 0.7 : 0.7,
+          temperature: 0.7,
           max_completion_tokens: 1200
         })
       });
+
+      // OpenAI is primary for text chat when its saved key exists.
+      // Groq remains the automatic fallback if OpenAI temporarily fails.
+      if (!response.ok && useOpenAI && groqApiKey) {
+        const failedData = await response.json().catch(() => ({}));
+        console.warn('[Shayn] OpenAI chat failed; falling back to Groq:', failedData?.error?.message || response.status);
+        response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          signal: (activeRequestController = new AbortController()).signal,
+          headers: {
+            'Authorization': 'Bearer ' + groqApiKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'openai/gpt-oss-120b',
+            messages: apiMessages,
+            temperature: 0.7,
+            max_completion_tokens: 1200
+          })
+        });
+      }
+
       if (requestEpoch !== powerEpoch || !shaynPoweredOn) return;
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const detail = data.error?.message || ('HTTP ' + response.status);
         throw new Error(detail);
       }
-      const answer = cleanAssistantText(data.choices?.[0]?.message?.content?.trim());
-      if (!answer) throw new Error('پاسخ معتبری از سرویس دریافت نشد.');
+      const answer = cleanAssistantText(data.choices?.[0]?.message?.content?.trim());      if (!answer) throw new Error('پاسخ معتبری از سرویس دریافت نشد.');
       const displayedAnswer = renderAssistantResponse(pending, answer);
       pending.classList.remove('is-pending');
       history.push({ role: 'assistant', content: displayedAnswer });
