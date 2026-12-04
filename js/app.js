@@ -1487,8 +1487,14 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   let shaynLiveKitVoiceStream = null;
+  const shaynAudioAnimator = document.getElementById('shaynCenterTestCircle');
+  const setShaynAudioAnimator = (active) => {
+    shaynAudioAnimator?.classList.toggle('is-audio-active', !!active);
+  };
+
   window.shaynDirectVoice = () => {
-    if (videoCall) videoCall.hidden = false;
+    if (videoCall) videoCall.hidden = true;
+    setShaynAudioAnimator(true);
     if (videoCallStatus) videoCallStatus.textContent = 'در حال شروع تماس صوتی…';
     return window.__shaynLiveVoiceToggle?.();
   };
@@ -1504,6 +1510,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       await disconnectShaynLiveKit();
       shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
       shaynLiveKitVoiceStream = null;
+      setShaynAudioAnimator(false);
       if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit متوقف شد';
       return;
     }
@@ -1521,7 +1528,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
       shaynLiveKitVoiceStream = null;
       await disconnectShaynLiveKit();
-      if (videoCall) videoCall.hidden = false;
+      if (videoCall) videoCall.hidden = true;
+      setShaynAudioAnimator(false);
       if (videoCallStatus) videoCallStatus.textContent = 'اتصال تماس صوتی LiveKit ناموفق بود';
       setNote('اتصال تماس صوتی LiveKit ناموفق بود: ' + (error?.message || 'خطای نامشخص'), true);
     }
