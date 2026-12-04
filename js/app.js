@@ -1526,8 +1526,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
           const v = (shaynLiveKitMicData[i] - 128) / 128;
           sum += v * v;
         }
-        const level = Math.sqrt(sum / shaynLiveKitMicData.length);
-        setShaynAudioAnimator(level > 0.035);
+        setShaynAudioAnimator(true);
         shaynLiveKitMicFrame = requestAnimationFrame(tick);
       };
       tick();
