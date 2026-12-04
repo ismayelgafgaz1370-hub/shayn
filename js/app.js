@@ -59,22 +59,6 @@ window.SHAYN_USER_LABEL = 'مدیر';
 
 
 
-  // Keep the mobile keyboard open when controls are tapped; the phone Back button can still dismiss it.
-  // If a tap on another UI element causes the textarea to blur while the
-  // Android keyboard is still open, immediately restore focus to the composer.
-  // Pressing the phone Back button hides the keyboard without requiring a blur,
-  // so it remains the only normal way to dismiss it.
-  if (input) {
-    input.addEventListener('blur', () => {
-      setTimeout(() => {
-        const root = document.documentElement;
-        if (!root.classList.contains('keyboard-open')) return;
-        if (document.activeElement === input) return;
-        try { input.focus({ preventScroll: true }); } catch { input.focus(); }
-      }, 0);
-    });
-  }
-
   function setNote(message, isError = false) {
     if (!composerNote) return;
     composerNote.textContent = message;
