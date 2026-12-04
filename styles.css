@@ -2397,3 +2397,6 @@ html.keyboard-open .messages {
 
 /* SHAYN LIVEKIT FRESH-ROOM AGENT TEST v20261204 */
 .shayn-center-test-circle{background:linear-gradient(145deg,#06b6d4,#155e75)!important;box-shadow:0 0 22px rgba(6,182,212,.72)!important}
+
+/* SHAYN LIVEKIT AUDIO FIX TEST v20261204-audio1 */
+.shayn-center-test-circle{background:linear-gradient(145deg,#22c55e,#15803d)!important;box-shadow:0 0 22px rgba(34,197,94,.72)!important}
