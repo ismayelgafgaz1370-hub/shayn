@@ -576,9 +576,18 @@ window.SHAYN_USER_LABEL = 'مدیر';
   }
 
   if (sendBtn && input && messagesEl) {
+    // On Android, handle touch directly so the send control never becomes the
+    // new focus target. This keeps the already-open keyboard from closing.
+    sendBtn.addEventListener('touchstart', event => {
+      event.preventDefault();
+    }, { passive: false });
+    sendBtn.addEventListener('touchend', event => {
+      event.preventDefault();
+      sendMessage();
+    }, { passive: false });
     sendBtn.addEventListener('pointerdown', event => {
-      // Keep focus on the textarea so Android does not hide the keyboard.
-      // preventDefault() also prevents the button from taking focus.
+      // Pointer events are used for non-touch input. Touch is handled above.
+      if (event.pointerType === 'touch') return;
       event.preventDefault();
       sendMessage();
     }, { passive: false });
