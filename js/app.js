@@ -1486,10 +1486,36 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     }
   };
 
-  window.__shaynLiveVoiceToggle = () => {
+  let shaynLiveKitVoiceStream = null;
+  window.__shaynLiveVoiceToggle = async () => {
     if (!shaynPoweredOn) return;
-    if (liveVoice) stopLiveVoice();
-    else startLiveVoiceSession();
+    // A video call already publishes the microphone through LiveKit.
+    if (shaynLiveKitRoom && videoStream) {
+      if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی و تصویری LiveKit فعال است';
+      return;
+    }
+    if (shaynLiveKitRoom) {
+      await disconnectShaynLiveKit();
+      shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+      shaynLiveKitVoiceStream = null;
+      if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit متوقف شد';
+      return;
+    }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('مرورگر از میکروفون زنده پشتیبانی نمی‌کند.');
+      shaynLiveKitVoiceStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      await connectShaynLiveKit(shaynLiveKitVoiceStream);
+      if (videoCall) videoCall.hidden = false;
+      if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit وصل شد؛ منتظر شاین…';
+      setNote('تماس صوتی LiveKit وصل شد؛ منتظر شاین…');
+    } catch (error) {
+      shaynLiveKitVoiceStream?.getTracks?.().forEach(track => { try { track.stop(); } catch {} });
+      shaynLiveKitVoiceStream = null;
+      await disconnectShaynLiveKit();
+      setNote('اتصال تماس صوتی LiveKit ناموفق بود: ' + (error?.message || 'خطای نامشخص'), true);
+    }
   };
   avatarFemaleBtn?.addEventListener('click', () => applyAvatar('female'));
   avatarMaleBtn?.addEventListener('click', () => applyAvatar('male'));
