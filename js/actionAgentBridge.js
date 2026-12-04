@@ -3,6 +3,7 @@ import { Router } from './router.js?v=20261203-108';
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { shaynBrain } from './shaynBrain.js?v=20261204-brain1';
 import { MultiAgentOrchestrator } from './multiAgentOrchestrator.js?v=20261204-tavily-search2';
+import { shaynFeaturePermissions } from './featurePermissions.js?v=20261204-permissions1';
 
 const router=new Router();
 const registry=getCapabilityRegistry();
@@ -36,6 +37,10 @@ window.shaynAgentBridgeReady=Promise.resolve({
       }
       return {success:false,status:'unsupported',error:'قابلیت تماس تصویری در این صفحه در دسترس نیست.',intent:'video_call'};
     }
+
+    const featureForDecision={chat:1,web_search:3,image_generation:6,vision:5,translation:13,writing:14,voice:12,file:7,location:23,video_call:51};
+    const requiredFeature=featureForDecision[decision.intent];
+    if(requiredFeature && !shaynFeaturePermissions.enabled(requiredFeature)) return shaynFeaturePermissions.denied(requiredFeature);
 
     const capabilityName=intentToCapability[decision.intent] || 'Chat';
     let capability=registry[capabilityName];
