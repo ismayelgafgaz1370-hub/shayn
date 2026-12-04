@@ -2267,7 +2267,7 @@ html.keyboard-open .messages {
   min-width: 82px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #facc15, #ca8a04);
+  background: linear-gradient(145deg, #38bdf8, #0369a1);
   box-shadow: 0 8px 28px rgba(250, 204, 21, .38);
   z-index: 3;
   pointer-events: none;
@@ -2393,7 +2393,7 @@ html.keyboard-open .messages {
 .shayn-center-test-circle{background:linear-gradient(145deg,#22d3ee,#0e7490)!important;box-shadow:0 0 22px rgba(34,211,238,.72)!important}
 
 /* SHAYN AUTO-SCROLL FAST TEST v20261204 */
-.shayn-center-test-circle{background:linear-gradient(145deg,#facc15,#ca8a04)!important;box-shadow:0 0 22px rgba(250,204,21,.72)!important}
+.shayn-center-test-circle{background:linear-gradient(145deg,#38bdf8,#0369a1)!important;box-shadow:0 0 22px rgba(250,204,21,.72)!important}
 
 /* SHAYN AUTO-SCROLL MINIMUM TIMER TEST v20261204 */
 .shayn-center-test-circle{background:linear-gradient(145deg,#34d399,#047857)!important;box-shadow:0 0 22px rgba(52,211,153,.72)!important}
