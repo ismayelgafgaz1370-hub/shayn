@@ -2252,15 +2252,15 @@ html.keyboard-open .messages {
   min-width: 82px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #ef4444, #dc2626);
-  box-shadow: 0 8px 28px rgba(239, 68, 68, .28);
+  background: linear-gradient(145deg, #06b6d4, #0891b2);
+  box-shadow: 0 8px 28px rgba(6, 182, 212, .28);
   z-index: 3;
   pointer-events: none;
 }
 
 /* Feature access permissions panel */
 .feature-access-btn{margin-top:10px;width:100%}
-.feature-access-modal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl;isolation:isolate;}display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl}
+.feature-access-modal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl;isolation:isolate}
 .feature-access-modal[hidden]{display:none}
 .feature-access-modal__panel{width:min(720px,94vw);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.35);text-align:right}
 .feature-access-modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
@@ -2275,3 +2275,9 @@ html.keyboard-open .messages {
 .feature-access-number{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:700}
 .feature-access-switch{flex:0 0 auto}
 @media(max-width:520px){.feature-access-modal{padding:8px}.feature-access-modal__panel{width:100%;max-height:92vh;border-radius:16px}.feature-access-row{min-height:52px;padding:7px 4px}.feature-access-name{font-size:13px}}
+
+/* Shayn overlay pages: always appear above the main UI. */
+.settings-drawer:not([hidden]){z-index:2147483646!important;}
+.mission-panel.is-open{z-index:2147483645!important;}
+.video-call{z-index:2147483644!important;}
+.designer-credit{z-index:2147483643!important;}
