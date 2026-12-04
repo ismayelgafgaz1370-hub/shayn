@@ -271,8 +271,10 @@
     const imageToSend = pendingImage;
     const looksLikeAction = (v) => /(?:بخر|بخرش|خرید|خریدش|رزرو|رزروش|ثبت کن|انجام بده|انجامش بده|پیدا کن|مقایسه کن|سفارش بده|در بیار|درآر|درآور|جستجو کن|جست‌وجو کن|قیمت|هتل|hotel|اقامتگاه|book|buy|purchase|order|reserve|checkout|search)/i.test(String(v||''));
     const wantsImage = !!text && /(?:عکس|تصویر|پوستر|لوگو|آواتار|image|picture|photo|poster|logo|avatar).*(?:بساز|بسازش|ایجاد کن|تولید کن|درست کن|بده|بفرست|ارسال کن|generate|create|make|draw|give|send)|(?:بساز|تولید کن|ایجاد کن|درست کن|draw|generate|create|make).*(?:عکس|تصویر|image|picture|photo)/i.test(text) && !imageToSend;
-    const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
+    // Priority #1 — Web Search. Decide this before any agent/action routing.
     const isWebSearchMission = !!text && isWebSearchRequest(text) && !imageToSend;
+    // Priority #2 — Agent/action. Reached only when the request is not a web-search request.
+    const isActionMission = !!text && looksLikeAction(text) && !imageToSend;
     if (isWebSearchMission) {
       if(welcome) welcome.hidden=true;
       renderMessage(text,'user'); input.value=''; pendingImage=null; input.style.height='';
