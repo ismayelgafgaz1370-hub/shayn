@@ -7,7 +7,20 @@
   let powerEpoch = 0;
   let pendingImage = null;
 
-  // Android handles keyboard viewport resizing through the page viewport.
-  // Keep the chat in normal document flow so the top stays anchored and only
-  // the available height shrinks when the keyboard opens.
+  // Keep the app pinned to the top of the visual viewport and resize only its
+  // available height. This prevents Android's keyboard from pushing the whole
+  // chat upward while keeping the composer above the keyboard.
+  (() => {
+    const setViewportHeight = () => {
+      const vv = window.visualViewport;
+      const height = vv ? vv.height : window.innerHeight;
+      document.documentElement.style.setProperty('--shayn-viewport-height', height + 'px');
+      window.scrollTo(0, 0);
+    };
+    setViewportHeight();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', setViewportHeight, { passive: true });
+    }
+    window.addEventListener('resize', setViewportHeight, { passive: true });
+  })();
 
