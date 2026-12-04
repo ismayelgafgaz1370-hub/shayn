@@ -223,6 +223,69 @@ export class MultiAgentOrchestrator {
       async execute(requestData) {
         const text = requestData?.text || requestData?.message || requestData || '';
         const lower = String(text).toLowerCase();
+
+        // Real web search through the user's own Tavily key.
+        // Search requests must be handled before the generic purchase/action path.
+        const wantsWebSearch = /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|what.?s new|search|web search|look up|latest|news)/i.test(lower);
+        if (wantsWebSearch) {
+          const tavilyKey = (
+            localStorage.getItem('shayn.api.tavily') ||
+            window.SHAYN_TAVILY_API_KEY ||
+            ''
+          ).trim();
+
+          if (!tavilyKey) {
+            return {
+              success: false,
+              status: 'requires_configuration',
+              error: 'کلید Tavily وارد نشده است.'
+            };
+          }
+
+          if (!/^tvly-/i.test(tavilyKey)) {
+            return {
+              success: false,
+              status: 'invalid_configuration',
+              error: 'کلید Tavily نامعتبر است؛ کلید باید با tvly- شروع شود.'
+            };
+          }
+
+          const response = await fetch('https://api.tavily.com/search', {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + tavilyKey,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              query: String(text),
+              search_depth: 'basic',
+              max_results: 5,
+              include_answer: true
+            })
+          });
+
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const detail = data?.detail?.error || data?.error?.message || ('HTTP ' + response.status);
+            throw new Error('Tavily: ' + detail);
+          }
+
+          const results = Array.isArray(data?.results) ? data.results : [];
+          if (!results.length && !data?.answer) {
+            return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
+          }
+
+          const answer = String(data?.answer || '').trim();
+          const sources = results.map((item, index) => {
+            const title = String(item?.title || 'منبع ' + (index + 1)).trim();
+            const url = String(item?.url || '').trim();
+            const content = String(item?.content || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+            return (index + 1) + '. ' + title + (url ? '\n' + url : '') + (content ? '\n' + content : '');
+          }).join('\n\n');
+
+          return [answer, sources].filter(Boolean).join('\n\n');
+        }
+
         if (/(هتل|hotel|اقامتگاه)/i.test(lower)) {
           return await hotelResearchAgent.research({ ...requestData, text:String(text) });
         }
