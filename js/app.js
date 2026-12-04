@@ -2060,9 +2060,20 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   // Local-app logout: clear the local session/chat state without touching the GitHub project.
   const logoutShayn = () => {
-    // Logout must never discard service credentials. Save Tavily synchronously
-    // before changing the local session state.
+    // Logout must never discard any API credential. Persist every key first,
+    // including values currently being edited, before changing session state.
+    try { persistMainServiceKeys(); } catch {}
     try { saveTavilyKey(); } catch {}
+    try {
+      if (apiKeyInput) {
+        const groqValue = (apiKeyInput.value || '').trim();
+        if (groqValue) {
+          localStorage.setItem(API_KEY, groqValue);
+          localStorage.setItem('shayn.api.groq', groqValue);
+          window.GROQ_API_KEY = groqValue;
+        }
+      }
+    } catch {}
     try {
       const currentTavily = (tavilyKeyInput?.value || '').trim();
       if (currentTavily) localStorage.setItem('shayn.api.tavily', currentTavily);
