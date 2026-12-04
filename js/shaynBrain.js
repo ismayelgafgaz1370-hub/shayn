@@ -14,7 +14,7 @@ export class ShaynBrain {
   }
 
   _fallback(text) {
-    const t=String(corrected||text||'').toLowerCase().trim();
+    const t=String(text||'').toLowerCase().trim();
     const corrected=t
       .replace(/ي/g,'ی').replace(/ك/g,'ک')
       .replace(/([اآ]?)کح/g,'$1کج')
