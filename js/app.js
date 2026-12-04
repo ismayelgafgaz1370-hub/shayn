@@ -2045,7 +2045,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   composerVideoBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startVideoCall(e); });
   // The image action is a native label bound to #imageInput. Do not call .click() here again: on some Android browsers that can open the picker twice or block it.
   composerImageBtn?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); composerImageBtn.click(); } });
-  composerVoiceBtn?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); if (window.__shaynLiveVoiceToggle) window.__shaynLiveVoiceToggle(); });
+  // Voice composer button uses its single explicit HTML action to avoid double-toggle.
   composerFileBtn?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fileInput?.click(); });
   // Live voice button is handled by its explicit HTML action to keep Android tap handling reliable.
 
