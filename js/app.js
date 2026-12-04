@@ -1487,7 +1487,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   let shaynLiveKitVoiceStream = null;
-  window.__shaynLiveVoiceToggle = async () => {
+  window.shaynDirectVoice = () => {\n    if (videoCall) videoCall.hidden = false;\n    if (videoCallStatus) videoCallStatus.textContent = 'در حال شروع تماس صوتی…';\n    return window.__shaynLiveVoiceToggle?.();\n  };\n\n  window.__shaynLiveVoiceToggle = async () => {
     if (!shaynPoweredOn) return;
     // A video call already publishes the microphone through LiveKit.
     if (shaynLiveKitRoom && videoStream) {
