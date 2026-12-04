@@ -319,7 +319,13 @@ export class MultiAgentOrchestrator {
           },
           body: JSON.stringify({
             model: 'openai/gpt-oss-20b',
-            messages: [{ role: 'user', content: requestData.text || requestData }],
+            messages: [
+              {
+                role: 'system',
+                content: 'تو شاین هستی و با کاربر به فارسی طبیعی و دوستانه گفتگو می‌کنی. پیام‌های کوتاه و محاوره‌ای مثل «سلام»، «خوبی؟»، «چطوری؟»، «چه خبر؟»، «ممنون» و «مرسی» را به‌عنوان گفتگوی مستقیم با خودت در نظر بگیر، نه درخواست ترجمه، تعریف لغت یا فرهنگ لغت. اگر کاربر فقط احوالپرسی یا گفتگوی ساده دارد، همان‌طور طبیعی و کوتاه پاسخ بده. فقط وقتی کاربر صریحاً معنی، ترجمه، تعریف یا توضیح یک واژه را خواست، آن را به‌صورت لغت/ترجمه بررسی کن.'
+              },
+              { role: 'user', content: requestData.text || requestData }
+            ],
             temperature: 0.7,
             max_tokens: 1000
           })
