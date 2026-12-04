@@ -1867,11 +1867,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       applyVideoLayout();
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       avatarMode = true;
-      if (getRealtimeKey()) {
-        if (videoCallStatus) videoCallStatus.textContent = 'در حال اتصال گفتگوی تصویری…';
+      if (getApiKey()) {
+        if (videoCallStatus) videoCallStatus.textContent = 'در حال اتصال تماس تصویری به Groq…';
         startLiveVoiceSession(videoStream);
       } else if (videoCallStatus) {
-        videoCallStatus.textContent = 'دوربین فعال است؛ کلید گفتگوی زنده وارد نشده';
+        videoCallStatus.textContent = 'دوربین فعال است؛ کلید Groq وارد نشده';
       }
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
