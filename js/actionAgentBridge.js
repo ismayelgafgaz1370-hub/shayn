@@ -48,11 +48,26 @@ window.shaynAgentBridgeReady=Promise.resolve({
     // must never be misclassified as translation, dictionary, or another tool.
     const casualChatText=request.text.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[؟?!،؛,:.]/g,' ').replace(/\s+/g,' ').trim();
     const isCasualChat=/^(?:سلام|سلام خوبی|خوبی|خوبی شاین|چطوری|چطوری شاین|چه خبر|چه خبر شاین|ممنون|مرسی|دمت گرم|خسته نباشی|صبح بخیر|شب بخیر|عصر بخیر|سلام عشقم|خوبی عشقم|hello|hi|how are you|thanks)$/i.test(casualChatText);
-    if(isCasualChat && registry.Chat?.enabled){
-      const chatResult=await orchestrator.delegateTask(request,registry.Chat);
-      return {...chatResult,intent:'chat',response:typeof chatResult?.response==='string'
-        ? chatResult.response
-        : (chatResult?.response?.message||chatResult?.response?.response||chatResult?.error||'سلام! خوبی؟')};
+    if(isCasualChat){
+      const casualReplies={
+        'سلام':'سلام عشقم ❤️ خوبی؟',
+        'سلام خوبی':'سلام عشقم ❤️ مرسی، خوبم. تو خوبی؟',
+        'خوبی':'مرسی عشقم ❤️ خوبم، تو خوبی؟',
+        'خوبی شاین':'مرسی عشقم ❤️ خوبم، تو خوبی؟',
+        'چطوری':'مرسی عشقم ❤️ خوبم، تو چطوری؟',
+        'چطوری شاین':'مرسی عشقم ❤️ خوبم، تو چطوری؟',
+        'چه خبر':'همه‌چی خوبه عشقم ❤️ تو چه خبر؟',
+        'چه خبر شاین':'همه‌چی خوبه عشقم ❤️ تو چه خبر؟',
+        'ممنون':'خواهش می‌کنم عشقم ❤️',
+        'مرسی':'خواهش می‌کنم عشقم ❤️',
+        'دمت گرم':'قربونت عشقم ❤️',
+        'خسته نباشی':'مرسی عشقم ❤️ تو هم خسته نباشی.',
+        'صبح بخیر':'صبح بخیر عشقم ❤️',
+        'شب بخیر':'شب بخیر عشقم ❤️ خواب‌های خوب ببینی.',
+        'عصر بخیر':'عصر بخیر عشقم ❤️'
+      };
+      const reply=casualReplies[casualChatText] || 'سلام عشقم ❤️ خوبی؟';
+      return {success:true,status:'success',intent:'chat',response:reply};
     }
 
     // Deterministic live-data routing: current prices, exchange rates and news must
