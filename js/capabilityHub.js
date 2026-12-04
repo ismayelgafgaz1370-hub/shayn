@@ -80,6 +80,7 @@ function detectKind(text){
 function localCapability(kind){
   if(kind==='Currency') return true;
   if(kind==='Maps') return true;
+  if(kind==='Location') return typeof navigator!=='undefined' && !!navigator.geolocation;
   if(kind==='Share') return typeof navigator!=='undefined' && typeof navigator.share==='function';
   if(kind==='Phone') return true;
   if(kind==='Messaging') return true;
@@ -106,6 +107,30 @@ async function executeLocal(kind,text){
     const q=encodeURIComponent(t.replace(/^(پیدا کن|آدرس|مکان|نزدیک)/,'').trim());
     window.open('https://www.google.com/maps/search/?api=1&query='+q,'_blank','noopener');
     return {success:true,status:'success',response:'جست‌وجوی مکان باز شد.',feature:23};
+  }
+  if(kind==='Location'){
+    if(typeof navigator==='undefined' || !navigator.geolocation) {
+      return {success:false,status:'unsupported',error:'دسترسی موقعیت مکانی در این دستگاه/مرورگر در دسترس نیست.',feature:73};
+    }
+    const position=await new Promise(resolve=>{
+      navigator.geolocation.getCurrentPosition(
+        p=>resolve({success:true,status:'success',position:p}),
+        e=>resolve({success:false,status:'error',error:e?.message||'دسترسی به موقعیت مکانی رد شد.',code:e?.code}),
+        {enableHighAccuracy:true,timeout:12000,maximumAge:30000}
+      );
+    });
+    if(!position.success) return {...position,feature:73};
+    const lat=position.position.coords.latitude;
+    const lon=position.position.coords.longitude;
+    return {
+      success:true,
+      status:'success',
+      response:'موقعیت فعلی دریافت شد.\nعرض جغرافیایی: '+lat+'\nطول جغرافیایی: '+lon,
+      latitude:lat,
+      longitude:lon,
+      accuracy:position.position.coords.accuracy,
+      feature:73
+    };
   }
   if(kind==='Share'){
     if(typeof navigator.share==='function'){
