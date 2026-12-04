@@ -64,7 +64,7 @@ const WORDS = {
   Vision:['این عکس','این تصویر','عکس را بررسی','تصویر را بررسی']
 };
 
-function normalize(value){return String(value||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').trim();}
+function normalize(value){return String(value||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/کح/g,'کج').trim();}
 
 function featureForKind(kind){
   return FEATURES.filter(x=>x[2]===kind).map(x=>x[0]);
