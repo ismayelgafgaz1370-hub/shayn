@@ -1840,67 +1840,114 @@ main.chat > .topbar #menuBtn svg{
 @keyframes shaynVisionPulse{50%{transform:scale(.92);opacity:.8}}
 
 
-/* Mobile chat keyboard layout: keep the conversation scroll area above the
-   on-screen keyboard and pin the composer to the visible viewport edge. */
+/* Unified mobile keyboard layout.
+   The chat stays anchored at the top and simply becomes shorter when the
+   Android keyboard occupies the lower part of the visual viewport. */
 html, body { height:100%; min-height:0; }
+
 .app {
-  height: var(--shayn-viewport-height, 100dvh);
+  height:var(--shayn-viewport-height, 100dvh);
   min-height:0;
-  max-height: var(--shayn-viewport-height, 100dvh);
+  max-height:var(--shayn-viewport-height, 100dvh);
 }
-.chat { min-height:0; min-width:0; }
-.messages { min-height:0; overscroll-behavior:contain; scroll-padding-bottom:12px; }
-.composer { flex:0 0 auto; position:relative; bottom:auto; padding-bottom:max(10px, env(safe-area-inset-bottom)); }
-.composer__inner { min-width:0; }
-.composer__input { min-width:0; max-height:min(28vh, 120px); }
+
 html.visual-viewport-ready .app {
   position:fixed;
   top:var(--shayn-viewport-top, 0px);
   left:0;
   right:0;
-  height:var(--shayn-viewport-height)!important;
-  min-height:0!important;
-  max-height:var(--shayn-viewport-height)!important;
+  width:100%;
+  height:var(--shayn-viewport-height, 100dvh) !important;
+  min-height:0 !important;
+  max-height:var(--shayn-viewport-height, 100dvh) !important;
   overflow:hidden;
 }
+
+.chat {
+  min-height:0;
+  min-width:0;
+  flex:1 1 auto;
+  overflow:hidden;
+}
+
+.messages {
+  min-height:0;
+  flex:1 1 auto;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scroll-padding-bottom:12px;
+}
+
+.composer {
+  flex:0 0 auto;
+  position:relative;
+  bottom:auto;
+  margin:0;
+  padding-bottom:max(10px, env(safe-area-inset-bottom));
+}
+
+.composer__inner { min-width:0; }
+.composer__input {
+  min-width:0;
+  max-height:min(28vh, 120px);
+}
+
 html.keyboard-open,
 html.keyboard-open body {
   overflow:hidden;
   overscroll-behavior:none;
 }
+
 html.keyboard-open .app {
-  top:var(--shayn-viewport-top, 0px) !important;
-  bottom:0 !important;
-  height:auto !important;
+  height:var(--shayn-viewport-height, 100dvh) !important;
   min-height:0 !important;
-  max-height:none !important;
+  max-height:var(--shayn-viewport-height, 100dvh) !important;
 }
+
 html.keyboard-open .chat {
-  height:100% !important;
-  min-height:0 !important;
+  min-height:0;
+  height:100%;
+  overflow:hidden;
 }
-html.keyboard-open .chat { flex:1 1 auto; min-height:0; overflow:hidden; }
-html.keyboard-open .topbar { flex:0 0 48px; height:48px; min-height:48px; }
+
+html.keyboard-open .topbar {
+  flex:0 0 48px;
+  height:48px;
+  min-height:48px;
+}
+
 html.keyboard-open .messages {
-  flex:1 1 0;
+  flex:1 1 auto;
   min-height:0;
   overflow-y:auto;
   padding-top:10px;
   padding-bottom:8px;
   scroll-behavior:auto;
 }
+
 html.keyboard-open .composer {
   flex:0 0 auto;
   position:relative;
-  padding:7px 10px max(7px, env(safe-area-inset-bottom));
+  bottom:auto;
   margin:0;
   z-index:30;
-  background:var(--panel);
+  background:transparent;
+  padding:7px 10px max(7px, env(safe-area-inset-bottom));
 }
+
 html.keyboard-open .composer__inner { gap:7px; }
-html.keyboard-open .composer__input { min-height:40px; max-height:22vh; padding:9px 12px; }
+html.keyboard-open .composer__input {
+  min-height:40px;
+  max-height:22vh;
+  padding:9px 12px;
+}
 html.keyboard-open .send-btn,
-html.keyboard-open .composer-plus { width:40px; height:40px; flex-basis:40px; }
+html.keyboard-open .composer-plus {
+  width:40px;
+  height:40px;
+  flex-basis:40px;
+}
+
 @media (max-width:600px) {
   .app { width:100%; }
   .messages { scroll-behavior:smooth; }
