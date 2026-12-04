@@ -77,13 +77,13 @@ window.SHAYN_USER_LABEL = 'مدیر';
       composerNote.textContent = message;
       composerNote.style.color = isError ? '#ef4444' : '';
     }
-    if (liveVoice) {
+    if (message && (String(message).startsWith('LIVE-DIAG') || String(message).includes('گفتگوی زنده') || isError)) {
       const btn = document.getElementById('composerVoiceBtn');
       if (btn) {
         const label = btn.querySelector('span');
-        if (label && message) label.textContent = message;
-        btn.setAttribute('title', message || '');
-        btn.setAttribute('aria-label', message || 'گفتگوی زنده صوتی');
+        if (label) label.textContent = message;
+        btn.setAttribute('title', message);
+        btn.setAttribute('aria-label', message);
       }
     }
   }
