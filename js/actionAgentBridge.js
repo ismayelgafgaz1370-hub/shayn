@@ -45,7 +45,7 @@ window.shaynAgentBridgeReady=Promise.resolve({
       return {success:false,status:'unsupported',error:'قابلیت تماس تصویری در این صفحه در دسترس نیست.',intent:'video_call'};
     }
 
-    const featureForDecision={chat:1,web_search:3,image_generation:6,vision:5,translation:13,writing:14,voice:12,file:7,location:23,video_call:51};
+    const featureForDecision={chat:1,web_search:3,image_generation:6,vision:5,translation:13,writing:14,voice:12,file:7,location:73,video_call:51};
     const requiredFeature=featureForDecision[decision.intent];
     if(requiredFeature && !shaynFeaturePermissions.enabled(requiredFeature)) return shaynFeaturePermissions.denied(requiredFeature);
 
