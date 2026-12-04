@@ -226,7 +226,7 @@ export class MultiAgentOrchestrator {
 
         // Real web search through the user's own Tavily key.
         // Search requests must be handled before the generic purchase/action path.
-        const wantsWebSearch = /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|what.?s new|search|web search|look up|latest|news)/i.test(lower);
+        const wantsWebSearch = /(?:سرچ|جستجو|جست‌وجو|اینترنت|وب|خبر|اخبار|آخرین|به ?روز|قیمت|نرخ|دلار|یورو|طلا|سکه|بورس|ارز|بیت ?کوین|اتریوم|قیمت ?لحظه.?ای|نرخ ?لحظه.?ای|what.?s new|search|web search|look up|latest|news|price|rate)/i.test(lower);
         if (wantsWebSearch) {
           const tavilyKey = (
             localStorage.getItem('shayn.api.tavily') ||
