@@ -2376,7 +2376,6 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       } catch {}
     });
-    }
     backupLiveKitKeys();
   };
   window.addEventListener('pagehide', persistMainServiceKeys);
