@@ -411,7 +411,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
       } catch(error) {
         if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
         pendingSearch.remove(); const message='خطا در جستجوی اینترنت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
-      } finally { sending=false; activeRequestController=null; updateSendButton(); input.focus(); }
+      } finally { sending=false; activeRequestController=null; updateSendButton(); }
       return;
     }
 
@@ -434,7 +434,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
       }catch(error){
         if(requestEpoch!==powerEpoch||!shaynPoweredOn||error?.name==='AbortError')return;
         pendingAction.remove(); const message='خطا در اجرای مأموریت: '+(error?.message||'خطای نامشخص'); renderMessage(message,'assistant',false); setNote(message,true);
-      }finally{sending=false;activeRequestController=null;updateSendButton();input.focus();}
+      }finally{sending=false;activeRequestController=null;updateSendButton();}
       return;
     }
     // انتقال تصویر به خود صفحه چت باید مستقل از وجود کلید API انجام شود.
