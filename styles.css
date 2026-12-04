@@ -2354,3 +2354,10 @@ html.keyboard-open .messages {
   background: linear-gradient(145deg, #22c55e, #15803d) !important;
   box-shadow: 0 0 22px rgba(34, 197, 94, .72) !important;
 }
+
+
+/* SHAYN CASUAL CHAT TEST CIRCLE v20261204-5 */
+.shayn-center-test-circle {
+  background: linear-gradient(145deg, #a855f7, #6b21a8) !important;
+  box-shadow: 0 0 22px rgba(168, 85, 247, .72) !important;
+}
