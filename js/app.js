@@ -720,6 +720,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     settingsDrawer.style.zIndex = '99999';
     settingsDrawer.style.pointerEvents = 'auto';
     settingsDrawer.classList.add('open');
+    // Always restore the Tavily key when Settings is opened, so the field cannot appear empty after returning to the app.
+    try {
+      const tavily = document.getElementById('tavilyApiKey');
+      if (tavily) tavily.value = localStorage.getItem('shayn.api.tavily') || '';
+    } catch {}
   };
   window.shaynOpenSettings = openSettings;
   document.addEventListener('click', (event) => {
