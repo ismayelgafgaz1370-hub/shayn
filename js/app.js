@@ -1134,7 +1134,45 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (liveDataChannel?.readyState === 'open') liveDataChannel.send(JSON.stringify(event));
   };
 
+  let videoFrameTimer = null;
+
+  const stopVideoFrameSharing = () => {
+    if (videoFrameTimer) {
+      clearInterval(videoFrameTimer);
+      videoFrameTimer = null;
+    }
+  };
+
+  const sendCurrentVideoFrameToRealtime = () => {
+    if (!liveVoice || videoCall?.hidden || !videoCall || !localVideo || localVideo.readyState < 2 || !localVideo.videoWidth) return false;
+    if (!liveDataChannel || liveDataChannel.readyState !== 'open') return false;
+    const track = videoStream?.getVideoTracks?.()[0];
+    if (!track || track.readyState !== 'live' || !track.enabled) return false;
+    const frame = captureVideoConversationFrame();
+    if (!frame) return false;
+    sendRealtimeEvent({
+      type: 'conversation.item.create',
+      item: {
+        type: 'message',
+        role: 'user',
+        content: [
+          { type: 'input_image', image_url: frame, detail: 'low' }
+        ]
+      }
+    });
+    return true;
+  };
+
+  const startVideoFrameSharing = () => {
+    stopVideoFrameSharing();
+    // Realtime supports image input, so the video call now continuously refreshes
+    // Shayn's visual context instead of sending only one frame after speech stops.
+    sendCurrentVideoFrameToRealtime();
+    videoFrameTimer = setInterval(sendCurrentVideoFrameToRealtime, 2500);
+  };
+
   const stopLiveVoice = () => {
+    stopVideoFrameSharing();
     liveVoice = false;
     liveSessionId += 1;
     try { liveDataChannel?.close(); } catch {}
@@ -1267,6 +1305,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         });
         setNote('گفتگوی زنده با OpenAI فعال است؛ صحبت کن…');
         if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        if (videoCall && !videoCall.hidden) startVideoFrameSharing();
       };
 
       liveDataChannel.onmessage = event => {
@@ -1551,6 +1590,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       localVideoAnimation = 0;
     }
     if (liveVoice) stopLiveVoice();
+    else stopVideoFrameSharing();
     localIsLarge = false;
     if (videoCall) videoCall.hidden = true;
     resetSelfVideoTransform();
