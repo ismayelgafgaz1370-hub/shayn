@@ -1887,7 +1887,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       try {
         const value = (el.value || '').trim();
         if (value) localStorage.setItem('shayn.api.' + name, value);
-        else localStorage.removeItem('shayn.api.' + name);
+        else {
+          const saved = localStorage.getItem('shayn.api.' + name) || '';
+          if (saved) el.value = saved;
+        }
       } catch {}
     });
   });
@@ -1959,6 +1962,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   const saveTavilyKey = () => {
     if (!tavilyKeyInput) return;
     const value = (tavilyKeyInput.value || '').trim();
+    if (!value) {
+      try { value = localStorage.getItem('shayn.api.tavily') || ''; } catch {}
+      if (value) tavilyKeyInput.value = value;
+    }
+    if (!value) return;
     try { localStorage.setItem('shayn.api.tavily', value); } catch {}
     try { document.cookie = 'shayn_api_tavily=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; SameSite=Lax'; } catch {}
     try {
@@ -2039,7 +2047,14 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   Object.entries(serviceKeyMap).forEach(([name, el]) => {
     if (name === 'tavily') return;
     el?.addEventListener('input', () => {
-      try { localStorage.setItem('shayn.api.' + name, (el.value || '').trim()); } catch {}
+      try {
+        const value = (el.value || '').trim();
+        if (value) localStorage.setItem('shayn.api.' + name, value);
+        else {
+          const saved = localStorage.getItem('shayn.api.' + name) || '';
+          if (saved) el.value = saved;
+        }
+      } catch {}
     });
   });
   apiKeyInput?.addEventListener('input', () => {
@@ -2049,6 +2064,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         localStorage.setItem(API_KEY, value);
         localStorage.setItem('shayn.api.groq', value);
         window.GROQ_API_KEY = value;
+      } catch {}
+    } else if (!value) {
+      try {
+        const saved = localStorage.getItem('shayn.api.groq') || localStorage.getItem(API_KEY) || '';
+        if (saved) apiKeyInput.value = saved;
       } catch {}
     }
   });
