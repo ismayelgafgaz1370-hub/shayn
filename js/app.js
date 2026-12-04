@@ -300,6 +300,42 @@ window.SHAYN_USER_LABEL = 'مدیر';
       return (index + 1) + '. ' + title + (url ? '\n' + url : '') + (content ? '\n' + content : '');
     }).join('\\n\\n');
     if (!answer && !sources) return 'نتیجه‌ای از جستجوی اینترنتی پیدا نشد.';
+
+    // Internet results are context for Groq, not a separate dead-end answer.
+    // This lets Groq formulate the final Persian response while Tavily supplies live web data.
+    const groqKey = getApiKey();
+    if (groqKey) {
+      try {
+        const context = [answer, sources].filter(Boolean).join('\\n\\n').slice(0, 9000);
+        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + groqKey
+          },
+          body: JSON.stringify({
+            model: 'openai/gpt-oss-20b',
+            temperature: 0.2,
+            messages: [
+              {
+                role: 'system',
+                content: 'تو شاین هستی. پاسخ را به فارسی و کوتاه و دقیق بده. داده‌های زیر نتیجه جستجوی زنده اینترنت هستند. فقط بر اساس همین داده‌ها پاسخ بده؛ اگر داده کافی نیست، صادقانه بگو. لینک منابع را در صورت مرتبط بودن حفظ کن.'
+              },
+              {
+                role: 'user',
+                content: 'درخواست کاربر:\n' + String(query).trim().slice(0, 400) + '\n\\nنتایج جستجوی زنده:\n' + context
+              }
+            ]
+          })
+        });
+        const groqData = await groqResponse.json().catch(() => ({}));
+        const finalAnswer = String(groqData?.choices?.[0]?.message?.content || '').trim();
+        if (groqResponse.ok && finalAnswer) return finalAnswer;
+      } catch (error) {
+        console.warn('Groq web-context synthesis failed; returning Tavily result:', error);
+      }
+    }
+
     return [answer, sources].filter(Boolean).join('\\n\\n');
   }
 
