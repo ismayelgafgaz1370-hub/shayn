@@ -1070,6 +1070,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   let liveMicStream = null;
   let liveDataChannel = null;
   let liveGreetingPending = false;
+  let liveMicSignal = null;
+  let liveMicSignalTimer = null;
   // Video calls use a dedicated audio-only stream for Realtime so stopping
   // the voice session never stops the camera track owned by the video call.
   let liveAudioOnlyStream = null;
@@ -1189,6 +1191,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     stopVideoFrameSharing();
     liveVoice = false;
     liveGreetingPending = false;
+    if (liveMicSignalTimer) clearTimeout(liveMicSignalTimer);
+    liveMicSignalTimer = null;
+    if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: خاموش'; liveMicSignal.classList.remove('is-heard','is-speaking'); }
+    liveMicSignal = null;
     liveSessionId += 1;
     try { liveDataChannel?.close(); } catch {}
     liveDataChannel = null;
@@ -1286,6 +1292,8 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
       setNote('LIVE-DIAG 3/8: میکروفون آماده شد.');
+      liveMicSignal = document.getElementById('videoMicSignal');
+      if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: فعال'; liveMicSignal.classList.remove('is-heard','is-speaking'); }
       if (!liveVoice || sessionId !== liveSessionId) {
         liveMicStream.getTracks().forEach(track => track.stop());
         return;
@@ -1332,15 +1340,18 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         try { data = JSON.parse(event.data); } catch { return; }
         if (sessionId !== liveSessionId || !liveVoice) return;
 
-        if (data.type === 'session.updated' && liveGreetingPending) {
+        if (data.type === 'input_audio_buffer.speech_started') {
+          if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: شنیده شد'; liveMicSignal.classList.add('is-heard','is-speaking'); }
+          if (liveMicSignalTimer) clearTimeout(liveMicSignalTimer);
+          liveMicSignalTimer = setTimeout(() => { if (liveMicSignal) { liveMicSignal.textContent = '🎙️ صدای شما: فعال'; liveMicSignal.classList.remove('is-speaking'); } }, 900);
+          setLiveSpeaking(false);
+          if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
+        } else if (data.type === 'session.updated' && liveGreetingPending) {
           liveGreetingPending = false;
           sendRealtimeEvent({
             type: 'response.create',
             response: { instructions: 'گفتگوی ویدیویی تازه شروع شده است. قبل از هر چیز فقط و با لحن صمیمی بگو: سلام!' }
           });
-        } else if (data.type === 'input_audio_buffer.speech_started') {
-          setLiveSpeaking(false);
-          if (avatarStatus && avatarMode) avatarStatus.textContent = 'گوش می‌دهم…';
         } else if (data.type === 'input_audio_buffer.speech_stopped') {
           if (videoCall && !videoCall.hidden && typeof captureVideoConversationFrame === 'function') {
             const frame = captureVideoConversationFrame();
