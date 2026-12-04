@@ -2260,7 +2260,7 @@ html.keyboard-open .messages {
 
 /* Feature access permissions panel */
 .feature-access-btn{margin-top:10px;width:100%}
-.feature-access-modal{position:fixed;inset:0;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl}
+.feature-access-modal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl;isolation:isolate;}display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);direction:rtl}
 .feature-access-modal[hidden]{display:none}
 .feature-access-modal__panel{width:min(720px,94vw);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.35);text-align:right}
 .feature-access-modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
