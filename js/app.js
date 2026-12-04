@@ -1684,6 +1684,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   // LiveKit development-token media bridge. The token server ID is safe to embed for development only.
   const SHAYN_LIVEKIT_TOKEN_SERVER_ID = 'shayn-1bvhs3';
   const SHAYN_LIVEKIT_ROOM = 'shayn-live-call';
+  const SHAYN_LIVEKIT_AGENT_NAME = 'shayn';
   let shaynLiveKitRoom = null;
   let shaynLiveKitTracks = [];
   let shaynLiveKitRemoteElements = [];
@@ -1696,7 +1697,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     if (shaynLiveKitRoom) return shaynLiveKitRoom;
 
     const tokenSource = LK.TokenSource.developmentTokenServer(SHAYN_LIVEKIT_TOKEN_SERVER_ID);
-    const credentials = await tokenSource.fetch({ roomName: SHAYN_LIVEKIT_ROOM });
+    const credentials = await tokenSource.fetch({ roomName: SHAYN_LIVEKIT_ROOM, agentName: SHAYN_LIVEKIT_AGENT_NAME });
     if (!credentials?.serverUrl || !credentials?.participantToken) throw new Error('LiveKit credentials were not returned.');
 
     const room = new LK.Room();
