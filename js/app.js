@@ -248,15 +248,9 @@ window.SHAYN_USER_LABEL = 'مدیر';
   function restoreHistory() {
     try {
       const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      if (Array.isArray(saved)) {
-        history = saved.filter(x =>
-          x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string'
-        ).slice(-100);
-        if (!history.some(x => x.content.trim() === 'دلار چنده؟' || x.content.trim() === 'دلار چنده')) {
-          history.push({ role: 'user', content: 'دلار چنده؟' });
-          history = history.slice(-100);
-        }
-      }
+      if (Array.isArray(saved)) history = saved.filter(x =>
+        x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string'
+      ).slice(-100);
     } catch { history = []; }
     if (history.length) {
       if (welcome) welcome.hidden = true;
