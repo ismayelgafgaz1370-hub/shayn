@@ -84,7 +84,7 @@
 
     <section id="settingsDrawer" class="settings-drawer" hidden aria-label="Settings">
       <div class="settings-drawer__panel">
-        <div class="settings-drawer__head"><h2>تنظیمات شاین</h2></div>
+        <div class="settings-drawer__head"><h2>تنظیمات شاین</h2><button id="settingsClose" type="button" class="settings-close" data-close aria-label="خروج">خروج</button></div>
         <div class="settings-drawer__body">
           <div class="setting"><div class="setting__label"><span>حالت تاریک</span><small>ظاهر برنامه</small></div><label class="switch"><input id="darkToggle" type="checkbox" onchange="document.documentElement.classList.toggle('dark',this.checked);localStorage.setItem('shayn.dark_mode',this.checked?'1':'0')"><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
           <div class="setting"><div class="setting__label"><span>دستیار شاین</span><small>شخصیت انتخاب‌شده برای چت، صدا و تماس تصویری</small></div><div class="assistant-gender-picker" id="assistantGenderPicker"><button id="assistantFemaleBtn" class="assistant-gender-option" type="button">👩 <span>شاین خانم</span></button><button id="assistantMaleBtn" class="assistant-gender-option" type="button">👨 <span>شاین آقا</span></button></div></div>
