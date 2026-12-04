@@ -42,10 +42,114 @@
         <div id="topbarTitle" class="topbar__title" hidden>شاین</div>
       </header>
 
-<!-- TEST_GREEN_CIRCLE -->
-<div id="testBlueCircle" aria-hidden="true"></div>
+<!-- SHAYN_ANIMATED_CHARACTER -->
+<div id="shaynAnimatedCharacter" class="shayn-human-character" aria-hidden="true">
+  <div class="shayn-human-character__shadow"></div>
+  <div class="shayn-human-character__figure">
+    <div class="shayn-human-character__head">
+      <div class="shayn-human-character__hair"></div>
+      <span class="shayn-human-character__eye shayn-human-character__eye--left"></span>
+      <span class="shayn-human-character__eye shayn-human-character__eye--right"></span>
+      <span class="shayn-human-character__mouth"></span>
+    </div>
+    <div class="shayn-human-character__neck"></div>
+    <div class="shayn-human-character__body">
+      <span class="shayn-human-character__chest"></span>
+    </div>
+    <div class="shayn-human-character__arm shayn-human-character__arm--left"><span></span></div>
+    <div class="shayn-human-character__arm shayn-human-character__arm--right"><span></span></div>
+    <div class="shayn-human-character__leg shayn-human-character__leg--left"><span></span></div>
+    <div class="shayn-human-character__leg shayn-human-character__leg--right"><span></span></div>
+  </div>
+</div>
 <style>
-#testBlueCircle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#2563eb;z-index:2147483647;pointer-events:none;}
+.shayn-human-character{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:96px;height:132px;z-index:2147483647;pointer-events:none;
+  filter:drop-shadow(0 10px 18px rgba(0,0,0,.18));
+}
+.shayn-human-character__shadow{
+  position:absolute;left:50%;bottom:1px;width:62px;height:10px;
+  transform:translateX(-50%);border-radius:50%;
+  background:rgba(0,0,0,.18);filter:blur(4px);
+  animation:shaynHumanShadow 2.4s ease-in-out infinite;
+}
+.shayn-human-character__figure{
+  position:absolute;inset:0;transform-origin:50% 100%;
+  animation:shaynHumanBody 2.8s ease-in-out infinite;
+}
+.shayn-human-character__head{
+  position:absolute;left:28px;top:3px;width:40px;height:43px;
+  border-radius:48% 48% 44% 44%;
+  background:linear-gradient(145deg,#f3c7a6,#d99b76);
+  border:2px solid rgba(80,45,30,.18);z-index:5;
+  animation:shaynHumanHead 3.2s ease-in-out infinite;
+}
+.shayn-human-character__hair{
+  position:absolute;left:-2px;top:-3px;width:44px;height:20px;
+  border-radius:50% 50% 35% 35%;background:#202124;
+}
+.shayn-human-character__hair:after{
+  content:"";position:absolute;left:3px;top:9px;width:12px;height:16px;
+  border-radius:50%;background:#202124;transform:rotate(22deg);
+}
+.shayn-human-character__eye{
+  position:absolute;top:21px;width:5px;height:5px;border-radius:50%;background:#171717;
+  animation:shaynHumanBlink 5s ease-in-out infinite;
+}
+.shayn-human-character__eye--left{left:10px}.shayn-human-character__eye--right{right:10px}
+.shayn-human-character__mouth{
+  position:absolute;left:15px;top:31px;width:10px;height:5px;
+  border-bottom:2px solid #8b4e45;border-radius:0 0 50% 50%;
+  animation:shaynHumanTalk 1.1s ease-in-out infinite;
+}
+.shayn-human-character__neck{
+  position:absolute;left:43px;top:43px;width:10px;height:9px;background:#d99b76;z-index:3;
+}
+.shayn-human-character__body{
+  position:absolute;left:25px;top:49px;width:46px;height:49px;
+  border-radius:18px 18px 13px 13px;
+  background:linear-gradient(145deg,#20b9aa,#087f79);
+  border:2px solid rgba(0,0,0,.12);z-index:4;
+  animation:shaynHumanBreath 2.8s ease-in-out infinite;
+}
+.shayn-human-character__chest{
+  position:absolute;left:16px;top:11px;width:14px;height:21px;
+  border-radius:50%;background:rgba(255,255,255,.16);
+}
+.shayn-human-character__arm{
+  position:absolute;top:53px;width:12px;height:45px;border-radius:9px;
+  background:linear-gradient(180deg,#19a99d,#087a74);z-index:2;
+  transform-origin:50% 8px;
+}
+.shayn-human-character__arm span{
+  position:absolute;bottom:-6px;left:1px;width:10px;height:11px;border-radius:50%;
+  background:#d99b76;
+}
+.shayn-human-character__arm--left{left:17px;transform:rotate(13deg);animation:shaynHumanArmL 2.1s ease-in-out infinite}
+.shayn-human-character__arm--right{right:17px;transform:rotate(-13deg);animation:shaynHumanArmR 2.1s ease-in-out infinite}
+.shayn-human-character__leg{
+  position:absolute;top:92px;width:14px;height:34px;border-radius:8px;
+  background:#29384b;transform-origin:50% 4px;z-index:1;
+}
+.shayn-human-character__leg span{
+  position:absolute;bottom:-3px;width:23px;height:8px;border-radius:8px 10px 5px 5px;background:#171c25;
+}
+.shayn-human-character__leg--left{left:31px;animation:shaynHumanLegL 2.4s ease-in-out infinite}
+.shayn-human-character__leg--left span{left:-5px}
+.shayn-human-character__leg--right{right:31px;animation:shaynHumanLegR 2.4s ease-in-out infinite}
+.shayn-human-character__leg--right span{right:-5px}
+@keyframes shaynHumanBody{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-1deg)}}
+@keyframes shaynHumanHead{0%,100%{transform:rotate(0)}35%{transform:rotate(2deg)}70%{transform:rotate(-2deg)}}
+@keyframes shaynHumanBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.035)}}
+@keyframes shaynHumanArmL{0%,100%{transform:rotate(13deg)}50%{transform:rotate(25deg)}}
+@keyframes shaynHumanArmR{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(-25deg)}}
+@keyframes shaynHumanLegL{0%,100%{transform:rotate(1deg)}50%{transform:rotate(-3deg)}}
+@keyframes shaynHumanLegR{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(3deg)}}
+@keyframes shaynHumanBlink{0%,45%,48%,100%{transform:scaleY(1)}46%,47%{transform:scaleY(.12)}}
+@keyframes shaynHumanTalk{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.4)}}
+@keyframes shaynHumanShadow{0%,100%{transform:translateX(-50%) scaleX(1);opacity:.18}50%{transform:translateX(-50%) scaleX(.82);opacity:.12}}
+@media(max-width:600px){.shayn-human-character{transform:translate(-50%,-50%) scale(.88)}}
 </style>
 
     <section id="messages" class="messages" aria-live="polite">
