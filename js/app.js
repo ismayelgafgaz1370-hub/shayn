@@ -1811,12 +1811,41 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   });
   // Tavily key: save immediately on every edit/paste/blur and restore on page return.
   const tavilyKeyInput = $('tavilyApiKey');
+  const TAVILY_DB = 'shayn-settings-db';
+  const TAVILY_STORE = 'keys';
+
+  const tavilyIndexedDb = (mode = 'readonly') => new Promise((resolve, reject) => {
+    try {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const request = indexedDB.open(TAVILY_DB, 1);
+      request.onupgradeneeded = () => {
+        try {
+          if (!request.result.objectStoreNames.contains(TAVILY_STORE)) request.result.createObjectStore(TAVILY_STORE);
+        } catch {}
+      };
+      request.onsuccess = () => {
+        try {
+          const db = request.result;
+          const tx = db.transaction(TAVILY_STORE, mode);
+          resolve({ db, store: tx.objectStore(TAVILY_STORE), tx });
+        } catch (error) { reject(error); }
+      };
+      request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+    } catch (error) { reject(error); }
+  });
+
   const saveTavilyKey = () => {
     if (!tavilyKeyInput) return;
     const value = (tavilyKeyInput.value || '').trim();
     try { localStorage.setItem('shayn.api.tavily', value); } catch {}
     try { document.cookie = 'shayn_api_tavily=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; SameSite=Lax'; } catch {}
+    try {
+      tavilyIndexedDb('readwrite').then(({store}) => {
+        store.put(value, 'tavily');
+      }).catch(() => {});
+    } catch {}
   };
+
   const restoreTavilyKey = () => {
     if (!tavilyKeyInput) return;
     let value = '';
@@ -1827,7 +1856,22 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         if (match) value = decodeURIComponent(match[1]);
       } catch {}
     }
-    tavilyKeyInput.value = value;
+    if (value) tavilyKeyInput.value = value;
+    // IndexedDB is the final persistent fallback if browser storage is restricted.
+    if (!value) {
+      try {
+        tavilyIndexedDb('readonly').then(({store}) => new Promise((resolve, reject) => {
+          const request = store.get('tavily');
+          request.onsuccess = () => resolve(request.result || '');
+          request.onerror = () => reject(request.error);
+        })).then(saved => {
+          if (saved && !tavilyKeyInput.value.trim()) {
+            tavilyKeyInput.value = String(saved);
+            try { localStorage.setItem('shayn.api.tavily', String(saved)); } catch {}
+          }
+        }).catch(() => {});
+      } catch {}
+    }
   };
   tavilyKeyInput?.addEventListener('input', saveTavilyKey);
   tavilyKeyInput?.addEventListener('paste', () => setTimeout(saveTavilyKey, 0));
