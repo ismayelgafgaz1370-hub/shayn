@@ -462,8 +462,8 @@ window.SHAYN_USER_LABEL = 'مدیر';
     }
     input.value = '';
     pendingImage = null;
-    input.focus();
 
+    // Keep the existing textarea focus; do not close/reopen the mobile keyboard.
     // Build a valid Groq message list. Images are sent as base64 data URLs
     // to the vision-capable Qwen model; text-only chat keeps the normal model.
     // During a video call, each spoken turn also includes the current camera frame,
@@ -587,14 +587,15 @@ window.SHAYN_USER_LABEL = 'مدیر';
       sending = false;
       activeRequestController = null;
       updateSendButton();
-      input.focus();
+
     }
   }
 
   if (sendBtn && input && messagesEl) {
     sendBtn.addEventListener('pointerdown', event => {
+      // Keep focus on the textarea so Android does not hide the keyboard.
+      // preventDefault() also prevents the button from taking focus.
       event.preventDefault();
-      input.focus();
       sendMessage();
     }, { passive: false });
     input.addEventListener('input', () => {
