@@ -1793,7 +1793,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     iot: $('iotApiKey')
   };
   Object.entries(serviceKeyMap).forEach(([name, el]) => {
-    if (el) el.value = localStorage.getItem('shayn.api.' + name) || '';
+    // Tavily has its own dedicated persistence path below; do not let the
+    // generic service-key loader overwrite it during app startup.
+    if (el && name !== 'tavily') el.value = localStorage.getItem('shayn.api.' + name) || '';
   });
   // Tavily key: save immediately on every edit/paste/blur and restore on page return.
   const tavilyKeyInput = $('tavilyApiKey');
@@ -1864,7 +1866,11 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   tavilyKeyInput?.addEventListener('change', saveTavilyKey);
   tavilyKeyInput?.addEventListener('blur', saveTavilyKey);
   window.addEventListener('pagehide', saveTavilyKey);
+  window.addEventListener('beforeunload', saveTavilyKey);
   window.addEventListener('pageshow', restoreTavilyKey);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveTavilyKey();
+  });
   restoreTavilyKey();
 
   $('saveServiceKeys')?.addEventListener('click', () => {
@@ -1887,7 +1893,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
         }
       }
       Object.entries(serviceKeyMap).forEach(([name, el]) => {
-        if (el) localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
+        // Tavily is persisted exclusively by saveTavilyKey() so an empty or
+        // temporarily unavailable field can never erase the saved key.
+        if (el && name !== 'tavily') localStorage.setItem('shayn.api.' + name, (el.value || '').trim());
       });
     } catch (error) {
       console.warn('Could not persist Shayn settings drafts:', error);
@@ -1895,6 +1903,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
   };
 
   Object.entries(serviceKeyMap).forEach(([name, el]) => {
+    if (name === 'tavily') return;
     el?.addEventListener('input', () => {
       try { localStorage.setItem('shayn.api.' + name, (el.value || '').trim()); } catch {}
     });
