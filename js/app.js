@@ -26,6 +26,20 @@ window.SHAYN_USER_LABEL = 'مدیر';
   let powerEpoch = 0;
   let pendingImage = null;
 
+  // Always keep the conversation pinned to the newest visible message.
+  function autoScrollChatToLatest() {
+    if (!messagesEl) return;
+    const scroll = () => { autoScrollChatToLatest(); };
+    scroll();
+    requestAnimationFrame(scroll);
+    setTimeout(scroll, 50);
+  }
+
+  const chatAutoScrollObserver = messagesEl ? new MutationObserver(() => autoScrollChatToLatest()) : null;
+  if (chatAutoScrollObserver && messagesEl) {
+    chatAutoScrollObserver.observe(messagesEl, { childList: true, subtree: true, characterData: true });
+  }
+
   // MOBILE KEYBOARD LOCK: while the Android keyboard is open, Shayn must not
   // move focus to app controls or programmatically dismiss/reopen the keyboard.
   // The keyboard can still be dismissed by the phone's native keyboard/back control.
@@ -144,7 +158,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
     bubble.appendChild(img);
     row.appendChild(bubble);
     messagesEl.appendChild(row);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    autoScrollChatToLatest();
     return row;
   }
 
@@ -163,7 +177,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
     bubble.appendChild(img);
     row.appendChild(bubble);
     messagesEl.appendChild(row);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    autoScrollChatToLatest();
     return row;
   }
 
@@ -237,7 +251,7 @@ window.SHAYN_USER_LABEL = 'مدیر';
     bubble.textContent = text;
     row.appendChild(bubble);
     messagesEl.appendChild(row);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    autoScrollChatToLatest();
     if (persist) {
       history.push({ role, content: text });
       saveHistory();
