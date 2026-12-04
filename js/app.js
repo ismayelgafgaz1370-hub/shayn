@@ -2262,6 +2262,88 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
 
   Object.entries(mainServiceKeyMap).forEach(([name, el]) => bindPersistentKeyField(name, el));
 
+  // LiveKit credentials get an additional IndexedDB backup so they survive
+  // normal app exits/reloads even if localStorage is temporarily unavailable.
+  const LIVEKIT_KEY_DB = 'shayn-livekit-credentials';
+  const LIVEKIT_KEY_STORE = 'keys';
+  const livekitInputs = {
+    apiKey: $('livekitApiKey'),
+    apiSecret: $('livekitApiSecret')
+  };
+  const openLiveKitKeyDb = (mode = 'readonly') => new Promise((resolve, reject) => {
+    try {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const request = indexedDB.open(LIVEKIT_KEY_DB, 1);
+      request.onupgradeneeded = () => {
+        try {
+          if (!request.result.objectStoreNames.contains(LIVEKIT_KEY_STORE)) {
+            request.result.createObjectStore(LIVEKIT_KEY_STORE);
+          }
+        } catch {}
+      };
+      request.onsuccess = () => {
+        try {
+          const db = request.result;
+          const tx = db.transaction(LIVEKIT_KEY_STORE, mode);
+          resolve({ db, store: tx.objectStore(LIVEKIT_KEY_STORE) });
+        } catch (error) { reject(error); }
+      };
+      request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+    } catch (error) { reject(error); }
+  });
+
+  const backupLiveKitKeys = () => {
+    Object.entries(livekitInputs).forEach(([name, el]) => {
+      if (!el) return;
+      const value = (el.value || '').trim();
+      if (!value) return;
+      try { localStorage.setItem('shayn.api.livekit' + (name === 'apiKey' ? 'ApiKey' : 'ApiSecret'), value); } catch {}
+      try {
+        openLiveKitKeyDb('readwrite').then(({store}) => store.put(value, name)).catch(() => {});
+      } catch {}
+    });
+  };
+
+  const restoreLiveKitKeys = () => {
+    Object.entries(livekitInputs).forEach(([name, el]) => {
+      if (!el || el.value.trim()) return;
+      let saved = '';
+      try {
+        saved = localStorage.getItem('shayn.api.livekit' + (name === 'apiKey' ? 'ApiKey' : 'ApiSecret')) || '';
+      } catch {}
+      if (saved) {
+        el.value = saved;
+        return;
+      }
+      try {
+        openLiveKitKeyDb('readonly').then(({store}) => new Promise((resolve, reject) => {
+          const request = store.get(name);
+          request.onsuccess = () => resolve(request.result || '');
+          request.onerror = () => reject(request.error);
+        })).then(value => {
+          if (value && !el.value.trim()) {
+            el.value = String(value);
+            try { localStorage.setItem('shayn.api.livekit' + (name === 'apiKey' ? 'ApiKey' : 'ApiSecret'), String(value)); } catch {}
+          }
+        }).catch(() => {});
+      } catch {}
+    });
+  };
+
+  Object.values(livekitInputs).forEach(el => {
+    el?.addEventListener('input', backupLiveKitKeys);
+    el?.addEventListener('paste', () => setTimeout(backupLiveKitKeys, 0));
+    el?.addEventListener('change', backupLiveKitKeys);
+    el?.addEventListener('blur', backupLiveKitKeys);
+  });
+  window.addEventListener('pagehide', backupLiveKitKeys);
+  window.addEventListener('beforeunload', backupLiveKitKeys);
+  window.addEventListener('pageshow', restoreLiveKitKeys);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') backupLiveKitKeys();
+  });
+  restoreLiveKitKeys();
+
   // Restore every saved credential whenever Settings is reopened or logout completes.
   // Stored credentials are never cleared by logout; only explicit keyboard deletion can remove them.
   const restoreAllPersistentKeys = () => {
@@ -2295,6 +2377,9 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       } catch {}
     });
   };
+  // Also keep the LiveKit credentials backed up when the main settings are persisted.
+  const originalPersistMainServiceKeys = persistMainServiceKeys;
+  persistMainServiceKeys = () => { originalPersistMainServiceKeys(); backupLiveKitKeys(); };
   window.addEventListener('pagehide', persistMainServiceKeys);
   window.addEventListener('beforeunload', persistMainServiceKeys);
   document.addEventListener('visibilitychange', () => {
