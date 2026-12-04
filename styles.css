@@ -2268,3 +2268,15 @@ html body .app main.chat > header.topbar > #powerToggle {
 
 .composer-image-picker{position:relative!important;overflow:hidden!important;cursor:pointer!important;user-select:none!important;-webkit-user-select:none!important;touch-action:manipulation!important;}
 .composer-image-picker svg,.composer-image-picker span{position:relative;z-index:1;pointer-events:none;}
+
+/* SHAYN CHAT BOTTOM-ANCHORED MESSAGE FLOW v20261204 */
+.messages {
+  /* Keep the newest messages anchored directly above the composer/keyboard.
+     When the list grows, older messages naturally scroll upward. */
+  justify-content: flex-end;
+  overflow-anchor: none;
+}
+html.keyboard-open .messages {
+  justify-content: flex-end;
+  scroll-padding-bottom: 4px;
+}
