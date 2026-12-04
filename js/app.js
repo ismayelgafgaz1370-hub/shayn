@@ -1725,6 +1725,41 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       shaynLiveKitRemoteElements.push(element);
       element.play?.().catch?.(() => {});
     });
+    room.on(LK.RoomEvent?.ParticipantConnected || 'participantConnected', (participant) => {
+      if (videoCallStatus && !videoCall?.hidden) {
+        videoCallStatus.textContent = 'شاین به تماس LiveKit پیوست؛ منتظر صدا…';
+      }
+    });
+    room.on(LK.RoomEvent?.TrackPublished || 'trackPublished', (publication, participant) => {
+      if (videoCallStatus && !videoCall?.hidden && publication?.kind === 'audio') {
+        videoCallStatus.textContent = 'ترک صوتی شاین پیدا شد؛ در حال پخش صدا…';
+      }
+    });
+    room.on(LK.RoomEvent?.TrackSubscribed || 'trackSubscribed', async (track, publication, participant) => {
+      if (!track?.attach) return;
+      const element = track.attach();
+      element.dataset.shaynLiveKitRemote = 'true';
+      if (element.tagName === 'VIDEO') {
+        element.autoplay = true;
+        element.playsInline = true;
+        element.muted = false;
+        element.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;border-radius:inherit;';
+        videoCall?.querySelector('.video-call__stage')?.appendChild(element);
+      } else {
+        element.autoplay = true;
+        element.playsInline = true;
+        element.muted = false;
+        element.setAttribute('aria-hidden', 'true');
+        element.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
+        (videoCall || document.body)?.appendChild(element);
+      }
+      shaynLiveKitRemoteElements.push(element);
+      try { await room.startAudio?.(); } catch {}
+      try { await element.play?.(); } catch {}
+      if (videoCallStatus && !videoCall?.hidden) {
+        videoCallStatus.textContent = track.kind === 'audio' ? 'صدای شاین وصل شد' : 'تصویر شاین وصل شد';
+      }
+    });
     room.on(LK.RoomEvent?.TrackUnsubscribed || 'trackUnsubscribed', (track) => {
       try { track?.detach?.().forEach?.(el => el.remove()); } catch {}
       shaynLiveKitRemoteElements = shaynLiveKitRemoteElements.filter(el => el?.isConnected);
