@@ -1519,7 +1519,7 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       shaynLiveKitVoiceStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
-      if (videoCall) videoCall.hidden = false;
+      if (videoCall) videoCall.hidden = true;
       if (videoCallStatus) videoCallStatus.textContent = 'میکروفون فعال؛ در حال اتصال به شاین…';
       await connectShaynLiveKit(shaynLiveKitVoiceStream);
       if (videoCallStatus) videoCallStatus.textContent = 'تماس صوتی LiveKit وصل شد؛ منتظر شاین…';
