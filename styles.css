@@ -2278,5 +2278,5 @@ html body .app main.chat > header.topbar > #powerToggle {
 }
 html.keyboard-open .messages {
   justify-content: flex-end;
-  scroll-padding-bottom: 4px;
+  scroll-padding-bottom: 20px;
 }
