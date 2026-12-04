@@ -19,10 +19,13 @@ export class ShaynBrain {
       return {intent:'video_call',confidence:.98,tool:'video_call',needs_clarification:false,reply:''};
     if (/(عکس|تصویر|پوستر|لوگو|آواتار).*(بساز|تولید|ایجاد|درست)|(?:بساز|تولید|ایجاد|درست).*(عکس|تصویر|پوستر|لوگو|آواتار)/i.test(t))
       return {intent:'image_generation',confidence:.95,tool:'ImageGeneration',needs_clarification:false,reply:''};
-    if (/(جستجو|سرچ|اینترنت|وب|خبر|قیمت|نرخ|آخرین|پیدا کن|search|latest|news|price|find)/i.test(t))
+    if (/(جستجو|جست‌وجو|سرچ|اینترنت|وب|خبر|اخبار|قیمت|نرخ|آخرین|به ?روز|پیدا کن|بررسی کن|چک کن|search|latest|news|price|find|look up)/i.test(t))
       return {intent:'web_search',confidence:.85,tool:'Action',needs_clarification:false,reply:''};
-    if (/(بخر|خرید|رزرو|سفارش|ثبت کن|انجام بده|مقایسه کن|book|buy|order|reserve)/i.test(t))
+    if (/(بخر|خرید|رزرو|سفارش|ثبت کن|انجام بده|انجامش بده|مقایسه کن|درستش کن|پیداش کن|برام انجام بده|برام پیدا کن|book|buy|order|reserve|do it|find it)/i.test(t))
       return {intent:'action',confidence:.85,tool:'Action',needs_clarification:false,reply:''};
+    if (/(موقعیت|لوکیشن|کجایم|کجا هستم|مکان من|where am i|my location|location)/i.test(t)) return {intent:'location',confidence:.98,tool:'Location',needs_clarification:false,reply:''};
+    if (/(ترجمه|ترجم|translate)/i.test(t)) return {intent:'translation',confidence:.95,tool:'Translation',needs_clarification:false,reply:''};
+    if (/(بنویس|نویس|بازنویسی|اصلاح کن|متن|write|rewrite)/i.test(t)) return {intent:'writing',confidence:.9,tool:'Writing',needs_clarification:false,reply:''};
     return {intent:'chat',confidence:.5,tool:'Chat',needs_clarification:false,reply:''};
   }
 
@@ -37,7 +40,9 @@ export class ShaynBrain {
 «عکس بساز»، «تصویر تولید کن» یعنی image_generation.
 «این عکس رو بررسی کن» همراه تصویر یعنی vision.
 «صحبت صوتی» یا درخواست مکالمه صوتی یعنی voice.
-قیمت، خبر و اطلاعات تازه اینترنتی یعنی web_search.
+جستجو، سرچ، پیدا کردن اطلاعات، قیمت، خبر و اطلاعات تازه اینترنتی یعنی web_search.
+درخواست‌های مکان و موقعیت مثل «مکان من کجاست؟»، «کجایم؟»، «من الان کجا هستم؟»، «لوکیشنم رو پیدا کن» یعنی location.
+عبارت‌های محاوره‌ای، کوتاه، غلط‌املایی و بدون کلمات کلیدی را از معنی و هدف جمله بفهم؛ فقط به تطابق دقیق کلمات وابسته نباش.
 خرید، رزرو، سفارش، مقایسه یا انجام کار واقعی یعنی action.
 گفت‌وگوی عادی یعنی chat.
 از تاریخچه برای «بخرش»، «همونو»، «این» و ادامه مأموریت استفاده کن. هرگز ادعا نکن کاری انجام شده.
