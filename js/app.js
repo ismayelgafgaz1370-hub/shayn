@@ -1108,7 +1108,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
     liveSpeaking = !!speaking;
     avatarFemale?.classList.toggle('is-speaking', liveSpeaking && selectedAvatar === 'female');
     avatarMale?.classList.toggle('is-speaking', liveSpeaking && selectedAvatar === 'male');
+    const videoCharacter = document.querySelector('.shayn-test-character');
+    videoCharacter?.classList.toggle('is-speaking', liveSpeaking);
     if (avatarStatus && avatarMode) avatarStatus.textContent = liveSpeaking ? 'شاین در حال صحبت است…' : 'گوش می‌دهم…';
+    if (videoCall && !videoCall.hidden && videoCallStatus && liveVoice) {
+      videoCallStatus.textContent = liveSpeaking ? 'شاین در حال صحبت است…' : 'گفتگوی تصویری فعال — گوش می‌دهم…';
+    }
   };
 
   // Realtime already returns speech audio. Do not start a second TTS stream.
@@ -1299,7 +1304,10 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       };
 
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') setNote('LIVE-DIAG 7/8: WebRTC متصل شد؛ منتظر صدای شما…');
+        if (pc.connectionState === 'connected') {
+          setNote('LIVE-DIAG 7/8: WebRTC متصل شد؛ منتظر صدای شما…');
+          if (videoCall && !videoCall.hidden && videoCallStatus) videoCallStatus.textContent = 'گفتگوی تصویری فعال — منتظر صدای شما…';
+        }
         if (['failed','closed','disconnected'].includes(pc.connectionState) && liveVoice) {
           setNote('ارتباط گفتگوی زنده قطع شد.', true);
           stopLiveVoice();
@@ -1737,7 +1745,12 @@ tr:{settingsTitle:'Shayn Ayarları',dark:'Karanlık mod',appearance:'Görünüm'
       applyVideoLayout();
       if (videoCallStatus) videoCallStatus.textContent = 'دوربین و میکروفون فعال';
       avatarMode = true;
-      if (getRealtimeKey()) startLiveVoiceSession(videoStream);
+      if (getRealtimeKey()) {
+        if (videoCallStatus) videoCallStatus.textContent = 'در حال اتصال گفتگوی تصویری…';
+        startLiveVoiceSession(videoStream);
+      } else if (videoCallStatus) {
+        videoCallStatus.textContent = 'دوربین فعال است؛ کلید گفتگوی زنده وارد نشده';
+      }
     } catch (error) {
       videoStream?.getTracks().forEach(track => track.stop());
       videoStream = null;
