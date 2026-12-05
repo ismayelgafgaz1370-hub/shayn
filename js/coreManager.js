@@ -1,0 +1,67 @@
+// Shayn Core Manager — unified routing across all core types.
+// This layer describes and selects the execution path without claiming an action was performed.
+
+const normalize = (value) => String(value || '')
+  .normalize('NFKC').toLocaleLowerCase()
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+  .replace(/[\u200c\u200d]/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+const CORE_TYPES = Object.freeze({
+  CLOUD: 'cloud',
+  LOCAL: 'local',
+  HYBRID: 'hybrid',
+  MULTI_MODEL: 'multi-model',
+  AGENT: 'agent',
+  SPECIALIZED: 'specialized'
+});
+
+export class ShaynCoreManager {
+  constructor() {
+    this.version = '1.0.0';
+    this.types = [
+      { id: CORE_TYPES.CLOUD, name: 'هسته ابری', description: 'پردازش با مدل‌های آنلاین و سرویس‌های ابری.' },
+      { id: CORE_TYPES.LOCAL, name: 'هسته محلی', description: 'پردازش روی دستگاه و بدون وابستگی مستقیم به ابر.' },
+      { id: CORE_TYPES.HYBRID, name: 'هسته ترکیبی', description: 'تحلیل محلی و استفاده از ابر فقط در صورت نیاز.' },
+      { id: CORE_TYPES.MULTI_MODEL, name: 'هسته چندمدلی', description: 'انتخاب و جابه‌جایی بین چند مدل یا ارائه‌دهنده.' },
+      { id: CORE_TYPES.AGENT, name: 'هسته عامل‌محور', description: 'تقسیم هدف به مراحل و اجرای ابزارها با کنترل و تأیید.' },
+      { id: CORE_TYPES.SPECIALIZED, name: 'هسته تخصصی', description: 'مسیریابی به موتورهای تخصصی مثل بینایی، صدا، مکان و جستجو.' }
+    ];
+  }
+
+  list() {
+    return this.types.map(item => ({ ...item }));
+  }
+
+  choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
+    const value = normalize(text);
+    const specialized = /(?:عکس|تصویر|دوربین|بینایی|صدا|صوت|میکروفون|لوکیشن|موقعیت|مکان|جستجو|وب)/.test(value);
+    const agent = /(?:انجام بده|خودت انجام|بخر|رزرو|سفارش|پرداخت|ارسال کن|باز کن|اجرا کن|روشن کن|خاموش کن|مرحله به مرحله)/.test(value);
+    const complex = value.length > 180 || /(?:تحلیل|بررسی|مقایسه|چرا|چگونه|از صفر|سپس|بعدش|همزمان)/.test(value);
+
+    if (specialized) return { primary: CORE_TYPES.SPECIALIZED, reason: 'درخواست موتور تخصصی را می‌طلبد.' };
+    if (agent) return { primary: CORE_TYPES.AGENT, reason: 'درخواست ماهیت اجرایی و عامل‌محور دارد.' };
+    if (cloudAvailable && cloudCount > 1) return { primary: CORE_TYPES.MULTI_MODEL, reason: 'چند موتور ابری در دسترس است.' };
+    if (cloudAvailable && complex) return { primary: CORE_TYPES.HYBRID, reason: 'تحلیل محلی و پردازش ابری برای درخواست پیچیده مناسب است.' };
+    if (cloudAvailable) return { primary: CORE_TYPES.CLOUD, reason: 'پردازش ابری برای این درخواست در دسترس است.' };
+    return { primary: CORE_TYPES.LOCAL, reason: 'موتور ابری در دسترس نیست؛ مسیر محلی انتخاب شد.' };
+  }
+
+  status() {
+    return {
+      version: this.version,
+      cores: this.list(),
+      count: this.types.length
+    };
+  }
+}
+
+export const shaynCoreManager = new ShaynCoreManager();
+
+if (typeof window !== 'undefined') {
+  window.shaynCoreManager = {
+    list: () => shaynCoreManager.list(),
+    choose: (text, options) => shaynCoreManager.choose(text, options),
+    status: () => shaynCoreManager.status()
+  };
+}
