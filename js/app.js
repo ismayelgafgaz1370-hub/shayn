@@ -648,6 +648,7 @@ function renderImageAttachment(file, dataUrl, marked = false) {
   const image = document.createElement('img');
   image.className = 'msg__image';
   image.src = dataUrl;
+  image.addEventListener('click', () => openImageViewer(dataUrl, file?.name || 'shayn-image.jpg'));
   image.alt = file?.name || 'تصویر ارسال‌شده';
   bubble.appendChild(image);
   if (marked) {
@@ -702,10 +703,79 @@ bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
 bind($('#imageInput'), 'change', handleImageSelection);
 bind($('#fileInput'), 'change', handleFileSelection);
+
+let imageViewerZoom = 1;
+let imageViewerSrc = '';
+function closeImageViewer() {
+  const viewer = $('#imageViewer');
+  if (viewer) viewer.hidden = true;
+  imageViewerZoom = 1;
+  const image = $('#imageViewerImage');
+  if (image) image.style.transform = 'scale(1)';
+}
+function openImageViewer(src, name = 'shayn-image.jpg') {
+  if (!src) return;
+  imageViewerSrc = src;
+  const viewer = $('#imageViewer');
+  const image = $('#imageViewerImage');
+  if (!viewer || !image) return;
+  image.src = src;
+  image.dataset.filename = name;
+  imageViewerZoom = 1;
+  image.style.transform = 'scale(1)';
+  viewer.hidden = false;
+}
+function setImageViewerZoom(value) {
+  imageViewerZoom = Math.min(4, Math.max(1, value));
+  const image = $('#imageViewerImage');
+  if (image) image.style.transform = 'scale(' + imageViewerZoom + ')';
+}
+async function shareViewerImage() {
+  if (!imageViewerSrc) return;
+  try {
+    if (navigator.share) {
+      let file;
+      if (imageViewerSrc.startsWith('data:')) {
+        const response = await fetch(imageViewerSrc);
+        const blob = await response.blob();
+        file = new File([blob], $('#imageViewerImage')?.dataset.filename || 'shayn-image.jpg', { type: blob.type || 'image/jpeg' });
+      }
+      if (file && navigator.canShare?.({ files:[file] })) {
+        await navigator.share({ title:'تصویر شاین', files:[file] });
+      } else {
+        await navigator.share({ title:'تصویر شاین', text:'تصویر شاین' });
+      }
+    } else {
+      notify('اشتراک‌گذاری روی این دستگاه در دسترس نیست.', true);
+    }
+  } catch (error) {
+    if (error?.name !== 'AbortError') notify('اشتراک‌گذاری انجام نشد.', true);
+  }
+}
+function saveViewerImage() {
+  if (!imageViewerSrc) return;
+  const a = document.createElement('a');
+  a.href = imageViewerSrc;
+  a.download = $('#imageViewerImage')?.dataset.filename || 'shayn-image.jpg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  notify('ذخیره تصویر شروع شد.');
+}
+
 bind($('#attachmentPreviewClose'), 'click', closeAttachmentPreview);
 bind($('#attachmentPreviewBackdrop'), 'click', closeAttachmentPreview);
 bind($('#attachmentCancelBtn'), 'click', closeAttachmentPreview);
 bind($('#attachmentSendBtn'), 'click', sendPendingAttachment);
+bind($('#imageViewerClose'), 'click', closeImageViewer);
+bind($('#imageViewerBackdrop'), 'click', closeImageViewer);
+bind($('#imageViewerZoomIn'), 'click', () => setImageViewerZoom(imageViewerZoom + 0.25));
+bind($('#imageViewerZoomOut'), 'click', () => setImageViewerZoom(imageViewerZoom - 0.25));
+bind($('#imageViewerZoomReset'), 'click', () => setImageViewerZoom(1));
+bind($('#imageViewerSave'), 'click', saveViewerImage);
+bind($('#imageViewerShare'), 'click', shareViewerImage);
+bind($('#imageViewerBody'), 'dblclick', () => setImageViewerZoom(imageViewerZoom === 1 ? 2 : 1));
+
 setupAttachmentDrawing();
 
 document.addEventListener('click', (event) => {
