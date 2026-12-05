@@ -1820,6 +1820,19 @@ ul {
 
 .api-keys-status{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(37,99,235,.08);font-size:13px}.api-keys-status[data-state="error"]{background:rgba(239,68,68,.08)}.api-keys-status[data-state="success"]{background:rgba(16,185,129,.08)}.api-keys-drawer .setting__field{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 
-/* Self-diagnostic update marker v26 */
-.welcome__circle { background: #F59E0B !important; }
-.welcome__circle--second { background: #FBBF24 !important; }
+/* Self-diagnostic update marker v27 */
+.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle--second { background: #A78BFA !important; }
+
+
+/* Gemini key helper v27 */
+.gemini-key-helper {
+  margin: 0 0 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
