@@ -463,9 +463,9 @@ function understandExecutionCommand(text = '') {
   const action = buy ? 'buy' : sell ? 'sell' : null;
   const assets = [
     { key: 'usdt', label: 'تتر', patterns: /(?:تتر|usdt|تیتر)/i },
-    { key: 'usd', label: 'دلار آمریکا', patterns: /(?:دلار(?:s+آمریکا)?|usd)/i },
+    { key: 'usd', label: 'دلار آمریکا', patterns: /(?:دلار(?:\s+آمریکا)?|usd)/i },
     { key: 'eur', label: 'یورو', patterns: /(?:یورو|eur)/i },
-    { key: 'gbp', label: 'پوند انگلیس', patterns: /(?:پوند(?:s+انگلیس)?|gbp)/i },
+    { key: 'gbp', label: 'پوند انگلیس', patterns: /(?:پوند(?:\s+انگلیس)?|gbp)/i },
     { key: 'btc', label: 'بیت‌کوین', patterns: /(?:بیت\s*کوین|btc)/i },
     { key: 'eth', label: 'اتریوم', patterns: /(?:اتریوم|eth)/i }
   ];
