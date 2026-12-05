@@ -526,7 +526,7 @@ function resetConversation() {
 
 function getCasualChatReply(userInput = '') {
   const text = String(userInput).trim().replace(/[؟?!.،]+$/g, '').trim();
-  if (/^(?:سلام|درود|های|هلو|hello|hi)$/i.test(text)) return 'سلام! خوبم، ممنون. در خدمتم؛ بگو چه کاری انجام بدم.';
+  if (/^(?:سلام|درود|های|هلو|hello|hi)$/i.test(text)) return 'سلام! در خدمتم؛ بگو چه کاری انجام بدم.';
   if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/i.test(text)) return 'آره، خوبم 😊 بگو ببینم چه کاری برات انجام بدم.';
   if (/^(?:چه خبر|خبری هست)$/i.test(text)) return 'همه‌چیز آماده‌ست. بگو چه کاری می‌خوای انجام بدم.';
   return null;
@@ -554,7 +554,7 @@ async function handleUserInput(userInput, options = {}) {
   try {
     const shaynCore = await shaynCoreReady;
     if (shaynCore) await shaynCore.rememberConversation('user', userInput);
-    const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
+    const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
     let coreResult = null;
     if (shaynCore) {
       try {
