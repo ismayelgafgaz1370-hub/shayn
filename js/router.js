@@ -16,8 +16,8 @@ export class Router {
     return 'chat';
   }
   _findCapability(type){
-    const map={chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',file:'TXT',location:'Location',websearch:'WebSearch',luna:'LunaAgent'};
-    return this.capabilityRegistry[map[type]]||{name:map[type]||'LunaAgent',enabled:true,requiredPermissions:[]};
+    const map={chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',file:'TXT',location:'Location',websearch:'WebSearch',luna:'ShaynCoreAgent'};
+    return this.capabilityRegistry[map[type]]||{name:map[type]||'ShaynCoreAgent',enabled:true,requiredPermissions:[]};
   }
   routeRequest(request){
     const type=this.understandRequest(request),capability=this._findCapability(type);
