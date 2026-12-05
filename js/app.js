@@ -19,6 +19,10 @@ let sending = false;
 let voiceRecognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
+let visionStream = null;
+let visionActive = false;
+let visionBusy = false;
+let visionTimer = null;
 
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -112,6 +116,101 @@ function toggleVoiceConversation() {
     voiceActive = false;
     voiceBtnState(false);
     notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
+  }
+}
+
+async function startVisionConversation() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    notify('مرورگر این دستگاه از دوربین پشتیبانی نمی‌کند.', true);
+    return;
+  }
+  if (visionActive) return;
+  try {
+    visionStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    const video = $('#visionVideo');
+    if (!video) throw new Error('نمایشگر دوربین پیدا نشد.');
+    video.srcObject = visionStream;
+    visionActive = true;
+    $('#visionDrawer')?.classList.add('open');
+    $('#visionDrawer')?.removeAttribute('hidden');
+    $('#visionAskBtn')?.removeAttribute('disabled');
+    $('#visionStatus').textContent = 'دوربین روشن است؛ شاین آماده دیدن شماست.';
+    notify('مکالمه تصویری فعال شد؛ اجازه دوربین را بده و روبه‌روی دوربین صحبت کن.');
+    captureVisionFrame();
+    visionTimer = window.setInterval(captureVisionFrame, 7000);
+  } catch (error) {
+    stopVisionConversation();
+    notify('دسترسی به دوربین ناموفق بود: ' + (error?.message || error), true);
+  }
+}
+
+function stopVisionConversation() {
+  visionActive = false;
+  visionBusy = false;
+  if (visionTimer) window.clearInterval(visionTimer);
+  visionTimer = null;
+  visionStream?.getTracks().forEach((track) => track.stop());
+  visionStream = null;
+  const video = $('#visionVideo');
+  if (video) video.srcObject = null;
+  $('#visionAskBtn')?.setAttribute('disabled', '');
+  $('#visionStatus') && ($('#visionStatus').textContent = 'دوربین خاموش است.');
+  $('#visionDrawer')?.classList.remove('open');
+  window.setTimeout(() => {
+    const drawer = $('#visionDrawer');
+    if (drawer && !drawer.classList.contains('open')) drawer.hidden = true;
+  }, 250);
+}
+
+function captureVisionFrame() {
+  if (!visionActive || visionBusy) return;
+  const video = $('#visionVideo');
+  const canvas = $('#visionCanvas');
+  if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+  canvas.width = Math.min(video.videoWidth, 960);
+  canvas.height = Math.round(canvas.width * video.videoHeight / video.videoWidth);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const imageData = canvas.toDataURL('image/jpeg', 0.72);
+  analyzeVisionFrame(imageData);
+}
+
+async function analyzeVisionFrame(imageData) {
+  const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
+  if (!apiKey || visionBusy || !visionActive) return;
+  visionBusy = true;
+  const status = $('#visionStatus');
+  if (status) status.textContent = 'شاین در حال نگاه کردن و تحلیل تصویر است...';
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: 'این تصویر دوربین کاربر است. اگر موضوع قابل مشاهده‌ای مثل لباس، مو، استایل، ظاهر کلی، محیط یا چیزی که کاربر درباره‌اش نظر می‌خواهد وجود دارد، کوتاه و طبیعی به فارسی توضیح بده. اگر کاربر فقط در حال مکالمه است، فقط مهم‌ترین چیزی را که می‌بینی بگو. درباره ویژگی‌های حساس یا هویت شخص حدس نزن. ادعای چیزی که واضح نیست نکن.' },
+            { type: 'image_url', image_url: { url: imageData } }
+          ]
+        }],
+        temperature: 0.4,
+        max_completion_tokens: 300
+      })
+    });
+    if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
+    const data = await response.json();
+    const reply = data.choices?.[0]?.message?.content?.trim();
+    if (reply && visionActive) {
+      renderMessages(reply, 'agent');
+      if (shaynServices?.shaynCore) await shaynServices.shaynCore.rememberConversation('assistant', reply);
+      if (voiceActive) speakShayn(reply);
+      if (status) status.textContent = 'شاین تصویر را دید و آماده نگاه بعدی است.';
+    }
+  } catch (error) {
+    if (status) status.textContent = 'تحلیل تصویر انجام نشد: ' + (error?.message || error);
+  } finally {
+    visionBusy = false;
   }
 }
 
@@ -228,7 +327,7 @@ function resetConversation() {
   closeSettings();
 }
 
-async function handleUserInput(userInput) {
+async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
   renderTitle('در حال پردازش...');
@@ -344,6 +443,11 @@ function loadKeys() {
 
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#voiceBtn'), 'click', toggleVoiceConversation);
+bind($('#cameraBtn'), 'click', startVisionConversation);
+bind($('#visionCloseBtn'), 'click', stopVisionConversation);
+bind($('#visionCloseBackdrop'), 'click', stopVisionConversation);
+bind($('#visionStopBtn'), 'click', stopVisionConversation);
+bind($('#visionAskBtn'), 'click', captureVisionFrame);
 bind(inputEl, 'input', () => {
   if (sendBtn) sendBtn.disabled = !inputEl.value.trim() || sending;
 });
@@ -406,3 +510,5 @@ applyTheme(localStorage.getItem('shayn.dark_mode') === null
   : localStorage.getItem('shayn.dark_mode') === '1');
 applyFontSize(localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md');
 if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
+
+window.addEventListener('beforeunload', stopVisionConversation);
