@@ -53,6 +53,10 @@
           </svg>
           <span>تنظیمات</span>
         </button>
+        <button class="side-link" id="apiKeysBtn" type="button" aria-label="کلیدهای API">
+          <span aria-hidden="true">🔑</span>
+          <span>کلیدهای API</span>
+        </button>
         <div class="side-link side-link--static">
           <span class="avatar">م</span>
           <span>کاربر مهمان</span>
@@ -223,6 +227,27 @@
         <button class="icon-btn operations-modal__close" id="operationsModalClose" aria-label="بازگشت" title="بازگشت">←</button>
       </div>
       <div class="operations-modal__body" id="operationsModalBody"></div>
+    </div>
+  </div>
+
+  <div class="api-keys-drawer" id="apiKeysDrawer" hidden>
+    <div class="api-keys-drawer__backdrop" data-api-close></div>
+    <div class="api-keys-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="apiKeysTitle">
+      <div class="settings-drawer__head">
+        <h2 id="apiKeysTitle">کلیدهای API</h2>
+        <button class="icon-btn settings-drawer__close" data-api-close aria-label="بستن">×</button>
+      </div>
+      <div class="settings-drawer__body api-keys-drawer__body">
+        <p class="api-keys-note">کلیدها فقط روی همین دستگاه در حافظه محلی ذخیره می‌شوند. برای نسخه عمومی، کلیدهای حساس باید پشت سرور امن نگهداری شوند.</p>
+        <div class="setting setting--stacked"><div class="setting__label"><span>OpenAI</span><small>کلید API اوپن‌ای‌آی</small></div><div class="setting__field"><input type="password" id="openaiApiKey" class="input" placeholder="sk-..." autocomplete="off"/><button class="btn btn--secondary" id="saveOpenaiKey">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>GitHub</span><small>توکن دسترسی GitHub</small></div><div class="setting__field"><input type="password" id="githubApiKey" class="input" placeholder="ghp_... / github_pat_..." autocomplete="off"/><button class="btn btn--secondary" id="saveGithubKey">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>Telegram</span><small>توکن ربات تلگرام</small></div><div class="setting__field"><input type="password" id="telegramApiKey" class="input" placeholder="123456:ABC..." autocomplete="off"/><button class="btn btn--secondary" id="saveTelegramKey">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>Replicate</span><small>کلید API رپلیکیت</small></div><div class="setting__field"><input type="password" id="replicateApiKey" class="input" placeholder="r8_..." autocomplete="off"/><button class="btn btn--secondary" id="saveReplicateKey">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>Tavily</span><small>کلید جست‌وجوی زنده وب</small></div><div class="setting__field"><input type="password" id="tavilyApiKeyPanel" class="input" placeholder="tvly-..." autocomplete="off"/><button class="btn btn--secondary" id="saveTavilyKeyPanel">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>Groq</span><small>کلید API گروک</small></div><div class="setting__field"><input type="password" id="groqApiKeyPanel" class="input" placeholder="gsk_..." autocomplete="off"/><button class="btn btn--secondary" id="saveGroqKeyPanel">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>Grok / xAI</span><small>کلید API گراک</small></div><div class="setting__field"><input type="password" id="grokApiKey" class="input" placeholder="xai-..." autocomplete="off"/><button class="btn btn--secondary" id="saveGrokKey">ذخیره</button></div></div>
+        <div class="setting setting--stacked"><div class="setting__label"><span>هیپهاپ</span><small>کلید سرویس هیپهاپ</small></div><div class="setting__field"><input type="password" id="hiphapApiKey" class="input" placeholder="API Key" autocomplete="off"/><button class="btn btn--secondary" id="saveHiphapKey">ذخیره</button></div></div>
+      </div>
     </div>
   </div>
 
