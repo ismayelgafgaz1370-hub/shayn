@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v61.
+// Shayn Persian semantic/colloquial understanding v62.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
@@ -109,7 +109,9 @@ const ACTION_VERBS = /(?:انجام|بکن|کن|بده|بگو|پیدا|بگرد|
 const FUTURE_OR_INTENT = /(?:میخوام|می خواهم|قراره|قرار است|میخای|می خواهی|میخوای|می خواهی|باید)/i;
 const CONDITIONAL = /(?:اگر|اگه|اگ[ه]ر|در صورتی که|اگه شد|اگه تونستی|اگه میشه|اگر می شود)/i;
 const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|به‌جز|غیر از|جز این|فقط همین|صرفاً|صرفا)/i;
+const QUANTITY_WORDS = /(?:یکی|چندتا|چند تا|یه دونه|دو تا|سه تا|همه|هیچ|فقط یکی)/i;
 const DISCOURSE_MARKERS = /(?:ولی|اما|البته|راستی|خب|پس|حالا|در ضمن|یعنی|منظورم|درستش اینه|نه اینکه)/i;
+const DIRECT_REFERENCE = /(?:همون|همینو|همونو|اونو|اینو|اون کار|این کار|قبلی|بالایی|پایینی|همین)/i;
 const COLLOQUIAL_ACTION = /(?:یه|یک)\s*(?:کاری|کاریش)\s*(?:بکن|کن)|جمعش\s*کن|رو\s*راه\s*بنداز|بزن\s*تو\s*کار|بیا\s*بریم|بریم\s*سراغ/i;
 
 function detectPhraseTypes(text) {
@@ -190,6 +192,9 @@ function detectIntent(text, contextText='') {
     const intent = priority.find(x=>candidates.includes(x)) || candidates[0];
     let confidence = 0.88;
     if (intent === 'continue_previous' && !contextText) confidence = 0.68;
+    if (intent === 'continue_previous' && contextText && tokens.length > 3 && !REFERENCE_PATTERNS.some(([,p])=>p.test(canonical))) {
+      confidence -= 0.08;
+    }
     if (candidates.length > 1) confidence -= 0.04;
     return { intent, confidence, candidates };
   }
@@ -241,6 +246,8 @@ function detectSignals(original, canonical, contextText, features) {
   if (features.correctionTarget) signals.push('اصلاح برداشت قبلی');
   if (features.discourseMarker) signals.push('رابط گفتاری/تغییر جهت');
   if (features.colloquialAction) signals.push('درخواست عملی محاوره‌ای');
+  if (features.directReference) signals.push('اشاره مستقیم به زمینه');
+  if (features.quantityCue) signals.push('قید تعداد');
   if (/[؟?]$/.test(original)) signals.push('سؤال');
   if (original.length < 5) signals.push('پیام کوتاه/وابسته به زمینه');
   if (/(?:خخخ|😂|🤣|😄|😅|haha|lol)/i.test(original)) signals.push('شوخی/واکنش');
@@ -295,7 +302,9 @@ function understand(input, options={}) {
     correctionTarget:detectCorrectionTarget(originalText),
     comparisonTarget:detectComparisonTarget(originalText),
     discourseMarker:DISCOURSE_MARKERS.test(originalText),
-    colloquialAction:COLLOQUIAL_ACTION.test(originalText)
+    colloquialAction:COLLOQUIAL_ACTION.test(originalText),
+    directReference:DIRECT_REFERENCE.test(originalText),
+    quantityCue:QUANTITY_WORDS.test(originalText)
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -324,7 +333,9 @@ function understand(input, options={}) {
     features.correctionTarget?'اصلاح هدف: '+features.correctionTarget:'',
     features.comparisonTarget?'موضوع مقایسه: '+features.comparisonTarget:'',
     features.discourseMarker?'رابط گفتاری/تغییر جهت':'',
-    features.colloquialAction?'درخواست عملی محاوره‌ای':''
+    features.colloquialAction?'درخواست عملی محاوره‌ای':'',
+    features.directReference?'اشاره مستقیم به زمینه':'',
+    features.quantityCue?'قید تعداد':''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -336,6 +347,7 @@ function understand(input, options={}) {
     conditional:features.conditional,futureOrIntent:features.futureOrIntent,
     hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
     discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
+    directReference:features.directReference,quantityCue:features.quantityCue,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
