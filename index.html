@@ -9,7 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <div class="app" id="app">
@@ -72,6 +72,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
+        <button class="icon-btn proxy-btn" id="proxyBtn" aria-label="پروکسی خاموش" aria-pressed="false" title="پروکسی خاموش">⚫</button>
         <button class="icon-btn" id="powerBtn" aria-label="روشن/خاموش کردن شاین" aria-pressed="false" title="روشن/خاموش کردن شاین">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>
         </button>
@@ -239,6 +240,7 @@
       </div>
       <div class="settings-drawer__body api-keys-drawer__body">
         <div id="apiKeysStatus" class="api-keys-status" aria-live="polite"></div><p class="api-keys-note">کلیدها فقط روی همین دستگاه در حافظه محلی ذخیره می‌شوند. برای نسخه عمومی، کلیدهای حساس باید پشت سرور امن نگهداری شوند.</p>
+        <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>Privacy Proxy</span><small>پروکسی حفظ IP و Kill Switch</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button></div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>OpenAI</span><small>کلید API اوپن‌ای‌آی</small></div><div class="setting__field"><input type="password" id="openaiApiKey" class="input" placeholder="sk-..." autocomplete="off"/><button class="btn btn--secondary" id="saveOpenaiKey">ذخیره</button><button class="btn btn--secondary" id="testOpenaiKey">تست</button></div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>GitHub</span><small>توکن دسترسی GitHub</small></div><div class="setting__field"><input type="password" id="githubApiKey" class="input" placeholder="ghp_... / github_pat_..." autocomplete="off"/><button class="btn btn--secondary" id="saveGithubKey">ذخیره</button><button class="btn btn--secondary" id="testGithubKey">تست</button></div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>Telegram</span><small>توکن ربات تلگرام</small></div><div class="setting__field"><input type="password" id="telegramApiKey" class="input" placeholder="123456:ABC..." autocomplete="off"/><button class="btn btn--secondary" id="saveTelegramKey">ذخیره</button><button class="btn btn--secondary" id="testTelegramKey">تست</button></div></div>
@@ -326,6 +328,6 @@
 
   <script src="js/secrets.js?v=__BUILD_VERSION__"></script>
   <script type="module" src="js/hybridBridge.js?v=__BUILD_VERSION__"></script>
-  <script type="module" src="js/app.js?v=29"></script>
+  <script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>
