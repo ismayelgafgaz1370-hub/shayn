@@ -1249,3 +1249,10 @@ ul {
   margin: 0 auto 10px;
   background: #ef4444;
 }
+
+/* دایره دوم کمی پایین‌تر از دایره اول */
+.welcome__circle--second {
+  margin-top: 2px;
+  margin-bottom: 0;
+  background: #facc15;
+}
