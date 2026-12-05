@@ -352,29 +352,123 @@ export class ConditionalMonitor {
 export const conditionalMonitor = new ConditionalMonitor();
 
 
+async function classifyLunaIntent(userText) {
+  const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
+  if (!apiKey) return null;
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'llama-3.1-8b-instant',
+      temperature: 0,
+      max_tokens: 220,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'تو مغز مسیریابی هوشمند شاین به نام لونا هستی. فقط نیت کاربر را تشخیص بده و یک JSON معتبر با کلیدهای intent و confidence و clarification برگردان. intent فقط یکی از این مقادیر باشد: web_search, research, shopping, travel, income, finance, calendar, voice, image_generation, emergency_stop, chat. confidence عدد بین 0 و 1 باشد. اگر درخواست مبهم است clarification را با یک سؤال کوتاه فارسی پر کن. اگر مکالمه عادی، سلام، سؤال دانشی معمولی یا گفتگوی عمومی است intent=chat باشد. صرفاً بر اساس متن کاربر تصمیم بگیر؛ هیچ کاری را ادعا نکن که انجام نشده است.' },
+        { role: 'user', content: userText }
+      ]
+    })
+  });
+  if (!response.ok) throw new Error('Luna intent API error ' + response.status);
+  const data = await response.json();
+  const raw = data.choices?.[0]?.message?.content || '{}';
+  const parsed = JSON.parse(raw);
+  const allowed = ['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat'];
+  if (!allowed.includes(parsed.intent)) return null;
+  return {
+    intent: parsed.intent,
+    confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0)),
+    clarification: typeof parsed.clarification === 'string' ? parsed.clarification.trim() : ''
+  };
+}
+
+function fallbackLunaIntent(text) {
+  const value = String(text).toLowerCase();
+  if (/توقف اضطراری|همه عملیات را متوقف/.test(value)) return 'emergency_stop';
+  if (/تحقیق|بررسی کامل|گزارش جامع|research/.test(value)) return 'research';
+  if (/جستجو|وب|اینترنت|خبر|آخرین|قیمت روز|latest|search/.test(value)) return 'web_search';
+  if (/خرید|بخر|محصول|ارزانترین|ارزان‌ترین/.test(value)) return 'shopping';
+  if (/سفر|پرواز|هتل|بلیط|بلیت/.test(value)) return 'travel';
+  if (/درآمد|پول درآوردن|کسب درآمد/.test(value)) return 'income';
+  if (/مالی|بودجه|هزینه|حساب/.test(value)) return 'finance';
+  if (/تقویم|یادآور|یادآوری/.test(value)) return 'calendar';
+  if (/صدا|بلند بخوان/.test(value)) return 'voice';
+  if (/عکس بساز|تصویر بساز|تصویر تولید/.test(value)) return 'image_generation';
+  return 'chat';
+}
+
 export const lunaCapabilityAgent = {
   async execute(requestData) {
-    const text=requestData?.text||requestData||'', l=String(text).toLowerCase();
-    if(/توقف اضطراری|همه عملیات را متوقف/.test(l)){emergencyStop.activateEmergencyStop(text);return 'همه عملیات متوقف شد.';}
-    if(/جستجو|وب|اینترنت|خبر|latest|search/.test(l)) {
-      try {
-        const data=await webSearchEngine.search(text,{max_results:6,cacheTtlMs:0});
-        const results=(data.results||[]).slice(0,6);
-        const lines=results.map((r,i)=>`${i+1}. ${r.title||'بدون عنوان'}\n${r.content||''}\nمنبع: ${r.url||''}`).join('\n\n');
-        return [data.answer||'نتایج جست‌وجوی زنده اینترنت:',lines].filter(Boolean).join('\n\n')||'نتیجه‌ای پیدا نشد.';
-      } catch(error) {
-        if(/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای فعال شدن جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
-        throw error;
-      }
+    const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    if (!userText) return null;
+
+    let decision = null;
+    try {
+      decision = await classifyLunaIntent(userText);
+    } catch (error) {
+      console.warn('Luna intent classification fallback:', error?.message || error);
     }
-    if(/تحقیق|بررسی کامل|research/.test(l)) return (await researchAgent.startResearch(text)).result;
-    if(/خرید|بخر|محصول|ارزانترین/.test(l)) return JSON.stringify((await purchaseAgent.searchProducts(text)).slice(0,6));
-    if(/سفر|پرواز|هتل|بلیط|بلیت/.test(l)) return (await travelAgent.search(text)).result;
-    if(/درآمد|پول درآوردن|کسب درآمد/.test(l)) return (await incomeAgent.findIncomeOpportunities(text)).result;
-    if(/مالی|بودجه|هزینه|حساب/.test(l)) return JSON.stringify(financialAgent.analyzeFinances());
-    if(/تقویم|یادآور|یادآوری/.test(l)) return JSON.stringify(calendarScheduler.getEvents());
-    if(/صدا|بلند بخوان/.test(l)&&'speechSynthesis' in window){const u=new SpeechSynthesisUtterance(text);u.lang='fa-IR';speechSynthesis.speak(u);return 'پخش صدا شروع شد.';}
-    if(/عکس بساز|تصویر بساز|تصویر تولید/.test(l)) return JSON.stringify(await imageGenerationAgent.generateImage(text));
-    return null;
+
+    const intent = decision?.confidence >= 0.58
+      ? decision.intent
+      : fallbackLunaIntent(userText);
+
+    if (decision?.clarification && decision.confidence >= 0.35 && decision.confidence < 0.58) {
+      return decision.clarification;
+    }
+
+    switch (intent) {
+      case 'emergency_stop':
+        emergencyStop.activateEmergencyStop(userText);
+        return 'همه عملیات شاین متوقف شد. برای شروع دوباره، توقف اضطراری باید غیرفعال شود.';
+      case 'web_search': {
+        try {
+          const data = await webSearchEngine.search(userText, { max_results: 6, cacheTtlMs: 0 });
+          const results = (data.results || []).slice(0, 6);
+          const lines = results.map((r, i) =>
+            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
+            (r.content || '') + '\nمنبع: ' + (r.url || '')
+          ).join('\n\n');
+          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
+        } catch (error) {
+          if (/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
+          throw error;
+        }
+      }
+      case 'research': {
+        const job = await researchAgent.startResearch(userText);
+        return job.result || ('تحقیق با وضعیت ' + job.status + ' پایان یافت.');
+      }
+      case 'shopping': {
+        const products = await purchaseAgent.searchProducts(userText);
+        return products.length
+          ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')).join('\n\n')
+          : 'برای این درخواست محصولی پیدا نشد.';
+      }
+      case 'travel': {
+        const job = await travelAgent.search(userText);
+        return job.result || 'اطلاعات سفر پیدا نشد.';
+      }
+      case 'income': {
+        const job = await incomeAgent.findIncomeOpportunities(userText);
+        return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
+      }
+      case 'finance':
+        return JSON.stringify(financialAgent.analyzeFinances());
+      case 'calendar':
+        return JSON.stringify(calendarScheduler.getEvents());
+      case 'voice':
+        if (!('speechSynthesis' in window)) return 'قابلیت پخش صدا در این مرورگر در دسترس نیست.';
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(userText);
+        utterance.lang = 'fa-IR';
+        speechSynthesis.speak(utterance);
+        return 'پخش صدا شروع شد.';
+      case 'image_generation':
+        return JSON.stringify(await imageGenerationAgent.generateImage(userText));
+      case 'chat':
+      default:
+        return null;
+    }
   }
 };
