@@ -9,14 +9,14 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=57').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=57')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=58').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=58')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=57')
+let shaynCoreReady = import('./shaynCoreServices.js?v=58')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -839,10 +839,12 @@ async function handleUserInput(userInput, options = {}) {
 
   const originalUserInput = String(userInput).trim();
   const colloquialUnderstanding = await colloquialUnderstandingReady;
-  const understood = colloquialUnderstanding
+  // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
+  const firstUnderstood = colloquialUnderstanding
     ? colloquialUnderstanding.understand(originalUserInput)
-    : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [] };
-  const routingText = understood.canonicalText || originalUserInput;
+    : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
+  let understood = firstUnderstood;
+  let routingText = understood.canonicalText || originalUserInput;
 
   // Memory commands must bypass the LLM completely. This is a safe fallback
   // so a failed Shayn Core module cannot turn a memory request into a generic answer.
@@ -964,10 +966,25 @@ async function handleUserInput(userInput, options = {}) {
       } catch (_) {}
     }
 
-    const colloquialContext = understood.intent !== 'unknown'
-      ? '\n\nفهم محاوره‌ای شاین:\nمنظور تشخیص‌داده‌شده: ' + understood.intent + '\nعبارت استانداردشده: ' + understood.canonicalText + '\nنشانه‌ها: ' + (understood.signals || []).join('، ') + '\n'
+    // Second pass: resolve «همونو / اون / قبلی / ادامه بده» against the actual recent conversation.
+    // The original wording remains untouched for the final LLM user message.
+    if (colloquialUnderstanding) {
+      understood = colloquialUnderstanding.understand(originalUserInput, { context: recentConversation });
+      routingText = understood.canonicalText || originalUserInput;
+    }
+
+    const colloquialContext = understood.intent !== 'unknown' || understood.semanticSummary
+      ? '\n\nفهم معنایی و محاوره‌ای شاین:\n' +
+        'خلاصه برداشت: ' + (understood.semanticSummary || '') + '\n' +
+        'نیت: ' + understood.intent + ' (اعتماد: ' + Math.round((understood.confidence || 0) * 100) + '%)\n' +
+        'عبارت استانداردشده: ' + understood.canonicalText + '\n' +
+        'کلیدواژه‌ها: ' + (understood.keywords || []).join('، ') + '\n' +
+        'موجودیت‌ها: ' + (understood.entities || []).map(e => e.type + '=' + e.value).join('، ') + '\n' +
+        'ارجاع: ' + (understood.reference ? (understood.reference.candidate || understood.reference.type) : 'ندارد') + '\n' +
+        'نشانه‌ها: ' + (understood.signals || []).join('، ') + '\n' +
+        (understood.needsClarification ? 'ابهام: ' + (understood.ambiguity?.reason || 'نیاز به شفاف‌سازی') + '\n' : '')
       : '';
-    const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را در ادامه گفتگوی اخیر تفسیر کن. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
+    const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را بر اساس معنای آن، نه صرفاً کلمات، تفسیر کن. غلط تایپی، محاوره، جمله ناقص، ضمیر و ارجاع به پیام‌های قبلی را در نظر بگیر. اگر برداشت شاین واقعاً مبهم است، به جای حدس‌زدن یک سؤال کوتاه و دقیق برای شفاف‌سازی بپرس. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext;
 
