@@ -16,6 +16,104 @@ const messagesEl = $('#messages');
 const composerNote = $('.composer__note');
 const welcomeMarkup = $('#welcome')?.outerHTML || '';
 let sending = false;
+let voiceRecognition = null;
+let voiceActive = false;
+let voiceSpeaking = false;
+
+function getSpeechRecognition() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) return null;
+  if (voiceRecognition) return voiceRecognition;
+  voiceRecognition = new Recognition();
+  voiceRecognition.lang = 'fa-IR';
+  voiceRecognition.continuous = true;
+  voiceRecognition.interimResults = true;
+  voiceRecognition.maxAlternatives = 1;
+
+  voiceRecognition.onstart = () => {
+    voiceActive = true;
+    voiceBtnState(true);
+    notify('مکالمه صوتی فعال شد؛ صحبت کن.');
+  };
+  voiceRecognition.onresult = (event) => {
+    let finalText = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
+    }
+    if (finalText.trim() && !sending) sendMessage(finalText.trim(), { speakReply: true });
+  };
+  voiceRecognition.onerror = (event) => {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      voiceActive = false;
+      voiceBtnState(false);
+      notify('دسترسی میکروفون داده نشد.', true);
+      return;
+    }
+    if (event.error !== 'aborted') console.warn('Shayn voice recognition:', event.error);
+  };
+  voiceRecognition.onend = () => {
+    if (voiceActive && !voiceSpeaking) {
+      try { voiceRecognition.start(); } catch (_) {}
+    } else {
+      voiceBtnState(false);
+    }
+  };
+  return voiceRecognition;
+}
+
+function voiceBtnState(active) {
+  const button = $('#voiceBtn');
+  if (!button) return;
+  button.dataset.active = active ? '1' : '0';
+  button.setAttribute('aria-label', active ? 'توقف مکالمه صوتی' : 'شروع مکالمه صوتی');
+  button.title = active ? 'توقف مکالمه صوتی' : 'مکالمه صوتی';
+}
+
+function speakShayn(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(String(text));
+  utterance.lang = 'fa-IR';
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.onstart = () => { voiceSpeaking = true; };
+  utterance.onend = () => {
+    voiceSpeaking = false;
+    if (voiceActive) {
+      try { getSpeechRecognition()?.start(); } catch (_) {}
+    }
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+function stopVoiceConversation() {
+  voiceActive = false;
+  voiceSpeaking = false;
+  try { voiceRecognition?.stop(); } catch (_) {}
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  voiceBtnState(false);
+  notify('مکالمه صوتی متوقف شد.');
+}
+
+function toggleVoiceConversation() {
+  const recognition = getSpeechRecognition();
+  if (!recognition) {
+    notify('مرورگر این دستگاه از تشخیص گفتار پشتیبانی نمی‌کند.', true);
+    return;
+  }
+  if (voiceActive) {
+    stopVoiceConversation();
+    return;
+  }
+  voiceActive = true;
+  try {
+    recognition.start();
+  } catch (error) {
+    voiceActive = false;
+    voiceBtnState(false);
+    notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
+  }
+}
 
 function notify(message, isError = false) {
   if (!composerNote) return;
@@ -150,6 +248,7 @@ async function handleUserInput(userInput) {
         const coreReply = typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult);
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
+        if (options.speakReply && voiceActive) speakShayn(coreReply);
         return;
       }
     }
@@ -168,6 +267,7 @@ async function handleUserInput(userInput) {
         const liveReply = liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.';
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
+        if (options.speakReply && voiceActive) speakShayn(liveReply);
       } catch (liveError) {
         renderMessages('برای این سؤال به اطلاعات زنده نیاز است، اما جست‌وجوی وب موفق نشد. لطفاً اتصال و اعتبار کلید Tavily را در تنظیمات بررسی کن. جزئیات خطا: ' + (liveError?.message || liveError), 'system_error');
       }
@@ -210,6 +310,7 @@ async function handleUserInput(userInput) {
     const assistantReply = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
+    if (options.speakReply && voiceActive) speakShayn(assistantReply);
   } catch (error) {
     renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
   } finally {
@@ -218,7 +319,7 @@ async function handleUserInput(userInput) {
   }
 }
 
-async function sendMessage(text = inputEl?.value || '') {
+async function sendMessage(text = inputEl?.value || '', options = {}) {
   const message = String(text).trim();
   if (!message || sending) return;
   sending = true;
@@ -242,6 +343,7 @@ function loadKeys() {
 }
 
 bind(sendBtn, 'click', () => sendMessage());
+bind($('#voiceBtn'), 'click', toggleVoiceConversation);
 bind(inputEl, 'input', () => {
   if (sendBtn) sendBtn.disabled = !inputEl.value.trim() || sending;
 });
