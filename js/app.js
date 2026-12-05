@@ -1,6 +1,7 @@
 let shaynServices = null;
-let liveKitReady = import('./liveKitVoiceAgent.js')
-  .catch((error) => { console.warn('LiveKit module unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js')
   .then((module) => {
     shaynServices = module;
@@ -27,6 +28,8 @@ let visionStream = null;
 let visionActive = false;
 let visionBusy = false;
 let visionTimer = null;
+let visionAgent = null;
+let voiceAgent = null;
 
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -94,8 +97,12 @@ function speakShayn(text) {
   window.speechSynthesis.speak(utterance);
 }
 
-function stopVoiceConversation() {
-  if (liveKitSession) { stopLiveKitVoiceConversation(); }
+async function stopVoiceConversation() {
+  if (voiceAgent) {
+    try { await voiceAgent.stop(); } catch (_) {}
+  } else if (liveKitSession) {
+    await stopLiveKitVoiceConversation();
+  }
   voiceActive = false;
   voiceSpeaking = false;
   try { voiceRecognition?.stop(); } catch (_) {}
@@ -105,13 +112,20 @@ function stopVoiceConversation() {
 }
 
 async function startLiveKitVoiceConversation() {
-  const liveKit = await liveKitReady;
-  if (!liveKit?.isConfigured?.()) return false;
+  const module = await voiceAgentReady;
+  if (!module?.voiceAgent) return false;
+  voiceAgent = module.voiceAgent;
+  voiceAgent.configure({
+    agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent',
+    onStatus: (status) => {
+      if (status === 'active') notify('Voice Agent شاین از طریق LiveKit فعال شد؛ صحبت کن.');
+      if (status === 'stopped') voiceBtnState(false);
+    }
+  });
   try {
-    liveKitSession = await liveKit.connectLiveKit({
+    liveKitSession = await voiceAgent.start({
       roomName: 'shayn-personal',
-      participantName: 'shayn-user',
-      agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent'
+      participantName: 'shayn-user'
     });
     const { room, livekit } = liveKitSession;
     room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
@@ -119,17 +133,18 @@ async function startLiveKitVoiceConversation() {
         const element = track.attach();
         element.autoplay = true;
         element.setAttribute('playsinline', '');
+        element.setAttribute('aria-label', 'صدای پاسخ شاین');
         document.body.appendChild(element);
         liveKitAudioElements.push(element);
       }
     });
     voiceActive = true;
     voiceBtnState(true);
-    notify('مکالمه زنده LiveKit فعال شد؛ شاین آماده شنیدن است.');
     return true;
   } catch (error) {
-    await stopLiveKitVoiceConversation();
-    notify('اتصال مکالمه زنده LiveKit ناموفق بود: ' + (error?.message || error), true);
+    try { await voiceAgent.stop(); } catch (_) {}
+    liveKitSession = null;
+    notify('اتصال Voice Agent/LiveKit ناموفق بود: ' + (error?.message || error), true);
     return false;
   }
 }
@@ -236,36 +251,20 @@ function captureVisionFrame() {
 }
 
 async function analyzeVisionFrame(imageData) {
-  const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
-  if (!apiKey || visionBusy || !visionActive) return;
+  if (!visionActive || visionBusy) return;
+  const module = await visionAgentReady;
+  visionAgent = module?.visionAgent || visionAgent;
+  if (!visionAgent) return;
   visionBusy = true;
   const status = $('#visionStatus');
-  if (status) status.textContent = 'شاین در حال نگاه کردن و تحلیل تصویر است...';
+  if (status) status.textContent = 'Vision Agent شاین در حال تحلیل تصویر با Groq است...';
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: 'این تصویر دوربین کاربر است. اگر موضوع قابل مشاهده‌ای مثل لباس، مو، استایل، ظاهر کلی، محیط یا چیزی که کاربر درباره‌اش نظر می‌خواهد وجود دارد، کوتاه و طبیعی به فارسی توضیح بده. اگر کاربر فقط در حال مکالمه است، فقط مهم‌ترین چیزی را که می‌بینی بگو. درباره ویژگی‌های حساس یا هویت شخص حدس نزن. ادعای چیزی که واضح نیست نکن.' },
-            { type: 'image_url', image_url: { url: imageData } }
-          ]
-        }],
-        temperature: 0.4,
-        max_completion_tokens: 300
-      })
-    });
-    if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
-    const data = await response.json();
-    const reply = data.choices?.[0]?.message?.content?.trim();
+    const reply = await visionAgent.analyzeImage(imageData);
     if (reply && visionActive) {
       renderMessages(reply, 'agent');
       if (shaynServices?.shaynCore) await shaynServices.shaynCore.rememberConversation('assistant', reply);
-      if (voiceActive) speakShayn(reply);
-      if (status) status.textContent = 'شاین تصویر را دید و آماده نگاه بعدی است.';
+      if (voiceActive && !liveKitSession) speakShayn(reply);
+      if (status) status.textContent = 'Vision Agent تصویر را تحلیل کرد و آماده نگاه بعدی است.';
     }
   } catch (error) {
     if (status) status.textContent = 'تحلیل تصویر انجام نشد: ' + (error?.message || error);
