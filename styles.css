@@ -50,3 +50,25 @@
 /* Test-version center chat circle: blue */
 .shayn-simple-orb{background:#3b82f6!important;box-shadow:0 0 24px #3b82f666!important}
 .shayn-center-test-circle{background:#3b82f6!important;box-shadow:0 0 24px #3b82f666!important}
+
+
+/* Final white application-window surfaces */
+.sidebar,
+.mission-panel,
+.settings-drawer__panel,
+.feature-access-modal__panel,
+.composer-popup,
+.designer-credit,
+.sidebar__head,
+.settings-drawer__head,
+.settings-drawer__body,
+.feature-access-modal__head {
+  background:#ffffff!important;
+  background-image:none!important;
+  color:#17171b!important;
+}
+.sidebar__head,.settings-drawer__head,.feature-access-modal__head{border-color:#d8d8e0!important}
+.history-item,.setting,.feature-row{color:#17171b!important}
+
+/* Test-version center chat circle: purple */
+.shayn-simple-orb,.shayn-center-test-circle{background:#a855f7!important;box-shadow:0 0 24px #a855f766!important}
