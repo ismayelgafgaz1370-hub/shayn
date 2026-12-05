@@ -1406,7 +1406,22 @@ function renderMissionDetails(mission) {
     '</div>';
 }
 
+let operationsViewStack = [];
+let operationsCurrentView = { kind: 'menu', missionId: null };
+
+function navigateOperationsWindow(kind = 'menu', missionId = null) {
+  operationsViewStack.push({ ...operationsCurrentView });
+  openOperationsWindow(kind, missionId);
+}
+
+function backOperationsWindow() {
+  const previous = operationsViewStack.pop();
+  if (!previous) return closeOperationsWindow(true);
+  openOperationsWindow(previous.kind, previous.missionId);
+}
+
 function openOperationsWindow(kind = 'menu', missionId = null) {
+  operationsCurrentView = { kind, missionId };
   const modal = $('#operationsModal');
   const title = $('#operationsModalTitle');
   const body = $('#operationsModalBody');
@@ -1458,7 +1473,10 @@ function openOperationsWindow(kind = 'menu', missionId = null) {
   requestAnimationFrame(() => modal.classList.add('open'));
 }
 
-function closeOperationsWindow() {
+function closeOperationsWindow(forceClose = false) {
+  if (!forceClose && operationsViewStack.length) return backOperationsWindow();
+  operationsViewStack = [];
+  operationsCurrentView = { kind: 'menu', missionId: null };
   const modal = $('#operationsModal');
   if (!modal) return;
   modal.classList.remove('open');
@@ -1468,6 +1486,7 @@ function closeOperationsWindow() {
 bind($('#showOperationsWindow'), 'click', (event) => {
   event.preventDefault();
   event.stopPropagation();
+  operationsViewStack = [];
   openOperationsWindow('menu');
   requestAnimationFrame(renderExecutionToggleStates);
 });
@@ -1479,11 +1498,11 @@ bind($('#operationsModalBody'), 'click', (event) => {
   setExecutionToggleState(kind, next);
   notify((next ? 'اجرای ' : 'توقف اجرای ') + ({new:'دستورهای جدید',queue:'دستورهای در صف',active:'عملیات فعال'}[kind] || 'دستورها') + (next ? ' روشن شد.' : ' خاموش شد.'));
 });
-bind($('#operationsModalClose'), 'click', closeOperationsWindow);
+bind($('#operationsModalClose'), 'click', () => closeOperationsWindow());
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', (event) => {
   const menuItem = event.target.closest('[data-operation-kind]');
-  if (menuItem) return openOperationsWindow(menuItem.dataset.operationKind);
+  if (menuItem) return navigateOperationsWindow(menuItem.dataset.operationKind);
   const deleteButton = event.target.closest('[data-delete-mission-id]');
   if (deleteButton) {
     event.stopPropagation();
@@ -1494,11 +1513,11 @@ bind($('#operationsModalBody'), 'click', (event) => {
     const deleted = await core.deleteMission(missionId);
     if (!deleted) return notify('گزارش موردنظر پیدا نشد.', true);
     notify('گزارش کار حذف شد.');
-    return openOperationsWindow('work');
+    return navigateOperationsWindow('work');
   }
   const item = event.target.closest('[data-mission-id]');
-  if (item) return openOperationsWindow('work', item.dataset.missionId);
-  if (event.target.closest('#operationBackBtn')) return openOperationsWindow('menu');
+  if (item) return navigateOperationsWindow(operationsCurrentView.kind, item.dataset.missionId);
+  if (event.target.closest('#operationBackBtn')) return backOperationsWindow();
 });
 
 bind($('#newChatBtn'), 'click', resetConversation);
