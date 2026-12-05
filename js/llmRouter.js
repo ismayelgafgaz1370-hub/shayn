@@ -80,8 +80,7 @@ function extractText(provider, data) {
     if (typeof data?.output_text === 'string') return data.output_text;
     const items = Array.isArray(data?.output) ? data.output : [];
     return items.flatMap(item => Array.isArray(item?.content) ? item.content : [])
-      .map(item => item?.text || '').filter(Boolean).join('
-').trim();
+      .map(item => item?.text || '').filter(Boolean).join('\n').trim();
   }
   return String(data?.choices?.[0]?.message?.content || data?.output?.[0]?.content?.[0]?.text || '').trim();
 }
