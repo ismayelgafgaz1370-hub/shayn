@@ -1986,3 +1986,9 @@ ul {
 /* v57 test marker: robust Persian colloquial understanding */
 .welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #C4B5FD !important; }
+
+
+/* v58 semantic-understanding test marker */
+.chat-orb, .orb, .assistant-orb, .welcome-orb, .welcome__orb { --shayn-orb-color:#84CC16 !important; }
+.chat-orb::before, .orb::before, .assistant-orb::before, .welcome-orb::before, .welcome__orb::before { border-color:#84CC16 !important; box-shadow:0 0 34px rgba(132,204,22,.55) !important; }
+.chat-orb::after, .orb::after, .assistant-orb::after, .welcome-orb::after, .welcome__orb::after { background:#84CC16 !important; }
