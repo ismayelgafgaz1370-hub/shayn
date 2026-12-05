@@ -914,6 +914,8 @@ export class ShaynCore {
           ? decision.intent
           : fallbackShaynIntent(userText));
 
+    const brainRoute = shaynMultiBrain.route(intent, userText);
+    // The six brains coordinate around the existing execution pipeline; they do not replace working tools.
     if (intent === 'emergency_stop') {
       emergencyStop.activateEmergencyStop(userText);
       return 'همه عملیات شاین متوقف شد. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
@@ -941,7 +943,9 @@ export class ShaynCore {
     }
     if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
 
-    const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
+    const brainPlan = shaynMultiBrain.plan(decision?.goal || userText, intent, decision?.steps || []);
+    const mission = createCorePlan(decision?.goal || userText, intent, brainPlan.steps);
+    mission.brains = brainRoute;
     if (!isExecutionEnabled('new')) {
       await waitForExecutionEnabled('new');
     }
@@ -1084,7 +1088,7 @@ export class ShaynCore {
       throw finalError;
     }
 
-    const verification = verifyCoreResult(mission.result);
+    const verification = shaynMultiBrain.verify(mission.result);
     if (!verification.ok) {
       mission.status = 'failed';
       throw new Error(verification.reason);
