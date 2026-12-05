@@ -2,7 +2,7 @@ export function getCapabilityRegistry(){
   const names={
     Chat:'مکالمه متنی',Translation:'ترجمه',Writing:'تولید و اصلاح متن',Voice:'خروجی صدا',Vision:'تحلیل تصویر',
     TXT:'فایل متنی',PDF:'PDF',DOCX:'DOCX',XLSX:'XLSX',PPTX:'PPTX',CSV:'CSV',Location:'موقعیت',
-    WebSearch:'جستجوی وب',LunaAgent:'عامل عمومی لونا',Research:'تحقیق',WebExtractor:'استخراج وب',LiveMonitor:'اطلاعات زنده',
+    WebSearch:'جستجوی وب',ShaynCoreAgent:'مغز مرکزی و هماهنگ‌کننده شاین',Research:'تحقیق',WebExtractor:'استخراج وب',LiveMonitor:'اطلاعات زنده',
     ImageGeneration:'تولید تصویر',VoiceLive:'مکالمه صوتی زنده',DeviceControl:'کنترل دستگاه',Sensors:'حسگرها',
     ExternalDevices:'دستگاه خارجی',Communication:'ارتباطات',Calendar:'تقویم',Background:'دستیار پس‌زمینه',
     Purchase:'خرید',Travel:'سفر',Financial:'مالی',Income:'درآمدزایی',AutonomousIncome:'درآمدزایی خودکار',
