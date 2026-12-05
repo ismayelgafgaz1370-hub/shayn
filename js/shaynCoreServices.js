@@ -195,6 +195,28 @@ async function fetchJson(url, options = {}) {
   }
 }
 
+async function fetchLiveJson(url, options = {}) {
+  try {
+    return await fetchJson(url, { ...options, timeoutMs: options.timeoutMs || 10000 });
+  } catch (directError) {
+    // Public market feeds can reject browser-origin requests. For read-only live
+    // prices, retry through CORS relays; no Shayn API keys are sent to these relays.
+    const relays = [
+      'https://api.allorigins.win/raw?url=',
+      'https://api.codetabs.com/v1/proxy?quest='
+    ];
+    let lastError = directError;
+    for (const relay of relays) {
+      try {
+        return await fetchJson(relay + encodeURIComponent(url), { method: 'GET', timeoutMs: 10000 });
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  }
+}
+
 export class LiveDataRouter {
   constructor() {
     this.cache = new Map();
@@ -248,7 +270,7 @@ export class LiveDataRouter {
         let source = '';
 
         try {
-          const data = await fetchJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
+          const data = await fetchLiveJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
           rialPrice = Number(data?.lastTradePrice);
           bid = Number(data?.bids?.[0]?.[0]);
           ask = Number(data?.asks?.[0]?.[0]);
@@ -257,7 +279,7 @@ export class LiveDataRouter {
 
         if (!Number.isFinite(rialPrice) || rialPrice <= 0) {
           try {
-            const data = await fetchJson('https://api.wallex.ir/v1/markets');
+            const data = await fetchLiveJson('https://api.wallex.ir/v1/markets');
             const market = data?.result?.symbols?.USDTTMN;
             rialPrice = Number(market?.stats?.lastPrice);
             bid = Number(market?.stats?.bidPrice);
