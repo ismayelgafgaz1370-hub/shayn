@@ -54,6 +54,13 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return new Response(JSON.stringify({ ok: true, service: 'shayn-privacy-proxy' }), {
+        status: 200,
+        headers: { ...corsHeaders(), 'Content-Type': 'application/json' }
+      });
+    }
+
     if (request.method !== 'POST') {
       return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
         status: 405,
