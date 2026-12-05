@@ -21,7 +21,7 @@
   --text: #e8e8ea;
   --muted: #9a9a9f;
   --accent: #a78bfa;
-  --accent-hover: #8b5cf6;
+  --accent-hover: #EF4444;
   --bubble-me: #2d2d31;
   --bubble-other: #1f1f21;
   --border: #2a2a2d;
@@ -1320,7 +1320,7 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #8B5CF6;
+  background: #EF4444;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
