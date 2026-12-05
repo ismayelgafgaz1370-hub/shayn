@@ -1,23 +1,23 @@
-const CACHE_NAME = 'shayn-shell-v90';
+const CACHE_NAME = 'shayn-shell-v91';
 const SHELL = [
   '/',
-  '/index.html?v=85',
-  '/styles.css?v=85',
-  '/js/app.js?v=85',
-  '/js/colloquialUnderstanding.js?v=85',
-  '/js/shaynCoreServices.js?v=85',
-  '/js/memoryManager.js?v=85',
-  '/js/learningEngine.js?v=85',
-  '/js/localIntelligenceCore.js?v=85',
-  '/js/offlineCore.js?v=85',
-  '/js/coreManager.js?v=85',
-  '/js/llmRouter.js?v=85',
-  '/js/proxyPool.js?v=85',
-  '/proxy/shaynPrivacyProxyWorker.js?v=85',
-  '/js/hybridBridge.js?v=85',
-  '/js/voiceAgent.js?v=85',
-  '/js/visionAgent.js?v=85',
-  '/js/liveKitVoiceAgent.js?v=85'
+  '/index.html?v=91',
+  '/styles.css?v=91',
+  '/js/app.js?v=91',
+  '/js/colloquialUnderstanding.js?v=91',
+  '/js/shaynCoreServices.js?v=91',
+  '/js/memoryManager.js?v=91',
+  '/js/learningEngine.js?v=91',
+  '/js/localIntelligenceCore.js?v=91',
+  '/js/offlineCore.js?v=91',
+  '/js/coreManager.js?v=91',
+  '/js/llmRouter.js?v=91',
+  '/js/proxyPool.js?v=91',
+  '/proxy/shaynPrivacyProxyWorker.js?v=91',
+  '/js/hybridBridge.js?v=91',
+  '/js/voiceAgent.js?v=91',
+  '/js/visionAgent.js?v=91',
+  '/js/liveKitVoiceAgent.js?v=91'
 ];
 
 self.addEventListener('install', event => {
@@ -48,10 +48,10 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         const cache = await caches.open(CACHE_NAME);
-        cache.put('/index.html?v=85', response.clone()).catch(() => {});
+        cache.put('/index.html?v=91', response.clone()).catch(() => {});
         return response;
       } catch (_) {
-        return (await caches.match('/index.html?v=85')) || Response.error();
+        return (await caches.match('/index.html?v=91')) || Response.error();
       }
     })());
     return;
