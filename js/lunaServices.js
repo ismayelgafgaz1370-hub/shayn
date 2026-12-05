@@ -170,7 +170,7 @@ export class ResearchAgent {
         seen.add(key);return true;
       });
       job.findings=findings;
-      job.result=await groq('به فارسی یک گزارش دقیق و منظم بساز. پرسش: '+query+'\nمنابع:\n'+findings.map(x=>x.title+' | '+x.url+' | '+x.content).join('\n')) || (groups[0]?.answer||findings.map(x=>x.title+' — '+x.content).join('\n'));
+      job.result=await groq('به فارسی یک گزارش دقیق و منظم بساز. پرسش: '+query+(options.memoryContext?'\nزمینه مرتبط از حافظه اختصاصی کاربر (فقط برای شخصی‌سازی مرتبط استفاده کن):\n'+options.memoryContext:'')+'\nمنابع:\n'+findings.map(x=>x.title+' | '+x.url+' | '+x.content).join('\n')) || (groups[0]?.answer||findings.map(x=>x.title+' — '+x.content).join('\n'));
       job.status='completed';job.completedAt=stamp();return job;
     } catch(e){job.status='failed';job.error=e.message;return job;}
   }
@@ -281,7 +281,7 @@ export class PurchaseAgent {
 export const purchaseAgent = new PurchaseAgent();
 
 export class TravelAgent {
-  async search(query){return researchAgent.startResearch(query);}
+  async search(query,options={}){return researchAgent.startResearch(query,options);}
   async findTrip(origin,destination,date){return researchAgent.startResearch('پرواز یا سفر '+origin+' به '+destination+' در '+date);}
   async compare(options=[]){return [...options].sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));}
 }
@@ -307,8 +307,8 @@ export class FinancialAgent {
 export const financialAgent = new FinancialAgent();
 
 export class IncomeAgent {
-  async findIncomeOpportunities(query='راه‌های درآمدزایی آنلاین'){return researchAgent.startResearch(query);}
-  async researchOpportunity(query){return researchAgent.startResearch(query);}
+  async findIncomeOpportunities(query='راه‌های درآمدزایی آنلاین',options={}){return researchAgent.startResearch(query,options);}
+  async researchOpportunity(query,options={}){return researchAgent.startResearch(query,options);}
   evaluateOpportunity(o){return {opportunity:o,score:o?.score??null};}
   compareOpportunities(list=[]){return [...list].sort((a,b)=>(b.score||0)-(a.score||0));}
   createIncomePlan(opportunity){return {id:makeId('incomePlan'),opportunity,steps:['تحقیق','ارزیابی','شروع آزمایشی','اندازه‌گیری'],createdAt:stamp()};}
@@ -491,7 +491,7 @@ function setCoreStep(mission, index, status, patch = {}) {
   try { write('shayn.core.lastMission', mission); } catch (_) {}
 }
 
-async function executeCoreIntent(intent, userText) {
+async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
     case 'web_search': {
       const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
@@ -503,7 +503,7 @@ async function executeCoreIntent(intent, userText) {
       return [data.answer || 'نتایج جست‌وجوی وب:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
     }
     case 'research': {
-      const job = await researchAgent.startResearch(userText);
+      const job = await researchAgent.startResearch(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'تحقیق ناموفق بود.');
       return job.result || 'تحقیق انجام شد، اما گزارش متنی در دسترس نیست.';
     }
@@ -516,12 +516,12 @@ async function executeCoreIntent(intent, userText) {
         : 'برای این درخواست محصولی پیدا نشد.';
     }
     case 'travel': {
-      const job = await travelAgent.search(userText);
+      const job = await travelAgent.search(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'جست‌وجوی سفر ناموفق بود.');
       return job.result || 'اطلاعات سفر پیدا نشد.';
     }
     case 'income': {
-      const job = await incomeAgent.findIncomeOpportunities(userText);
+      const job = await incomeAgent.findIncomeOpportunities(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'تحقیق فرصت‌های درآمدی ناموفق بود.');
       return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
     }
@@ -604,11 +604,16 @@ export class ShaynCore {
   async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
     if (!text) return { success: false, error: 'empty_conversation_turn' };
-    return this.saveMemory(
+    const saved = await this.saveMemory(
       'conversation:' + makeId('turn'),
       { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
       'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
     );
+    if (role !== 'assistant' && /(?:یادت\\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن|ترجیح می\\s*دهم|ترجیح می\\s*دم|من دوست دارم)/i.test(text)) {
+      const fact = text.replace(/^(?:یادت\\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن)\\s*[:،-]?\\s*/i, '').trim();
+      if (fact) await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
+    }
+    return saved;
   }
 
   async learnFromFeedback(feedback) {
@@ -721,7 +726,7 @@ export class ShaynCore {
         for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
           mission.attempts = attempt;
           try {
-            result = await executeCoreIntent(intent, userText);
+            result = await executeCoreIntent(intent, userText, memoryContext);
             const verification = verifyCoreResult(result);
             if (!verification.ok) throw new Error(verification.reason);
             setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی غیرخالی انجام شد.', verification });
@@ -771,6 +776,7 @@ export class ShaynCore {
     mission.completedAt = stamp();
     mission.updatedAt = stamp();
     this.saveMission(mission);
+    try { await this.saveMemory('mission:' + mission.id, mission, 'mission', 'shayn_core', 2); } catch (memoryError) { console.warn('Shayn Core mission memory save skipped:', memoryError?.message || memoryError); }
     return typeof mission.result === 'string' ? mission.result : JSON.stringify(mission.result);
   }
 }
