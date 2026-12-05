@@ -136,10 +136,10 @@ async function handleUserInput(userInput) {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         messages: [{ role: 'user', content: userInput }],
         temperature: 0.7,
-        max_tokens: 1000
+        max_completion_tokens: 1000
       })
     });
 
