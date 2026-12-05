@@ -1,4 +1,5 @@
 import { llmRouter } from './llmRouter.js';
+import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
 let shaynServices = null;
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
@@ -645,6 +646,46 @@ async function handleUserInput(userInput, options = {}) {
   try {
     const shaynCore = await shaynCoreReady;
     if (shaynCore) await shaynCore.rememberConversation('user', userInput);
+    // موقعیت مکانی باید قبل از Chat/LLM به Location Agent سپرده شود تا همه مسیرهای خودکار آن امتحان شوند.
+    if (/موقعیت|لوکیشن|location/i.test(userInput)) {
+      try {
+        await multiAgentOrchestrator.initialize();
+        const capability = { name: 'Location', enabled: true, requiredPermissions: [] };
+        const locationResult = await multiAgentOrchestrator.delegateTask({ text: userInput }, capability);
+        if (locationResult?.success) {
+          try {
+            const data = JSON.parse(String(locationResult.response));
+            const parts = [];
+            if (data.address) parts.push('آدرس تقریبی: ' + data.address);
+            else if (data.city || data.region || data.country) parts.push('موقعیت تقریبی: ' + [data.city, data.region, data.country].filter(Boolean).join('، '));
+            if (Number.isFinite(Number(data.latitude)) && Number.isFinite(Number(data.longitude))) {
+              parts.push('مختصات: ' + Number(data.latitude).toFixed(6) + '، ' + Number(data.longitude).toFixed(6));
+            }
+            parts.push('روش تشخیص: ' + (data.source || 'خودکار'));
+            if (data.accuracy) parts.push('دقت تقریبی: ' + Math.round(Number(data.accuracy)) + ' متر');
+            const reply = parts.join('\\n');
+            renderMessages(reply || String(locationResult.response), 'agent');
+            if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
+            if (options.speakReply && voiceActive) speakShayn(reply || String(locationResult.response));
+            return;
+          } catch (_) {
+            const reply = String(locationResult.response || 'موقعیت دریافت شد.');
+            renderMessages(reply, 'agent');
+            if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
+            return;
+          }
+        }
+        const errorReply = locationResult?.error || 'موقعیت قابل دریافت نبود.';
+        renderMessages(errorReply, 'system_error');
+        if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
+        return;
+      } catch (locationError) {
+        const errorReply = 'تلاش برای پیدا کردن موقعیت ناموفق بود: ' + (locationError?.message || locationError);
+        renderMessages(errorReply, 'system_error');
+        return;
+      }
+    }
+
     const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
     let coreResult = null;
     if (shaynCore) {
