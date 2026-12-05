@@ -1211,6 +1211,19 @@ export class ShaynCore {
             mission.attemptLog.push(attemptRecord);
             this.saveMission(mission);
             if (!verification.ok) throw new Error(verification.reason);
+            if (verification.pending) {
+              mission.result = result;
+              mission.status = 'waiting';
+              setCoreStep(mission, i, 'waiting', {
+                result: 'برای ادامه اقدام حساس، تأیید کاربر لازم است.',
+                verification,
+                attempts: attempt,
+                strategy: strategyAttempt.label,
+                pendingApproval: true
+              });
+              this.saveMission(mission);
+              return result?.message || 'برای ادامه این عملیات، تأیید صریح تو لازم است.';
+            }
             setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی معتبر انجام شد.', verification, attempts: attempt, strategy: strategyAttempt.label });
             break;
           } catch (error) {
@@ -1231,7 +1244,7 @@ export class ShaynCore {
           }
         }
 
-        if (result === null && strategy.preferFallback && intent !== 'chat') {
+        if (result === null && strategy.preferFallback && intent !== 'chat' && isSafeToRetry(intent, userText)) {
           try {
             const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
             const entries = (fallback.results || []).slice(0, 7);
