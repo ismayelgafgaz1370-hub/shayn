@@ -143,13 +143,28 @@ export const securityGuard = new SecurityGuard();
 
 async function tavily(query, options={}) {
   const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
-  if(!apiKey) throw new Error('کلید Tavily تنظیم نشده است.');
+  if(!apiKey) throw new Error('Tavily key unavailable');
   const controller=new AbortController();
-  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||12000);
+  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
   try {
-    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:options.max_results||6,search_depth:options.search_depth||'advanced',include_answer:true})});
+    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'advanced',include_answer:true,include_raw_content:false})});
     if(!response.ok) throw new Error('Tavily error '+response.status);
-    return await response.json();
+    const data=await response.json();
+    return {...data, _provider:'Tavily'};
+  } finally { window.clearTimeout(timeout); }
+}
+async function braveSearch(query, options={}) {
+  const apiKey=getKey('shayn.brave_search_api_key');
+  if(!apiKey) throw new Error('Brave key unavailable');
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
+  try {
+    const params=new URLSearchParams({q:query,count:String(Math.min(20,options.max_results||20)),safesearch:'moderate'});
+    if (options.freshness) params.set('freshness', options.freshness);
+    const response=await fetch('https://api.search.brave.com/res/v1/web/search?'+params.toString(),{signal:controller.signal,headers:{Accept:'application/json','X-Subscription-Token':apiKey}});
+    if(!response.ok) throw new Error('Brave error '+response.status);
+    const data=await response.json();
+    return {_provider:'Brave',results:(data.web?.results||[]).map(r=>({title:r.title,url:r.url,content:[r.description,r.extra_snippets?.join(' ')].filter(Boolean).join('\n'),score:r.score}))};
   } finally { window.clearTimeout(timeout); }
 }
 async function fetchJson(url, options = {}) {
@@ -300,10 +315,41 @@ export const exchangeDirectory = new ExchangeDirectory();
 
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
-  async search(query,options={}){const cached=this.cache.get(query);if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;const data=await tavily(query,options);this.cache.set(query,{data,at:Date.now()});return data;}
+  async search(query,options={}){
+    const cached=this.cache.get(query);
+    if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;
+    const providers=[
+      ['Tavily',()=>tavily(query,{...options,max_results:Math.min(20,options.max_results||20)})],
+      ['Brave',()=>braveSearch(query,{...options,max_results:Math.min(20,options.max_results||20)})]
+    ].filter(([name])=>name==='Tavily'?!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')):!!getKey('shayn.brave_search_api_key'));
+    const settled=await Promise.allSettled(providers.map(([,run])=>run()));
+    const successful=settled.filter(x=>x.status==='fulfilled').map(x=>x.value);
+    if(!successful.length) throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ کلید Tavily یا Brave را تنظیم کن.');
+    const merged=[];
+    const seen=new Set();
+    for(const data of successful){
+      for(const r of (data.results||[])){
+        const key=String(r.url||r.title||'').trim().toLowerCase();
+        if(!key||seen.has(key)) continue;
+        seen.add(key);
+        merged.push({...r,provider:data._provider||'web'});
+      }
+    }
+    const answer=successful.map(x=>x.answer).find(Boolean)||'نتایج از چند منبع وب جمع‌آوری و ادغام شد.';
+    const data={answer,results:merged,providers:successful.map(x=>x._provider).filter(Boolean),sourceCount:merged.length};
+    this.cache.set(query,{data,at:Date.now()});
+    return data;
+  }
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
-  getSearchStatus(){return {ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),cacheSize:this.cache.size};}
+  getSearchStatus(){return {
+    ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')||getKey('shayn.brave_search_api_key')),
+    providers:{
+      tavily:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),
+      brave:!!getKey('shayn.brave_search_api_key')
+    },
+    cacheSize:this.cache.size
+  };}
 }
 export const webSearchEngine = new WebSearchEngine();
 
