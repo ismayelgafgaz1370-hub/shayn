@@ -1,1 +1,1 @@
-import { sensorManager } from './lunaServices.js'; export { sensorManager };
+import { sensorManager } from './shaynCoreServices.js'; export { sensorManager };
