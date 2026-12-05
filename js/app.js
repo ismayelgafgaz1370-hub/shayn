@@ -715,7 +715,6 @@ async function handleUserInput(userInput, options = {}) {
       throw llmError;
     }
     const assistantReply = normalizeAssistantText(llmResult.text || 'پاسخی دریافت نشد.');
-    const assistantReply = normalizeAssistantText(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.');
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
