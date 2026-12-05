@@ -996,6 +996,15 @@ export class ShaynCore {
           ? decision.intent
           : fallbackShaynIntent(userText));
 
+    // A crypto/currency purchase without an amount is a genuine missing-input state,
+    // not a failed execution. Ask once instead of launching 100 futile retries.
+    if (intent === 'finance' &&
+        /(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) &&
+        /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText) &&
+        !/\\d/.test(userText)) {
+      return 'حتماً. برای شروع خرید، چه مقدار تتر می‌خواهی؟ مثلاً «۱۰۰ تتر». بعد از آن بهترین مسیرهای خرید را بررسی می‌کنم؛ پرداخت نهایی فقط با تأیید خودت انجام می‌شود.';
+    }
+
     let agentCouncil = null;
     const councilEligible = ['finance', 'shopping', 'travel', 'income', 'web_search', 'research'].includes(intent) ||
       /(?:بخر|خرید|رزرو|تهیه|بگیر|پرداخت|ثبت|انجام بده)/i.test(userText);
