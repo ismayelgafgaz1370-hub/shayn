@@ -369,7 +369,7 @@ async function classifyShaynIntent(userText) {
       ]
     })
   });
-  if (!response.ok) throw new Error('Luna intent API error ' + response.status);
+  if (!response.ok) throw new Error('Shayn Core intent API error ' + response.status);
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
@@ -408,7 +408,7 @@ function fallbackShaynIntent(text) {
 }
 
 
-  async execute(requestData) {
+export class ShaynCore {
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
@@ -420,8 +420,7 @@ function fallbackShaynIntent(text) {
       console.warn('Shayn Core intent classification fallback:', error?.message || error);
     }
 
-    // اگر مدل پاسخ داده ولی اطمینانش کافی نیست، حدسِ واژه‌ای نزن؛ چت امن‌تر است.
-    // فقط وقتی سرویس تشخیص نیت در دسترس نبوده/خطا داده، از fallback محافظه‌کار استفاده کن.
+    // Low-confidence classifications stay in ordinary chat; regex fallback is only for unavailable AI classification.
     const intent = decision
       ? (decision.confidence >= 0.58 ? decision.intent : 'chat')
       : fallbackShaynIntent(userText);
@@ -439,10 +438,10 @@ function fallbackShaynIntent(text) {
           const data = await webSearchEngine.search(userText, { max_results: 6, cacheTtlMs: 0 });
           const results = (data.results || []).slice(0, 6);
           const lines = results.map((r, i) =>
-            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
-            (r.content || '') + '\nمنبع: ' + (r.url || '')
-          ).join('\n\n');
-          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
+            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\\n' +
+            (r.content || '') + '\\nمنبع: ' + (r.url || '')
+          ).join('\\n\\n');
+          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\\n\\n') || 'نتیجه‌ای پیدا نشد.';
         } catch (error) {
           if (/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
           throw error;
@@ -455,7 +454,7 @@ function fallbackShaynIntent(text) {
       case 'shopping': {
         const products = await purchaseAgent.searchProducts(userText);
         return products.length
-          ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')).join('\n\n')
+          ? 'گزینه‌های پیدا شده:\\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\\n' + (p.url || '') + '\\n' + (p.content || '')).join('\\n\\n')
           : 'برای این درخواست محصولی پیدا نشد.';
       }
       case 'travel': {
@@ -483,7 +482,6 @@ function fallbackShaynIntent(text) {
       default:
         return null;
     }
-  }
   }
 }
 
