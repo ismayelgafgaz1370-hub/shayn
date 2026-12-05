@@ -442,6 +442,48 @@ export function isLiveInformationQuestion(text) {
   return currency.test(value) || currentPrice.test(value) || weather.test(value) || news.test(value) || sports.test(value) || live.test(value);
 }
 
+function normalizeShaynCommand(text = '') {
+  return String(text || '')
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\u200c\u200d]/g, ' ')
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[؟?!.,،؛]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function understandExecutionCommand(text = '') {
+  const value = normalizeShaynCommand(text);
+  const buy = /(?:بخر|خرید|خریداری کن|تهیه کن|بگیر|برایم بخر|برام بخر)/i.test(value);
+  const sell = /(?:بفروش|فروش|فروختن|برایم بفروش|برام بفروش)/i.test(value);
+  const action = buy ? 'buy' : sell ? 'sell' : null;
+  const assets = [
+    { key: 'usdt', label: 'تتر', patterns: /(?:تتر|usdt|تیتر)/i },
+    { key: 'usd', label: 'دلار آمریکا', patterns: /(?:دلار(?:s+آمریکا)?|usd)/i },
+    { key: 'eur', label: 'یورو', patterns: /(?:یورو|eur)/i },
+    { key: 'gbp', label: 'پوند انگلیس', patterns: /(?:پوند(?:s+انگلیس)?|gbp)/i },
+    { key: 'btc', label: 'بیت‌کوین', patterns: /(?:بیت\s*کوین|btc)/i },
+    { key: 'eth', label: 'اتریوم', patterns: /(?:اتریوم|eth)/i }
+  ];
+  const asset = assets.find(item => item.patterns.test(value)) || null;
+  const amountMatch = value.match(/(?:^|\s)(\d+(?:[.,]\d+)?)(?:\s|$)/);
+  const amount = amountMatch ? amountMatch[1].replace(',', '.') : '';
+  const isFinancialAction = !!action && !!asset;
+  return {
+    text: value,
+    action,
+    asset: asset?.key || null,
+    assetLabel: asset?.label || '',
+    amount,
+    isFinancialAction,
+    needsAmount: isFinancialAction && !amount
+  };
+}
+
 function fallbackShaynIntent(text) {
   const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
   const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
@@ -549,17 +591,20 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
     }
     case 'finance': {
-      if (/(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) && /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)) {
-        const normalizedAmountText = String(userText).replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-        const amount = normalizedAmountText.match(/(?:\\d+(?:[.,]\\d+)?)\\s*(?:تتر|usdt|دلار|یورو|پوند)?/i)?.[0]?.trim();
-        if (!amount || !/\\d/.test(amount)) {
-          return 'برای خرید واقعی ارز، اول مقدار را مشخص کن؛ مثلاً «۱۰۰ دلار بخر».';
+      const financeCommand = understandExecutionCommand(userText);
+      if (financeCommand.isFinancialAction) {
+        if (financeCommand.needsAmount) {
+          return 'متوجه شدم می‌خواهی ' + financeCommand.assetLabel + ' بخری. فقط مقدار را مشخص کن؛ مثلاً «۱۰۰ ' + financeCommand.assetLabel + '».';
         }
         return {
           action: 'currency_purchase',
           status: 'awaiting_confirmation',
-          amount,
-          message: 'مقدار مشخص شد. برای انجام خرید واقعی باید حساب/صرافی مجاز و روش پرداخت مشخص باشد و تأیید نهایی خودت را بدهی.'
+          operation: financeCommand.action,
+          asset: financeCommand.asset,
+          assetLabel: financeCommand.assetLabel,
+          amount: financeCommand.amount,
+          message: 'درخواست ' + (financeCommand.action === 'buy' ? 'خرید' : 'فروش') + ' ' + financeCommand.amount + ' ' + financeCommand.assetLabel +
+            ' شناسایی شد. برای اجرای واقعی باید صرافی/حساب و روش پرداخت یا دریافت مشخص باشد و تأیید نهایی خودت لازم است.'
         };
       }
       return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
@@ -1028,28 +1073,26 @@ export class ShaynCore {
     const memoryCommandResult = await this.handleMemoryCommand(userText);
     if (memoryCommandResult !== null) return memoryCommandResult;
 
-    // Deterministic crypto-purchase routing runs BEFORE any LLM classification,
-    // so a model refusal can never swallow a clear buy request.
-    const cryptoPurchaseRequest =
-      /(?:تتر|usdt|دلار|یورو|ارز|پوند|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) &&
-      /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText);
-    if (cryptoPurchaseRequest) {
-      const normalizedCryptoText = userText
-        .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-        .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-      const amountMatch = normalizedCryptoText.match(/(?:^|\\s)(\\d+(?:[.,]\\d+)?)(?:\\s|$)/);
-      const asset = /تتر|usdt/i.test(userText) ? 'تتر' :
-        /بیت[‌ ]?کوین|btc/i.test(userText) ? 'بیت‌کوین' :
-        /اتریوم|eth/i.test(userText) ? 'اتریوم' : 'ارز درخواستی';
-      if (!amountMatch) {
-        return 'حتماً، درخواست خرید ' + asset + ' را پیگیری می‌کنم. فقط مقدار را مشخص کن؛ چند ' + asset + ' می‌خواهی؟';
+    // Deterministic semantic routing happens before the LLM. It preserves the exact
+    // asset requested instead of collapsing USD/EUR/USDT into one generic currency path.
+    const command = understandExecutionCommand(userText);
+    if (command.isFinancialAction) {
+      if (command.needsAmount) {
+        return 'متوجه شدم می‌خواهی ' + command.assetLabel + ' بخری. فقط مقدار را بگو؛ مثلاً «۱۰۰ ' + command.assetLabel + '».';
       }
-      const amount = amountMatch[1];
       let council = null;
-      try { council = await consultAgentCouncil(userText, 'finance', ''); } catch (_) {}
-      const route = council?.best_route ? '\\nمسیر پیشنهادی شورا: ' + council.best_route : '';
-      return 'درخواست خرید ' + amount + ' ' + asset + ' شناسایی شد.' + route +
-        '\\nبرای خرید واقعی هنوز باید یک صرافی/حساب متصل و روش پرداخت در دسترس باشد. هیچ خرید یا پرداختی انجام نشده؛ پس از انتخاب مسیر و نمایش قیمت نهایی، تأیید صریح تو لازم است.';
+      try { council = await consultAgentCouncil(userText, 'finance', JSON.stringify(command)); } catch (_) {}
+      const route = council?.best_route ? '\nمسیر پیشنهادی شورا: ' + council.best_route : '';
+      return {
+        action: 'currency_purchase',
+        status: 'awaiting_confirmation',
+        operation: command.action,
+        asset: command.asset,
+        assetLabel: command.assetLabel,
+        amount: command.amount,
+        message: 'درخواست ' + (command.action === 'buy' ? 'خرید' : 'فروش') + ' ' + command.amount + ' ' + command.assetLabel + ' شناسایی شد.' + route +
+          '\nبرای اجرای واقعی باید صرافی/حساب و روش پرداخت یا دریافت مشخص باشد. هیچ تراکنشی انجام نشده و قبل از اقدام مالی تأیید صریح تو لازم است.'
+      };
     }
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
@@ -1082,13 +1125,12 @@ export class ShaynCore {
           ? decision.intent
           : fallbackShaynIntent(userText));
 
-    // A crypto/currency purchase without an amount is a genuine missing-input state,
-    // not a failed execution. Ask once instead of launching 100 futile retries.
-    if (intent === 'finance' &&
-        /(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) &&
-        /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText) &&
-        !/\\d/.test(userText)) {
-      return 'حتماً. برای شروع خرید، چه مقدار تتر می‌خواهی؟ مثلاً «۱۰۰ تتر». بعد از آن بهترین مسیرهای خرید را بررسی می‌کنم؛ پرداخت نهایی فقط با تأیید خودت انجام می‌شود.';
+    // Missing-input handling stays asset-aware; never default USD/EUR/USDT to Tether.
+    if (intent === 'finance') {
+      const financeCommand = understandExecutionCommand(userText);
+      if (financeCommand.isFinancialAction && financeCommand.needsAmount) {
+        return 'متوجه شدم می‌خواهی ' + financeCommand.assetLabel + ' بخری. فقط مقدار را مشخص کن؛ مثلاً «۱۰۰ ' + financeCommand.assetLabel + '».';
+      }
     }
 
     let agentCouncil = null;
