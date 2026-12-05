@@ -1320,14 +1320,14 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #F97316;
+  background: #22C55E;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #FDBA74;
+  background: #86EFAC;
 }
 
 /* مکالمه تصویری زنده */
