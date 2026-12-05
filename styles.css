@@ -2142,8 +2142,8 @@ ul {
 .welcome__circle--second { background:#99F6E4 !important; }
 
 
-/* v97 test marker */
-.welcome__circle { background:#EC4899 !important; }
+/* v98 test marker */
+.welcome__circle { background:#6366F1 !important; }
 
-/* v94 power icon size */
-.power-btn .power-icon { width:26px !important; height:26px !important; }
+/* v98 power icon size */
+.power-btn .power-icon { width:40px !important; height:40px !important; }
