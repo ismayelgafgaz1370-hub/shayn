@@ -1,9 +1,9 @@
-let llmRouter = null;
+let llmRouter = null;\nlet shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const llmRouterReady = import('./llmRouter.js')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
+const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);\nconst multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
@@ -44,7 +44,7 @@ const PROXY_ENABLED_KEY = 'shayn.proxy_enabled';
 function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY) || '').trim().replace(/\/$/, ''); } catch (_) { return ''; } }
 function isProxyEnabled() { try { return localStorage.getItem(PROXY_ENABLED_KEY) === '1'; } catch (_) { return false; } }
 function setProxyEnabled(enabled) { localStorage.setItem(PROXY_ENABLED_KEY, enabled ? '1' : '0'); }
-async function checkProxyHealth() { const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
+async function checkProxyHealth() { const pool=await proxyPoolReady; if(pool){ const list=pool.list(); if(list.length) return !!(await pool.best()); } const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
 function updateProxyButton(state=null) {
   const button=$('#proxyBtn'); if(!button) return;
   const enabled=isProxyEnabled();
@@ -53,11 +53,11 @@ function updateProxyButton(state=null) {
   const status=$('#proxyStatus'); if(status) status.textContent=label;
 }
 async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('off');return false;} updateProxyButton('checking'); const ok=await checkProxyHealth(); updateProxyButton(ok?'online':'offline'); return ok; }
-async function toggleProxy() {
+async function refreshProxyPoolUI() {\n  const pool=await proxyPoolReady; if(!pool) return;\n  const list=pool.list(); const healthy=list.filter(x=>x.healthy).length;\n  const box=$('#proxyPoolStatus'); if(box) box.textContent='استخر: '+list.length+' رله از حداکثر ۱۰۰۰ — سالم: '+healthy;\n}\nasync function addProxyPoolEntries() {\n  const input=$('#proxyPoolInput'); const value=input?.value.trim()||''; if(!value) return notify('حداقل یک آدرس رله وارد کن.',true);\n  const pool=await proxyPoolReady; if(!pool) return; await pool.add(value.split(/\\s+/)); input.value=''; await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('رله‌ها اضافه و بررسی شدند.');\n}\nasync function toggleProxy() {
   const url=getProxyUrl();
   if(!url){ notify('اول آدرس Privacy Proxy را در تنظیمات پروکسی وارد و ذخیره کن.',true); return; }
   if(isProxyEnabled()){ setProxyEnabled(false); updateProxyButton('off'); notify('پروکسی از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.'); return; }
-  setProxyEnabled(true); const ok=await refreshProxyState(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
+  setProxyEnabled(true); const ok=await refreshProxyState(); await refreshProxyPoolUI(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
 }
 setInterval(()=>{if(isProxyEnabled()) refreshProxyState();},5000);
 
@@ -1831,11 +1831,11 @@ bind($('#operationsModalBody'), 'click', async (event) => {
   if (event.target.closest('#operationBackBtn')) return backOperationsWindow();
 });
 
-bind($('#apiKeysBtn'), 'click', openApiKeys);
+bind($('#proxyBtn'), 'click', toggleProxy);\nbind($('#toggleProxySettings'), 'click', toggleProxy);\nbind($('#addProxyPool'), 'click', addProxyPoolEntries);\nbind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('استخر پروکسی بررسی شد.'); }});\nbind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
-bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });\nbind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });\nbind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
