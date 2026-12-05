@@ -33,14 +33,10 @@ export async function connectLiveKit(options = {}) {
     body: JSON.stringify({
       roomName: config.roomName || 'shayn-personal',
       participantName: config.participantName || 'shayn-user',
-      agentName: config.agentName
+      agentName: config.agentName || config.agentName
     })
   });
-
-  if (!tokenResponse.ok) {
-    throw new Error('دریافت توکن LiveKit ناموفق بود: ' + tokenResponse.status);
-  }
-
+  if (!tokenResponse.ok) throw new Error('دریافت توکن LiveKit ناموفق بود: ' + tokenResponse.status);
   const tokenData = await tokenResponse.json();
   const serverUrl = tokenData.server_url || tokenData.serverUrl || config.serverUrl;
   const token = tokenData.participant_token || tokenData.participantToken || tokenData.token;
@@ -50,8 +46,9 @@ export async function connectLiveKit(options = {}) {
     adaptiveStream: true,
     dynacast: true
   });
-
   await room.connect(serverUrl, token);
+
+  // Publish both tracks so a remote Voice/Vision Agent can receive the live stream.
   await room.localParticipant.setMicrophoneEnabled(true);
   await room.localParticipant.setCameraEnabled(true);
 
