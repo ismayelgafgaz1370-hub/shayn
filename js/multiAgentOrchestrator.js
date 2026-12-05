@@ -4,7 +4,7 @@ import { userApprovalCenter } from './userApprovalCenter.js';
 import { emergencyStop } from './emergencyStop.js';
 import { activityMonitor } from './activityMonitor.js';
 import { retryFallbackEngine } from './retryFallbackEngine.js';
-import { lunaCapabilityAgent } from './lunaServices.js';
+import { shaynCore, webSearchEngine } from './shaynCoreServices.js';
 
 export class MultiAgentOrchestrator {
   constructor(){this.agents=new Map();this.executions=new Map();this.isInitialized=false;}
@@ -54,8 +54,8 @@ export class MultiAgentOrchestrator {
     this.registerAgent('Vision',{async execute(d){const apiKey=window.GROQ_API_KEY||localStorage.getItem('shayn.groq_api_key');if(!apiKey)throw new Error('GROQ_API_KEY is not set.');const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen/qwen3-32b',messages:[{role:'user',content:d.text||d}],temperature:.2,max_tokens:1000})});if(!r.ok)throw new Error('Vision API error ('+r.status+')');const x=await r.json();return x.choices?.[0]?.message?.content||'No vision result.';}});
     this.registerAgent('TXT',{async execute(d){return String(d.text||d);}});
     this.registerAgent('Location',{async execute(){if(!navigator.geolocation)throw new Error('Geolocation unavailable.');return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve(JSON.stringify({latitude:p.coords.latitude,longitude:p.coords.longitude})),reject));}});
-    this.registerAgent('LunaAgent',lunaCapabilityAgent);
-    this.registerAgent('WebSearch',lunaCapabilityAgent);
+    this.registerAgent('ShaynCoreAgent',shaynCore);
+    this.registerAgent('WebSearch',{async execute(data){return webSearchEngine.search(data?.text||data,{max_results:7,cacheTtlMs:0});}});
     this.isInitialized=true;return true;
   }
 }
