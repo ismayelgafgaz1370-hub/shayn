@@ -1921,6 +1921,56 @@ bind($('#saveLiveKitConfig'), 'click', () => {
 bind($('#darkToggle'), 'change', (event) => applyTheme(event.target.checked));
 bind($('#fontSelect'), 'change', (event) => applyFontSize(event.target.value));
 
+
+// دریافت کلید برای همه سرویس‌های API — فقط صفحه رسمی سرویس را باز می‌کند و CAPTCHA/ورود را به کاربر می‌سپارد.
+(function setupUniversalApiKeyHelpers() {
+  const pages = {
+    openaiApiKey:'https://platform.openai.com/api-keys',
+    githubApiKey:'https://github.com/settings/tokens',
+    telegramApiKey:'https://my.telegram.org/apps',
+    replicateApiKey:'https://replicate.com/account/api-tokens',
+    tavilyApiKeyPanel:'https://app.tavily.com/home',
+    braveSearchApiKey:'https://api.search.brave.com/app/keys',
+    groqApiKeyPanel:'https://console.groq.com/keys',
+    grokApiKey:'https://console.x.ai/',
+    hiphapApiKey:'https://hiphap.com/',
+    anthropicApiKey:'https://console.anthropic.com/settings/keys',
+    geminiApiKey:'https://aistudio.google.com/apikey',
+    openrouterApiKey:'https://openrouter.ai/keys',
+    deepseekApiKey:'https://platform.deepseek.com/api_keys',
+    mistralApiKey:'https://console.mistral.ai/api-keys',
+    perplexityApiKey:'https://www.perplexity.ai/settings/api',
+    togetherApiKey:'https://api.together.ai/settings/api-keys',
+    fireworksApiKey:'https://fireworks.ai/account/api-keys',
+    huggingfaceApiKey:'https://huggingface.co/settings/tokens',
+    elevenlabsApiKey:'https://elevenlabs.io/app/settings/api-keys',
+    assemblyaiApiKey:'https://www.assemblyai.com/app/account',
+    deepgramApiKey:'https://console.deepgram.com/',
+    replicateFutureApiKey:'https://replicate.com/account/api-tokens',
+    googleMapsApiKey:'https://console.cloud.google.com/apis/credentials',
+    twilioApiKey:'https://console.twilio.com/us1/account/keys-credentials/api-keys',
+    discordApiKey:'https://discord.com/developers/applications',
+    slackApiKey:'https://api.slack.com/apps'
+  };
+  Object.entries(pages).forEach(([inputId, url]) => {
+    const input = document.getElementById(inputId);
+    const field = input?.closest('.setting__field');
+    if (!input || !field || field.querySelector('[data-get-api-key]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn--secondary';
+    button.textContent = 'دریافت کلید';
+    button.dataset.getApiKey = inputId;
+    button.addEventListener('click', () => {
+      const opened = window.open(url, '_blank', 'noopener,noreferrer');
+      notify(opened
+        ? 'صفحه رسمی سرویس باز شد. ورود و CAPTCHA را خودت انجام بده؛ سپس کلید را در شاین وارد کن.'
+        : 'مرورگر اجازه باز کردن صفحه را نداد؛ صفحه رسمی سرویس را دستی باز کن.', !opened);
+    });
+    field.appendChild(button);
+  });
+})();
+
 loadKeys();
 applyTheme(localStorage.getItem('shayn.dark_mode') === null
   ? ($('#darkToggle')?.checked ?? true)
