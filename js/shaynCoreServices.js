@@ -619,6 +619,53 @@ async function waitForExecutionEnabled(kind) {
   }
 }
 
+export class ShaynMultiBrain {
+  constructor() {
+    this.brains = {
+      master: { name: 'مغز فرمانده', role: 'درک هدف، انتخاب مسیر و هماهنگی مغزها' },
+      planner: { name: 'مغز برنامه‌ریز', role: 'شکستن هدف به مراحل اجرایی' },
+      executor: { name: 'مغز اجرا', role: 'اجرای ابزار و عملیات واقعی' },
+      researcher: { name: 'مغز تحقیق', role: 'جست‌وجو، جمع‌آوری و مقایسه اطلاعات' },
+      memory: { name: 'مغز حافظه', role: 'بازیابی و استفاده از حافظه مرتبط' },
+      verifier: { name: 'مغز ناظر', role: 'بررسی نتیجه واقعی عملیات' }
+    };
+  }
+
+  route(intent, userText = '') {
+    const text = String(userText || '');
+    const specialists = ['memory', 'planner', 'executor', 'verifier'];
+    if (['web_search', 'research', 'shopping', 'travel', 'income', 'finance'].includes(intent)) specialists.splice(2, 0, 'researcher');
+    return {
+      master: 'master',
+      specialists: [...new Set(specialists)],
+      intent,
+      goal: text,
+      routedAt: stamp()
+    };
+  }
+
+  plan(goal, intent, existingSteps = []) {
+    const steps = Array.isArray(existingSteps) && existingSteps.length
+      ? existingSteps
+      : [
+          { title: 'درک هدف و آماده‌سازی', status: 'pending' },
+          { title: 'اجرای مسیر انتخاب‌شده', status: 'pending' },
+          { title: 'بررسی نتیجه و تکمیل', status: 'pending' }
+        ];
+    return { brain: 'planner', goal, intent, steps, plannedAt: stamp() };
+  }
+
+  verify(result) {
+    return { brain: 'verifier', ...verifyCoreResult(result) };
+  }
+
+  getStatus() {
+    return Object.entries(this.brains).map(([id, brain]) => ({ id, ...brain, status: 'ready' }));
+  }
+}
+
+export const shaynMultiBrain = new ShaynMultiBrain();
+
 export class ShaynCore {
   constructor() {
     this.activeMissions = new Map();
