@@ -1360,14 +1360,24 @@ function renderMissionDetails(mission) {
     '</div>';
 }
 
-function openOperationsWindow(kind = 'work', missionId = null) {
+function openOperationsWindow(kind = 'menu', missionId = null) {
   const modal = $('#operationsModal');
   const title = $('#operationsModalTitle');
   const body = $('#operationsModalBody');
   if (!modal || !title || !body) return;
   const s = getOperationsSnapshot();
   const selected = missionId ? s.history.find(m => m.id === missionId) : null;
-  if (selected) {
+  if (kind === 'menu') {
+    title.textContent = 'عملیات شاین';
+    body.innerHTML = '<div class="operation-menu">' +
+      '<p class="operation-text">بخش موردنظر را انتخاب کنید.</p>' +
+      '<button type="button" class="operation-menu__item" data-operation-kind="work">گزارش کارها</button>' +
+      '<button type="button" class="operation-menu__item" data-operation-kind="queue">دستورهای در صف</button>' +
+      '<button type="button" class="operation-menu__item" data-operation-kind="active">عملیات فعال</button>' +
+      '<button type="button" class="operation-menu__item" data-operation-kind="history">تاریخچه عملیات</button>' +
+      '<button type="button" class="operation-menu__item" data-operation-kind="system">وضعیت سیستم</button>' +
+      '</div>';
+  } else if (selected) {
     title.textContent = 'جزئیات کامل عملیات';
     body.innerHTML = '<button type="button" class="btn btn--secondary operation-back" id="operationBackBtn">بازگشت به فهرست</button>' + renderMissionDetails(selected);
   } else {
@@ -1402,13 +1412,15 @@ function closeOperationsWindow() {
   window.setTimeout(() => { modal.hidden = true; }, 220);
 }
 
-bind($('#showOperationsWindow'), 'click', () => openOperationsWindow('work'));
+bind($('#showOperationsWindow'), 'click', () => openOperationsWindow('menu'));
 bind($('#operationsModalClose'), 'click', closeOperationsWindow);
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', (event) => {
+  const menuItem = event.target.closest('[data-operation-kind]');
+  if (menuItem) return openOperationsWindow(menuItem.dataset.operationKind);
   const item = event.target.closest('[data-mission-id]');
   if (item) return openOperationsWindow('work', item.dataset.missionId);
-  if (event.target.closest('#operationBackBtn')) return openOperationsWindow('work');
+  if (event.target.closest('#operationBackBtn')) return openOperationsWindow('menu');
 });
 
 bind($('#newChatBtn'), 'click', resetConversation);
