@@ -596,6 +596,15 @@ function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts =
   }
   return out;
 }
+function isExecutionEnabled(kind) {
+  return localStorage.getItem('shayn.power') !== '0' && localStorage.getItem('shayn.execution.' + kind) === '1';
+}
+async function waitForExecutionEnabled(kind) {
+  while (!isExecutionEnabled(kind)) {
+    await new Promise(resolve => window.setTimeout(resolve, 250));
+  }
+}
+
 export class ShaynCore {
   constructor() {
     this.activeMissions = new Map();
@@ -853,6 +862,9 @@ export class ShaynCore {
     if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
 
     const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
+    if (!isExecutionEnabled('new')) {
+      await waitForExecutionEnabled('new');
+    }
     mission.status = 'running';
     this.activeMissions.set(mission.id, mission);
     this.saveMission(mission);
@@ -873,6 +885,7 @@ export class ShaynCore {
         setCoreStep(mission, i, 'cancelled', { error: 'توقف اضطراری فعال شد.' });
         return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
       }
+      await waitForExecutionEnabled('active');
 
       if (i < executionIndex) {
         setCoreStep(mission, i, 'completed', { result: 'مرحله برنامه‌ریزی و آماده‌سازی تکمیل شد.' });
@@ -888,6 +901,12 @@ export class ShaynCore {
         // repetitions of the same API call. Each attempt changes the route/query/strategy.
         const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts);
         for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
+          await waitForExecutionEnabled('active');
+          if (emergencyStop.isEmergencyStopped()) {
+            mission.status = 'cancelled';
+            setCoreStep(mission, i, 'cancelled', { error: 'توقف اضطراری فعال شد.' });
+            return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
+          }
           mission.attempts = attempt;
           const strategyAttempt = executionStrategies[attempt - 1];
           const attemptRecord = {
