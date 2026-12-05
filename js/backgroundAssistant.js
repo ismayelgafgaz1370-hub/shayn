@@ -1,1 +1,1 @@
-import { backgroundAssistant } from './lunaServices.js'; export { backgroundAssistant };
+import { backgroundAssistant } from './shaynCoreServices.js'; export { backgroundAssistant };
