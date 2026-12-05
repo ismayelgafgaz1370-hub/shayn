@@ -1,4 +1,9 @@
-import { shaynCore } from './lunaServices.js';
+let shaynCoreReady = import('./lunaServices.js')
+  .then((module) => module.shaynCore || null)
+  .catch((error) => {
+    console.error('Shayn Core failed to load; keeping interface controls active:', error);
+    return null;
+  });
 
 const $ = (selector) => document.querySelector(selector);
 const inputEl = $('#input');
@@ -126,10 +131,13 @@ async function handleUserInput(userInput) {
   renderMessages(userInput, 'user');
   renderTitle('در حال پردازش...');
   try {
-    const lunaResult = await shaynCore.execute({ text: userInput });
-    if (lunaResult !== null && lunaResult !== undefined && lunaResult !== false) {
-      renderMessages(typeof lunaResult === 'string' ? lunaResult : JSON.stringify(lunaResult), 'agent');
-      return;
+    const shaynCore = await shaynCoreReady;
+    if (shaynCore) {
+      const coreResult = await shaynCore.execute({ text: userInput });
+      if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
+        renderMessages(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult), 'agent');
+        return;
+      }
     }
 
     const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
@@ -165,9 +173,12 @@ async function sendMessage(text = inputEl?.value || '') {
   sending = true;
   if (inputEl) inputEl.value = '';
   if (sendBtn) sendBtn.disabled = true;
-  await handleUserInput(message);
-  sending = false;
-  if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
+  try {
+    await handleUserInput(message);
+  } finally {
+    sending = false;
+    if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
+  }
 }
 
 function loadKeys() {
