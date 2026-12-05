@@ -239,17 +239,40 @@ export class LiveDataRouter {
     let result;
     if (parsed.kind === 'crypto') {
       if (parsed.asset === 'usdt') {
-        // USDT/IRT is a local-market quote; CoinGecko only gives the USD quote.
-        // Nobitex publishes the public USDTIRT order book without authentication.
-        const data = await fetchJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
-        const rialPrice = Number(data?.lastTradePrice);
+        // USDT/IRT must come from a live Iranian-market quote, not the global USD price.
+        // Try multiple public exchange feeds so one unavailable endpoint does not break
+        // the live-data capability.
+        let rialPrice = NaN;
+        let bid = NaN;
+        let ask = NaN;
+        let source = '';
+
+        try {
+          const data = await fetchJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
+          rialPrice = Number(data?.lastTradePrice);
+          bid = Number(data?.bids?.[0]?.[0]);
+          ask = Number(data?.asks?.[0]?.[0]);
+          if (Number.isFinite(rialPrice) && rialPrice > 0) source = 'نوبیتکس (USDT/IRT)';
+        } catch (_) {}
+
+        if (!Number.isFinite(rialPrice) || rialPrice <= 0) {
+          try {
+            const data = await fetchJson('https://api.wallex.ir/v1/markets');
+            const market = data?.result?.symbols?.USDTTMN;
+            rialPrice = Number(market?.stats?.lastPrice);
+            bid = Number(market?.stats?.bidPrice);
+            ask = Number(market?.stats?.askPrice);
+            if (Number.isFinite(rialPrice) && rialPrice > 0) source = 'والکس (USDTTMN)';
+          } catch (_) {}
+        }
+
         if (!Number.isFinite(rialPrice) || rialPrice <= 0) throw new Error('live_usdt_irt_unavailable');
-        const tomanPrice = rialPrice / 10;
-        const bid = Number(data?.bids?.[0]?.[0]) / 10;
-        const ask = Number(data?.asks?.[0]?.[0]) / 10;
+        const tomanPrice = rialPrice >= 100000 ? rialPrice / 10 : rialPrice;
+        const bidToman = Number.isFinite(bid) ? (bid >= 100000 ? bid / 10 : bid) : NaN;
+        const askToman = Number.isFinite(ask) ? (ask >= 100000 ? ask / 10 : ask) : NaN;
         result = 'قیمت لحظه‌ای تتر (USDT): ' + Math.round(tomanPrice).toLocaleString('fa-IR') + ' تومان' +
-          (Number.isFinite(bid) && Number.isFinite(ask) ? '\nبهترین خرید/فروش بازار: ' + Math.round(bid).toLocaleString('fa-IR') + ' / ' + Math.round(ask).toLocaleString('fa-IR') + ' تومان' : '') +
-          '\nمنبع داده: نوبیتکس (USDT/IRT)\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+          (Number.isFinite(bidToman) && Number.isFinite(askToman) ? '\nبهترین خرید/فروش بازار: ' + Math.round(bidToman).toLocaleString('fa-IR') + ' / ' + Math.round(askToman).toLocaleString('fa-IR') + ' تومان' : '') +
+          '\nمنبع داده: ' + source + '\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
       } else {
         const id = this.cryptoIds[parsed.asset];
         const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
