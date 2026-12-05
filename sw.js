@@ -1,8 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v68';
+const CACHE_NAME = 'shayn-shell-v69';
 const SHELL = [
   '/',
-  '/index.html',
-  '/styles.css',
+  '/index.html?v=69',
+  '/styles.css?v=69',
   '/js/app.js',
   '/js/colloquialUnderstanding.js',
   '/js/shaynCoreServices.js',
