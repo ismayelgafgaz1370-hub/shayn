@@ -13,7 +13,7 @@ const normalize = (value) => String(value || '')
   .replace(/\s+/g, ' ').trim();
 
 const EXECUTION_SEMANTICS = [
-  { intent: 'finance', operation: /(?:بخر|خرید|خریداری کن|بفروش|فروش|پرداخت|واریز|انتقال)/, target: /(?:تتر|usdt|دلار|usd|یورو|eur|پوند|gbp|بیت\\s*کوین|btc|اتریوم|eth|ارز)/ },
+  { intent: 'finance', operation: /(?:بخر|خرید|خریداری کن|بفروش|فروش|پرداخت|واریز|انتقال)/, target: /(?:تتر|usdt|دلار|usd|یورو|eur|پوند|gbp|بیت\s*کوین|btc|اتریوم|eth|ارز)/ },
   { intent: 'travel', operation: /(?:بگیر|رزرو|ثبت|درخواست|سفارش)/, target: /(?:اسنپ|تاکسی|اوبر|uber|snapp|پرواز|بلیط|بلیت|هتل)/ },
   { intent: 'communication', operation: /(?:پیام بده|ارسال کن|ایمیل بزن|تماس بگیر|منتشر کن)/, target: /.+/ },
   { intent: 'device_control', operation: /(?:باز کن|اجرا کن|روشن کن|خاموش کن|فعال کن|غیرفعال کن)/, target: /.+/ }
@@ -29,7 +29,7 @@ function extractExecutionSemantics(text) {
         else if (/(?:دلار|usd)/.test(value)) target = 'usd';
         else if (/(?:یورو|eur)/.test(value)) target = 'eur';
         else if (/(?:پوند|gbp)/.test(value)) target = 'gbp';
-        else if (/(?:بیت\\s*کوین|btc)/.test(value)) target = 'btc';
+        else if (/(?:بیت\s*کوین|btc)/.test(value)) target = 'btc';
         else if (/(?:اتریوم|eth)/.test(value)) target = 'eth';
         else target = 'currency';
       } else if (rule.intent === 'travel') {
