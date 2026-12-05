@@ -658,11 +658,15 @@ function backFromApiKeys() {
     openSettings(false);
   }, 350);
 }
+function normalizeApiKey(value) {
+  return String(value || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
+}
 function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
-  const key = input?.value.trim() || '';
+  const key = normalizeApiKey(input?.value);
   if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
   localStorage.setItem(storageKey, key);
+  localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
   input.value = '';
   setApiKeyStatus(label, true, 'ذخیره شد');
