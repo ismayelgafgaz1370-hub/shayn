@@ -562,7 +562,10 @@ export class ShaynCore {
     this.missionHistory = read('shayn.core.missions', []);
     if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
     // Persistent adaptive execution: Shayn learns from outcomes without storing the user's raw request.
-    this.maxRetries = 4;
+    this.maxRetries = 5;
+    // Maximum practical execution mode: use the full retry budget and allow learned
+    // strategies to increase attempts (capped to keep the browser responsive).
+    this.executionMode = 'maximum';
     this.memory = memoryManager;
     this.learning = learningEngine;
     this.memoryReady = memoryManager.ready;
@@ -815,7 +818,7 @@ export class ShaynCore {
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = Math.max(this.maxRetries, Math.min(5, Number(strategy.maxAttempts) || this.maxRetries));
+    const maxAttempts = Math.max(this.maxRetries, Math.min(8, Number(strategy.maxAttempts) || this.maxRetries));
     const missionStartedAt = Date.now();
     let fallbackUsed = false;
     let finalError = null;
