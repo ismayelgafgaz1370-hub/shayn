@@ -417,7 +417,35 @@ export class WebSearchEngine {
     };
     const tavilyReady=!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key'));
     const braveReady=!!getKey('shayn.brave_search_api_key');
-    if(!tavilyReady&&!braveReady) throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ کلید Tavily یا Brave را تنظیم کن.');
+    if(!tavilyReady&&!braveReady){
+      // No-key fallback: use DuckDuckGo Instant Answers for basic web lookups.
+      // Tavily/Brave remain preferred because they provide a full result index.
+      try {
+        const url='https://api.duckduckgo.com/?q='+encodeURIComponent(query)+'&format=json&no_html=1&skip_disambig=1';
+        const data=await fetchLiveJson(url);
+        const results=[];
+        if(data?.AbstractText){
+          results.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:data.AbstractText});
+        }
+        const topics=Array.isArray(data?.RelatedTopics)?data.RelatedTopics:[];
+        for(const item of topics){
+          if(results.length>=20) break;
+          if(item?.Text) results.push({title:item.Text.slice(0,120),url:item.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:item.Text});
+          for(const nested of (item?.Topics||[])){
+            if(results.length>=20) break;
+            if(nested?.Text) results.push({title:nested.Text.slice(0,120),url:nested.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:nested.Text});
+          }
+        }
+        if(results.length){
+          const dataOut={answer:results[0].content,results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
+          this.cache.set(query,{data:dataOut,at:Date.now()});
+          return dataOut;
+        }
+      } catch(error) {
+        console.warn('DuckDuckGo no-key fallback failed:',error?.message||error);
+      }
+      throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ اتصال Tavily یا Brave را تنظیم کن.');
+    }
     if(braveReady){
       const qs=deep?buildDeepSearchQueries(query,target):[query];
       const jobs=[];
