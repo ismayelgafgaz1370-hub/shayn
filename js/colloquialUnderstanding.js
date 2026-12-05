@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v59.
+// Shayn Persian semantic/colloquial understanding v60.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
@@ -74,6 +74,83 @@ const NEGATION = /(?:نمی|نیست|نباشه|نکن|نکنه|نه|بدون|ه
 const QUESTION_WORDS = /(?:چی|چه|چرا|چطور|چگونه|کجا|کی|کِی|کدوم|چند|آیا|میشه|میتونی|می توانی|منظور)/i;
 const POLITE = /(?:لطفا|لطفاً|میشه|میتونی|اگر میشه|زحمت|خواهشا|خواهش می کنم)/i;
 const URGENT = /(?:فوری|سریع|همین الان|الان انجام بده|عجله|زود)/i;
+
+
+
+const PHRASE_PATTERNS = [
+  ['greeting', /^(?:سلام|درود|ه[یی]|های|سلامتی|چطوری|خوبی|چه خبر|صبح بخیر|شب بخیر)/i],
+  ['thanks', /(?:ممنون|مرسی|دمت گرم|دستت درد نکنه|خیلی لطف کردی|لطف کردی|سپاس)/i],
+  ['agreement', /^(?:آره|اره|بله|باشه|اوکی|اوکیه|درسته|حتما|حتماً|قبوله|همینه)/i],
+  ['disagreement', /^(?:نه|نخیر|اصلا|ابداً|نه بابا)/i],
+  ['frustration', /(?:اعصابم|کلافه|خسته شدم|دیگه بسه|چقدر بد|خرابه|کار نمی کنه|کار نمیکنه)/i],
+  ['emphasis', /(?:خیلی|واقعاً|واقعا|اصلاً|اصلا|حتماً|حتما|بیشتر|حداکثر|کامل)/i],
+  ['correction', /(?:نه،? منظورم|منظورم اینه|اشتباه شد|غلطه|غلط گفتی|این نیست|من اینو نگفتم)/i],
+  ['permission', /(?:اجازه داری|مجاز هستی|میشه|می تونی|میتونی)/i],
+  ['preference', /(?:دوست دارم|ترجیح میدم|ترجیح می دهم|میخوام|می خواهم|نمیخوام|نمی خواهم)/i]
+];
+
+const SUBJECT_PATTERNS = [
+  ['person', /(?:من|تو|اون|او|ایشون|ما|شما|دوستم|همسرم|برادرم|خواهرم)/i],
+  ['app', /(?:برنامه|اپ|اپلیکیشن|شاین|گیتهاب|گیت هاب|سایت)/i],
+  ['money', /(?:پول|پولم|درآمد|حقوق|قیمت|هزینه|بودجه|سرمایه)/i],
+  ['tech', /(?:کد|کدنویسی|خطا|باگ|سرور|API|لینک|کش|نسخه)/i],
+  ['travel', /(?:سفر|پرواز|هتل|بلیط|بلیت|آمریکا|ترکیه|دبی)/i],
+  ['time', /(?:امروز|فردا|پس فردا|الان|امشب|صبح|شب|بعدا|بعداً)/i]
+];
+
+const RELATIONAL_PATTERNS = [
+  ['self', /(?:من|مال من|برای من|برام)/i],
+  ['assistant', /(?:تو|شاین|دستیار|برنامه)/i],
+  ['other', /(?:اون|ایشون|آن شخص|طرف|دوستم|همکارم)/i],
+  ['group', /(?:ما|همه|بقیه)/i]
+];
+
+const ACTION_VERBS = /(?:انجام|بکن|کن|بده|بگو|پیدا|بگرد|بساز|درست|اصلاح|بررسی|چک|باز|ببند|بخر|رزرو|ارسال|بفرست|ذخیره|پاک|حذف|فعال|غیرفعال|روشن|خاموش|تست)/i;
+const FUTURE_OR_INTENT = /(?:میخوام|می خواهم|قراره|قرار است|میخای|می خواهی|میخوای|می خواهی|باید)/i;
+const CONDITIONAL = /(?:اگر|اگه|اگ[ه]ر|در صورتی که|اگه شد|اگه تونستی|اگه میشه|اگر می شود)/i;
+const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|غیر از|فقط همین)/i;
+
+function detectPhraseTypes(text) {
+  return PHRASE_PATTERNS.filter(([,p])=>p.test(text)).map(([type])=>type);
+}
+
+function detectSubjects(text) {
+  return SUBJECT_PATTERNS.filter(([,p])=>p.test(text)).map(([type])=>type);
+}
+
+function detectRelations(text) {
+  return RELATIONAL_PATTERNS.filter(([,p])=>p.test(text)).map(([type])=>type);
+}
+
+function extractConstraints(text) {
+  const constraints=[];
+  if (EXCLUSION.test(text)) constraints.push('محدودیت/استثنا');
+  if (CONDITIONAL.test(text)) constraints.push('شرط');
+  if (/(?:ارزون ترین|ارزان ترین|کمترین قیمت|به صرفه ترین|به‌صرفه‌ترین)/i.test(text)) constraints.push('کمینه هزینه');
+  if (/(?:بهترین|بیشترین|قوی ترین|کامل ترین)/i.test(text)) constraints.push('بیشینه کیفیت');
+  if (/(?:سریع ترین|هرچه سریع تر|فوری)/i.test(text)) constraints.push('کمینه زمان');
+  if (/(?:بدون .*|نمیخوام .*|نمی خواهم .*)/i.test(text)) constraints.push('ممنوعیت');
+  return constraints;
+}
+
+function detectTemporalIntent(text) {
+  if (/(?:همین الان|الان|فوری|سریع)/i.test(text)) return 'immediate';
+  if (/(?:امروز)/i.test(text)) return 'today';
+  if (/(?:فردا)/i.test(text)) return 'tomorrow';
+  if (/(?:بعدا|بعداً|بعدش)/i.test(text)) return 'later';
+  if (/(?:قبلاً|قبلا|پیشتر|تا حالا)/i.test(text)) return 'past';
+  return 'unspecified';
+}
+
+function detectCorrectionTarget(text) {
+  const m=text.match(/(?:منظورم|یعنی|نه،? منظورم)s*(.+)$/i);
+  return m ? m[1].trim() : '';
+}
+
+function detectComparisonTarget(text) {
+  const m=text.match(/(?:بین|میان)s+(.+?)s+(?:کدوم|کدام|بهتر|ارزون|ارزان)/i);
+  return m ? m[1].trim() : '';
+}
 
 function normalizeBasic(input) {
   let text = String(input || '').trim();
@@ -155,6 +232,11 @@ function detectSignals(original, canonical, contextText, features) {
   if (features.negated) signals.push('منفی/عدم درخواست');
   if (features.polite) signals.push('بیان مؤدبانه');
   if (features.urgent) signals.push('فوریت');
+  if (features.conditional) signals.push('شرط');
+  if (features.exclusion) signals.push('استثنا/محدودیت');
+  if (features.futureOrIntent) signals.push('نیت/برنامه آینده');
+  if (features.hasActionVerb) signals.push('فعل عملی');
+  if (features.correctionTarget) signals.push('اصلاح برداشت قبلی');
   if (/[؟?]$/.test(original)) signals.push('سؤال');
   if (original.length < 5) signals.push('پیام کوتاه/وابسته به زمینه');
   if (/(?:خخخ|😂|🤣|😄|😅|haha|lol)/i.test(original)) signals.push('شوخی/واکنش');
@@ -196,7 +278,18 @@ function understand(input, options={}) {
     negated:NEGATION.test(originalText),
     polite:POLITE.test(originalText),
     urgent:URGENT.test(originalText),
-    questionType:detectQuestionType(originalText)
+    questionType:detectQuestionType(originalText),
+    phraseTypes:detectPhraseTypes(originalText),
+    subjects:detectSubjects(originalText),
+    relations:detectRelations(originalText),
+    constraints:extractConstraints(originalText),
+    temporalIntent:detectTemporalIntent(originalText),
+    conditional:CONDITIONAL.test(originalText),
+    futureOrIntent:FUTURE_OR_INTENT.test(originalText),
+    hasActionVerb:ACTION_VERBS.test(originalText),
+    exclusion:EXCLUSION.test(originalText),
+    correctionTarget:detectCorrectionTarget(originalText),
+    comparisonTarget:detectComparisonTarget(originalText)
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -206,6 +299,7 @@ function understand(input, options={}) {
   if(idioms.length) signals.push('اصطلاح/کنایه');
   if(ambiguity.isAmbiguous) signals.push('ابهام احتمالی');
   const confidence=Math.max(0,Math.min(0.99,intentInfo.confidence+(contextText?.length?0.04:0)+(reference?.confidence?0.02:0)));
+  const phraseTypes=features.phraseTypes, subjects=features.subjects, relations=features.relations;
   const semanticSummary=[
     'نیت: '+intentInfo.intent,
     'کنش گفتاری: '+speechAct,
@@ -214,13 +308,26 @@ function understand(input, options={}) {
     reference?'مرجع: '+(reference.candidate||reference.type):'',
     idioms.length?'اصطلاح: '+idioms.join('، '):'',
     features.negated?'منفی/عدم درخواست':'',
-    features.urgent?'فوری':''
+    features.urgent?'فوری':'',
+    phraseTypes.length?'نوع گفتار: '+phraseTypes.join('، '):'',
+    subjects.length?'موضوع: '+subjects.join('، '):'',
+    relations.length?'رابطه/مرجع شخصی: '+relations.join('، '):'',
+    features.constraints.length?'محدودیت‌ها: '+features.constraints.join('، '):'',
+    features.temporalIntent!=='unspecified'?'زمان: '+features.temporalIntent:'',
+    features.conditional?'شرطی':'',
+    features.correctionTarget?'اصلاح هدف: '+features.correctionTarget:'',
+    features.comparisonTarget?'موضوع مقایسه: '+features.comparisonTarget:''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
     intentCandidates:intentInfo.candidates,signals,entities,keywords,idioms,reference,
     speechAct,questionType:features.questionType,negated:features.negated,
     polite:features.polite,urgent:features.urgent,ambiguity,
+    phraseTypes:features.phraseTypes,subjects:features.subjects,relations:features.relations,
+    constraints:features.constraints,temporalIntent:features.temporalIntent,
+    conditional:features.conditional,futureOrIntent:features.futureOrIntent,
+    hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
+    correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
   };
