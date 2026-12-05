@@ -550,7 +550,8 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
     }
     case 'finance': {
       if (/(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) && /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)) {
-        const amount = String(userText).match(/(?:\\d+(?:[.,]\\d+)?)\\s*(?:دلار|یورو|پوند)?/i)?.[0]?.trim();
+        const normalizedAmountText = String(userText).replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+        const amount = normalizedAmountText.match(/(?:\\d+(?:[.,]\\d+)?)\\s*(?:تتر|usdt|دلار|یورو|پوند)?/i)?.[0]?.trim();
         if (!amount || !/\\d/.test(amount)) {
           return 'برای خرید واقعی ارز، اول مقدار را مشخص کن؛ مثلاً «۱۰۰ دلار بخر».';
         }
@@ -985,7 +986,7 @@ export class ShaynCore {
       /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(userText) &&
       /(?:بگیر|رزرو|ثبت|درخواست|اجرا|انجام|باز کن|ببر|ببرم)/i.test(userText)
         ? 'travel'
-        : /(?:دلار|یورو|ارز|پوند)/i.test(userText) &&
+        : /(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) &&
           /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)
           ? 'finance'
           : null;
