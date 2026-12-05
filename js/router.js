@@ -1,119 +1,27 @@
-// js/router.js
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { taskManager } from './taskManager.js';
 
 export class Router {
-  constructor() {
-    this.capabilityRegistry = getCapabilityRegistry();
-    this.taskManager = taskManager;
+  constructor(){this.capabilityRegistry=getCapabilityRegistry();this.taskManager=taskManager;}
+  _extractText(request){if(typeof request==='string')return request;if(request&&typeof request==='object')return request.text||request.message||request.input||String(request);return String(request);}
+  understandRequest(request){
+    const t=this._extractText(request).toLowerCase().trim();
+    if(/ترجمه|ترجم/.test(t))return 'translation';
+    if(/نوشتن|نویس|بازنویسی|اصلاح متن/.test(t))return 'writing';
+    if(/صدا|بلند بخوان/.test(t))return 'voice';
+    if(/عکس|تصویر/.test(t))return 'vision';
+    if(/فایل/.test(t))return 'file';
+    if(/موقعیت|لوکیشن|location/.test(t))return 'location';
+    if(/جستجو|وب|اینترنت|خبر|latest|search/.test(t))return 'websearch';
+    return 'luna';
   }
-
-  // Extract text from request (string or object)
-  _extractText(request) {
-    if (typeof request === 'string') return request;
-    if (request && typeof request === 'object') {
-      return request.text || request.message || request.input || String(request);
-    }
-    return String(request);
+  _findCapability(type){
+    const map={chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',file:'TXT',location:'Location',websearch:'WebSearch',luna:'LunaAgent'};
+    return this.capabilityRegistry[map[type]]||{name:map[type]||'LunaAgent',enabled:true,requiredPermissions:[]};
   }
-
-  // Request Understanding - determine request type
-  understandRequest(request) {
-    const text = this._extractText(request);
-    const lowerRequest = text.toLowerCase().trim();
-
-    if (lowerRequest.includes('chat') ||
-        lowerRequest.includes('سلام') ||
-        lowerRequest.includes('سلام علیکم') ||
-        lowerRequest.includes('می‌خوام با تو صحبت کنم') ||
-        lowerRequest.includes('سلام، خودت را معرفی کن') ||
-        lowerRequest.includes('معرفی')) {
-      return 'chat';
-    }
-    else if (lowerRequest.includes('ترجمه') ||
-             lowerRequest.includes('ترجم') ||
-             lowerRequest.includes('ترجم کن')) {
-      return 'translation';
-    }
-    else if (lowerRequest.includes('نوشتن') ||
-             lowerRequest.includes('نویس') ||
-             lowerRequest.includes('متن') ||
-             lowerRequest.includes('متن بنویس') ||
-             lowerRequest.includes('یک متن')) {
-      return 'writing';
-    }
-    else if (lowerRequest.includes('صدا') ||
-             lowerRequest.includes('صدا بزن') ||
-             lowerRequest.includes('صدا بده')) {
-      return 'voice';
-    }
-    else if (lowerRequest.includes('تصویر') ||
-             lowerRequest.includes('عکس') ||
-             lowerRequest.includes('عکس بزن') ||
-             lowerRequest.includes('تصویر بزن')) {
-      return 'vision';
-    }
-    else if (lowerRequest.includes('فایل') ||
-             lowerRequest.includes('فایل بفرست') ||
-             lowerRequest.includes('فایل بارگذاری کن')) {
-      return 'file';
-    }
-    else if (lowerRequest.includes('موقعیت') ||
-             lowerRequest.includes('موقعیت جغرافیایی') ||
-             lowerRequest.includes('location')) {
-      return 'location';
-    }
-    else {
-      return 'unsupported';
-    }
-  }
-
-  // Find capability by type name in registry object
-  _findCapability(requestType) {
-    const typeMap = {
-      'chat': 'Chat',
-      'translation': 'Translation',
-      'writing': 'Writing',
-      'voice': 'Voice',
-      'vision': 'Vision',
-      'file': 'TXT',
-      'location': 'Location'
-    };
-    const capName = typeMap[requestType];
-    if (capName && this.capabilityRegistry[capName]) {
-      return this.capabilityRegistry[capName];
-    }
-    return null;
-  }
-
-  // AI Router - route request to appropriate capability
-  routeRequest(request) {
-    const requestType = this.understandRequest(request);
-
-    if (requestType === 'unsupported') {
-      return {
-        success: false,
-        error: 'Request type not supported. Please use chat, translation, writing, vision, file, voice, or location.'
-      };
-    }
-
-    // Find the appropriate capability
-    const capability = this._findCapability(requestType);
-
-    if (!capability || !capability.enabled) {
-      return {
-        success: false,
-        error: `Capability "${requestType}" is not available or disabled.`
-      };
-    }
-
-    // Create a task and route to the capability
-    const taskId = this.taskManager.createTask(request, requestType);
-
-    return {
-      success: true,
-      taskId,
-      capability
-    };
+  routeRequest(request){
+    const type=this.understandRequest(request),capability=this._findCapability(type);
+    if(!capability||capability.enabled===false)return {success:false,error:'Capability is disabled.'};
+    return {success:true,taskId:this.taskManager.createTask(request,type),capability};
   }
 }
