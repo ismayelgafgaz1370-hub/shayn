@@ -1482,7 +1482,33 @@ async function handleFileSelection(event) {
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
 bind($('#powerBtn'), 'click', toggleShaynPower);
-bind($('#proxyBtn'), 'click', toggleProxy);
+bind($('#proxyBtn'), 'click', async () => {
+  const panel = $('#proxyQuick');
+  if (panel) {
+    panel.hidden = !panel.hidden;
+    const input = $('#proxyQuickInput');
+    if (!panel.hidden && input) {
+      input.value = getProxyUrl();
+      setTimeout(() => input.focus(), 0);
+    }
+  }
+  if (isProxyEnabled()) await refreshProxyState();
+  updateProxyButton(isProxyEnabled() ? 'checking' : 'off');
+});
+bind($('#proxyQuickSave'), 'click', async () => {
+  const value = ($('#proxyQuickInput')?.value || '').trim().replace(/\/$/, '');
+  if (!value) return notify('آدرس رله پروکسی را وارد کن.', true);
+  if (!/^https?:\/\//i.test(value)) return notify('برای اتصال واقعی شاین، آدرس باید با http:// یا https:// شروع شود.', true);
+  localStorage.setItem(PROXY_URL_KEY, value);
+  const input = $('#proxyUrlInput');
+  if (input) input.value = value;
+  const pool = await proxyPoolReady;
+  if (pool) await pool.add([value]);
+  await refreshProxyPoolUI();
+  await refreshProxyState();
+  notify('آدرس پروکسی ذخیره شد.');
+});
+bind($('#proxyQuickSwitch'), 'click', toggleProxy);
 bind($('#proxySettingsToggle'), 'change', async (event) => {
   const enabled = !!event.target.checked;
   if (enabled) {
