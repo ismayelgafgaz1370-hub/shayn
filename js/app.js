@@ -47,11 +47,16 @@ function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY)
 function isProxyEnabled() { try { return localStorage.getItem(PROXY_ENABLED_KEY) === '1'; } catch (_) { return false; } }
 function setProxyEnabled(enabled) { localStorage.setItem(PROXY_ENABLED_KEY, enabled ? '1' : '0'); }
 async function checkProxyHealth() { const pool=await proxyPoolReady; if(pool){ const list=pool.list(); if(list.length) return !!(await pool.best()); } const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
+function updateProxySettingsToggle() {
+  const toggle = $('#proxySettingsToggle');
+  if (toggle) toggle.checked = isProxyEnabled();
+}
 function updateProxyButton(state=null) {
   const button=$('#proxyBtn'); if(!button) return;
   const enabled=isProxyEnabled();
   const label=state==='checking'?'در حال بررسی پروکسی…':state==='online'?'پروکسی متصل':state==='offline'?'پروکسی قطع؛ در انتظار اتصال':enabled?'پروکسی روشن':'پروکسی خاموش';
   button.dataset.proxy=enabled?(state||'on'):'off'; button.textContent=enabled?(state==='online'?'🟢':state==='offline'?'🟠':'🔵'):'⚫'; button.title=label; button.setAttribute('aria-label',label);
+  updateProxySettingsToggle();
   const status=$('#proxyStatus'); if(status) status.textContent=label;
 }
 async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('off');return false;} updateProxyButton('checking'); const ok=await checkProxyHealth(); updateProxyButton(ok?'online':'offline'); return ok; }
@@ -1478,6 +1483,17 @@ bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
 bind($('#powerBtn'), 'click', toggleShaynPower);
 bind($('#proxyBtn'), 'click', toggleProxy);
+bind($('#proxySettingsToggle'), 'change', async (event) => {
+  const enabled = !!event.target.checked;
+  if (enabled) {
+    await toggleProxy();
+    updateProxySettingsToggle();
+    return;
+  }
+  setProxyEnabled(false);
+  updateProxyButton('off');
+  notify('پروکسی کاملاً از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.');
+});
 bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendVideoBtn'), 'click', () => $('#videoInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
