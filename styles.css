@@ -1783,3 +1783,28 @@ ul {
   background: #3b82f6;
   border-color: #3b82f6;
 }
+
+
+/* نمایش امضای سازنده پس از ۱۵ کلیک پیاپی روی نام شاین */
+.shayn-signature-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0,0,0,.72);
+  color: #fff;
+  text-align: center;
+  font-size: clamp(18px, 4vw, 28px);
+  font-weight: 700;
+  line-height: 1.9;
+  direction: rtl;
+  pointer-events: none;
+  animation: shaynSignatureIn .2s ease-out;
+}
+.shayn-signature-overlay[hidden] { display: none; }
+@keyframes shaynSignatureIn {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
