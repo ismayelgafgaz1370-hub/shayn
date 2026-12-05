@@ -553,7 +553,13 @@ async function testApiKey(kind, label) {
   const keyMap = {
     openai:'shayn.openai_api_key', github:'shayn.github_api_key', telegram:'shayn.telegram_api_key',
     replicate:'shayn.replicate_api_key', tavily:'shayn.tavily_api_key', groq:'shayn.groq_api_key',
-    grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key'
+    grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key',
+    anthropic:'shayn.anthropic_api_key', gemini:'shayn.gemini_api_key', openrouter:'shayn.openrouter_api_key',
+    deepseek:'shayn.deepseek_api_key', mistral:'shayn.mistral_api_key', perplexity:'shayn.perplexity_api_key',
+    together:'shayn.together_api_key', fireworks:'shayn.fireworks_api_key', huggingface:'shayn.huggingface_api_key',
+    elevenlabs:'shayn.elevenlabs_api_key', assemblyai:'shayn.assemblyai_api_key', deepgram:'shayn.deepgram_api_key',
+    googlemaps:'shayn.google_maps_api_key', twilio:'shayn.twilio_api_key', discord:'shayn.discord_api_key',
+    slack:'shayn.slack_api_key'
   };
   const key = localStorage.getItem(keyMap[kind]) || '';
   if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
@@ -1703,6 +1709,31 @@ bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key',
 bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq')); bind($('#testGroqKey'), 'click', () => testApiKey('groq','Groq'));
 bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok')); bind($('#testGrokKey'), 'click', () => testApiKey('grok','Grok'));
 bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ')); bind($('#testHiphapKey'), 'click', () => testApiKey('hiphap','هیپهاپ'));
+bind($('#saveAnthropicKey'), 'click', () => saveApiKey('shayn.anthropic_api_key','anthropicApiKey','Anthropic'));
+bind($('#saveGeminiKey'), 'click', () => saveApiKey('shayn.gemini_api_key','geminiApiKey','Google Gemini'));
+bind($('#saveOpenrouterKey'), 'click', () => saveApiKey('shayn.openrouter_api_key','openrouterApiKey','OpenRouter'));
+bind($('#saveDeepseekKey'), 'click', () => saveApiKey('shayn.deepseek_api_key','deepseekApiKey','DeepSeek'));
+bind($('#saveMistralKey'), 'click', () => saveApiKey('shayn.mistral_api_key','mistralApiKey','Mistral'));
+bind($('#savePerplexityKey'), 'click', () => saveApiKey('shayn.perplexity_api_key','perplexityApiKey','Perplexity'));
+bind($('#saveTogetherKey'), 'click', () => saveApiKey('shayn.together_api_key','togetherApiKey','Together AI'));
+bind($('#saveFireworksKey'), 'click', () => saveApiKey('shayn.fireworks_api_key','fireworksApiKey','Fireworks AI'));
+bind($('#saveHuggingfaceKey'), 'click', () => saveApiKey('shayn.huggingface_api_key','huggingfaceApiKey','Hugging Face'));
+bind($('#saveElevenlabsKey'), 'click', () => saveApiKey('shayn.elevenlabs_api_key','elevenlabsApiKey','ElevenLabs'));
+bind($('#saveAssemblyaiKey'), 'click', () => saveApiKey('shayn.assemblyai_api_key','assemblyaiApiKey','AssemblyAI'));
+bind($('#saveDeepgramKey'), 'click', () => saveApiKey('shayn.deepgram_api_key','deepgramApiKey','Deepgram'));
+bind($('#saveReplicateFutureKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateFutureApiKey','Replicate'));
+bind($('#saveGoogleMapsKey'), 'click', () => saveApiKey('shayn.google_maps_api_key','googleMapsApiKey','Google Maps'));
+bind($('#saveTwilioKey'), 'click', () => saveApiKey('shayn.twilio_api_key','twilioApiKey','Twilio'));
+bind($('#saveDiscordKey'), 'click', () => saveApiKey('shayn.discord_api_key','discordApiKey','Discord'));
+bind($('#saveSlackKey'), 'click', () => saveApiKey('shayn.slack_api_key','slackApiKey','Slack'));
+bind($('#saveCustomApiKey'), 'click', () => {
+  const name = ($('#customApiKeyName')?.value || '').trim();
+  const key = ($('#customApiKey')?.value || '').trim();
+  if (!name || !key) return notify('نام سرویس و کلید را وارد کن.', true);
+  localStorage.setItem('shayn.custom_api_key.' + name.toLowerCase().replace(/[^a-z0-9_-]+/g,'_'), key);
+  $('#customApiKeyName').value = ''; $('#customApiKey').value = '';
+  notify('کلید سرویس سفارشی ذخیره شد.');
+});
 
 bind($('#newChatBtn'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
