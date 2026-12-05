@@ -1,3 +1,4 @@
+import { llmRouter } from './llmRouter.js';
 let shaynServices = null;
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
@@ -30,6 +31,29 @@ const sendBtn = $('#sendBtn');
 const messagesEl = $('#messages');
 const composerNote = $('.composer__note');
 const welcomeMarkup = $('#welcome')?.outerHTML || '';
+
+const OFFLINE_QUEUE_KEY = 'shayn.offline_queue.v1';
+function readOfflineQueue() {
+  try { const value = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); return Array.isArray(value) ? value : []; } catch (_) { return []; }
+}
+function queueOfflineMessage(message) {
+  const queue = readOfflineQueue();
+  if (!queue.some(item => item.message === message && Date.now() - item.createdAt < 10000)) {
+    queue.push({ id: 'offline_' + Date.now(), message: String(message).slice(0, 12000), createdAt: Date.now() });
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue.slice(-50)));
+  }
+}
+async function flushOfflineQueue() {
+  if (!navigator.onLine || sending) return;
+  const queue = readOfflineQueue();
+  if (!queue.length) return;
+  localStorage.removeItem(OFFLINE_QUEUE_KEY);
+  for (const item of queue) {
+    if (!navigator.onLine) { queueOfflineMessage(item.message); break; }
+    await sendMessage(item.message);
+  }
+}
+
 let sending = false;
 let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
@@ -627,15 +651,7 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
-    if (!apiKey) {
-      renderMessages('برای چت واقعی، ابتدا کلید Groq API را در تنظیمات وارد کنید.', 'system_warning');
-      return;
-    }
-
     const memoryContext = shaynCore ? await shaynCore.getMemoryContext(userInput, { maxItems: 10 }) : '';
-    // Keep the latest conversation turns explicitly in the chat request. Long-term memory
-    // alone is not enough for short follow-ups such as «بدهههه» or «همونو انجام بده».
     let recentConversation = '';
     if (shaynCore) {
       try {
@@ -643,39 +659,26 @@ async function handleUserInput(userInput, options = {}) {
         recentConversation = String(recent || '').slice(-12000);
       } catch (_) {}
     }
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 20000);
-    let response;
+
+    const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را در ادامه گفتگوی اخیر تفسیر کن. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
+      (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
+      (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '');
+
+    let llmResult;
     try {
-      response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      signal: controller.signal,
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai/gpt-oss-20b',
-        messages: [
-          {
-            role: 'system',
-            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را همیشه و به‌صورت کامل فارسی بده، مگر کاربر صریحاً زبان دیگری بخواهد. از ترکیب بی‌دلیل فارسی و انگلیسی خودداری کن. از کاراکترهای تزئینی، مربع، ستاره، بولت‌های عجیب و نمادهای غیرضروری استفاده نکن؛ متن ساده، خوانا و مناسب نمایش در موبایل تولید کن. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن.\n\nاصل مهم اجرای دستور: پیام فعلی را همیشه در ادامه گفتگوی اخیر تفسیر کن. اگر پیام کوتاه یا مبهمی مثل «بده»، «بدهههه»، «همونو انجام بده»، «آره»، «پس انجامش بده» یا «ادامه بده» آمد، اول به آخرین درخواست و آخرین پاسخ شاین رجوع کن و همان کار را ادامه بده؛ مکالمه را از صفر شروع نکن و موضوع را بی‌دلیل عوض نکن. اگر درخواست قبلی نیاز به قابلیت یا ابزار خاصی دارد که واقعاً در دسترس نیست، همان را شفاف بگو و به‌جای وعده یا پیشنهاد ساختگی، نزدیک‌ترین اقدام واقعیِ موجود را انجام بده.\n\n' + (memoryContext ? 'حافظه مرتبط و ذخیره‌شده شاین؛ فقط موارد مرتبط را استفاده کن و اگر با پیام فعلی تعارض دارند، از کاربر سؤال کن:\n' + memoryContext : '') + (recentConversation ? '\n\nآخرین نوبت‌های همین گفتگو؛ برای فهم ادامه دستور از آنها استفاده کن و آخرین درخواست کاربر را در اولویت قرار بده:\n' + recentConversation : '')
-          },
-          { role: 'user', content: userInput }
-        ],
-        temperature: 0.7,
-        max_completion_tokens: 1000
-      })
-      });
-    } finally {
-      window.clearTimeout(timeout);
+      llmResult = await llmRouter.generate([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userInput }
+      ]);
+    } catch (llmError) {
+      if (!navigator.onLine) {
+        queueOfflineMessage(userInput);
+        renderMessages('اینترنت قطع است. درخواستت ذخیره شد و به‌محض آنلاین شدن دوباره اجرا می‌شود.', 'system_warning');
+        return;
+      }
+      throw llmError;
     }
-    if (!response.ok) {
-      let detail = '';
-      try {
-        const errorBody = await response.json();
-        detail = errorBody?.error?.message || errorBody?.message || '';
-      } catch (_) {}
-      throw new Error('خطای Groq API: ' + response.status + (detail ? ' — ' + detail : ''));
-    }
-    const data = await response.json();
+    const assistantReply = normalizeAssistantText(llmResult.text || 'پاسخی دریافت نشد.');
     const assistantReply = normalizeAssistantText(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.');
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
@@ -1846,3 +1849,7 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 })();
 
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
+
+window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
+window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
+if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }
