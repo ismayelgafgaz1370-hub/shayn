@@ -18,14 +18,14 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=75').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=76').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=75')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=75')
+let shaynCoreReady = import('./shaynCoreServices.js?v=76')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -991,7 +991,8 @@ async function handleUserInput(userInput, options = {}) {
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
       } catch (liveError) {
-        renderMessages('یه لحظه، منبع زنده قیمت جواب نداد 😅 الان نتونستم قیمت دقیق تتر رو بگیرم. دوباره بگو «تتر چنده؟» تا دوباره چکش کنم.', 'system_error');
+        const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
+        renderMessages('یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.', 'system_error');
       }
       return;
     }
