@@ -57,7 +57,7 @@ function updateProxyButton(state=null) {
   const label=state==='checking'?'در حال بررسی پروکسی…':state==='online'?'پروکسی متصل':state==='offline'?'پروکسی قطع؛ در انتظار اتصال':enabled?'پروکسی روشن':'پروکسی خاموش';
   button.dataset.proxy=enabled?(state||'on'):'off'; button.textContent=enabled?(state==='online'?'🟢':state==='offline'?'🟠':'🔵'):'⚫'; button.title=label; button.setAttribute('aria-label',label);
   updateProxySettingsToggle();
-  const status=$('#proxyStatus'); if(status) status.textContent=label;
+  const status=$('#proxyStatus'); if(status) status.textContent=label; const switchBtn=$('#proxySwitch'); if(switchBtn){ switchBtn.textContent=enabled?'پروکسی روشن':'پروکسی خاموش'; switchBtn.setAttribute('aria-pressed',enabled?'true':'false'); switchBtn.dataset.proxy=enabled?'on':'off'; }
 }
 async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('off');return false;} updateProxyButton('checking'); const ok=await checkProxyHealth(); updateProxyButton(ok?'online':'offline'); return ok; }
 async function refreshProxyPoolUI() {
@@ -1873,8 +1873,8 @@ bind($('#operationsModalBody'), 'click', async (event) => {
   if (event.target.closest('#operationBackBtn')) return backOperationsWindow();
 });
 
-bind($('#proxyBtn'), 'click', toggleProxy);
 bind($('#toggleProxySettings'), 'click', toggleProxy);
+bind($('#proxySwitch'), 'click', toggleProxy);
 bind($('#addProxyPool'), 'click', addProxyPoolEntries);
 bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await syncPublicProxySources(true); await refreshProxyState(); notify('استخر و منابع رایگان پروکسی بررسی شدند.'); }});
 bind($('#apiKeysBtn'), 'click', openApiKeys);
