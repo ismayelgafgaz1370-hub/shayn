@@ -676,7 +676,7 @@ export class ShaynCore {
     }
 
     // Deterministic live-data requests bypass LLM classification to avoid misrouting and unnecessary API usage.
-    const requiresLiveData = isLiveInformationQuestion(userText);
+    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.\n    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });\n    const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
     if (!requiresLiveData) {
       try {
