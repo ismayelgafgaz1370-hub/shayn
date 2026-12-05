@@ -1744,9 +1744,7 @@ ul {
 .settings-signature:not([hidden]){max-width:280px;opacity:1}
 
 
-.power-btn--off {
-  opacity: .45;
-}
+.power-btn--off { opacity: 1 !important; }
 
 
 .operation-execution-controls {
@@ -1810,8 +1808,8 @@ ul {
 }
 
 /* Live-data update marker: distinct test build color */
-.welcome__circle { background: #06B6D4 !important; }
-.welcome__circle--second { background: #67E8F9 !important; }
+.welcome__circle { background: #10B981 !important; }
+.welcome__circle--second { background: #6EE7B7 !important; }
 
 /* پنجره اختصاصی کلیدهای API — فقط از منوی کناری باز می‌شود */
 .api-keys-drawer { position:fixed; inset:0; z-index:70; display:block; pointer-events:none; visibility:hidden; }
