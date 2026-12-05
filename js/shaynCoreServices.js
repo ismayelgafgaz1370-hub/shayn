@@ -287,6 +287,10 @@ export class TravelAgent {
   isBookingRequest(query=''){return /(?:بخر|خریداری کن|رزرو کن|رزروش کن|برایم بگیر|برام بگیر|ثبت کن|پرداخت کن|تهیه کن)/i.test(String(query));}
   isRideRequest(query=''){return /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(String(query));}
   async executeBookingRequest(query,options={}){
+    if (this.isRideRequest(query) && window.shaynAndroid?.startSnappRide) {
+      const launched = window.shaynAndroid.startSnappRide(String(query));
+      if (launched) return {type:'device_action',status:'started',provider:'snapp',message:'اسنپ باز شد و شاین اجرای مأموریت را داخل برنامه ادامه می‌دهد.',query:String(query)};
+    }
     const result=await this.search(query,options);
     if(result.status==='failed') throw new Error(result.error||'جست‌وجوی سفر ناموفق بود.');
     const approval=await userApprovalCenter.requestApproval({operation:'travel_booking',sensitive:true,requestData:{query,result:result.result||''}});
