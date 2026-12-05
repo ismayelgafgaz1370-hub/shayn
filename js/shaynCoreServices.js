@@ -713,7 +713,7 @@ export class ShaynCore {
     this.missionHistory = read('shayn.core.missions', []);
     if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
     // Persistent adaptive execution: Shayn learns from outcomes without storing the user's raw request.
-    this.maxRetries = 5;
+    this.maxRetries = 100;
     // Maximum practical execution mode: use the full retry budget and allow learned
     // strategies to increase attempts (capped to keep the browser responsive).
     this.executionMode = 'maximum';
@@ -983,7 +983,9 @@ export class ShaynCore {
       }
       return null;
     }
-    if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
+    const explicitExecutionRequest =
+      /(?:بخر|خرید|خریداری|بگیر|رزرو|ثبت|درخواست|اجرا|انجام|باز کن|بازش کن|بفرست|ارسال کن|دانلود کن|پیدا کن|درست کن|بساز|برام انجام بده)/i.test(userText);
+    if (decision?.clarification && decision.confidence >= 0.55 && !explicitExecutionRequest) return decision.clarification;
 
     const brainPlan = shaynMultiBrain.plan(decision?.goal || userText, intent, decision?.steps || []);
     const mission = createCorePlan(decision?.goal || userText, intent, brainPlan.steps);
@@ -998,7 +1000,7 @@ export class ShaynCore {
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = Math.max(this.maxRetries, Math.min(100, Number(strategy.maxAttempts) || this.maxRetries));
+    const maxAttempts = Math.min(100, Math.max(this.maxRetries, Number(strategy.maxAttempts) || this.maxRetries));
     const missionStartedAt = Date.now();
     mission.executionStartedAt = stamp();
     this.saveMission(mission);
