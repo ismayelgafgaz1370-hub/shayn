@@ -589,6 +589,8 @@ export class ShaynCore {
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
+    const securityCheck = await securityGuard.checkSecurity({ request: userText });
+    if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
     if (emergencyStop.isEmergencyStopped() && !/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText)) {
       return 'توقف اضطراری فعال است و شاین هیچ عملیات تازه‌ای را اجرا نمی‌کند. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
     }
@@ -597,17 +599,22 @@ export class ShaynCore {
       return 'توقف اضطراری غیرفعال شد. اکنون می‌توانی درخواست تازه‌ای بدهی.';
     }
 
+    // Deterministic live-data requests bypass LLM classification to avoid misrouting and unnecessary API usage.
+    const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
-    try {
-      decision = await classifyShaynIntent(userText);
-    } catch (error) {
-      console.warn('Shayn Core classification fallback:', error?.message || error);
+    if (!requiresLiveData) {
+      try {
+        decision = await classifyShaynIntent(userText);
+      } catch (error) {
+        console.warn('Shayn Core classification fallback:', error?.message || error);
+      }
     }
-    let intent = decision
-      ? (decision.confidence >= 0.55 ? decision.intent : fallbackShaynIntent(userText))
-      : fallbackShaynIntent(userText);
-    // Deterministic live-information routing takes priority over an incorrect model classification.
-    if (isLiveInformationQuestion(userText)) intent = 'web_search';
+    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat']);
+    let intent = requiresLiveData
+      ? 'web_search'
+      : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
+        ? decision.intent
+        : fallbackShaynIntent(userText);
 
     if (intent === 'emergency_stop') {
       emergencyStop.activateEmergencyStop(userText);
