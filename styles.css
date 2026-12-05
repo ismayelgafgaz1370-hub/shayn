@@ -1936,3 +1936,41 @@ ul {
 .operations-modal__head{position:relative}
 .operations-modal__close{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
 .operations-modal__close:hover{transform:translateY(-50%) translateX(-1px)}
+
+/* Button size normalization v49 — اندازه‌ها استاندارد شد؛ جایگاه، شکل و آیکن‌ها دست‌نخورده */
+.icon-btn{width:36px;height:36px}
+.icon-btn svg{width:20px;height:20px}
+.menu-btn{width:36px;height:36px}
+.menu-btn svg{width:20px;height:20px}
+.power-btn{width:36px;height:36px}
+.power-btn svg{width:22px;height:22px}
+.proxy-btn{width:36px;min-width:36px;height:36px;padding:0}
+.new-chat{min-height:44px;padding:10px 14px}
+.new-chat svg{width:18px;height:18px}
+.side-link{min-height:42px;padding:9px 12px}
+.side-link svg{width:20px;height:20px}
+.chip{min-height:36px;padding:7px 12px}
+.plus-btn{width:40px;height:40px}
+.plus-menu__item{min-height:42px}
+.attach-btn{width:40px;height:40px}
+.voice-btn{width:42px;height:42px}
+.voice-btn svg{width:24px;height:24px}
+.send-btn{width:44px;height:44px}
+.send-btn svg{width:30px;height:30px}
+.btn{min-height:40px;padding:8px 14px}
+.menu-action{min-height:54px;padding:10px 12px}
+.settings-drawer__back,.settings-drawer__close{width:36px;height:36px}
+.operation-list__open{min-height:52px;padding:12px}
+.operation-list__delete{min-height:52px;padding:0 12px}
+.operations-modal__close{width:36px;height:36px}
+.vision-actions .btn{min-height:40px}
+.attachment-preview__toolbar .btn{min-height:38px}
+.attachment-preview__actions .btn,.image-viewer__actions .btn{min-height:40px}
+.sticker-picker__item{min-width:40px;min-height:40px;padding:6px}
+@media(max-width:520px){
+  .icon-btn,.menu-btn,.power-btn,.proxy-btn{width:36px;height:36px}
+  .power-btn svg{width:22px;height:22px}
+  .btn{min-height:40px;padding:8px 12px}
+  .menu-action{min-height:50px}
+  .side-link{min-height:42px}
+}
