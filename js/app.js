@@ -1296,6 +1296,22 @@ bind($('#sidebarClose'), 'click', closeSidebar);
 bind($('#scrim'), 'click', closeSidebar);
 bind($('#settingsBtn'), 'click', openSettings);
 
+let shaynNameClickCount = 0;
+let shaynNameClickTimer = null;
+function registerShaynNameClick() {
+  shaynNameClickCount += 1;
+  window.clearTimeout(shaynNameClickTimer);
+  shaynNameClickTimer = window.setTimeout(() => { shaynNameClickCount = 0; }, 1400);
+  if (shaynNameClickCount >= 15) {
+    shaynNameClickCount = 0;
+    const signature = $('#settingsSignature');
+    if (signature) signature.hidden = false;
+    notify('تویسنده و طراح: اسماعیل حسین زاده عربلوی یکا');
+  }
+}
+bind($('#settingsTitle'), 'click', registerShaynNameClick);
+bind($('.brand__name'), 'click', registerShaynNameClick);
+
 function getOperationsSnapshot() {
   const core = shaynServices?.shaynCore;
   const status = core?.getStatus?.() || {};
