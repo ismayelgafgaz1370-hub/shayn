@@ -4,7 +4,12 @@ const key = (name) => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-async function bestProxyUrl() {\n  const best = await shaynProxyPool.best();\n  return best?.url || '';\n}\n\nfunction proxyUrl() {
+async function bestProxyUrl() {
+  const best = await shaynProxyPool.best();
+  return best?.url || '';
+}
+
+function proxyUrl() {
   try {
     return String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, '');
   } catch (_) {
@@ -13,7 +18,7 @@ async function bestProxyUrl() {\n  const best = await shaynProxyPool.best();\n  
 }
 
 function proxyConfigured() {
-  return !!proxyUrl();
+  try { return !!proxyUrl() || shaynProxyPool.list().length > 0; } catch (_) { return !!proxyUrl(); }
 }
 
 function proxyEnabled() {
@@ -37,9 +42,11 @@ async function proxyHealth() {
 
 async function waitForProxy() {
   if (!proxyToggleEnabled()) throw new Error('پروکسی خاموش است.');
-  if (!proxyConfigured()) throw new Error('آدرس پروکسی تنظیم نشده است.');
+  if (!proxyConfigured()) throw new Error('هیچ رله مورداعتمادی در استخر تنظیم نشده است.');
   while (proxyToggleEnabled()) {
-    if (await proxyHealth()) return true;
+    const best = await shaynProxyPool.best();
+    if (best) return true;
+    if (proxyUrl() && await proxyHealth()) return true;
     await sleep(2500);
   }
   throw new Error('پروکسی توسط کاربر خاموش شد.');
@@ -73,7 +80,8 @@ function extractText(provider, data) {
     if (typeof data?.output_text === 'string') return data.output_text;
     const items = Array.isArray(data?.output) ? data.output : [];
     return items.flatMap(item => Array.isArray(item?.content) ? item.content : [])
-      .map(item => item?.text || '').filter(Boolean).join('\n').trim();
+      .map(item => item?.text || '').filter(Boolean).join('
+').trim();
   }
   return String(data?.choices?.[0]?.message?.content || data?.output?.[0]?.content?.[0]?.text || '').trim();
 }
@@ -97,9 +105,13 @@ export class LLMRouter {
     if (proxyToggleEnabled() && !proxyConfigured()) {
       throw new Error('پروکسی روشن است اما آدرس پروکسی تنظیم نشده است.');
     }
-    const proxy = proxyUrl();
-    if (proxyToggleEnabled()) await waitForProxy();
-    const targetUrl = proxyEnabled() ? proxy + '/v1/' + provider.id : provider.url;
+    let proxy = proxyUrl();
+    if (proxyToggleEnabled()) {
+      const best = await shaynProxyPool.waitForBest(proxyToggleEnabled);
+      proxy = best?.url || '';
+      if (!proxy) throw new Error('پروکسی سالم در استخر پیدا نشد.');
+    }
+    const targetUrl = proxyToggleEnabled() ? proxy + '/v1/' + provider.id : provider.url;
     const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
 
     if (provider.id === 'openai') {
