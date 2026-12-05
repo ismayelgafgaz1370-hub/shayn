@@ -1869,9 +1869,9 @@ ul {
 .proxy-quick__actions .btn{flex:1}
 .proxy-quick small{display:block;margin-top:8px;opacity:.65;line-height:1.5}
 
-/* Self-diagnostic update marker v46 */
-.welcome__circle { background: #EF4444 !important; }
-.welcome__circle--second { background: #FCA5A5 !important; }
+/* Self-diagnostic update marker v48 */
+.welcome__circle { background: #06B6D4 !important; }
+.welcome__circle--second { background: #A5F3FC !important; }
 
 /* Settings and service drawers redesign v47 */
 .drawer-eyebrow{display:block;font-size:10px;color:var(--muted);margin-bottom:2px;letter-spacing:.3px}
@@ -1917,3 +1917,16 @@ ul {
  .drawer-section{border-radius:14px;padding:11px}
  .proxy-card .setting__field .btn{flex:1 1 90px}
 }
+
+
+/* Settings navigation + language redesign v48 */
+.settings-drawer__head,.api-keys-drawer .settings-drawer__head{position:relative}
+.settings-drawer__back{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.settings-drawer__back:hover{border-color:var(--accent);transform:translateY(-50%) translateX(-1px)}
+.settings-drawer__head h2,.api-keys-drawer .settings-drawer__head h2{padding-left:46px}
+.settings-drawer .setting__field{min-width:0}
+#languageSelect{min-width:130px}
+.settings-drawer__panel,.api-keys-drawer__panel{overscroll-behavior:contain}
+.api-keys-drawer .setting__field{flex-wrap:wrap}
+.api-keys-drawer .setting__field .input{flex:1 1 180px}
+@media(max-width:520px){.settings-drawer__back{left:10px}.settings-drawer__head h2,.api-keys-drawer .settings-drawer__head h2{padding-left:42px}}
