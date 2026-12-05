@@ -23,7 +23,11 @@ export class MemoryManager {
       /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase)\s*[:=]/i,
       /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,})\b/i,
       /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
-      /\b(?:\d[ -]*?){13,19}\b/
+      /\b(?:\d[ -]*?){13,19}\b/,
+      /\b09\d{9}\b|\+?98[\s-]?9\d{9}\b/,
+      /\bIR\d{24}\b/i,
+      /(?:شماره\s*ملی|کد\s*ملی|شماره\s*گذرنامه|شماره\s*کارت|شماره\s*حساب|شبا|آدرس\s*منزل|نشانی\s*منزل)\s*[:：=]?\s*[^\n]{3,}/i,
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
     ].some(pattern => pattern.test(text));
   }
 
@@ -47,6 +51,22 @@ export class MemoryManager {
         records.forEach(record => {
           if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
         });
+        // Import an older local fallback only when its records are not already in IndexedDB.
+        if (typeof localStorage !== 'undefined') {
+          try {
+            const legacy = JSON.parse(localStorage.getItem(FALLBACK_KEY) || '[]');
+            if (Array.isArray(legacy)) {
+              for (const record of legacy) {
+                if (record && record.memoryId && !this._isSensitive(record) && !this.memoryStore.has(record.memoryId)) {
+                  this.memoryStore.set(record.memoryId, record);
+                }
+              }
+              if (this.memoryStore.size > records.length) await this._persistAll();
+            }
+          } catch (migrationError) {
+            console.warn('Shayn Core memory migration skipped:', migrationError?.message || migrationError);
+          }
+        }
         this.backend = 'indexeddb';
         return { success: true, backend: this.backend, count: this.memoryStore.size };
       } catch (error) {
@@ -123,9 +143,12 @@ export class MemoryManager {
     const safeKey = String(key || '').trim().slice(0, 160);
     if (!safeKey) return { success: false, error: 'memory_key_required' };
     const normalizedType = String(type || 'fact').slice(0, 60);
-    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    let serialized;
+    try { serialized = typeof value === 'string' ? value : JSON.stringify(value); }
+    catch (_) { return { success: false, error: 'invalid_memory_value' }; }
     if (serialized === undefined || serialized.length > 50000) return { success: false, error: 'invalid_or_oversized_memory' };
 
+    const snapshot = new Map(this.memoryStore);
     const existing = [...this.memoryStore.values()].find(item => item.key === safeKey && item.type === normalizedType);
     const now = new Date().toISOString();
     const record = existing ? {
@@ -137,22 +160,22 @@ export class MemoryManager {
       source: String(source || 'user').slice(0, 80), importance: Math.max(1, Math.min(5, Number(importance) || 1)),
       metadata, createdAt: now, updatedAt: now, accessCount: 0
     };
+
     this.memoryStore.set(record.memoryId, record);
     try {
       let pruned = false;
-      const conversations = [...this.memoryStore.values()].filter(x => x.type === 'conversation').sort((a,b) => a.updatedAt.localeCompare(b.updatedAt));
+      const conversations = [...this.memoryStore.values()].filter(item => item.type === 'conversation').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
       while (conversations.length > 300 || this.memoryStore.size > MAX_ITEMS) {
         const oldest = conversations.shift();
         if (!oldest) break;
         this.memoryStore.delete(oldest.memoryId);
         pruned = true;
       }
-      await this._persist(record);
       if (pruned) await this._persistAll();
+      else await this._persist(record);
       return { success: true, memory: record, backend: this.backend };
     } catch (error) {
-      if (existing) this.memoryStore.set(existing.memoryId, existing);
-      else this.memoryStore.delete(record.memoryId);
+      this.memoryStore = snapshot;
       return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) };
     }
   }
