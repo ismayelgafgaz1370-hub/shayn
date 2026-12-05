@@ -1,0 +1,20 @@
+name = "shayn-ai-gateway"
+main = "index.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[vars]
+RATE_LIMIT_PER_MINUTE = "30"
+# Set ALLOWED_ORIGINS to the exact Shayn web origin before deployment.
+# Never put provider API keys in this file; add them with wrangler secret put.
+
+# Optional bindings. Create these resources in Cloudflare and uncomment their IDs.
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "shayn"
+# database_id = "REPLACE_WITH_D1_DATABASE_ID"
+# migrations_dir = "../db/migrations"
