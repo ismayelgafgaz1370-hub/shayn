@@ -841,11 +841,11 @@ ul {
   bottom: 0;
   z-index: 2;
   pointer-events: auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #10b981;
-  color: #ffffff;
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  background: transparent;
+  color: #2563eb;
   border: none;
   outline: none;
   box-shadow: none;
@@ -854,12 +854,12 @@ ul {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  transition: color 0.15s ease, transform 0.15s ease;
 }
 
 .send-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -868,8 +868,8 @@ ul {
 }
 
 .send-btn:hover:not(:disabled) {
-  background: #059669;
-  color: #ffffff;
+  background: transparent;
+  color: #1d4ed8;
 }
 
 .send-btn:active:not(:disabled) {
@@ -877,10 +877,10 @@ ul {
 }
 
 .send-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: not-allowed;
-  background: #10b981;
-  color: #ffffff;
+  background: transparent;
+  color: #2563eb;
 }
 
 .composer__note {
