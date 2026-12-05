@@ -5,6 +5,7 @@ const key = (name) => {
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 import { shaynOfflineCore } from './offlineCore.js';
 import { shaynCoreManager } from './coreManager.js';
+import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
 
 async function requestJson(url, init, timeoutMs = 30000) {
   const controller = new AbortController();
@@ -78,8 +79,22 @@ export class LLMRouter {
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
     const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
     const coreDecision = shaynCoreManager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
-    if (!configured.length) {
+    if (coreDecision.primary === 'local' || !configured.length) {
       return { text: shaynOfflineCore.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'local', coreDecision };
+    }
+
+    if (coreDecision.primary === 'agent') {
+      try {
+        await multiAgentOrchestrator.initialize();
+        const result = await multiAgentOrchestrator.delegateTask(
+          { text: userMessage },
+          { name: 'Chat', sensitive: false }
+        );
+        if (result?.success && result?.response) {
+          return { text: String(result.response), provider: 'agent', model: 'orchestrator', core: 'agent', coreDecision };
+        }
+      } catch (_) {}
+      // If the agent path cannot respond, continue to the available cloud models.
     }
 
     const errors = [];
