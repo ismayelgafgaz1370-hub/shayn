@@ -2111,3 +2111,7 @@ ul {
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#0EA5E9 !important; }
 .chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#0EA5E9 !important; box-shadow:0 0 34px rgba(14,165,233,.55) !important; }
 .chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#0EA5E9 !important; }
+
+/* v80 hotfix marker */
+.welcome__circle { background:#06B6D4 !important; }
+.welcome__circle--second { background:#A5F3FC !important; }
