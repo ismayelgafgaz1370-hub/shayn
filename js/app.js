@@ -1326,6 +1326,39 @@ bind($('#menuBtn'), 'click', () => {
 });
 bind($('#sidebarClose'), 'click', closeSidebar);
 bind($('#scrim'), 'click', closeSidebar);
+let shaynBrandClickCount = 0;
+let shaynBrandClickTimer = null;
+let shaynSignatureTimer = null;
+
+function showShaynSignature() {
+  let signature = $('#shaynSignatureOverlay');
+  if (!signature) {
+    signature = document.createElement('div');
+    signature.id = 'shaynSignatureOverlay';
+    signature.className = 'shayn-signature-overlay';
+    signature.textContent = 'برنامه نویس و طراح: اسماعیل حسین زاده عربلوی یکان';
+    document.body.appendChild(signature);
+  }
+  signature.hidden = false;
+  clearTimeout(shaynSignatureTimer);
+  shaynSignatureTimer = setTimeout(() => {
+    signature.hidden = true;
+  }, 5000);
+}
+
+bind($('#sidebar .brand__name'), 'click', () => {
+  shaynBrandClickCount += 1;
+  clearTimeout(shaynBrandClickTimer);
+  if (shaynBrandClickCount >= 15) {
+    shaynBrandClickCount = 0;
+    showShaynSignature();
+    return;
+  }
+  shaynBrandClickTimer = setTimeout(() => {
+    shaynBrandClickCount = 0;
+  }, 1500);
+});
+
 bind($('#settingsBtn'), 'click', openSettings);
 
 
