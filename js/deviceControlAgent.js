@@ -1,1 +1,1 @@
-import { deviceControlAgent } from './lunaServices.js'; export { deviceControlAgent };
+import { deviceControlAgent } from './shaynCoreServices.js'; export { deviceControlAgent };
