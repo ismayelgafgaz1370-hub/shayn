@@ -201,7 +201,7 @@ ul {
 }
 
 .power-btn[data-power="on"] {
-  color: #2563EB;
+  color: #2563EB !important;
 }
 
 .power-btn[data-power="on"]:hover {
@@ -210,7 +210,7 @@ ul {
 }
 
 .power-btn[data-power="off"] {
-  color: #DC2626;
+  color: #DC2626 !important;
 }
 
 .power-btn[data-power="off"]:hover {
@@ -1810,8 +1810,8 @@ ul {
 }
 
 /* Live-data update marker: distinct test build color */
-.welcome__circle { background: #F59E0B !important; }
-.welcome__circle--second { background: #FCD34D !important; }
+.welcome__circle { background: #06B6D4 !important; }
+.welcome__circle--second { background: #67E8F9 !important; }
 
 /* پنجره اختصاصی کلیدهای API — فقط از منوی کناری باز می‌شود */
 .api-keys-drawer { position:fixed; inset:0; z-index:70; display:block; pointer-events:none; visibility:hidden; }
