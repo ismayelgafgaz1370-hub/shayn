@@ -12,8 +12,37 @@ function proxyUrl() {
   }
 }
 
-function proxyEnabled() {
+function proxyConfigured() {
   return !!proxyUrl();
+}
+
+function proxyEnabled() {
+  try { return localStorage.getItem('shayn.proxy_enabled') === '1' && proxyConfigured(); } catch (_) { return false; }
+}
+
+function proxyToggleEnabled() {
+  try { return localStorage.getItem('shayn.proxy_enabled') === '1'; } catch (_) { return false; }
+}
+
+async function proxyHealth() {
+  const base = proxyUrl();
+  if (!base) return false;
+  try {
+    const response = await fetch(base + '/health', { method: 'GET', cache: 'no-store' });
+    return response.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function waitForProxy() {
+  if (!proxyToggleEnabled()) throw new Error('پروکسی خاموش است.');
+  if (!proxyConfigured()) throw new Error('آدرس پروکسی تنظیم نشده است.');
+  while (proxyToggleEnabled()) {
+    if (await proxyHealth()) return true;
+    await sleep(2500);
+  }
+  throw new Error('پروکسی توسط کاربر خاموش شد.');
 }
 import { shaynOfflineCore } from './offlineCore.js';
 import { shaynCoreManager } from './coreManager.js';
@@ -64,8 +93,12 @@ export class LLMRouter {
   async call(provider, messages) {
     const apiKey = key(provider.key) || (provider.id === 'groq' ? (window.GROQ_API_KEY || '') : '');
     if (!apiKey) throw new Error(provider.label + ' API key is not configured');
+    if (proxyToggleEnabled() && !proxyConfigured()) {
+      throw new Error('پروکسی روشن است اما آدرس پروکسی تنظیم نشده است.');
+    }
     const proxy = proxyUrl();
-    const targetUrl = proxy ? proxy + '/v1/' + provider.id : provider.url;
+    if (proxyToggleEnabled()) await waitForProxy();
+    const targetUrl = proxyEnabled() ? proxy + '/v1/' + provider.id : provider.url;
     const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
 
     if (provider.id === 'openai') {
@@ -130,6 +163,16 @@ export class LLMRouter {
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
           return { text, provider: provider.id, model: provider.model, core: configured.length > 1 ? 'multi-model' : 'cloud', coreDecision, transport: proxyEnabled() ? 'privacy-proxy' : 'direct' };
         } catch (error) {
+          if (proxyToggleEnabled() && proxyConfigured() && !error?.status) {
+            errors.push(provider.label + ': اتصال پروکسی قطع شد؛ شاین منتظر اتصال مجدد می‌ماند.');
+            try {
+              await waitForProxy();
+              attempt--;
+              continue;
+            } catch (proxyError) {
+              errors.push(provider.label + ': ' + (proxyError?.message || String(proxyError)));
+            }
+          }
           errors.push(provider.label + ': ' + (error?.message || String(error)));
           if (attempt === 0 && /429|408|timeout|network|failed|fetch/i.test(error?.message || '')) await sleep(350);
         }
