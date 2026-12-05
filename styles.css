@@ -1820,6 +1820,6 @@ ul {
 
 .api-keys-status{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(37,99,235,.08);font-size:13px}.api-keys-status[data-state="error"]{background:rgba(239,68,68,.08)}.api-keys-status[data-state="success"]{background:rgba(16,185,129,.08)}.api-keys-drawer .setting__field{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 
-/* Core routing update marker v24 */
-.welcome__circle { background: #10B981 !important; }
-.welcome__circle--second { background: #34D399 !important; }
+/* Core routing update marker v25 */
+.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle--second { background: #A78BFA !important; }
