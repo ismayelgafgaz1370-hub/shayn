@@ -71,14 +71,21 @@ export class MemoryManager {
 
   async _persist(record) {
     if (this.backend === 'indexeddb' && this.db) {
-      await new Promise((resolve, reject) => {
-        const tx = this.db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(record);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
-        tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
-      });
-      return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(record);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+        });
+        return;
+      } catch (error) {
+        if (typeof localStorage === 'undefined') throw error;
+        this.backend = 'localstorage';
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+        return;
+      }
     }
     if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
@@ -125,11 +132,16 @@ export class MemoryManager {
     };
     this.memoryStore.set(record.memoryId, record);
     try {
-      if (this.memoryStore.size > MAX_ITEMS) {
-        const oldest = [...this.memoryStore.values()].filter(x => x.type === 'conversation').sort((a,b) => a.updatedAt.localeCompare(b.updatedAt));
-        while (this.memoryStore.size > MAX_ITEMS && oldest.length) this.memoryStore.delete(oldest.shift().memoryId);
+      let pruned = false;
+      const conversations = [...this.memoryStore.values()].filter(x => x.type === 'conversation').sort((a,b) => a.updatedAt.localeCompare(b.updatedAt));
+      while (conversations.length > 300 || this.memoryStore.size > MAX_ITEMS) {
+        const oldest = conversations.shift();
+        if (!oldest) break;
+        this.memoryStore.delete(oldest.memoryId);
+        pruned = true;
       }
-      await this._persist(record);
+      if (pruned) await this._persistAll();
+      else await this._persist(record);
       return { success: true, memory: record, backend: this.backend };
     } catch (error) {
       this.memoryStore.delete(record.memoryId);
@@ -185,11 +197,12 @@ export class MemoryManager {
     const terms = String(query || '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const results = [...this.memoryStore.values()].filter(memory => {
       const body = (String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value))).toLocaleLowerCase();
-      return (!type || memory.type === type) && (!key || memory.key === key) && (!terms.length || terms.every(term => body.includes(term)));
+      return (!type || memory.type === type) && (!key || memory.key === key) && (!terms.length || terms.some(term => body.includes(term)));
     }).map(memory => {
       const ageDays = Math.max(0, (Date.now() - new Date(memory.updatedAt).getTime()) / 86400000);
       const recency = 1 / (1 + ageDays);
-      const score = (Number(memory.importance) || 1) * 2 + recency + Math.log1p(memory.accessCount || 0) * 0.2;
+      const matchedTerms = terms.filter(term => (String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value))).toLocaleLowerCase().includes(term)).length;
+      const score = (Number(memory.importance) || 1) * 2 + recency + Math.log1p(memory.accessCount || 0) * 0.2 + matchedTerms * 1.5;
       return { ...memory, relevanceScore: score };
     }).sort((a,b) => b.relevanceScore - a.relevanceScore).slice(0, Math.max(1, Math.min(500, limit)));
     return { success: true, results };
