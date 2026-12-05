@@ -71,6 +71,13 @@ const IDIOMS = [
 ];
 
 const NEGATION = /(?:نمی|نیست|نباشه|نکن|نکنه|نه|بدون|هرگز|هیچ(?:وقت|کس|چیز)?)/i;
+
+const SECOND_PERSON_DIRECT_STYLE = /(?:بهتون|براتون|کمکتون|با شما|شما رو|شما را|برای شما|از شما|به شما)/gi;
+function detectSecondPersonStyle(text) {
+  const matches = String(text || '').match(SECOND_PERSON_DIRECT_STYLE) || [];
+  return [...new Set(matches.map(x => x.toLowerCase()))];
+}
+
 const PRICE_SHORTHAND = /^(?:دلار|یورو|پوند|درهم|لیر|تتر|usdt|بیت\s*کوین|btc|اتریوم|eth|سولانا|sol|پپه|pepe)\s+(?:چی|چنده|قیمت(?:ش|ش\s*)?\s+چنده)\s*[؟?]?$/i;
 const QUESTION_WORDS = /(?:چی|چه|چرا|چطور|چگونه|کجا|کی|کِی|کدوم|چند|آیا|میشه|میتونی|می توانی|منظور)/i;
 const POLITE = /(?:لطفا|لطفاً|میشه|میتونی|اگر میشه|زحمت|خواهشا|خواهش می کنم)/i;
