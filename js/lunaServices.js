@@ -17,7 +17,15 @@ export class SelfCheckEngine {
       speech: 'speechSynthesis' in window,
       geolocation: !!navigator.geolocation
     };
-    return { ok: Object.values(checks).every(Boolean), checks, checkedAt: stamp() };
+    const required = ['storage', 'fetch'];
+    const optional = Object.keys(checks).filter(key => !required.includes(key));
+    return {
+      ok: required.every(key => checks[key]),
+      ready: required.every(key => checks[key]),
+      checks,
+      missingOptional: optional.filter(key => !checks[key]),
+      checkedAt: stamp()
+    };
   }
 }
 export const selfCheckEngine = new SelfCheckEngine();
@@ -118,9 +126,13 @@ export const securityGuard = new SecurityGuard();
 async function tavily(query, options={}) {
   const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
   if(!apiKey) throw new Error('کلید Tavily تنظیم نشده است.');
-  const response=await fetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:options.max_results||6,search_depth:options.search_depth||'advanced',include_answer:true})});
-  if(!response.ok) throw new Error('Tavily error '+response.status);
-  return response.json();
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||12000);
+  try {
+    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:options.max_results||6,search_depth:options.search_depth||'advanced',include_answer:true})});
+    if(!response.ok) throw new Error('Tavily error '+response.status);
+    return await response.json();
+  } finally { window.clearTimeout(timeout); }
 }
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
@@ -134,9 +146,13 @@ export const webSearchEngine = new WebSearchEngine();
 async function groq(prompt) {
   const apiKey=getKey('shayn.groq_api_key')||window.GROQ_API_KEY;
   if(!apiKey)return null;
-  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
-  if(!r.ok)throw new Error('Groq error '+r.status);
-  const d=await r.json(); return d.choices?.[0]?.message?.content||null;
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),15000);
+  try {
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
+    if(!r.ok)throw new Error('Groq error '+r.status);
+    const d=await r.json(); return d.choices?.[0]?.message?.content||null;
+  } finally { window.clearTimeout(timeout); }
 }
 export class ResearchAgent {
   constructor(){this.jobs=new Map();}
@@ -144,8 +160,13 @@ export class ResearchAgent {
     const researchId=makeId('research'),job={researchId,query,status:'running',startedAt:stamp()};this.jobs.set(researchId,job);
     try {
       const queries=[query,query+' latest',query+' official'];
-      const groups=[]; for(const q of queries) groups.push(await webSearchEngine.search(q,{max_results:options.max_results||4}));
-      const findings=groups.flatMap(g=>(g.results||[]).map(r=>({title:r.title,url:r.url,content:r.content||''})));
+      const groups=await Promise.all(queries.map(q=>webSearchEngine.search(q,{max_results:options.max_results||4})));
+      const seen=new Set();
+      const findings=groups.flatMap(g=>(g.results||[]).map(r=>({title:r.title,url:r.url,content:r.content||''}))).filter(item=>{
+        const key=item.url||item.title;
+        if(!key||seen.has(key))return false;
+        seen.add(key);return true;
+      });
       job.findings=findings;
       job.result=await groq('به فارسی یک گزارش دقیق و منظم بساز. پرسش: '+query+'\nمنابع:\n'+findings.map(x=>x.title+' | '+x.url+' | '+x.content).join('\n')) || (groups[0]?.answer||findings.map(x=>x.title+' — '+x.content).join('\n'));
       job.status='completed';job.completedAt=stamp();return job;
@@ -517,8 +538,27 @@ function verifyCoreResult(result) {
 export class ShaynCore {
   constructor() {
     this.activeMissions = new Map();
-    this.lastMission = null;
+    this.lastMission = read('shayn.core.lastMission', null);
+    this.missionHistory = read('shayn.core.missions', []);
+    if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
     this.maxRetries = 2;
+  }
+
+  saveMission(mission) {
+    this.lastMission = mission;
+    const index = this.missionHistory.findIndex(item => item.id === mission.id);
+    if (index >= 0) this.missionHistory[index] = mission;
+    else this.missionHistory.push(mission);
+    if (this.missionHistory.length > 50) this.missionHistory = this.missionHistory.slice(-50);
+    try {
+      write('shayn.core.lastMission', mission);
+      write('shayn.core.missions', this.missionHistory);
+    } catch (_) {}
+    return mission;
+  }
+
+  getMissionHistory() {
+    return this.missionHistory.slice().reverse();
   }
 
   getStatus() {
@@ -565,8 +605,7 @@ export class ShaynCore {
     const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
     mission.status = 'running';
     this.activeMissions.set(mission.id, mission);
-    this.lastMission = mission;
-    try { write('shayn.core.lastMission', mission); } catch (_) {}
+    this.saveMission(mission);
 
     const executionIndex = Math.min(2, mission.steps.length - 1);
     for (let i = 0; i < mission.steps.length; i++) {
@@ -639,8 +678,7 @@ export class ShaynCore {
     mission.progress = 100;
     mission.completedAt = stamp();
     mission.updatedAt = stamp();
-    this.lastMission = mission;
-    try { write('shayn.core.lastMission', mission); } catch (_) {}
+    this.saveMission(mission);
     return typeof mission.result === 'string' ? mission.result : JSON.stringify(mission.result);
   }
 }
