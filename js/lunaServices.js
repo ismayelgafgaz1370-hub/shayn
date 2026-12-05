@@ -383,17 +383,27 @@ async function classifyLunaIntent(userText) {
 }
 
 function fallbackLunaIntent(text) {
-  const value = String(text).toLowerCase();
-  if (/توقف اضطراری|همه عملیات را متوقف/.test(value)) return 'emergency_stop';
-  if (/تحقیق|بررسی کامل|گزارش جامع|research/.test(value)) return 'research';
-  if (/جستجو|وب|اینترنت|خبر|آخرین|قیمت روز|latest|search/.test(value)) return 'web_search';
-  if (/خرید|بخر|محصول|ارزانترین|ارزان‌ترین/.test(value)) return 'shopping';
-  if (/سفر|پرواز|هتل|بلیط|بلیت/.test(value)) return 'travel';
-  if (/درآمد|پول درآوردن|کسب درآمد/.test(value)) return 'income';
-  if (/مالی|بودجه|هزینه|حساب/.test(value)) return 'finance';
-  if (/تقویم|یادآور|یادآوری/.test(value)) return 'calendar';
-  if (/صدا|بلند بخوان/.test(value)) return 'voice';
-  if (/عکس بساز|تصویر بساز|تصویر تولید/.test(value)) return 'image_generation';
+  const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
+
+  // احوال‌پرسی و مکالمه کوتاه همیشه در مسیر چت باقی می‌ماند.
+  const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
+  if (value.length <= 45 && casual.test(value)) return 'chat';
+
+  if (/توقف اضطراری|همه عملیات را متوقف(?: کن)?|همه کارها را متوقف(?: کن)?/.test(value)) return 'emergency_stop';
+
+  // جست‌وجوی وب فقط با درخواست روشن و فعل/عبارت صریح فعال می‌شود.
+  if (/(جستجو کن|جست‌وجو کن|سرچ کن|در اینترنت (?:پیدا|جستجو|جست‌وجو) کن|در وب (?:پیدا|جستجو|جست‌وجو|بررسی) کن|توی اینترنت بگرد|در اینترنت بگرد|search the web|search online|look up online|قیمت امروز|قیمت روز)\b/.test(value) ||
+      /(چه خبرهای جدیدی درباره|آخرین اخبار (?:درباره|از)|اخبار جدید (?:درباره|از))/.test(value)) return 'web_search';
+
+  if (/(تحقیق کن|تحقیق جامع|گزارش جامع تهیه کن|بررسی کامل انجام بده|عمیق بررسی کن|research this|do research)/.test(value)) return 'research';
+  if (/(بخر|خریداری کن|پیدا کن و بخر|محصول .* پیدا کن|ارزان‌ترین .* پیدا کن|ارزانترین .* پیدا کن)/.test(value)) return 'shopping';
+  if (/(برنامه سفر|سفر .* برنامه‌ریزی کن|پرواز .* پیدا کن|بلیط .* پیدا کن|بلیت .* پیدا کن|هتل .* پیدا کن)/.test(value)) return 'travel';
+  if (/(برایم درآمد پیدا کن|راه درآمدزایی پیدا کن|فرصت درآمد|کسب درآمد .* شروع|چطور پول دربیاورم)/.test(value)) return 'income';
+  if (/(تحلیل مالی کن|بودجه‌بندی کن|هزینه‌هایم را تحلیل کن|وضعیت مالی‌ام را بررسی کن)/.test(value)) return 'finance';
+  if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
+  if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
+  if (/(عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/.test(value)) return 'image_generation';
+
   return 'chat';
 }
 
@@ -409,11 +419,13 @@ export const lunaCapabilityAgent = {
       console.warn('Luna intent classification fallback:', error?.message || error);
     }
 
-    const intent = decision?.confidence >= 0.58
-      ? decision.intent
+    // اگر مدل پاسخ داده ولی اطمینانش کافی نیست، حدسِ واژه‌ای نزن؛ چت امن‌تر است.
+    // فقط وقتی سرویس تشخیص نیت در دسترس نبوده/خطا داده، از fallback محافظه‌کار استفاده کن.
+    const intent = decision
+      ? (decision.confidence >= 0.58 ? decision.intent : 'chat')
       : fallbackLunaIntent(userText);
 
-    if (decision?.clarification && decision.confidence >= 0.35 && decision.confidence < 0.58) {
+    if (decision?.clarification && decision.confidence >= 0.58 && decision.intent !== 'chat') {
       return decision.clarification;
     }
 
