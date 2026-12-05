@@ -10,6 +10,7 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
+با کاربر مستقیم و خودمانی صحبت کن؛ برای یک کاربر واحد از «بهت»، «برات»، «کمکت» و «تو» استفاده کن، نه «بهتون»، «براتون»، «کمکتون»، «شما» یا «برای شما».
 const llmRouterReady = import('./llmRouter.js')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -18,7 +19,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=78').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=79').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=75')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
