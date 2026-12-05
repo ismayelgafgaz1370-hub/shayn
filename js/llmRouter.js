@@ -3,6 +3,18 @@ const key = (name) => {
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+function proxyUrl() {
+  try {
+    return String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function proxyEnabled() {
+  return !!proxyUrl();
+}
 import { shaynOfflineCore } from './offlineCore.js';
 import { shaynCoreManager } from './coreManager.js';
 import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
@@ -52,10 +64,12 @@ export class LLMRouter {
   async call(provider, messages) {
     const apiKey = key(provider.key) || (provider.id === 'groq' ? (window.GROQ_API_KEY || '') : '');
     if (!apiKey) throw new Error(provider.label + ' API key is not configured');
+    const proxy = proxyUrl();
+    const targetUrl = proxy ? proxy + '/v1/' + provider.id : provider.url;
     const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
 
     if (provider.id === 'openai') {
-      return requestJson(provider.url, {
+      return requestJson(targetUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -67,7 +81,7 @@ export class LLMRouter {
       });
     }
 
-    return requestJson(provider.url, {
+    return requestJson(targetUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify({ model: provider.model, messages, temperature: 0.7, max_tokens: 1200 })
@@ -114,7 +128,7 @@ export class LLMRouter {
           const data = await this.call(provider, messages);
           const text = extractText(provider.id, data);
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
-          return { text, provider: provider.id, model: provider.model, core: configured.length > 1 ? 'multi-model' : 'cloud', coreDecision };
+          return { text, provider: provider.id, model: provider.model, core: configured.length > 1 ? 'multi-model' : 'cloud', coreDecision, transport: proxyEnabled() ? 'privacy-proxy' : 'direct' };
         } catch (error) {
           errors.push(provider.label + ': ' + (error?.message || String(error)));
           if (attempt === 0 && /429|408|timeout|network|failed|fetch/i.test(error?.message || '')) await sleep(350);
