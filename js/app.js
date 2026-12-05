@@ -1301,35 +1301,120 @@ function getOperationsSnapshot() {
   const status = core?.getStatus?.() || {};
   const history = core?.getMissionHistory?.() || [];
   const active = history.filter(m => ['planned','running','waiting'].includes(m.status));
+  const queued = history.filter(m => ['planned','waiting'].includes(m.status));
   const completed = history.filter(m => m.status === 'completed');
   const failed = history.filter(m => ['failed','cancelled'].includes(m.status));
   const attempts = history.reduce((sum, m) => sum + Number(m.attempts || 0), 0);
-  return { status, history, active, completed, failed, attempts };
+  return { status, history, active, queued, completed, failed, attempts };
 }
 
-function showOperationsReport(kind = 'work') {
-  const box = $('#operationsReport');
-  if (!box) return;
-  const s = getOperationsSnapshot();
-  const rows = s.history.slice(0, 20).map(m => {
-    const title = String(m.goal || m.title || m.id || 'دستور').slice(0, 160);
-    return '<div class="setting__report-row"><strong>' + title.replace(/[<>&]/g, '') + '</strong><span>' +
-      String(m.status || 'unknown') + (m.attempts ? ' · ' + m.attempts + ' تلاش' : '') + '</span></div>';
-  }).join('');
-  let title = 'گزارش کارها';
-  let body = '<p>تکمیل‌شده: ' + s.completed.length + ' · ناموفق/لغوشده: ' + s.failed.length + ' · فعال: ' + s.active.length + ' · مجموع تلاش‌ها: ' + s.attempts + '</p>' + (rows || '<p>هنوز گزارشی ثبت نشده است.</p>');
-  if (kind === 'queue') { title = 'دستورهای در صف'; body = '<p>تعداد عملیات در حال انتظار/اجرا: <strong>' + s.active.length + '</strong></p>'; }
-  if (kind === 'active') { title = 'عملیات فعال'; body = s.active.length ? s.active.map(m => '<div class="setting__report-row"><strong>' + String(m.goal || m.id).replace(/[<>&]/g, '') + '</strong><span>' + String(m.status) + '</span></div>').join('') : '<p>عملیات فعالی وجود ندارد.</p>'; }
-  if (kind === 'history') { title = 'تاریخچه عملیات'; body = rows || '<p>تاریخچه‌ای وجود ندارد.</p>'; }
-  if (kind === 'system') { title = 'وضعیت سیستم'; body = '<p>Core: ' + (s.status.ready ? 'آماده' : 'غیرفعال') + '</p><p>عملیات فعال: ' + s.active.length + '</p><p>توقف اضطراری: ' + (s.status.emergencyStop?.active ? 'فعال' : 'خاموش') + '</p><p>ذخیره‌سازی حافظه: ' + (s.status.ready ? 'در دسترس' : 'نامشخص') + '</p>'; }
-  box.innerHTML = '<div class="setting__report-title">' + title + '</div>' + body;
-  box.hidden = false;
+function escapeOperationText(value) {
+  return String(value ?? '').replace(/[<>&]/g, ch => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[ch]));
 }
-bind($('#showWorkReport'), 'click', () => showOperationsReport('work'));
-bind($('#showQueueStatus'), 'click', () => showOperationsReport('queue'));
-bind($('#showActiveMissions'), 'click', () => showOperationsReport('active'));
-bind($('#showMissionHistory'), 'click', () => showOperationsReport('history'));
-bind($('#showSystemStatus'), 'click', () => showOperationsReport('system'));
+
+function formatOperationTime(value) {
+  if (!value) return 'ثبت نشده';
+  try { return new Date(value).toLocaleString('fa-IR'); } catch (_) { return String(value); }
+}
+
+function operationStatusLabel(status) {
+  return ({
+    planned:'برنامه‌ریزی‌شده', running:'در حال اجرا', waiting:'در انتظار',
+    completed:'تکمیل‌شده', failed:'ناموفق', cancelled:'لغوشده', created:'ایجادشده'
+  })[status] || status || 'نامشخص';
+}
+
+function renderMissionDetails(mission) {
+  if (!mission) return '<div class="operation-empty">اطلاعاتی برای نمایش وجود ندارد.</div>';
+  const steps = Array.isArray(mission.steps) ? mission.steps : [];
+  const attempts = Array.isArray(mission.attemptLog) ? mission.attemptLog : [];
+  const sources = [...new Map(attempts.flatMap(a => Array.isArray(a.sources) ? a.sources : []).filter(s => s?.url).map(s => [s.url, s])).values()];
+  const stepHtml = steps.length ? steps.map((step, index) => {
+    const result = step.result || step.error || step.description || 'بدون جزئیات ثبت‌شده';
+    return '<div class="operation-step">' +
+      '<div class="operation-step__number">' + (index + 1) + '</div>' +
+      '<div class="operation-step__content"><strong>' + escapeOperationText(step.title) + '</strong>' +
+      '<span>' + escapeOperationText(step.description || '') + '</span>' +
+      '<small>وضعیت: ' + escapeOperationText(operationStatusLabel(step.status)) + ' — ' + escapeOperationText(result) + '</small></div></div>';
+  }).join('') : '<div class="operation-empty">مراحل اجرایی ثبت نشده است.</div>';
+
+  const attemptHtml = attempts.length ? attempts.map((a, index) =>
+    '<div class="operation-attempt">' +
+    '<div><strong>تلاش ' + (index + 1) + '</strong><span>' + escapeOperationText(a.strategy || 'مسیر اصلی') + '</span></div>' +
+    '<p>دستور/پرس‌وجو: ' + escapeOperationText(a.query || '') + '</p>' +
+    '<p>نتیجه: ' + escapeOperationText(a.success ? 'موفق' : (a.error || 'ناموفق')) + '</p>' +
+    (a.sources?.length ? '<div class="operation-sources">' + a.sources.map(src => '<a href="' + escapeOperationText(src.url) + '" target="_blank" rel="noopener">' + escapeOperationText(src.title || src.url) + '</a>').join('') + '</div>' : '<small>منبع وبی برای این تلاش ثبت نشده است.</small>') +
+    '</div>'
+  ).join('') : '<div class="operation-empty">ریز تلاش‌ها برای این عملیات هنوز ثبت نشده است.</div>';
+
+  const sourceHtml = sources.length ? sources.map(src => '<a class="operation-source" href="' + escapeOperationText(src.url) + '" target="_blank" rel="noopener"><strong>' + escapeOperationText(src.title || 'منبع') + '</strong><span>' + escapeOperationText(src.url) + '</span></a>').join('') : '<div class="operation-empty">منبع وبی ثبت نشده است.</div>';
+
+  return '<div class="operation-detail">' +
+    '<div class="operation-summary"><strong>' + escapeOperationText(mission.goal || 'دستور') + '</strong>' +
+    '<div class="operation-meta"><span>وضعیت: ' + escapeOperationText(operationStatusLabel(mission.status)) + '</span><span>تلاش‌ها: ' + Number(mission.attempts || 0) + '</span><span>پیشرفت: ' + Number(mission.progress || 0) + '٪</span></div>' +
+    '<div class="operation-meta"><span>شروع: ' + escapeOperationText(formatOperationTime(mission.createdAt)) + '</span><span>آخرین تغییر: ' + escapeOperationText(formatOperationTime(mission.updatedAt)) + '</span></div></div>' +
+    '<section class="operation-section"><h3>کارهایی که شاین انجام داده</h3>' + stepHtml + '</section>' +
+    '<section class="operation-section"><h3>تلاش‌ها و مسیرهای امتحان‌شده</h3>' + attemptHtml + '</section>' +
+    '<section class="operation-section"><h3>منابع و جاهایی که بررسی شده</h3>' + sourceHtml + '</section>' +
+    '<section class="operation-section"><h3>نتیجه نهایی</h3><div class="operation-result">' + escapeOperationText(mission.result || mission.error || 'نتیجه نهایی هنوز ثبت نشده است.') + '</div></section>' +
+    '</div>';
+}
+
+function openOperationsWindow(kind = 'work', missionId = null) {
+  const modal = $('#operationsModal');
+  const title = $('#operationsModalTitle');
+  const body = $('#operationsModalBody');
+  if (!modal || !title || !body) return;
+  const s = getOperationsSnapshot();
+  const selected = missionId ? s.history.find(m => m.id === missionId) : null;
+  if (selected) {
+    title.textContent = 'جزئیات کامل عملیات';
+    body.innerHTML = '<button type="button" class="btn btn--secondary operation-back" id="operationBackBtn">بازگشت به فهرست</button>' + renderMissionDetails(selected);
+  } else {
+    const titles = {work:'گزارش کارها',queue:'دستورهای در صف',active:'عملیات فعال',history:'تاریخچه عملیات',system:'وضعیت سیستم'};
+    title.textContent = titles[kind] || 'مرکز عملیات شاین';
+    if (kind === 'system') {
+      body.innerHTML = '<div class="operation-grid">' +
+        '<div class="operation-stat"><strong>' + (s.status.ready ? 'آماده' : 'غیرفعال') + '</strong><span>وضعیت هسته شاین</span></div>' +
+        '<div class="operation-stat"><strong>' + s.active.length + '</strong><span>عملیات فعال</span></div>' +
+        '<div class="operation-stat"><strong>' + s.attempts + '</strong><span>مجموع تلاش‌ها</span></div>' +
+        '<div class="operation-stat"><strong>' + (s.status.emergencyStop?.active ? 'فعال' : 'خاموش') + '</strong><span>توقف اضطراری</span></div></div>' +
+        '<section class="operation-section"><h3>وضعیت حافظه</h3><p class="operation-text">' + (s.status.ready ? 'هسته شاین در دسترس است و گزارش‌های عملیات در حافظه محلی نگهداری می‌شوند.' : 'وضعیت هسته شاین آماده نیست.') + '</p></section>';
+    } else {
+      const list = kind === 'queue' ? s.queued : kind === 'active' ? s.active : s.history;
+      const intro = kind === 'work'
+        ? '<p class="operation-text">هر دستور در این فهرست قابل باز کردن است. داخل جزئیات، تعداد تلاش‌ها، مسیرهای امتحان‌شده، مراحل اجرا و منابع بررسی‌شده نمایش داده می‌شود.</p>'
+        : '<p class="operation-text">برای دیدن گزارش کامل هر دستور، روی همان مورد بزن.</p>';
+      body.innerHTML = intro + (list.length ? '<div class="operation-list">' + list.map(m =>
+        '<button type="button" class="operation-list__item" data-mission-id="' + escapeOperationText(m.id) + '">' +
+        '<span><strong>' + escapeOperationText(m.goal || m.id) + '</strong><small>' + escapeOperationText(operationStatusLabel(m.status)) + ' — ' + Number(m.attempts || 0) + ' تلاش</small></span><b>›</b></button>'
+      ).join('') + '</div>' : '<div class="operation-empty">موردی برای نمایش وجود ندارد.</div>');
+    }
+  }
+  modal.hidden = false;
+  requestAnimationFrame(() => modal.classList.add('open'));
+}
+
+function closeOperationsWindow() {
+  const modal = $('#operationsModal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  window.setTimeout(() => { modal.hidden = true; }, 220);
+}
+
+bind($('#showWorkReport'), 'click', () => openOperationsWindow('work'));
+bind($('#showQueueStatus'), 'click', () => openOperationsWindow('queue'));
+bind($('#showActiveMissions'), 'click', () => openOperationsWindow('active'));
+bind($('#showMissionHistory'), 'click', () => openOperationsWindow('history'));
+bind($('#showSystemStatus'), 'click', () => openOperationsWindow('system'));
+bind($('#operationsModalClose'), 'click', closeOperationsWindow);
+bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
+bind($('#operationsModalBody'), 'click', (event) => {
+  const item = event.target.closest('[data-mission-id]');
+  if (item) return openOperationsWindow('work', item.dataset.missionId);
+  if (event.target.closest('#operationBackBtn')) return openOperationsWindow('work');
+});
+
 bind($('#newChatBtn'), 'click', resetConversation);
 bind($('#newChatBtnTop'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
