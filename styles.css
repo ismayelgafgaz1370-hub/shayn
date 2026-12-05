@@ -837,15 +837,15 @@ ul {
 
 .send-btn {
   position: absolute;
-  right: 7px;
-  bottom: 5px;
+  right: 5px;
+  bottom: 3px;
   z-index: 2;
   pointer-events: auto;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
+  background: #10b981;
+  color: #ffffff;
   border: 0;
   flex-shrink: 0;
   display: flex;
@@ -856,8 +856,8 @@ ul {
 }
 
 .send-btn svg {
-  width: 19px;
-  height: 19px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -866,8 +866,8 @@ ul {
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--surface);
-  color: var(--accent);
+  background: #059669;
+  color: #ffffff;
 }
 
 .send-btn:active:not(:disabled) {
@@ -877,8 +877,8 @@ ul {
 .send-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  background: transparent;
-  color: var(--muted);
+  background: #10b981;
+  color: #ffffff;
 }
 
 .composer__note {
@@ -1275,12 +1275,12 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #3b82f6;
+  background: #a855f7;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #3b82f6;
+  background: #a855f7;
 }
