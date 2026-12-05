@@ -1868,3 +1868,7 @@ ul {
 .proxy-quick__actions{display:flex;gap:8px}
 .proxy-quick__actions .btn{flex:1}
 .proxy-quick small{display:block;margin-top:8px;opacity:.65;line-height:1.5}
+
+/* Self-diagnostic update marker v46 */
+.welcome__circle { background: #EF4444 !important; }
+.welcome__circle--second { background: #FCA5A5 !important; }
