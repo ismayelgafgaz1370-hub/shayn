@@ -9,14 +9,14 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=58').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=58')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=59').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=59')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=58')
+let shaynCoreReady = import('./shaynCoreServices.js?v=59')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -982,9 +982,13 @@ async function handleUserInput(userInput, options = {}) {
         'موجودیت‌ها: ' + (understood.entities || []).map(e => e.type + '=' + e.value).join('، ') + '\n' +
         'ارجاع: ' + (understood.reference ? (understood.reference.candidate || understood.reference.type) : 'ندارد') + '\n' +
         'نشانه‌ها: ' + (understood.signals || []).join('، ') + '\n' +
+        'کنش گفتاری: ' + (understood.speechAct || 'نامشخص') + '\n' +
+        'نوع سؤال: ' + (understood.questionType || 'none') + '\n' +
+        'نامزدهای نیت: ' + (understood.intentCandidates || []).join('، ') + '\n' +
+        'منفی: ' + (understood.negated ? 'بله' : 'خیر') + ' | مؤدبانه: ' + (understood.polite ? 'بله' : 'خیر') + ' | فوری: ' + (understood.urgent ? 'بله' : 'خیر') + '\n' +
         (understood.needsClarification ? 'ابهام: ' + (understood.ambiguity?.reason || 'نیاز به شفاف‌سازی') + '\n' : '')
       : '';
-    const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را بر اساس معنای آن، نه صرفاً کلمات، تفسیر کن. غلط تایپی، محاوره، جمله ناقص، ضمیر و ارجاع به پیام‌های قبلی را در نظر بگیر. اگر برداشت شاین واقعاً مبهم است، به جای حدس‌زدن یک سؤال کوتاه و دقیق برای شفاف‌سازی بپرس. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
+    const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را بر اساس معنای آن، نه صرفاً کلمات، تفسیر کن. غلط تایپی، محاوره، لهجه نوشتاری، کوتاه‌نویسی، جمله ناقص، ضمیر، حذف فاعل/مفعول و ارجاع به پیام‌های قبلی را در نظر بگیر. بین «نیت»، «کنش گفتاری» و «کلمات ظاهری» تفاوت بگذار؛ برای مثال سؤال توانایی، سؤال اطلاعاتی، درخواست انجام کار، تأیید، لغو و ادامه‌دادن را از هم تشخیص بده. منفی‌بودن جمله را جدی بگیر و دستور منفی را به اقدام مثبت تبدیل نکن. اگر کاربر مؤدبانه، عجولانه، شوخی‌وار یا اصطلاحی حرف زد، منظور عملی او را حفظ کن. اگر چند نیت احتمالی وجود دارد، از زمینه و موجودیت‌ها برای انتخاب بهترین برداشت استفاده کن و فقط وقتی واقعاً ابهام باقی ماند یک سؤال کوتاه و دقیق برای شفاف‌سازی بپرس. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده»، «درستش کن» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن؛ لازم نیست کاربر درخواست را دوباره کامل بنویسد. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext;
 
