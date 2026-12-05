@@ -2104,3 +2104,10 @@ ul {
 /* v79 test marker */
 .welcome__circle { background:#8B5CF6 !important; }
 .welcome__circle--second { background:#C4B5FD !important; }
+
+/* v80 live internet/price marker */
+.welcome__circle { background:#0EA5E9 !important; }
+.welcome__circle--second { background:#7DD3FC !important; }
+.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#0EA5E9 !important; }
+.chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#0EA5E9 !important; box-shadow:0 0 34px rgba(14,165,233,.55) !important; }
+.chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#0EA5E9 !important; }
