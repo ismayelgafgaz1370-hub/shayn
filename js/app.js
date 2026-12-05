@@ -119,7 +119,6 @@ function resetConversation() {
   renderTitle('گفتگوی جدید');
   closeSidebar();
   closeSettings();
-  inputEl?.focus({ preventScroll: true });
 }
 
 async function handleUserInput(userInput) {
