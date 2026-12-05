@@ -506,7 +506,101 @@ function loadKeys() {
   if (livekitAgentInput) livekitAgentInput.value = localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent';
 }
 
+
+function closePlusMenu() {
+  const menu = $('#plusMenu');
+  const button = $('#plusBtn');
+  if (!menu || !button) return;
+  menu.hidden = true;
+  button.setAttribute('aria-expanded', 'false');
+}
+
+function togglePlusMenu() {
+  const menu = $('#plusMenu');
+  const button = $('#plusBtn');
+  if (!menu || !button) return;
+  menu.hidden = !menu.hidden;
+  button.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+}
+
+function renderImageAttachment(file, dataUrl) {
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--user';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  const image = document.createElement('img');
+  image.className = 'msg__image';
+  image.src = dataUrl;
+  image.alt = file?.name || 'تصویر ارسال‌شده';
+  bubble.appendChild(image);
+  if (file?.name) {
+    const name = document.createElement('span');
+    name.className = 'msg__time';
+    name.textContent = file.name;
+    bubble.appendChild(name);
+  }
+  row.appendChild(bubble);
+  messagesEl?.appendChild(row);
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderFileAttachment(file) {
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--user';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  bubble.textContent = '📎 ' + (file?.name || 'فایل ارسال‌شده');
+  row.appendChild(bubble);
+  messagesEl?.appendChild(row);
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function handleImageSelection(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  closePlusMenu();
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    notify('فایل انتخاب‌شده تصویر نیست.', true);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const dataUrl = String(reader.result || '');
+    renderImageAttachment(file, dataUrl);
+    const module = await visionAgentReady;
+    visionAgent = module?.visionAgent || visionAgent;
+    if (!visionAgent) return;
+    try {
+      const reply = await visionAgent.analyzeImage(dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
+      if (reply) renderMessages(reply, 'agent');
+    } catch (error) {
+      notify('عکس به چت اضافه شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleFileSelection(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  closePlusMenu();
+  if (!file) return;
+  renderFileAttachment(file);
+  notify('فایل در گفتگو اضافه شد. برای ارسال محتوای فایل به Agent باید مسیر دریافت فایل در backend هم فعال باشد.');
+}
+
 bind(sendBtn, 'click', () => sendMessage());
+bind($('#plusBtn'), 'click', togglePlusMenu);
+bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
+bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
+bind($('#imageInput'), 'change', handleImageSelection);
+bind($('#fileInput'), 'change', handleFileSelection);
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
+});
 bind($('#voiceBtn'), 'click', toggleVoiceConversation);
 bind($('#cameraBtn'), 'click', startVisionConversation);
 bind($('#visionCloseBtn'), 'click', stopVisionConversation);
