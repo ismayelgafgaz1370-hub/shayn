@@ -1640,7 +1640,7 @@ function renderLocationAttachment(latitude, longitude) {
   notify('لوکیشن ارسال شد.');
 }
 
-async async function handleImageSelection(event) {
+async function handleImageSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
