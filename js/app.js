@@ -9,13 +9,13 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let memoryManagerReady = import('./memoryManager.js?v=55')
+let memoryManagerReady = import('./memoryManager.js?v=56')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=55')
+let shaynCoreReady = import('./shaynCoreServices.js?v=56')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -835,6 +835,17 @@ async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
 
+
+  // Conversational Persian normalization: understand common colloquial phrasing before routing.
+  const colloquialText = String(userInput).trim()
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/می‌/g, 'می').replace(/نمی‌/g, 'نمی')
+    .replace(/مو/g, 'من را').replace(/اسممو/g, 'اسم من')
+    .replace(/اسمتو/g, 'اسم تو').replace(/یادت بمونه/g, 'یادت باشه')
+    .replace(/یادت هست/g, 'یادت مونده').replace(/واسه/g, 'برای')
+    .replace(/رو/g, 'را');
+  const normalizedUserInput = colloquialText !== userInput.trim() ? colloquialText : userInput;
+  userInput = normalizedUserInput;
 
   // Memory commands must bypass the LLM completely. This is a safe fallback
   // so a failed Shayn Core module cannot turn a memory request into a generic answer.
