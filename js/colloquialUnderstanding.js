@@ -109,6 +109,27 @@ const ACTION_VERBS = /(?:انجام|بکن|کن|بده|بگو|پیدا|بگرد|
 const FUTURE_OR_INTENT = /(?:میخوام|می خواهم|قراره|قرار است|میخای|می خواهی|میخوای|می خواهی|باید)/i;
 const CONDITIONAL = /(?:اگر|اگه|اگ[ه]ر|در صورتی که|اگه شد|اگه تونستی|اگه میشه|اگر می شود)/i;
 const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|به‌جز|غیر از|جز این|فقط همین|صرفاً|صرفا)/i;
+
+const TONE_PATTERNS = [
+  ['very_casual', /(?:داش|داداش|رفیق|عشقم|دمت گرم|🤣|😂|😎)/i],
+  ['casual', /(?:میشه|میتونی|میخوام|برام|یه|بگو|چیکار|چطوری|اوکی|باشه)/i],
+  ['playful', /(?:😂|🤣|😅|خخخ|شوخی|باحال|کصخ|خل|دیگه)/i],
+  ['serious', /(?:مهمه|جدی|فوری|ضروری|خطرناک|مشکل|قانونی|پزشکی|پولم)/i],
+  ['polite', /(?:لطفا|لطفاً|ممنون|سپاس|خواهش می کنم)/i]
+];
+function detectTone(text) {
+  const hits=TONE_PATTERNS.filter(([,p])=>p.test(text)).map(([t])=>t);
+  if (hits.includes('very_casual')) return 'very_casual';
+  if (hits.includes('playful')) return 'playful';
+  if (hits.includes('serious')) return 'serious';
+  if (hits.includes('polite')) return 'polite';
+  if (hits.includes('casual')) return 'casual';
+  return 'neutral';
+}
+function shouldJoke(text) {
+  return /(?:😂|🤣|😅|خخخ|شوخی|باحال|دمت گرم|داش|داداش)/i.test(text);
+}
+
 const QUANTITY_WORDS = /(?:یکی|چندتا|چند تا|یه دونه|دو تا|سه تا|همه|هیچ|فقط یکی)/i;
 const DISCOURSE_MARKERS = /(?:ولی|اما|البته|راستی|خب|پس|حالا|در ضمن|یعنی|منظورم|درستش اینه|نه اینکه)/i;
 const DIRECT_REFERENCE = /(?:همون|همینو|همونو|اونو|اینو|اون کار|این کار|قبلی|بالایی|پایینی|همین)/i;
@@ -248,6 +269,8 @@ function detectSignals(original, canonical, contextText, features) {
   if (features.colloquialAction) signals.push('درخواست عملی محاوره‌ای');
   if (features.directReference) signals.push('اشاره مستقیم به زمینه');
   if (features.quantityCue) signals.push('قید تعداد');
+  if (features.tone && features.tone !== 'neutral') signals.push('لحن '+features.tone);
+  if (features.playful) signals.push('فضای شوخی/رفاقتی');
   if (/[؟?]$/.test(original)) signals.push('سؤال');
   if (original.length < 5) signals.push('پیام کوتاه/وابسته به زمینه');
   if (/(?:خخخ|😂|🤣|😄|😅|haha|lol)/i.test(original)) signals.push('شوخی/واکنش');
@@ -304,7 +327,9 @@ function understand(input, options={}) {
     discourseMarker:DISCOURSE_MARKERS.test(originalText),
     colloquialAction:COLLOQUIAL_ACTION.test(originalText),
     directReference:DIRECT_REFERENCE.test(originalText),
-    quantityCue:QUANTITY_WORDS.test(originalText)
+    quantityCue:QUANTITY_WORDS.test(originalText),
+    tone:detectTone(originalText),
+    playful:shouldJoke(originalText)
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -335,7 +360,9 @@ function understand(input, options={}) {
     features.discourseMarker?'رابط گفتاری/تغییر جهت':'',
     features.colloquialAction?'درخواست عملی محاوره‌ای':'',
     features.directReference?'اشاره مستقیم به زمینه':'',
-    features.quantityCue?'قید تعداد':''
+    features.quantityCue?'قید تعداد':'',
+    features.tone && features.tone!=='neutral'?'لحن '+features.tone:'',
+    features.playful?'فضای شوخی/رفاقتی':''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -347,7 +374,7 @@ function understand(input, options={}) {
     conditional:features.conditional,futureOrIntent:features.futureOrIntent,
     hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
     discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
-    directReference:features.directReference,quantityCue:features.quantityCue,
+    directReference:features.directReference,quantityCue:features.quantityCue,tone:features.tone,playful:features.playful,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
