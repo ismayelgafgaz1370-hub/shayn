@@ -1,150 +1,135 @@
 import { lunaCapabilityAgent } from './lunaServices.js';
 
-// محتوای اجرایی js/app.js: پیاده‌سازی حلقه کامل Chat -> Router -> Orchestrator -> Result -> renderMessages
+const $ = (selector) => document.querySelector(selector);
+const inputEl = $('#input');
+const sendBtn = $('#sendBtn');
+const messagesEl = $('#messages');
+const composerNote = $('.composer__note');
+const welcomeMarkup = $('#welcome')?.outerHTML || '';
+let sending = false;
 
-// انتخاب عناصر UI
-const inputEl = document.getElementById('input');
-const sendBtn = document.getElementById('sendBtn');
-
-// --- مدیریت keyin API Groq ---
-const groqApiKeyInput = document.getElementById('groqApiKey');
-const saveGroqKeyBtn = document.getElementById('saveGroqKey');
-const tavilyApiKeyInput = document.getElementById('tavilyApiKey');
-const saveTavilyKeyBtn = document.getElementById('saveTavilyKey');
-
-// نمایش پیام و خطا قبل از هر استفاده
-function showMessage(msg) {
-  console.log(msg);
+function notify(message, isError = false) {
+  if (!composerNote) return;
+  composerNote.textContent = (isError ? '⚠️ ' : '✓ ') + message;
+  composerNote.dataset.state = isError ? 'error' : 'success';
+  window.clearTimeout(notify.timer);
+  notify.timer = window.setTimeout(() => {
+    composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
+    delete composerNote.dataset.state;
+  }, 4000);
 }
 
-function showError(msg) {
-  console.error(msg);
-  const composerNote = document.querySelector('.composer__note');
-  if (composerNote) {
-    composerNote.textContent = '⚠️ ' + msg;
-    setTimeout(() => {
-      composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
-    }, 5000);
-  }
-}
-
-// keyin را از localStorage خواندن روی‌اندازش
-function loadGroqKey() {
-  const storedKey = localStorage.getItem('shayn.groq_api_key');
-  if (storedKey) {
-    window.GROQ_API_KEY = storedKey;
-    groqApiKeyInput.value = '';
-  }
-}
-
-// keyin را ذخیره کردن هنگام کلیک روی دکمه ذخیره
-saveGroqKeyBtn.addEventListener('click', () => {
-  const key = groqApiKeyInput.value.trim();
-  if (!key) {
-    showError('لطفاً keyin API را وارد کنید');
-    return;
-  }
-  if (!key.startsWith('gsk_')) {
-    showError('فرمت keyin نامعتبر است (باید با gsk_ شروع شود)');
-    return;
-  }
-  localStorage.setItem('shayn.groq_api_key', key);
-  window.GROQ_API_KEY = key;
-  groqApiKeyInput.value = '';
-  showMessage('ک keyin API با موفقیت ذخیره شد');
-});
-
-// ذخیره کلید جست‌وجوی زنده اینترنت
-if (saveTavilyKeyBtn) {
-  saveTavilyKeyBtn.addEventListener('click', () => {
-    const key = tavilyApiKeyInput.value.trim();
-    if (!key) { showError('لطفاً کلید Tavily را وارد کنید'); return; }
-    localStorage.setItem('shayn.tavily_api_key', key);
-    tavilyApiKeyInput.value = '';
-    showMessage('کلید جست‌وجوی زنده ذخیره شد');
-    showError('جست‌وجوی زنده اینترنت فعال شد.');
+function bind(element, eventName, handler) {
+  if (!element) return;
+  element.addEventListener(eventName, async (event) => {
+    try {
+      await handler(event);
+    } catch (error) {
+      console.error('Shayn control error:', error);
+      notify(error?.message || 'اجرای این فرمان ناموفق بود.', true);
+    }
   });
 }
 
-// keyin را هنگام لود صفحه دریافت کن
-loadGroqKey();
-// فعال کردن دکمه ارسال (حذف disabled)
-if (sendBtn) {
-  sendBtn.removeAttribute('disabled');
-  sendBtn.disabled = false;
+function renderMessages(message, type = 'assistant') {
+  if (!messagesEl || message === null || message === undefined || message === '') return;
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  bubble.textContent = String(message);
+  bubble.style.fontSize = getFontSize();
+  row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-// فعال/غیرفعال کردن دکمه وقتی متن نوشته می‌شود
-if (inputEl && sendBtn) {
-  // حالت اولیه دکمه بر اساس محتوای input
-  sendBtn.disabled = !inputEl.value.trim();
+function renderTitle(title) {
+  const titleEl = $('#topbarTitle');
+  if (titleEl) titleEl.textContent = title;
+}
 
-  inputEl.addEventListener('input', () => {
-    sendBtn.disabled = !inputEl.value.trim();
+function renderAll() {
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function getFontSize() {
+  const size = localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md';
+  return ({ sm: '13px', md: '15px', lg: '18px' })[size] || '15px';
+}
+
+function applyFontSize(size) {
+  const safeSize = ['sm', 'md', 'lg'].includes(size) ? size : 'md';
+  localStorage.setItem('shayn.font_size', safeSize);
+  if ($('#fontSelect')) $('#fontSelect').value = safeSize;
+  document.querySelectorAll('.msg__bubble').forEach((bubble) => {
+    bubble.style.fontSize = getFontSize();
   });
 }
 
-// مدیریت کلیک روی دکمه ارسال
-sendBtn.addEventListener('click', () => {
-  const text = inputEl.value.trim();
-  if (!text) return;
-  handleUserInput(text);
-  inputEl.value = '';
-  sendBtn.disabled = true;
-});
+function applyTheme(enabled) {
+  document.documentElement.classList.toggle('dark', !!enabled);
+  localStorage.setItem('shayn.dark_mode', enabled ? '1' : '0');
+  const toggle = $('#darkToggle');
+  if (toggle) toggle.checked = !!enabled;
+}
 
-// مدیریت Enter برای ارسال (Shift+Enter برای خط جدید)
-inputEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    const text = inputEl.value.trim();
-    if (!text) return;
-    handleUserInput(text);
-    inputEl.value = '';
-    sendBtn.disabled = true;
-  }
-});
+function closeSidebar() {
+  $('#sidebar')?.classList.remove('open');
+  const scrim = $('#scrim');
+  if (scrim) scrim.hidden = true;
+  $('#menuBtn')?.setAttribute('aria-expanded', 'false');
+}
 
-// اتصال منوی سه‌خط بالا سمت راست به پنجره تنظیمات
-const menuBtn = document.getElementById('menuBtn');
-const settingsBtn = document.getElementById('settingsBtn');
-const settingsDrawer = document.getElementById('settingsDrawer');
+function openSidebar() {
+  const sidebar = $('#sidebar');
+  const scrim = $('#scrim');
+  if (!sidebar || !scrim) return;
+  $('#settingsDrawer')?.classList.remove('open');
+  $('#settingsDrawer')?.setAttribute('hidden', '');
+  sidebar.classList.add('open');
+  scrim.hidden = false;
+  $('#menuBtn')?.setAttribute('aria-expanded', 'true');
+}
 
 function openSettings() {
-  if (!settingsDrawer) return;
-  settingsDrawer.hidden = false;
-  requestAnimationFrame(() => settingsDrawer.classList.add('open'));
+  closeSidebar();
+  const drawer = $('#settingsDrawer');
+  if (!drawer) return;
+  drawer.hidden = false;
+  requestAnimationFrame(() => drawer.classList.add('open'));
 }
 
 function closeSettings() {
-  if (!settingsDrawer) return;
-  settingsDrawer.classList.remove('open');
-  setTimeout(() => {
-    settingsDrawer.hidden = true;
-  }, 280);
+  const drawer = $('#settingsDrawer');
+  if (!drawer) return;
+  drawer.classList.remove('open');
+  window.setTimeout(() => { drawer.hidden = true; }, 620);
 }
 
-if (menuBtn) menuBtn.addEventListener('click', openSettings);
-if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
-
-if (settingsDrawer) {
-  settingsDrawer.querySelectorAll('[data-close], .settings-drawer__backdrop').forEach((el) => {
-    el.addEventListener('click', closeSettings);
-  });
+function resetConversation() {
+  if (!messagesEl) return;
+  messagesEl.innerHTML = '';
+  if (welcomeMarkup) {
+    const template = document.createElement('template');
+    template.innerHTML = welcomeMarkup.trim();
+    messagesEl.appendChild(template.content.cloneNode(true));
+  }
+  renderTitle('گفتگوی جدید');
+  closeSidebar();
+  closeSettings();
+  inputEl?.focus({ preventScroll: true });
 }
 
 async function handleUserInput(userInput) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
   renderTitle('در حال پردازش...');
-
   try {
-    // مسیر اصلی: شاین (رابط چت) -> لونا (تشخیص و اجرای قابلیت‌ها) -> ابزار/عامل تخصصی
-    // اگر لونا برای درخواست عامل تخصصی نداشته باشد، پاسخ عادی از Groq گرفته می‌شود.
     const lunaResult = await lunaCapabilityAgent.execute({ text: userInput });
     if (lunaResult !== null && lunaResult !== undefined && lunaResult !== false) {
-      const lunaAnswer = typeof lunaResult === 'string' ? lunaResult : JSON.stringify(lunaResult);
-      renderMessages(lunaAnswer, 'agent');
+      renderMessages(typeof lunaResult === 'string' ? lunaResult : JSON.stringify(lunaResult), 'agent');
       return;
     }
 
@@ -156,10 +141,7 @@ async function handleUserInput(userInput) {
 
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'Content-Type': 'application/json'
-      },
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
         messages: [{ role: 'user', content: userInput }],
@@ -167,11 +149,9 @@ async function handleUserInput(userInput) {
         max_completion_tokens: 1000
       })
     });
-
     if (!response.ok) throw new Error('خطای Groq API: ' + response.status);
     const data = await response.json();
-    const answer = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
-    renderMessages(answer, 'agent');
+    renderMessages(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.', 'agent');
   } catch (error) {
     renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
   } finally {
@@ -180,35 +160,86 @@ async function handleUserInput(userInput) {
   }
 }
 
-function renderMessages(message, type = 'assistant') {
-  const messagesEl = document.getElementById('messages');
-  if (!messagesEl || !message) return;
-
-  const welcome = document.getElementById('welcome');
-  if (welcome) welcome.remove();
-
-  const row = document.createElement('div');
-  row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
-
-  const bubble = document.createElement('div');
-  bubble.className = 'msg__bubble';
-  bubble.textContent = String(message);
-
-  row.appendChild(bubble);
-  messagesEl.appendChild(row);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+async function sendMessage(text = inputEl?.value || '') {
+  const message = String(text).trim();
+  if (!message || sending) return;
+  sending = true;
+  if (inputEl) inputEl.value = '';
+  if (sendBtn) sendBtn.disabled = true;
+  await handleUserInput(message);
+  sending = false;
+  if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 }
 
-function renderTitle(title) {
-  const titleEl = document.getElementById('topbarTitle');
-  if (titleEl) titleEl.textContent = title;
+function loadKeys() {
+  const groqKey = localStorage.getItem('shayn.groq_api_key');
+  if (groqKey) window.GROQ_API_KEY = groqKey;
+  const groqInput = $('#groqApiKey');
+  if (groqInput) groqInput.value = '';
+  const tavilyInput = $('#tavilyApiKey');
+  if (tavilyInput) tavilyInput.value = '';
 }
 
-function renderAll() {
-  const messagesEl = document.getElementById('messages');
-  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
-}
+bind(sendBtn, 'click', () => sendMessage());
+bind(inputEl, 'input', () => {
+  if (sendBtn) sendBtn.disabled = !inputEl.value.trim() || sending;
+});
+bind(inputEl, 'keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    return sendMessage();
+  }
+});
 
-// برای تست داخلی، یک فراخوانی شبیه‌سازی شده انجام می‌دهیم:
-// handleUserInput("سلام، خودت را معرفی کن"); // تست چت واقعی
-// handleUserInput("یک فایل ساده بساز"); // تست موفقیت منطقی
+bind($('#menuBtn'), 'click', () => {
+  if ($('#sidebar')?.classList.contains('open')) closeSidebar();
+  else openSidebar();
+});
+bind($('#sidebarClose'), 'click', closeSidebar);
+bind($('#scrim'), 'click', closeSidebar);
+bind($('#settingsBtn'), 'click', openSettings);
+bind($('#newChatBtn'), 'click', resetConversation);
+bind($('#newChatBtnTop'), 'click', resetConversation);
+bind($('#clearHistory'), 'click', () => {
+  resetConversation();
+  $('#historyItems')?.replaceChildren();
+  localStorage.removeItem('shayn.chat_history');
+  notify('گفتگوهای فعلی پاک شدند؛ کلیدهای API حفظ شدند.');
+});
+bind($('#settingsDrawer'), 'click', (event) => {
+  if (event.target.closest('[data-close]')) closeSettings();
+});
+
+document.querySelectorAll('.chip[data-prompt]').forEach((chip) => {
+  bind(chip, 'click', () => sendMessage(chip.dataset.prompt || ''));
+});
+
+bind($('#saveGroqKey'), 'click', () => {
+  const input = $('#groqApiKey');
+  const key = input?.value.trim() || '';
+  if (!key) return notify('لطفاً کلید Groq API را وارد کنید.', true);
+  if (!key.startsWith('gsk_')) return notify('فرمت کلید Groq نامعتبر است؛ باید با gsk_ شروع شود.', true);
+  localStorage.setItem('shayn.groq_api_key', key);
+  window.GROQ_API_KEY = key;
+  input.value = '';
+  notify('کلید Groq ذخیره شد.');
+});
+
+bind($('#saveTavilyKey'), 'click', () => {
+  const input = $('#tavilyApiKey');
+  const key = input?.value.trim() || '';
+  if (!key) return notify('لطفاً کلید Tavily را وارد کنید.', true);
+  localStorage.setItem('shayn.tavily_api_key', key);
+  input.value = '';
+  notify('کلید جست‌وجوی زنده ذخیره شد.');
+});
+
+bind($('#darkToggle'), 'change', (event) => applyTheme(event.target.checked));
+bind($('#fontSelect'), 'change', (event) => applyFontSize(event.target.value));
+
+loadKeys();
+applyTheme(localStorage.getItem('shayn.dark_mode') === null
+  ? ($('#darkToggle')?.checked ?? true)
+  : localStorage.getItem('shayn.dark_mode') === '1');
+applyFontSize(localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md');
+if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
