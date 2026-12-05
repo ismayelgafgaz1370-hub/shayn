@@ -866,11 +866,11 @@ ul {
   bottom: auto;
   z-index: 2;
   pointer-events: auto;
-  width: 52px;
-  height: 52px;
-  border-radius: 0;
-  background: transparent;
-  color: #2563eb;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #fff;
   border: none;
   outline: none;
   box-shadow: none;
@@ -880,7 +880,7 @@ ul {
   justify-content: center;
   cursor: pointer;
   transform: translateY(-56%);
-  transition: color 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .send-btn svg {
@@ -894,8 +894,8 @@ ul {
 }
 
 .send-btn:hover:not(:disabled) {
-  background: transparent;
-  color: #1d4ed8;
+  background: #16a34a;
+  color: #fff;
 }
 
 .send-btn:active:not(:disabled) {
@@ -905,8 +905,8 @@ ul {
 .send-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-  background: transparent;
-  color: #2563eb;
+  background: #22c55e;
+  color: #fff;
 }
 
 .composer__note {
@@ -1955,7 +1955,7 @@ ul {
 .attach-btn{width:40px;height:40px}
 .voice-btn{width:42px;height:42px}
 .voice-btn svg{width:24px;height:24px}
-.send-btn{width:44px;height:44px}
+.send-btn{width:54px;height:54px}
 .send-btn svg{width:30px;height:30px}
 .btn{min-height:40px;padding:8px 14px}
 .menu-action{min-height:54px;padding:10px 12px}
