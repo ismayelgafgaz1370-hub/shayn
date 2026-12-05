@@ -536,6 +536,31 @@ async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
 
+  // Hard UI-level guard: crypto purchase commands must never fall through to a
+  // generic LLM refusal, even if Shayn Core fails to load or initialize.
+  const cryptoBuy = /(?:تتر|usdt|دلار|یورو|ارز|پوند|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userInput) &&
+    /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userInput);
+  if (cryptoBuy) {
+    const normalized = String(userInput)
+      .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const amountMatch = normalized.match(/(?:^|\\s)(\\d+(?:[.,]\\d+)?)(?:\\s|$)/) ||
+      (/(?:صد|یکصد)/.test(userInput) ? [' 100 ', '100'] : null) ||
+      (/(?:دویست)/.test(userInput) ? [' 200 ', '200'] : null) ||
+      (/(?:پنجاه)/.test(userInput) ? [' 50 ', '50'] : null);
+    const amount = amountMatch?.[1] || '';
+    const responseText = amount
+      ? 'درخواست خرید ' + amount + ' تتر ثبت شد. شاین باید برای اجرای واقعی به یک صرافی و حساب پرداخت متصل باشد؛ در نسخه فعلی چنین اتصال معاملاتی فعالی وجود ندارد، بنابراین هنوز هیچ تتری خریداری نشده و پولی جابه‌جا نشده است. بدون اتصال معتبر و تأیید نهایی تو، تراکنشی انجام نمی‌دهم.'
+      : 'حتماً، درخواست خرید تتر را پیگیری می‌کنم. چه مقدار تتر می‌خواهی؟';
+    renderMessages(responseText, 'agent');
+    const coreForCrypto = await shaynCoreReady;
+    if (coreForCrypto) await coreForCrypto.rememberConversation('assistant', responseText);
+    if (options.speakReply && voiceActive) speakShayn(responseText);
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
+
   // مکالمه‌های کوتاه و عادی نباید بی‌دلیل به Groq وابسته باشند.
   const casualReply = getCasualChatReply(userInput);
   if (casualReply) {
