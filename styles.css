@@ -181,8 +181,8 @@ ul {
 
 /* دکمه Power — مینیمال و مدرن */
  .power-btn {
-  width: 100px;
-  height: 100px;
+  width: 150px;
+  height: 150px;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
@@ -196,8 +196,8 @@ ul {
 }
 
 .power-btn svg {
-  width: 58px;
-  height: 58px;
+  width: 86px;
+  height: 86px;
 }
 
 .power-btn[data-power="on"] {
@@ -1320,14 +1320,14 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #2563EB;
+  background: #F97316;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #93C5FD;
+  background: #FDBA74;
 }
 
 /* مکالمه تصویری زنده */
