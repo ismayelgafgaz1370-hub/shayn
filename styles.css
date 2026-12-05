@@ -838,11 +838,12 @@ ul {
 .send-btn {
   position: absolute;
   right: 4px;
-  bottom: 0;
+  top: 50%;
+  bottom: auto;
   z-index: 2;
   pointer-events: auto;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 0;
   background: transparent;
   color: #2563eb;
@@ -854,12 +855,13 @@ ul {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transform: translateY(-56%);
   transition: color 0.15s ease, transform 0.15s ease;
 }
 
 .send-btn svg {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -873,7 +875,7 @@ ul {
 }
 
 .send-btn:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: translateY(-56%) scale(0.94);
 }
 
 .send-btn:disabled {
