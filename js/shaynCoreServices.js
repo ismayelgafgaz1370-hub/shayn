@@ -1206,11 +1206,11 @@ export class ShaynCore {
             if (cachedSearch?.data?.results) {
               attemptRecord.sources = cachedSearch.data.results.slice(0, 7).map(x => ({title:x.title || '', url:x.url || ''})).filter(x => x.url);
             }
-            attemptRecord.success = !!verification.ok;
+            if (!verification.ok) throw new Error(verification.reason);
+            attemptRecord.success = true;
             attemptRecord.completedAt = stamp();
             mission.attemptLog.push(attemptRecord);
             this.saveMission(mission);
-            if (!verification.ok) throw new Error(verification.reason);
             if (verification.pending) {
               mission.result = result;
               mission.status = 'waiting';
