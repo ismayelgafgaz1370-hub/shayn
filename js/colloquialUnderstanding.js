@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v63.
+// Shayn Persian semantic/colloquial understanding v64.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
@@ -109,6 +109,19 @@ const ACTION_VERBS = /(?:انجام|بکن|کن|بده|بگو|پیدا|بگرد|
 const FUTURE_OR_INTENT = /(?:میخوام|می خواهم|قراره|قرار است|میخای|می خواهی|میخوای|می خواهی|باید)/i;
 const CONDITIONAL = /(?:اگر|اگه|اگ[ه]ر|در صورتی که|اگه شد|اگه تونستی|اگه میشه|اگر می شود)/i;
 const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|به‌جز|غیر از|جز این|فقط همین|صرفاً|صرفا)/i;
+
+
+const STICKER_CUES = [
+  ['laugh', /(?:😂|🤣|😆|خخخ|دمت گرم|باحال)/i],
+  ['sad', /(?:😭|😢|ناراحتم|غمگین|خراب کردم)/i],
+  ['love', /(?:❤️|❤|عشقم|فدات|قربونت)/i],
+  ['celebrate', /(?:🎉|تبریک|عالیه|بردیم|موفق شد)/i],
+  ['angry', /(?:😡|عصبانی|کلافه|اعصابم)/i]
+];
+function detectStickerCue(text) {
+  const hit=STICKER_CUES.find(([type,p])=>p.test(text));
+  return hit ? hit[0] : 'none';
+}
 
 const TONE_PATTERNS = [
   ['very_casual', /(?:داش|داداش|رفیق|عشقم|دمت گرم|🤣|😂|😎)/i],
@@ -271,6 +284,7 @@ function detectSignals(original, canonical, contextText, features) {
   if (features.quantityCue) signals.push('قید تعداد');
   if (features.tone && features.tone !== 'neutral') signals.push('لحن '+features.tone);
   if (features.playful) signals.push('فضای شوخی/رفاقتی');
+  if (features.stickerCue && features.stickerCue !== 'none') signals.push('استیکر مناسب: '+features.stickerCue);
   if (/[؟?]$/.test(original)) signals.push('سؤال');
   if (original.length < 5) signals.push('پیام کوتاه/وابسته به زمینه');
   if (/(?:خخخ|😂|🤣|😄|😅|haha|lol)/i.test(original)) signals.push('شوخی/واکنش');
@@ -329,7 +343,8 @@ function understand(input, options={}) {
     directReference:DIRECT_REFERENCE.test(originalText),
     quantityCue:QUANTITY_WORDS.test(originalText),
     tone:detectTone(originalText),
-    playful:shouldJoke(originalText)
+    playful:shouldJoke(originalText),
+    stickerCue:detectStickerCue(originalText)
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -362,7 +377,8 @@ function understand(input, options={}) {
     features.directReference?'اشاره مستقیم به زمینه':'',
     features.quantityCue?'قید تعداد':'',
     features.tone && features.tone!=='neutral'?'لحن '+features.tone:'',
-    features.playful?'فضای شوخی/رفاقتی':''
+    features.playful?'فضای شوخی/رفاقتی':'',
+    features.stickerCue && features.stickerCue!=='none'?'استیکر مناسب: '+features.stickerCue:''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -374,7 +390,7 @@ function understand(input, options={}) {
     conditional:features.conditional,futureOrIntent:features.futureOrIntent,
     hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
     discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
-    directReference:features.directReference,quantityCue:features.quantityCue,tone:features.tone,playful:features.playful,
+    directReference:features.directReference,quantityCue:features.quantityCue,tone:features.tone,playful:features.playful,stickerCue:features.stickerCue,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
