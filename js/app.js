@@ -1,4 +1,4 @@
-import { lunaCapabilityAgent } from './lunaServices.js';
+import { shaynCore } from './lunaServices.js';
 
 const $ = (selector) => document.querySelector(selector);
 const inputEl = $('#input');
@@ -126,7 +126,7 @@ async function handleUserInput(userInput) {
   renderMessages(userInput, 'user');
   renderTitle('در حال پردازش...');
   try {
-    const lunaResult = await lunaCapabilityAgent.execute({ text: userInput });
+    const lunaResult = await shaynCore.execute({ text: userInput });
     if (lunaResult !== null && lunaResult !== undefined && lunaResult !== false) {
       renderMessages(typeof lunaResult === 'string' ? lunaResult : JSON.stringify(lunaResult), 'agent');
       return;
