@@ -2021,3 +2021,7 @@ ul {
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#06B6D4 !important; }
 .chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#06B6D4 !important; box-shadow:0 0 34px rgba(6,182,212,.55) !important; }
 .chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#06B6D4 !important; }
+
+/* v63 test marker */
+.welcome__circle { background:#EAB308 !important; }
+.welcome__circle--second { background:#FDE047 !important; }
