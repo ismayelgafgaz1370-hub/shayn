@@ -156,7 +156,13 @@ async function handleUserInput(userInput) {
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
-        messages: [{ role: 'user', content: userInput }],
+        messages: [
+          {
+            role: 'system',
+            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را به‌طور پیش‌فرض فارسی بده، مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن. لحن تو طبیعی، محترمانه و دوستانه باشد.'
+          },
+          { role: 'user', content: userInput }
+        ],
         temperature: 0.7,
         max_completion_tokens: 1000
       })
