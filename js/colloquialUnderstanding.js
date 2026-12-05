@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v64.
+// Shayn Persian semantic/colloquial understanding v65.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
@@ -124,9 +124,9 @@ function detectStickerCue(text) {
 }
 
 const TONE_PATTERNS = [
-  ['very_casual', /(?:داش|داداش|رفیق|عشقم|دمت گرم|🤣|😂|😎)/i],
-  ['casual', /(?:میشه|میتونی|میخوام|برام|یه|بگو|چیکار|چطوری|اوکی|باشه)/i],
-  ['playful', /(?:😂|🤣|😅|خخخ|شوخی|باحال|کصخ|خل|دیگه)/i],
+  ['very_casual', /(?:داش|داداش|رفیق|عشقم|دمت گرم|🤣|😂|😎|خفن|باحال|دمت)/i],
+  ['casual', /(?:میشه|میتونی|میخوام|برام|یه|بگو|چیکار|چطوری|اوکی|باشه|الان|چی|چنده|چقدره|کجاست)/i],
+  ['playful', /(?:😂|🤣|😅|خخخ|شوخی|باحال|کصخ|خل|دیگه|بابا|ولش)/i],
   ['serious', /(?:مهمه|جدی|فوری|ضروری|خطرناک|مشکل|قانونی|پزشکی|پولم)/i],
   ['polite', /(?:لطفا|لطفاً|ممنون|سپاس|خواهش می کنم)/i]
 ];
@@ -141,6 +141,13 @@ function detectTone(text) {
 }
 function shouldJoke(text) {
   return /(?:😂|🤣|😅|خخخ|شوخی|باحال|دمت گرم|داش|داداش)/i.test(text);
+}
+function detectConversationStyle(text, tone) {
+  if (tone === 'serious') return 'serious';
+  if (tone === 'polite') return 'polite';
+  if (tone === 'very_casual' || tone === 'playful') return 'very_casual';
+  if (tone === 'casual') return 'casual';
+  return /[؟?]|(?:چی|چنده|چطوری|الان|میگی|بگو|خب|پس)/i.test(text) ? 'casual' : 'natural';
 }
 
 const QUANTITY_WORDS = /(?:یکی|چندتا|چند تا|یه دونه|دو تا|سه تا|همه|هیچ|فقط یکی)/i;
@@ -343,6 +350,7 @@ function understand(input, options={}) {
     directReference:DIRECT_REFERENCE.test(originalText),
     quantityCue:QUANTITY_WORDS.test(originalText),
     tone:detectTone(originalText),
+    conversationStyle:detectConversationStyle(originalText, detectTone(originalText)),
     playful:shouldJoke(originalText),
     stickerCue:detectStickerCue(originalText)
   };
@@ -377,6 +385,7 @@ function understand(input, options={}) {
     features.directReference?'اشاره مستقیم به زمینه':'',
     features.quantityCue?'قید تعداد':'',
     features.tone && features.tone!=='neutral'?'لحن '+features.tone:'',
+    features.conversationStyle && features.conversationStyle!=='natural'?'سبک پاسخ: '+features.conversationStyle:'',
     features.playful?'فضای شوخی/رفاقتی':'',
     features.stickerCue && features.stickerCue!=='none'?'استیکر مناسب: '+features.stickerCue:''
   ].filter(Boolean).join(' | ');
