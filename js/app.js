@@ -894,6 +894,28 @@ async function handleUserInput(userInput, options = {}) {
   // response here; otherwise USD/EUR/USDT and other commands get collapsed into
   // the same reply before the central executor can understand the user's intent.
   // مکالمه‌های کوتاه و عادی نباید بی‌دلیل به Groq وابسته باشند.
+  // Deterministic web-search routing: explicit «بگرد/جستجو/پیدا کن/درباره ... پیدا کن» must reach the real web engine before ordinary chat.
+  const explicitWebSearch = /(?:بگرد|جستجو\s*کن|جست‌وجو\s*کن|روی\s*اینترنت\s*(?:بگرد|پیدا)|در\s*اینترنت\s*(?:بگرد|پیدا)|درباره\s+.+\s+پیدا\s*کن|اطلاعات\s+.+\s+پیدا\s*کن)/i.test(originalUserInput);
+  if (explicitWebSearch) {
+    renderTitle('در حال جست‌وجو در اینترنت...');
+    try {
+      if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
+      const data = await shaynServices.webSearchEngine.search(originalUserInput, { max_results: 7, cacheTtlMs: 0 });
+      const lines = (data.results || []).slice(0, 7).map((item, index) =>
+        (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\n' + (item.content || '') + '\nمنبع: ' + (item.url || '')
+      ).join('\n\n');
+      const reply = normalizeAssistantText([data.answer || 'نتایج جست‌وجوی اینترنت:', lines].filter(Boolean).join('\n\n'));
+      renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
+    } catch (error) {
+      renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست. اگر Tavily یا Brave را وصل کنی، جست‌وجوی کامل وب فعال می‌شود.', 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
+    return;
+  }
+
   const casualReply = getCasualChatReply(originalUserInput);
   if (casualReply) {
     renderMessages(casualReply, 'agent');
