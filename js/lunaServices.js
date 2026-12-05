@@ -438,10 +438,10 @@ export class ShaynCore {
           const data = await webSearchEngine.search(userText, { max_results: 6, cacheTtlMs: 0 });
           const results = (data.results || []).slice(0, 6);
           const lines = results.map((r, i) =>
-            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\\n' +
-            (r.content || '') + '\\nمنبع: ' + (r.url || '')
-          ).join('\\n\\n');
-          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\\n\\n') || 'نتیجه‌ای پیدا نشد.';
+            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
+            (r.content || '') + '\nمنبع: ' + (r.url || '')
+          ).join('\n\n');
+          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
         } catch (error) {
           if (/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
           throw error;
@@ -454,7 +454,7 @@ export class ShaynCore {
       case 'shopping': {
         const products = await purchaseAgent.searchProducts(userText);
         return products.length
-          ? 'گزینه‌های پیدا شده:\\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\\n' + (p.url || '') + '\\n' + (p.content || '')).join('\\n\\n')
+          ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')).join('\n\n')
           : 'برای این درخواست محصولی پیدا نشد.';
       }
       case 'travel': {
