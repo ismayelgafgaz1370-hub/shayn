@@ -269,7 +269,7 @@ export const externalDeviceController = new ExternalDeviceController();
 
 export class PurchaseAgent {
   constructor(){this.activePurchase=null;}
-  async searchProducts(query,options={}){const preferences=options.memoryContext?'\\nUser preferences (apply only when relevant):\\n'+options.memoryContext:'';return (await webSearchEngine.search(query+' price buy'+preferences,{max_results:8})).results||[];}
+  async searchProducts(query,options={}){const preferences=options.memoryContext?'\nUser preferences (apply only when relevant):\n'+options.memoryContext:'';return (await webSearchEngine.search(query+' price buy'+preferences,{max_results:8})).results||[];}
   compareProducts(options=[]){return [...options].sort((a,b)=>(parseFloat(String(a.price||'').replace(/[^0-9.]/g,''))||Infinity)-(parseFloat(String(b.price||'').replace(/[^0-9.]/g,''))||Infinity));}
   selectProduct(product){this.activePurchase={product,status:'selected'};return this.activePurchase;}
   preparePurchase(product=this.activePurchase?.product){if(!product)return null;this.activePurchase={product,status:'ready',preparedAt:stamp()};return this.activePurchase;}
@@ -323,7 +323,7 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\\nRelevant saved preferences (use only if relevant):\\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
