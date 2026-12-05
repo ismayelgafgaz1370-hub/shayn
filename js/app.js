@@ -1,4 +1,6 @@
 let shaynServices = null;
+let liveKitReady = import('./liveKitVoiceAgent.js')
+  .catch((error) => { console.warn('LiveKit module unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js')
   .then((module) => {
     shaynServices = module;
@@ -19,6 +21,8 @@ let sending = false;
 let voiceRecognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
+let liveKitSession = null;
+let liveKitAudioElements = [];
 let visionStream = null;
 let visionActive = false;
 let visionBusy = false;
@@ -91,6 +95,7 @@ function speakShayn(text) {
 }
 
 function stopVoiceConversation() {
+  if (liveKitSession) { stopLiveKitVoiceConversation(); }
   voiceActive = false;
   voiceSpeaking = false;
   try { voiceRecognition?.stop(); } catch (_) {}
@@ -99,24 +104,79 @@ function stopVoiceConversation() {
   notify('مکالمه صوتی متوقف شد.');
 }
 
-function toggleVoiceConversation() {
-  const recognition = getSpeechRecognition();
-  if (!recognition) {
-    notify('مرورگر این دستگاه از تشخیص گفتار پشتیبانی نمی‌کند.', true);
-    return;
+async function startLiveKitVoiceConversation() {
+  const liveKit = await liveKitReady;
+  if (!liveKit?.isConfigured?.()) return false;
+  try {
+    liveKitSession = await liveKit.connectLiveKit({
+      roomName: 'shayn-personal',
+      participantName: 'shayn-user',
+      agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent'
+    });
+    const { room, livekit } = liveKitSession;
+    room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === livekit.Track.Kind.Audio) {
+        const element = track.attach();
+        element.autoplay = true;
+        element.setAttribute('playsinline', '');
+        document.body.appendChild(element);
+        liveKitAudioElements.push(element);
+      }
+    });
+    voiceActive = true;
+    voiceBtnState(true);
+    notify('مکالمه زنده LiveKit فعال شد؛ شاین آماده شنیدن است.');
+    return true;
+  } catch (error) {
+    await stopLiveKitVoiceConversation();
+    notify('اتصال مکالمه زنده LiveKit ناموفق بود: ' + (error?.message || error), true);
+    return false;
   }
-  if (voiceActive) {
+}
+
+async function stopLiveKitVoiceConversation() {
+  if (liveKitSession) {
+    try {
+      const liveKit = await liveKitReady;
+      await liveKit?.disconnectLiveKit?.(liveKitSession);
+    } catch (_) {}
+  }
+  liveKitSession = null;
+  liveKitAudioElements.forEach((element) => {
+    try { element.remove(); } catch (_) {}
+  });
+  liveKitAudioElements = [];
+}
+
+function toggleVoiceConversation() {
+  if (liveKitSession) {
     stopVoiceConversation();
     return;
   }
-  voiceActive = true;
-  try {
-    recognition.start();
-  } catch (error) {
-    voiceActive = false;
-    voiceBtnState(false);
-    notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
-  }
+  const liveKit = liveKitReady;
+  liveKit.then(async (module) => {
+    if (module?.isConfigured?.()) {
+      await startLiveKitVoiceConversation();
+      return;
+    }
+    const recognition = getSpeechRecognition();
+    if (!recognition) {
+      notify('LiveKit هنوز تنظیم نشده و مرورگر هم از تشخیص گفتار پشتیبانی نمی‌کند.', true);
+      return;
+    }
+    if (voiceActive) {
+      stopVoiceConversation();
+      return;
+    }
+    voiceActive = true;
+    try {
+      recognition.start();
+    } catch (error) {
+      voiceActive = false;
+      voiceBtnState(false);
+      notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
+    }
+  });
 }
 
 async function startVisionConversation() {
@@ -425,7 +485,7 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   if (inputEl) inputEl.value = '';
   if (sendBtn) sendBtn.disabled = true;
   try {
-    await handleUserInput(message);
+    await handleUserInput(message, options);
   } finally {
     sending = false;
     if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
@@ -439,6 +499,12 @@ function loadKeys() {
   if (groqInput) groqInput.value = '';
   const tavilyInput = $('#tavilyApiKey');
   if (tavilyInput) tavilyInput.value = '';
+  const livekitServerInput = $('#livekitServerUrl');
+  const livekitTokenInput = $('#livekitTokenEndpoint');
+  const livekitAgentInput = $('#livekitAgentName');
+  if (livekitServerInput) livekitServerInput.value = '';
+  if (livekitTokenInput) livekitTokenInput.value = '';
+  if (livekitAgentInput) livekitAgentInput.value = localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent';
 }
 
 bind(sendBtn, 'click', () => sendMessage());
@@ -501,6 +567,17 @@ bind($('#saveTavilyKey'), 'click', () => {
   notify('کلید جست‌وجوی زنده ذخیره شد.');
 });
 
+bind($('#saveLiveKitConfig'), 'click', () => {
+  const serverUrl = $('#livekitServerUrl')?.value.trim() || '';
+  const tokenEndpoint = $('#livekitTokenEndpoint')?.value.trim() || '';
+  const agentName = $('#livekitAgentName')?.value.trim() || 'ShaynVoiceAgent';
+  if (!serverUrl || !tokenEndpoint) return notify('آدرس سرور و Token Endpoint لایوکیت را وارد کن.', true);
+  localStorage.setItem('shayn.livekit_server_url', serverUrl);
+  localStorage.setItem('shayn.livekit_token_endpoint', tokenEndpoint);
+  localStorage.setItem('shayn.livekit_agent_name', agentName);
+  notify('تنظیمات LiveKit ذخیره شد.');
+});
+
 bind($('#darkToggle'), 'change', (event) => applyTheme(event.target.checked));
 bind($('#fontSelect'), 'change', (event) => applyFontSize(event.target.value));
 
@@ -511,4 +588,4 @@ applyTheme(localStorage.getItem('shayn.dark_mode') === null
 applyFontSize(localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md');
 if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
-window.addEventListener('beforeunload', stopVisionConversation);
+window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
