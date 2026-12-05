@@ -1,79 +1,239 @@
-// Memory Manager: Handles structured, non-sensitive user memory.
-import { getCapabilityRegistry } from './capabilityRegistry.js';
-import { taskManager } from './taskManager.js';
+// Shayn Core Memory: local-first persistent memory with privacy filtering.
+const DB_NAME = 'shayn-core-memory';
+const DB_VERSION = 1;
+const STORE_NAME = 'memories';
+const FALLBACK_KEY = 'shayn.core.memory.v1';
+const MAX_ITEMS = 5000;
 
 export class MemoryManager {
   constructor() {
     this.memoryStore = new Map();
-    this.nextMemoryId = 1;
-    console.log('MemoryManager initialized');
+    this.backend = 'memory';
+    this.db = null;
+    this.ready = this.initialize();
+  }
+
+  _isSensitive(value) {
+    const text = typeof value === 'string' ? value : (() => {
+      try { return JSON.stringify(value); } catch (_) { return String(value); }
+    })();
+    if (!text) return false;
+    return [
+      /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth(?:orization)?\s*[:=]|bearer\s+[a-z0-9._-]{12,})/i,
+      /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase)\s*[:=]/i,
+      /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,})\b/i,
+      /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+      /\b(?:\d[ -]*?){13,19}\b/
+    ].some(pattern => pattern.test(text));
+  }
+
+  async initialize() {
+    if (typeof indexedDB !== 'undefined') {
+      try {
+        this.db = await new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'memoryId' });
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+        });
+        const records = await new Promise((resolve, reject) => {
+          const request = this.db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error || new Error('IndexedDB read failed'));
+        });
+        records.forEach(record => {
+          if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
+        });
+        this.backend = 'indexeddb';
+        return { success: true, backend: this.backend, count: this.memoryStore.size };
+      } catch (error) {
+        console.warn('Shayn Core memory: IndexedDB unavailable, using local fallback.', error?.message || error);
+      }
+    }
+    try {
+      const stored = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(FALLBACK_KEY) || '[]') : [];
+      if (Array.isArray(stored)) stored.forEach(record => {
+        if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
+      });
+      this.backend = typeof localStorage !== 'undefined' ? 'localstorage' : 'memory';
+    } catch (_) {
+      this.backend = 'memory';
+    }
+    return { success: true, backend: this.backend, count: this.memoryStore.size };
   }
 
   _generateId() {
-    return `mem_${Date.now()}_${this.nextMemoryId++}`;
+    return 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
   }
 
-  // Privacy Check: Blocks sensitive data
-  _isSensitive(value) {
-    if (typeof value !== 'string') return false;
-    return value.includes('API_KEY') || value.includes('Token') || value.includes('Password');
-  }
-
-  saveMemory(key, value, type = 'fact', source = 'user', importance = 1) {
-    if (this._isSensitive(value)) {
-      console.error("Privacy Violation: Sensitive data blocked from memory storage.");
-      return { error: "Sensitive data detected. Storage blocked." };
+  async _persist(record) {
+    if (this.backend === 'indexeddb' && this.db) {
+      await new Promise((resolve, reject) => {
+        const tx = this.db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(record);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+      });
+      return;
     }
-    const memoryId = this._generateId();
+    if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+    }
+  }
+
+  async _persistAll() {
+    if (this.backend === 'indexeddb' && this.db) {
+      await new Promise((resolve, reject) => {
+        const tx = this.db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.clear();
+        this.memoryStore.forEach(record => store.put(record));
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB sync failed'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB sync aborted'));
+      });
+    } else if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+    }
+  }
+
+  async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
+    await this.ready;
+    if (this._isSensitive(key) || this._isSensitive(value) || this._isSensitive(metadata)) {
+      return { success: false, error: 'sensitive_data_blocked' };
+    }
+    const safeKey = String(key || '').trim().slice(0, 160);
+    if (!safeKey) return { success: false, error: 'memory_key_required' };
+    const normalizedType = String(type || 'fact').slice(0, 60);
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    if (serialized === undefined || serialized.length > 50000) return { success: false, error: 'invalid_or_oversized_memory' };
+
+    const existing = [...this.memoryStore.values()].find(item => item.key === safeKey && item.type === normalizedType);
     const now = new Date().toISOString();
-    const newMemory = {
-      memoryId,
-      key,
-      value,
-      type,
-      source,
-      createdAt: now,
-      updatedAt: now,
-      importance
+    const record = existing ? {
+      ...existing, value, source: String(source || existing.source).slice(0, 80),
+      importance: Math.max(existing.importance || 1, Math.min(5, Number(importance) || 1)),
+      metadata: { ...(existing.metadata || {}), ...metadata }, updatedAt: now, accessCount: (existing.accessCount || 0)
+    } : {
+      memoryId: this._generateId(), key: safeKey, value, type: normalizedType,
+      source: String(source || 'user').slice(0, 80), importance: Math.max(1, Math.min(5, Number(importance) || 1)),
+      metadata, createdAt: now, updatedAt: now, accessCount: 0
     };
-    this.memoryStore.set(memoryId, newMemory);
-    return newMemory;
-  }
-
-  readMemory(memoryId) {
-    const memory = this.memoryStore.get(memoryId);
-    return memory ? { success: true, memory } : { success: false, error: "Memory not found." };
-  }
-
-  updateMemory(memoryId, updates) {
-    const memory = this.memoryStore.get(memoryId);
-    if (!memory) return { success: false, error: "Memory not found for update." };
-    
-    const updated = { ...memory, ...updates, updatedAt: new Date().toISOString() };
-    this.memoryStore.set(memoryId, updated);
-    return { success: true, memory: updated };
-  }
-
-  deleteMemory(memoryId) {
-    if (this.memoryStore.has(memoryId)) {
-      this.memoryStore.delete(memoryId);
-      return { success: true };
+    this.memoryStore.set(record.memoryId, record);
+    try {
+      if (this.memoryStore.size > MAX_ITEMS) {
+        const oldest = [...this.memoryStore.values()].filter(x => x.type === 'conversation').sort((a,b) => a.updatedAt.localeCompare(b.updatedAt));
+        while (this.memoryStore.size > MAX_ITEMS && oldest.length) this.memoryStore.delete(oldest.shift().memoryId);
+      }
+      await this._persist(record);
+      return { success: true, memory: record, backend: this.backend };
+    } catch (error) {
+      this.memoryStore.delete(record.memoryId);
+      return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) };
     }
-    return { success: false, error: "Memory not found for deletion." };
   }
 
-  searchMemory(query, type = null, key = null) {
-    const results = Array.from(this.memoryStore.values()).filter(memory => {
-      const matchesQuery = memory.value.toLowerCase().includes(query.toLowerCase());
-      const matchesType = !type || memory.type === type;
-      const matchesKey = !key || memory.key === key;
-      return matchesQuery && matchesType && matchesKey;
-    });
+  async readMemory(memoryId) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    memory.accessCount = (memory.accessCount || 0) + 1;
+    memory.lastAccessedAt = new Date().toISOString();
+    try { await this._persist(memory); } catch (_) {}
+    return { success: true, memory };
+  }
+
+  async updateMemory(memoryId, updates = {}) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    const allowed = ['key', 'value', 'type', 'source', 'importance', 'metadata'];
+    const patch = Object.fromEntries(Object.entries(updates).filter(([key]) => allowed.includes(key)));
+    if (this._isSensitive(patch)) return { success: false, error: 'sensitive_data_blocked' };
+    const updated = { ...memory, ...patch, memoryId, updatedAt: new Date().toISOString() };
+    this.memoryStore.set(memoryId, updated);
+    try { await this._persist(updated); return { success: true, memory: updated }; }
+    catch (error) { this.memoryStore.set(memoryId, memory); return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) }; }
+  }
+
+  async deleteMemory(memoryId) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    this.memoryStore.delete(memoryId);
+    try {
+      if (this.backend === 'indexeddb' && this.db) {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(memoryId);
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+      } else await this._persistAll();
+      return { success: true };
+    } catch (error) {
+      this.memoryStore.set(memoryId, memory);
+      return { success: false, error: 'memory_delete_failed', detail: error?.message || String(error) };
+    }
+  }
+
+  async searchMemory(query = '', type = null, key = null, limit = 100) {
+    await this.ready;
+    const terms = String(query || '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const results = [...this.memoryStore.values()].filter(memory => {
+      const body = (String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value))).toLocaleLowerCase();
+      return (!type || memory.type === type) && (!key || memory.key === key) && (!terms.length || terms.every(term => body.includes(term)));
+    }).map(memory => {
+      const ageDays = Math.max(0, (Date.now() - new Date(memory.updatedAt).getTime()) / 86400000);
+      const recency = 1 / (1 + ageDays);
+      const score = (Number(memory.importance) || 1) * 2 + recency + Math.log1p(memory.accessCount || 0) * 0.2;
+      return { ...memory, relevanceScore: score };
+    }).sort((a,b) => b.relevanceScore - a.relevanceScore).slice(0, Math.max(1, Math.min(500, limit)));
     return { success: true, results };
   }
 
-  listMemories() {
-    return { success: true, memories: Array.from(this.memoryStore.values()) };
+  async listMemories(type = null, limit = 500) {
+    await this.ready;
+    const memories = [...this.memoryStore.values()].filter(item => !type || item.type === type)
+      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
+    return { success: true, memories, backend: this.backend };
+  }
+
+  async getContext(query = '', options = {}) {
+    const maxItems = Math.max(1, Math.min(30, options.maxItems || 12));
+    const longTerm = await this.searchMemory(query, null, null, maxItems);
+    const recent = [...this.memoryStore.values()].filter(item => item.type === 'conversation')
+      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, Math.min(12, maxItems)).reverse();
+    const selected = [...longTerm.results.filter(item => item.type !== 'conversation'), ...recent];
+    const unique = [...new Map(selected.map(item => [item.memoryId, item])).values()];
+    return unique.map(item => {
+      const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+      return '- [' + item.type + '] ' + item.key + ': ' + value.slice(0, 1200);
+    }).join('\n');
+  }
+
+  async clearMemories(type = null) {
+    await this.ready;
+    if (type) [...this.memoryStore.values()].filter(item => item.type === type).forEach(item => this.memoryStore.delete(item.memoryId));
+    else this.memoryStore.clear();
+    try { await this._persistAll(); return { success: true, remaining: this.memoryStore.size }; }
+    catch (error) { return { success: false, error: 'memory_clear_failed', detail: error?.message || String(error) }; }
+  }
+
+  async compact() {
+    await this.ready;
+    const seen = new Map();
+    for (const item of this.memoryStore.values()) {
+      const signature = item.type + '|' + item.key + '|' + String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).toLowerCase();
+      const previous = seen.get(signature);
+      if (!previous || new Date(item.updatedAt) > new Date(previous.updatedAt)) seen.set(signature, item);
+    }
+    this.memoryStore = new Map([...seen.values()].map(item => [item.memoryId, item]));
+    await this._persistAll();
+    return { success: true, count: this.memoryStore.size };
   }
 }
 
