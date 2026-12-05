@@ -136,6 +136,97 @@ async function tavily(query, options={}) {
     return await response.json();
   } finally { window.clearTimeout(timeout); }
 }
+async function fetchJson(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 9000);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal, headers: { Accept: 'application/json', ...(options.headers || {}) } });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return await response.json();
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+export class LiveDataRouter {
+  constructor() {
+    this.cache = new Map();
+    this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether' };
+    this.fxCodes = { usd: 'USD', eur: 'EUR', gbp: 'GBP', try: 'TRY', chf: 'CHF', jpy: 'JPY', cad: 'CAD', aud: 'AUD' };
+  }
+
+  normalize(text) {
+    return normalizeShaynCommand(text)
+      .replace(/کویین/g, 'کوین')
+      .replace(/بیت ?کویین/g, 'بیت کوین');
+  }
+
+  parse(text) {
+    const value = this.normalize(text);
+    const crypto = value.match(/(?:بیت ?کوین|btc|اتریوم|eth|تتر|usdt)/i);
+    if (crypto) {
+      const key = /اتریوم|eth/i.test(crypto[0]) ? 'eth' : /تتر|usdt/i.test(crypto[0]) ? 'usdt' : 'btc';
+      return { kind: 'crypto', asset: key, label: key === 'btc' ? 'بیت‌کوین' : key === 'eth' ? 'اتریوم' : 'تتر' };
+    }
+
+    const names = [
+      ['usd','دلار'], ['eur','یورو'], ['gbp','پوند'], ['try','لیر'], ['chf','فرانک'], ['jpy','ین'], ['cad','دلار کانادا'], ['aud','دلار استرالیا']
+    ];
+    const found = names.find(([key, name]) => new RegExp(name + '|\\b' + this.fxCodes[key] + '\\b', 'i').test(value));
+    const conversion = value.match(/(?:^|\\s)([0-9]+(?:[.,][0-9]+)?)\\s*(دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy|cad|aud)\\s*(?:به|بهِ|to)\\s*(دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy|cad|aud)/i);
+    if (conversion) {
+      const aliases = { 'دلار':'usd','یورو':'eur','پوند':'gbp','لیر':'try','فرانک':'chf','ین':'jpy','usd':'usd','eur':'eur','gbp':'gbp','try':'try','chf':'chf','jpy':'jpy','cad':'cad','aud':'aud' };
+      return { kind:'fx', amount:Number(conversion[1].replace(',','.')), from:aliases[conversion[2].toLowerCase()], to:aliases[conversion[3].toLowerCase()], label:'تبدیل ارز' };
+    }
+    if (found) return { kind:'fx', amount:1, from:found[0], to:null, label:names.find(x=>x[0]===found[0])?.[1] || found[0] };
+    return null;
+  }
+
+  async answer(text) {
+    const parsed = this.parse(text);
+    if (!parsed) return null;
+    const cacheKey = JSON.stringify(parsed);
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.at < 30000) return cached.data;
+
+    let result;
+    if (parsed.kind === 'crypto') {
+      const id = this.cryptoIds[parsed.asset];
+      const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
+      const quote = data?.[id]?.usd;
+      if (!Number.isFinite(Number(quote))) throw new Error('live_crypto_unavailable');
+      const change = Number(data[id].usd_24h_change);
+      result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + Number(quote).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' دلار آمریکا' +
+        (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') + '.\nمنبع داده: CoinGecko\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+    } else {
+      const base = this.fxCodes[parsed.from];
+      const target = parsed.to ? this.fxCodes[parsed.to] : null;
+      if (target && base === target) result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
+      else {
+        const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base) + (target ? '&quotes=' + encodeURIComponent(target) : '');
+        const data = await fetchJson(url);
+        const rates = data?.rates || {};
+        if (target) {
+          const rate = Number(rates[target]);
+          if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
+          const converted = parsed.amount * rate;
+          result = parsed.amount.toLocaleString('en-US') + ' ' + base + ' = ' + converted.toLocaleString('en-US', { maximumFractionDigits: 6 }) + ' ' + target +
+            '.\nنرخ مرجع: ' + rate + '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter';
+        } else {
+          const entries = Object.entries(rates).slice(0, 7).map(([code, rate]) => code + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }));
+          const label = parsed.label || base;
+          result = 'نرخ مرجع ' + label + ': ۱ ' + base + ' ≈ ' + entries.filter(x => x.startsWith('EUR:') || x.startsWith('GBP:') || x.startsWith('TRY:') || x.startsWith('USD:')).join('، ') +
+            '.\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter';
+        }
+      }
+    }
+    const output = { text: result, source: parsed.kind === 'crypto' ? 'CoinGecko' : 'Frankfurter', fetchedAt: stamp() };
+    this.cache.set(cacheKey, { data: output.text, at: Date.now() });
+    return output.text;
+  }
+}
+export const liveDataRouter = new LiveDataRouter();
+
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
   async search(query,options={}){const cached=this.cache.get(query);if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;const data=await tavily(query,options);this.cache.set(query,{data,at:Date.now()});return data;}
@@ -433,7 +524,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
 
 export function isLiveInformationQuestion(text) {
   const value = String(text || '').toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
-  const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)/i;
+  const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی|الان)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)\s*(?:به|to)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)/i;
   const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
   const weather = /(?:آب[‌ ]?و[‌ ]?هوای|هوای|دما|درجه هوا|بارش|وضعیت هوا).{0,35}(?:امروز|الان|فردا|این هفته|فعلی|چطوره|چگونه است|چند درجه)?|(?:امروز|الان|فردا).{0,25}(?:هوا|باران|برف|دما)/i;
   const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i;
@@ -558,6 +649,14 @@ function getPersonalMemoryContext(memoryContext = '') {
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
     case 'web_search': {
+      if (isLiveInformationQuestion(userText)) {
+        try {
+          const live = await liveDataRouter.answer(userText);
+          if (live) return live;
+        } catch (liveError) {
+          console.warn('Live data direct route failed; falling back to web search:', liveError?.message || liveError);
+        }
+      }
       const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
       const results = (data.results || []).slice(0, 7);
       const lines = results.map((r, i) =>
