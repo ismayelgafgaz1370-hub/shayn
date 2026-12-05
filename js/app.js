@@ -61,7 +61,8 @@ async function refreshProxyPoolUI() {
 async function addProxyPoolEntries() {
   const input=$('#proxyPoolInput'); const value=input?.value.trim()||''; if(!value) return notify('حداقل یک آدرس رله وارد کن.',true);
   const pool=await proxyPoolReady; if(!pool) return; await pool.add(value.split(/\s+/)); input.value=''; await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('رله‌ها اضافه و بررسی شدند.');
-}\nasync function toggleProxy() {
+}
+async function toggleProxy() {
   const pool=await proxyPoolReady; const list=pool?.list?.()||[]; const url=getProxyUrl();
   if(!url && !list.length){ notify('اول حداقل یک رله مورداعتماد در تنظیمات پروکسی اضافه کن.',true); return; }
   if(isProxyEnabled()){ setProxyEnabled(false); updateProxyButton('off'); notify('پروکسی از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.'); return; }
