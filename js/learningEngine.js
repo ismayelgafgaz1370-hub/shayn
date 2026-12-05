@@ -33,6 +33,7 @@ export class LearningEngine {
       attempts: Math.max(1, Number(outcome.attempts) || 1),
       durationMs: Math.max(0, Number(outcome.durationMs) || 0),
       fallbackUsed: !!outcome.fallbackUsed,
+      strategy: String(outcome.strategy || '').slice(0, 120),
       errorCategory: String(outcome.errorCategory || '').slice(0, 80)
     };
     const result = await this.manager.saveMemory(
@@ -52,15 +53,47 @@ export class LearningEngine {
     const avgAttempts = recent.length
       ? recent.reduce((sum, record) => sum + (Number(record.value?.attempts) || 1), 0) / recent.length
       : 1;
+    const strategyStats = new Map();
+    recent.forEach(record => {
+      const strategy = String(record.value?.strategy || '').trim();
+      if (!strategy) return;
+      const item = strategyStats.get(strategy) || { strategy, success: 0, total: 0 };
+      item.total++;
+      if (record.value?.success) item.success++;
+      strategyStats.set(strategy, item);
+    });
+    const preferredStrategies = [...strategyStats.values()]
+      .map(x => ({ ...x, successRate: x.success / x.total }))
+      .sort((a,b) => (b.successRate - a.successRate) || (b.total - a.total))
+      .slice(0, 5);
     return {
       intent,
       samples: recent.length,
       successRate: recent.length ? successes / recent.length : null,
       failureRate: recent.length ? failures / recent.length : null,
       averageAttempts: Number(avgAttempts.toFixed(2)),
-      maxAttempts: recent.length && failures > successes ? 5 : 4,
-      preferFallback: recent.length >= 3 && failures >= successes
+      maxAttempts: recent.length && failures > successes ? 8 : 12,
+      preferFallback: recent.length >= 3 && failures >= successes,
+      preferredStrategies
     };
+  }
+
+  async getRelevantCorrections(query = '', limit = 8) {
+    const text = String(query || '').toLocaleLowerCase().trim();
+    if (!text) return [];
+    const tokens = text.split(/\s+/).filter(x => x.length >= 3);
+    const result = await this.manager.listMemories('learning_correction', 500);
+    return result.memories
+      .map(record => {
+        const original = String(record.value?.originalText || '');
+        const corrected = String(record.value?.correctedText || '');
+        const haystack = (original + ' ' + corrected).toLocaleLowerCase();
+        const score = tokens.reduce((n, token) => n + (haystack.includes(token) ? 1 : 0), 0);
+        return { originalText: original, correctedText: corrected, score, updatedAt: record.updatedAt };
+      })
+      .filter(x => x.score > 0)
+      .sort((a,b) => (b.score - a.score) || String(b.updatedAt).localeCompare(String(a.updatedAt)))
+      .slice(0, limit);
   }
 
   async detectPatterns() {
