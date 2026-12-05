@@ -1,5 +1,9 @@
+let shaynServices = null;
 let shaynCoreReady = import('./lunaServices.js')
-  .then((module) => module.shaynCore || null)
+  .then((module) => {
+    shaynServices = module;
+    return module.shaynCore || null;
+  })
   .catch((error) => {
     console.error('Shayn Core failed to load; keeping interface controls active:', error);
     return null;
@@ -132,12 +136,37 @@ async function handleUserInput(userInput) {
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
+    const needsLiveData = shaynServices?.isLiveInformationQuestion?.(userInput) === true;
+    let coreResult = null;
     if (shaynCore) {
-      const coreResult = await shaynCore.execute({ text: userInput });
+      try {
+        coreResult = await shaynCore.execute({ text: userInput });
+      } catch (coreError) {
+        if (!needsLiveData) throw coreError;
+        console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
+      }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
         renderMessages(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult), 'agent');
         return;
       }
+    }
+
+    // Never let ordinary chat invent an answer for a question that requires current information.
+    if (needsLiveData) {
+      try {
+        if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
+        const liveData = await shaynServices.webSearchEngine.search(userInput, { max_results: 7, cacheTtlMs: 0 });
+        const liveResults = (liveData.results || []).slice(0, 7);
+        const liveLines = liveResults.map((item, index) =>
+          (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\\n' +
+          (item.content || '') + '\\nمنبع: ' + (item.url || '')
+        ).join('\\n\\n');
+        const liveAnswer = [liveData.answer || 'نتایج جست‌وجوی زنده:', liveLines].filter(Boolean).join('\\n\\n');
+        renderMessages(liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.', 'agent');
+      } catch (liveError) {
+        renderMessages('برای این سؤال به اطلاعات زنده نیاز است، اما جست‌وجوی وب موفق نشد. لطفاً اتصال و اعتبار کلید Tavily را در تنظیمات بررسی کن. جزئیات خطا: ' + (liveError?.message || liveError), 'system_error');
+      }
+      return;
     }
 
     const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
