@@ -201,12 +201,12 @@ ul {
 }
 
 .power-btn[data-power="on"] {
-  color: #10a37f;
+  color: #ef4444;
 }
 
 .power-btn[data-power="on"]:hover {
-  background: rgba(16, 163, 127, 0.12);
-  color: #0d8a6a;
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
 }
 
 .power-btn[data-power="off"] {
