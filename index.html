@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="36" />
+  <meta name="shayn-build" content="37" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
 </head>
 <body>
   <div class="app" id="app">
@@ -240,7 +240,7 @@
       </div>
       <div class="settings-drawer__body api-keys-drawer__body">
         <div id="apiKeysStatus" class="api-keys-status" aria-live="polite"></div><p class="api-keys-note">کلیدها فقط روی همین دستگاه در حافظه محلی ذخیره می‌شوند. برای نسخه عمومی، کلیدهای حساس باید پشت سرور امن نگهداری شوند.</p>
-        <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>Privacy Proxy</span><small>استخر رله‌های مورداعتماد، انتخاب خودکار سریع‌ترین و حذف خودکار رله‌های خراب</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button><button class="btn btn--secondary" id="toggleProxySettings">قطع/وصل پروکسی</button></div><div class="setting__field"><textarea id="proxyPoolInput" class="input proxy-pool-input" rows="4" placeholder="هر خط یک رله مورداعتماد؛ حداکثر ۱۰۰۰ رله"></textarea><button class="btn btn--secondary" id="addProxyPool">افزودن به استخر</button><button class="btn btn--secondary" id="checkProxyPool">بررسی استخر</button></div><div id="proxyPoolStatus" class="api-keys-status" aria-live="polite">استخر: ۰ رله از حداکثر ۱۰۰۰</div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div></div>
+        <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>Privacy Proxy</span><small>استخر رله‌های مورداعتماد، انتخاب خودکار سریع‌ترین و حذف خودکار رله‌های خراب</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button><button class="btn btn--secondary proxy-switch" id="proxySwitch" type="button" aria-pressed="false">پروکسی خاموش</button></div><div class="setting__field"><textarea id="proxyPoolInput" class="input proxy-pool-input" rows="4" placeholder="هر خط یک رله مورداعتماد؛ حداکثر ۱۰۰۰ رله"></textarea><button class="btn btn--secondary" id="addProxyPool">افزودن به استخر</button><button class="btn btn--secondary" id="checkProxyPool">بررسی استخر</button></div><div id="proxyPoolStatus" class="api-keys-status" aria-live="polite">استخر: ۰ رله از حداکثر ۱۰۰۰</div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>OpenAI</span><small>کلید API اوپن‌ای‌آی</small></div><div class="setting__field"><input type="password" id="openaiApiKey" class="input" placeholder="sk-..." autocomplete="off"/><button class="btn btn--secondary" id="saveOpenaiKey">ذخیره</button><button class="btn btn--secondary" id="testOpenaiKey">تست</button></div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>GitHub</span><small>توکن دسترسی GitHub</small></div><div class="setting__field"><input type="password" id="githubApiKey" class="input" placeholder="ghp_... / github_pat_..." autocomplete="off"/><button class="btn btn--secondary" id="saveGithubKey">ذخیره</button><button class="btn btn--secondary" id="testGithubKey">تست</button></div></div>
         <div class="setting setting--stacked"><div class="setting__label"><span>Telegram</span><small>توکن ربات تلگرام</small></div><div class="setting__field"><input type="password" id="telegramApiKey" class="input" placeholder="123456:ABC..." autocomplete="off"/><button class="btn btn--secondary" id="saveTelegramKey">ذخیره</button><button class="btn btn--secondary" id="testTelegramKey">تست</button></div></div>
