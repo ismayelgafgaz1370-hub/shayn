@@ -1381,32 +1381,35 @@ ul {
 .vision-tile { position:absolute; overflow:hidden; background:#111; }
 .vision-tile--shayn { inset:0; width:100%; height:100%; z-index:1; }
 .vision-tile--user {
-  z-index:4; width:150px; height:210px; right:14px; top:70px;
+  z-index:10; width:150px; height:210px; right:14px; top:70px;
   border:2px solid rgba(255,255,255,.9); border-radius:14px;
   box-shadow:0 8px 30px rgba(0,0,0,.5); touch-action:none;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  will-change:left,top,width,height; contain:layout paint;
 }
-.vision-video { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; background:#000; border-radius:0; transform:scaleX(-1); display:block; }
-.vision-video--shayn { transform:none; object-fit:cover; }
+.vision-video { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; background:#000; border-radius:0; transform:scaleX(-1); display:block; pointer-events:none; }
+.vision-video--shayn { transform:none; object-fit:cover; width:100%; height:100%; pointer-events:none; }
 .vision-tile__label {
   position:absolute; right:8px; bottom:8px; z-index:3; padding:3px 7px;
   border-radius:999px; background:rgba(0,0,0,.5); color:#fff; font-size:11px;
 }
 .vision-tile--user .vision-tile__label { bottom:6px; }
 .vision-status {
-  position:absolute; left:50%; bottom:82px; transform:translateX(-50%); z-index:7;
+  position:absolute; left:50%; bottom:112px; transform:translateX(-50%); z-index:7;
   min-height:22px; max-width:90%; padding:6px 12px; border-radius:999px;
   color:#fff; background:rgba(0,0,0,.45); font-size:12px; text-align:center;
 }
 .vision-mic-status {
-  position:absolute; left:50%; bottom:48px; transform:translateX(-50%); z-index:7;
+  position:absolute; left:50%; bottom:78px; transform:translateX(-50%); z-index:7;
   padding:5px 10px; border-radius:999px; color:#fff; background:rgba(0,0,0,.4);
   font-size:11px;
 }
 .vision-actions {
-  position:absolute; left:0; right:0; bottom:8px; z-index:8;
-  display:flex; gap:7px; justify-content:center; flex-wrap:wrap; padding:0 8px;
+  position:absolute; left:0; right:0; bottom:max(10px, env(safe-area-inset-bottom)); z-index:20;
+  display:flex; gap:7px; justify-content:center; flex-wrap:wrap; padding:8px 8px 0;
+  pointer-events:auto;
 }
-.vision-actions .btn { padding:8px 11px; font-size:12px; background:rgba(20,20,20,.78); color:#fff; border-color:rgba(255,255,255,.18); }
+.vision-actions .btn { padding:9px 11px; font-size:12px; background:rgba(20,20,20,.78); color:#fff; border-color:rgba(255,255,255,.18); }
 .vision-note { display:none; }
 @media (max-width:520px) {
   .camera-btn { right: 98px; }
@@ -1720,3 +1723,10 @@ ul {
 .operation-stat strong{display:block;font-size:20px;color:var(--text)}
 .operation-stat span{font-size:12px;color:var(--muted)}
 @media(max-width:700px){.operations-modal__panel{inset:0;border-radius:0}.operations-modal__body{padding:14px}.operation-grid{grid-template-columns:1fr}.operations-modal__head{padding:14px}.operation-meta{flex-direction:column;gap:3px}}
+
+/* تماس تصویری: تصویر شاین همیشه تمام صفحه و کنترل‌ها همیشه روی تصویر قابل مشاهده‌اند */
+.vision-call-stage,
+.vision-tile--shayn,
+.vision-video--shayn { min-width:100%; min-height:100%; }
+.vision-tile--shayn { pointer-events:none; }
+.vision-actions { isolation:isolate; }
