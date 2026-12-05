@@ -1876,6 +1876,13 @@ bind($('#operationsModalBody'), 'click', async (event) => {
 bind($('#toggleProxySettings'), 'click', toggleProxy);
 bind($('#proxySwitch'), 'click', toggleProxy);
 bind($('#addProxyPool'), 'click', addProxyPoolEntries);
+bind($('#addManualProxy'), 'click', async () => {
+  const input=$('#manualProxyInput'); const value=(input?.value||'').trim();
+  if(!value) return notify('آدرس پروکسی را وارد کن.',true);
+  const pool=await proxyPoolReady; if(!pool) return notify('استخر پروکسی آماده نیست.',true);
+  await pool.add([value]); await pool.checkAll(); input.value=''; await refreshProxyPoolUI(); await refreshProxyState();
+  notify('پروکسی دستی اضافه و بررسی شد.');
+});
 bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await syncPublicProxySources(true); await refreshProxyState(); notify('استخر و منابع رایگان پروکسی بررسی شدند.'); }});
 bind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
