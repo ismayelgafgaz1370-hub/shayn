@@ -2115,3 +2115,7 @@ ul {
 /* v80 hotfix marker */
 .welcome__circle { background:#06B6D4 !important; }
 .welcome__circle--second { background:#A5F3FC !important; }
+
+/* v81 button-fix test marker */
+.welcome__circle { background:#F43F5E !important; }
+.welcome__circle--second { background:#FDA4AF !important; }
