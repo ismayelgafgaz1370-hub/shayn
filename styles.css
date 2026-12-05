@@ -201,21 +201,21 @@ ul {
 }
 
 .power-btn[data-power="on"] {
-  color: #0891B2 !important;
-}
-
-.power-btn[data-power="on"]:hover {
-  background: rgba(8, 145, 178, 0.12);
-  color: #0E7490;
-}
-
-.power-btn[data-power="off"] {
   color: #DC2626 !important;
 }
 
-.power-btn[data-power="off"]:hover {
+.power-btn[data-power="on"]:hover {
   background: rgba(220, 38, 38, 0.12);
   color: #B91C1C;
+}
+
+.power-btn[data-power="off"] {
+  color: #2563EB !important;
+}
+
+.power-btn[data-power="off"]:hover {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1D4ED8;
 }
 
 .power-btn:active {
