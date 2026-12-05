@@ -1,5 +1,11 @@
 const key = (name) => {
-  try { return localStorage.getItem(name) || ''; } catch (_) { return ''; }
+  try {
+    const direct = localStorage.getItem(name);
+    if (direct && direct.trim()) return direct.trim();
+    const short = name.replace(/^shayn\./, '');
+    const alt = localStorage.getItem('shayn.api_key.' + short);
+    return alt && alt.trim() ? alt.trim() : '';
+  } catch (_) { return ''; }
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
