@@ -13,6 +13,17 @@ let shaynCoreReady = import('./shaynCoreServices.js')
   });
 
 const $ = (selector) => document.querySelector(selector);
+
+window.shaynAndroid = {
+  available: () => typeof window.ShaynAndroid !== 'undefined',
+  openAccessibilitySettings: () => window.ShaynAndroid?.openAccessibilitySettings?.() ?? false,
+  isAccessibilityEnabled: () => window.ShaynAndroid?.isAccessibilityEnabled?.() ?? false,
+  openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
+  openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
+  installedApps: () => {
+    try { return JSON.parse(window.ShaynAndroid?.installedAppsJson?.() || '[]'); } catch (_) { return []; }
+  }
+};
 const inputEl = $('#input');
 const sendBtn = $('#sendBtn');
 const messagesEl = $('#messages');
