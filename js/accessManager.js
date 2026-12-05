@@ -1,3 +1,0 @@
-const KEY='shayn.luna.permissions'; const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return{}}};
-class AccessManager { async checkPermission(required=[]){const list=Array.isArray(required)?required:[required];const p=read();const denied=list.filter(x=>p[x]!==true);return {granted:denied.length===0,permissions:list,missing:denied};} grantPermission(name){const p=read();p[String(name)]=true;localStorage.setItem(KEY,JSON.stringify(p));return true;} revokePermission(name){const p=read();delete p[String(name)];localStorage.setItem(KEY,JSON.stringify(p));return true;} getPermissions(){return read();} }
-export const accessManager=new AccessManager();

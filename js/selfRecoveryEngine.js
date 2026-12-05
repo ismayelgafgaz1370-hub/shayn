@@ -1,3 +1,0 @@
-import { selfCheckEngine } from './selfCheckEngine.js';
-class SelfRecoveryEngine { checkErrorType(error){const m=String(error?.message||error||'');if(/network|fetch|timeout/i.test(m))return 'network';if(/permission|denied|unauthor/i.test(m))return 'permission';if(/api|key|token/i.test(m))return 'configuration';return 'unknown';} async attemptRecovery(executor,context={}){if(typeof executor!=='function')return {success:false,error:'recovery executor missing'};try{return await executor(context)}catch(error){return {success:false,recovered:false,error:String(error?.message||error),type:this.checkErrorType(error)};}} }
-export const selfRecoveryEngine=new SelfRecoveryEngine();

@@ -1,4 +1,0 @@
-import { selfCheckEngine } from './selfCheckEngine.js';
-import { selfRecoveryEngine } from './selfRecoveryEngine.js';
-class RetryFallbackEngine { async executeWithRetry(executor,options={}){const retries=Math.max(0,Math.min(5,Number(options.retries??2)));let last;for(let i=0;i<=retries;i++){try{const result=await executor(i);const check=selfCheckEngine.checkTaskResult(result);if(check.status!=='failed')return {...result,retryCount:i,check};last=result;}catch(e){last={success:false,error:String(e?.message||e)};await selfRecoveryEngine.attemptRecovery(()=>null,{attempt:i});}}return {...last,retryCount:retries,exhausted:true};} async executeFallback(primary,fallback,context={}){const r=await this.executeWithRetry(primary,context);if(r?.success!==false&&!r?.exhausted)return r;return typeof fallback==='function'?await fallback(context,r):r;} }
-export const retryFallbackEngine=new RetryFallbackEngine();

@@ -1,4 +1,0 @@
-import { accessManager } from './accessManager.js';
-const KEY='shayn.luna.secrets';const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return{}}};
-class SecretsManager { setSecret(name,value){if(!name||value==null)return false;const a=read();a[name]=String(value);localStorage.setItem(KEY,JSON.stringify(a));return true;} getSecret(name){return read()[name]||'';} updateSecret(name,value){return this.setSecret(name,value);} deleteSecret(name){const a=read();delete a[name];localStorage.setItem(KEY,JSON.stringify(a));return true;} hasSecret(name){return Boolean(this.getSecret(name));} listSecrets(){return Object.keys(read());} }
-export const secretsManager=new SecretsManager();
