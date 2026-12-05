@@ -819,7 +819,7 @@ export class ShaynCore {
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = Math.max(this.maxRetries, Math.min(8, Number(strategy.maxAttempts) || this.maxRetries));
+    const maxAttempts = Math.max(this.maxRetries, Math.min(100, Number(strategy.maxAttempts) || this.maxRetries));
     const missionStartedAt = Date.now();
     let fallbackUsed = false;
     let finalError = null;
