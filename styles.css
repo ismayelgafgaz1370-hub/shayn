@@ -1812,3 +1812,13 @@ ul {
 /* Live-data update marker: distinct test build color */
 .welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #C4B5FD !important; }
+
+/* پنجره اختصاصی کلیدهای API — فقط از منوی کناری باز می‌شود */
+.api-keys-drawer { position:fixed; inset:0; z-index:70; display:block; pointer-events:none; visibility:hidden; }
+.api-keys-drawer.open { visibility:visible; pointer-events:auto; }
+.api-keys-drawer__backdrop { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .25s ease; }
+.api-keys-drawer.open .api-keys-drawer__backdrop { opacity:1; }
+.api-keys-drawer__panel { position:absolute; top:0; right:0; z-index:1; width:min(410px,92vw); height:100%; background:var(--panel); border-left:1px solid var(--border); border-radius:16px 0 0 16px; overflow:hidden; display:flex; flex-direction:column; box-shadow:-20px 0 60px rgba(0,0,0,.35); transform:translateX(100vw); transition:transform .35s ease; }
+.api-keys-drawer.open .api-keys-drawer__panel { transform:translateX(0); }
+.api-keys-drawer__body { gap:14px; }
+.api-keys-note { margin:0; padding:10px 12px; border-radius:10px; background:var(--surface); color:var(--muted); font-size:12px; line-height:1.8; }
