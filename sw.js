@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v81';
+const CACHE_NAME = 'shayn-shell-v82';
 const SHELL = [
   '/',
   '/index.html?v=80',
