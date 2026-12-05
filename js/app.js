@@ -53,13 +53,26 @@ function updateProxyButton(state=null) {
   const status=$('#proxyStatus'); if(status) status.textContent=label;
 }
 async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('off');return false;} updateProxyButton('checking'); const ok=await checkProxyHealth(); updateProxyButton(ok?'online':'offline'); return ok; }
-async function refreshProxyPoolUI() {\n  const pool=await proxyPoolReady; if(!pool) return;\n  const list=pool.list(); const healthy=list.filter(x=>x.healthy).length;\n  const box=$('#proxyPoolStatus'); if(box) box.textContent='استخر: '+list.length+' رله از حداکثر ۱۰۰۰ — سالم: '+healthy;\n}\nasync function addProxyPoolEntries() {\n  const input=$('#proxyPoolInput'); const value=input?.value.trim()||''; if(!value) return notify('حداقل یک آدرس رله وارد کن.',true);\n  const pool=await proxyPoolReady; if(!pool) return; await pool.add(value.split(/\\s+/)); input.value=''; await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('رله‌ها اضافه و بررسی شدند.');\n}\nasync function toggleProxy() {
-  const url=getProxyUrl();
-  if(!url){ notify('اول آدرس Privacy Proxy را در تنظیمات پروکسی وارد و ذخیره کن.',true); return; }
+async function refreshProxyPoolUI() {
+  const pool=await proxyPoolReady; if(!pool) return;
+  const list=pool.list(); const healthy=list.filter(x=>x.healthy).length;
+  const box=$('#proxyPoolStatus'); if(box) box.textContent='استخر: '+list.length+' رله از حداکثر ۱۰۰۰ — سالم: '+healthy;
+}
+async function addProxyPoolEntries() {
+  const input=$('#proxyPoolInput'); const value=input?.value.trim()||''; if(!value) return notify('حداقل یک آدرس رله وارد کن.',true);
+  const pool=await proxyPoolReady; if(!pool) return; await pool.add(value.split(/\s+/)); input.value=''; await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('رله‌ها اضافه و بررسی شدند.');
+}\nasync function toggleProxy() {
+  const pool=await proxyPoolReady; const list=pool?.list?.()||[]; const url=getProxyUrl();
+  if(!url && !list.length){ notify('اول حداقل یک رله مورداعتماد در تنظیمات پروکسی اضافه کن.',true); return; }
   if(isProxyEnabled()){ setProxyEnabled(false); updateProxyButton('off'); notify('پروکسی از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.'); return; }
   setProxyEnabled(true); const ok=await refreshProxyState(); await refreshProxyPoolUI(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
 }
-setInterval(async()=>{\n  if(!isProxyEnabled()) return;\n  const pool=await proxyPoolReady;\n  if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); }\n  await refreshProxyState();\n},15000);
+setInterval(async()=>{
+  if(!isProxyEnabled()) return;
+  const pool=await proxyPoolReady;
+  if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); }
+  await refreshProxyState();
+},15000);
 
 
 const OFFLINE_QUEUE_KEY = 'shayn.offline_queue.v1';
