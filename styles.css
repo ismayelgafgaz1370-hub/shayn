@@ -2142,8 +2142,14 @@ ul {
 .welcome__circle--second { background:#99F6E4 !important; }
 
 
-/* v98 test marker */
-.welcome__circle { background:#6366F1 !important; }
+/* v99 test marker */
+.welcome__circle { background:#06B6D4 !important; }
+
+/* v99 power state colors */
+.power-btn[data-power="on"] { color:#DC2626 !important; }
+.power-btn[data-power="on"]:hover { background:rgba(220,38,38,.12); color:#B91C1C; }
+.power-btn[data-power="off"] { color:#2563EB !important; }
+.power-btn[data-power="off"]:hover { background:rgba(37,99,235,.12); color:#1D4ED8; }
 
 /* v98 power icon size */
 .power-btn .power-icon { width:40px !important; height:40px !important; }
