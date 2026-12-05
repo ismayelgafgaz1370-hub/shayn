@@ -607,12 +607,32 @@ async function executeNaturalDeviceCommand(userText) {
   return null;
 }
 
-function verifyCoreResult(result) {
-  if (result === null || result === undefined || result === false) return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
-  if (typeof result === 'string' && !result.trim()) return { ok: false, reason: 'خروجی ابزار خالی است.' };
+function verifyCoreResult(result, intent = '') {
+  if (result === null || result === undefined || result === false) {
+    return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
+  }
+  if (typeof result === 'string') {
+    const value = result.trim();
+    if (!value) return { ok: false, reason: 'خروجی ابزار خالی است.' };
+    if (['web_search', 'research', 'shopping', 'travel', 'income'].includes(intent) &&
+        /(?:نتیجه(?:‌|\s)?ای پیدا نشد|چیزی پیدا نشد|هیچ نتیجه(?:‌|\s)?ای|محصولی پیدا نشد|فرصت قابل اتکایی پیدا نشد|گزارش متنی در دسترس نیست)/i.test(value)) {
+      return { ok: false, reason: 'ابزار نتیجه قابل استفاده‌ای پیدا نکرد.' };
+    }
+  }
+  if (typeof result === 'object' && result.status === 'awaiting_confirmation') {
+    return { ok: true, pending: true, reason: 'برای ادامه، تأیید کاربر لازم است.', checkedAt: stamp() };
+  }
   return { ok: true, checkedAt: stamp() };
 }
 
+function isSafeToRetry(intent, userText = '') {
+  if (['web_search', 'research', 'shopping', 'income'].includes(intent)) return true;
+  if (intent === 'travel') {
+    try { return !travelAgent.isBookingRequest(userText); } catch (_) { return false; }
+  }
+  // Never blindly repeat operations that may create external side effects.
+  return false;
+}
 
 async function consultAgentCouncil(userText, intent, memoryContext = '') {
   const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
@@ -649,40 +669,81 @@ async function consultAgentCouncil(userText, intent, memoryContext = '') {
   }
 }
 
-function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 100) {
+function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 12, agentCouncil = null) {
   const base = String(userText || '').trim();
-  const variants = [
-    { label: 'direct', intent, text: base },
-    { label: 'search', intent: 'web_search', text: base },
-    { label: 'research', intent: 'research', text: base },
-    { label: 'shopping', intent: 'shopping', text: base },
-    { label: 'travel', intent: 'travel', text: base },
-    { label: 'image', intent: 'image_generation', text: base },
-    { label: 'income', intent: 'income', text: base },
-    { label: 'finance', intent: 'finance', text: base }
-  ];
+  const safeRetry = isSafeToRetry(intent, base);
+  const candidates = [{ label: 'direct', intent, text: base }];
+
+  // Keep fallback routes within the same safe, read-only mission family.
+  // A purchase, booking, message, deletion, or device action must never be
+  // repeated or silently transformed into an unrelated operation.
+  if (safeRetry) {
+    if (intent === 'web_search') {
+      candidates.push({ label: 'research', intent: 'research', text: base });
+      candidates.push({ label: 'search-focused', intent: 'web_search', text: 'جست‌وجوی دقیق و چندمنبعی: ' + base });
+    } else if (intent === 'research') {
+      candidates.push({ label: 'web-search-fallback', intent: 'web_search', text: base });
+      candidates.push({ label: 'research-focused', intent: 'research', text: 'تحقیق عمیق با چند عبارت جست‌وجو: ' + base });
+    } else if (intent === 'shopping') {
+      candidates.push({ label: 'product-web-search', intent: 'web_search', text: 'محصولات، قیمت و فروشگاه‌های معتبر برای: ' + base });
+      candidates.push({ label: 'product-research', intent: 'research', text: 'مقایسه گزینه‌های خرید برای: ' + base });
+    } else if (intent === 'income') {
+      candidates.push({ label: 'income-research', intent: 'research', text: 'بررسی فرصت‌های درآمدی و اعتبارسنجی: ' + base });
+      candidates.push({ label: 'income-web-search', intent: 'web_search', text: 'فرصت‌های واقعی و به‌روز درآمد برای: ' + base });
+    }
+
+    const councilRoutes = [
+      ...(Array.isArray(agentCouncil?.alternatives) ? agentCouncil.alternatives : []),
+      ...(Array.isArray(agentCouncil?.execution_steps) ? agentCouncil.execution_steps : [])
+    ];
+    councilRoutes.forEach((item, index) => {
+      const candidateText = typeof item === 'string'
+        ? item.trim()
+        : String(item?.query || item?.route || item?.description || item?.step || '').trim();
+      if (candidateText.length >= 4 && candidateText.length <= 500) {
+        candidates.push({
+          label: 'council-route-' + (index + 1),
+          intent: intent === 'shopping' ? 'shopping' : (intent === 'income' ? 'research' : intent),
+          text: candidateText
+        });
+      }
+    });
+
+    const reformulations = [
+      'با عبارت‌های جایگزین و دقیق‌تر جست‌وجو کن: ',
+      'نتایج تازه و منابع رسمی را بررسی کن: ',
+      'از زاویه و کلیدواژه‌های متفاوت بررسی کن: ',
+      'گزینه‌های جایگزین و مشابه را پیدا کن: ',
+      'نتایج چند منبع مستقل را مقایسه کن: ',
+      'فقط نتیجه‌های قابل استفاده و قابل بررسی را استخراج کن: ',
+      'با عبارت کوتاه‌تر و مشخص‌تر جست‌وجو کن: ',
+      'با مترادف‌ها و نام‌های رایج این موضوع جست‌وجو کن: ',
+      'نتایج رسمی، تخصصی و فروشگاهی را جداگانه بررسی کن: '
+    ];
+    reformulations.forEach((prefix, index) => {
+      candidates.push({
+        label: 'adaptive-' + (index + 1),
+        intent: intent === 'shopping' ? 'shopping' : (intent === 'income' ? 'research' : intent),
+        text: prefix + base
+      });
+    });
+  }
+
   const seen = new Set();
   const out = [];
-  for (const v of variants) {
-    const key = v.intent + '|' + v.text;
-    if (!seen.has(key)) { seen.add(key); out.push({ ...v, userText: v.text, memoryContext }); }
-  }
-  // Fill the remaining budget with query reformulations rather than identical retries.
-  const reformulations = [
-    'پیدا کن و نتیجه را مستقیم بده: ',
-    'جستجو کن و بهترین نتیجه را بیاور: ',
-    'چند منبع مختلف را بررسی کن و نتیجه را بده: ',
-    'یک روش جایگزین برای انجام این درخواست پیدا کن: ',
-    'اگر روش قبلی نشد، مسیر دیگری برای رسیدن به هدف پیدا کن: '
-  ];
-  for (let n = 0; out.length < Math.min(100, Math.max(1, Number(maxAttempts) || 100)); n++) {
-    const prefix = reformulations[n % reformulations.length];
-    const text = prefix + base;
-    const key = 'web_search|' + text;
+  const limit = safeRetry ? Math.min(12, Math.max(1, Number(maxAttempts) || 12)) : 1;
+  for (const candidate of candidates) {
+    const key = candidate.intent + '|' + candidate.text;
     if (!seen.has(key)) {
       seen.add(key);
-      out.push({ label: 'alternative-' + (n + 1), intent: 'web_search', userText: text, memoryContext });
+      out.push({
+        label: candidate.label,
+        intent: candidate.intent,
+        userText: candidate.text,
+        memoryContext
+      });
     }
+    if (out.length >= limit) break;
   }
   return out;
 }
@@ -1091,7 +1152,7 @@ export class ShaynCore {
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = Math.min(100, Math.max(this.maxRetries, Number(strategy.maxAttempts) || this.maxRetries));
+    const maxAttempts = isSafeToRetry(intent, userText) ? 12 : 1;
     const missionStartedAt = Date.now();
     mission.executionStartedAt = stamp();
     this.saveMission(mission);
@@ -1118,7 +1179,7 @@ export class ShaynCore {
 
         // Maximum-effort execution means up to 100 DISTINCT strategies, not 100 blind
         // repetitions of the same API call. Each attempt changes the route/query/strategy.
-        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts);
+        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts, agentCouncil);
         for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
           await waitForExecutionEnabled('active');
           if (emergencyStop.isEmergencyStopped()) {
@@ -1140,12 +1201,12 @@ export class ShaynCore {
           };
           try {
             result = await executeCoreIntent(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
-            const verification = verifyCoreResult(result);
+            const verification = verifyCoreResult(result, strategyAttempt.intent);
             const cachedSearch = webSearchEngine.getSearchResultDetails(strategyAttempt.userText);
             if (cachedSearch?.data?.results) {
               attemptRecord.sources = cachedSearch.data.results.slice(0, 7).map(x => ({title:x.title || '', url:x.url || ''})).filter(x => x.url);
             }
-            attemptRecord.success = true;
+            attemptRecord.success = !!verification.ok;
             attemptRecord.completedAt = stamp();
             mission.attemptLog.push(attemptRecord);
             this.saveMission(mission);
@@ -1223,7 +1284,7 @@ export class ShaynCore {
       throw finalError;
     }
 
-    const verification = shaynMultiBrain.verify(mission.result);
+    const verification = shaynMultiBrain.verify(mission.result, intent);
     if (!verification.ok) {
       mission.status = 'failed';
       throw new Error(verification.reason);
