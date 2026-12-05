@@ -1363,23 +1363,55 @@ ul {
 .vision-drawer__backdrop { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .2s ease; }
 .vision-drawer.open .vision-drawer__backdrop { opacity:1; }
 .vision-drawer__panel {
-  position:absolute; inset:0; margin:auto; width:min(620px,94vw); height:min(760px,94vh);
-  background:var(--panel); border:1px solid var(--border); border-radius:18px; overflow:hidden;
-  box-shadow:0 24px 80px rgba(0,0,0,.45); transform:scale(.96); opacity:0;
-  transition:transform .2s ease, opacity .2s ease; display:flex; flex-direction:column;
+  position:absolute; inset:0; margin:auto; width:100vw; height:100vh;
+  background:#000; border:0; border-radius:0; overflow:hidden;
+  box-shadow:none; transform:none; opacity:1; display:flex; flex-direction:column;
 }
-.vision-drawer.open .vision-drawer__panel { transform:scale(1); opacity:1; }
-.vision-drawer__head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); }
-.vision-drawer__head h2 { color:var(--text); font-size:17px; }
-.vision-drawer__close { width:34px; height:34px; border-radius:9px; background:var(--surface); color:var(--muted); }
-.vision-drawer__body { padding:16px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
-.vision-video { width:100%; aspect-ratio:4/3; object-fit:cover; background:#000; border-radius:14px; transform:scaleX(-1); }
-.vision-status { min-height:22px; color:var(--text); font-size:13px; text-align:center; }
-.vision-actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
-.vision-note { margin:0; color:var(--muted); font-size:11px; line-height:1.7; text-align:center; }
+.vision-drawer.open .vision-drawer__panel { transform:none; opacity:1; }
+.vision-drawer__head {
+  position:absolute; top:0; left:0; right:0; z-index:8;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 14px; border:0;
+  background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent);
+}
+.vision-drawer__head h2 { color:#fff; font-size:16px; text-shadow:0 1px 3px #000; }
+.vision-drawer__close { width:36px; height:36px; border-radius:50%; background:rgba(0,0,0,.5); color:#fff; }
+.vision-drawer__body { position:relative; padding:0; display:block; overflow:hidden; width:100%; height:100%; background:#000; }
+.vision-call-stage { position:absolute; inset:0; overflow:hidden; background:#000; }
+.vision-tile { position:absolute; overflow:hidden; background:#111; }
+.vision-tile--shayn { inset:0; width:100%; height:100%; z-index:1; }
+.vision-tile--user {
+  z-index:4; width:150px; height:210px; right:14px; top:70px;
+  border:2px solid rgba(255,255,255,.9); border-radius:14px;
+  box-shadow:0 8px 30px rgba(0,0,0,.5); touch-action:none;
+}
+.vision-video { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; background:#000; border-radius:0; transform:scaleX(-1); display:block; }
+.vision-video--shayn { transform:none; object-fit:cover; }
+.vision-tile__label {
+  position:absolute; right:8px; bottom:8px; z-index:3; padding:3px 7px;
+  border-radius:999px; background:rgba(0,0,0,.5); color:#fff; font-size:11px;
+}
+.vision-tile--user .vision-tile__label { bottom:6px; }
+.vision-status {
+  position:absolute; left:50%; bottom:82px; transform:translateX(-50%); z-index:7;
+  min-height:22px; max-width:90%; padding:6px 12px; border-radius:999px;
+  color:#fff; background:rgba(0,0,0,.45); font-size:12px; text-align:center;
+}
+.vision-mic-status {
+  position:absolute; left:50%; bottom:48px; transform:translateX(-50%); z-index:7;
+  padding:5px 10px; border-radius:999px; color:#fff; background:rgba(0,0,0,.4);
+  font-size:11px;
+}
+.vision-actions {
+  position:absolute; left:0; right:0; bottom:8px; z-index:8;
+  display:flex; gap:7px; justify-content:center; flex-wrap:wrap; padding:0 8px;
+}
+.vision-actions .btn { padding:8px 11px; font-size:12px; background:rgba(20,20,20,.78); color:#fff; border-color:rgba(255,255,255,.18); }
+.vision-note { display:none; }
 @media (max-width:520px) {
   .camera-btn { right: 98px; }
   .vision-drawer__panel { width:100vw; height:100vh; border-radius:0; }
+  .vision-tile--user { width:112px; height:160px; right:10px; top:62px; }
 }
 
 
@@ -1638,3 +1670,7 @@ ul {
 .msg__bubble--sticker{font-size:52px;line-height:1;padding:12px 16px}
 .msg__bubble--location{display:flex;flex-direction:column;gap:7px;min-width:190px}
 .msg__bubble--location a{color:inherit;text-decoration:underline}
+
+
+/* کنترل تصویر کوچک کاربر در تماس تصویری: جابه‌جایی آزاد و تغییر اندازه با دو انگشت */
+.vision-tile--user.is-dragging { cursor:grabbing; }
