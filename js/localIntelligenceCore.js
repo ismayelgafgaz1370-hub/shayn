@@ -12,6 +12,43 @@ const normalize = (value) => String(value || '')
   .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
   .replace(/\s+/g, ' ').trim();
 
+const EXECUTION_SEMANTICS = [
+  { intent: 'finance', operation: /(?:بخر|خرید|خریداری کن|بفروش|فروش|پرداخت|واریز|انتقال)/, target: /(?:تتر|usdt|دلار|usd|یورو|eur|پوند|gbp|بیت\\s*کوین|btc|اتریوم|eth|ارز)/ },
+  { intent: 'travel', operation: /(?:بگیر|رزرو|ثبت|درخواست|سفارش)/, target: /(?:اسنپ|تاکسی|اوبر|uber|snapp|پرواز|بلیط|بلیت|هتل)/ },
+  { intent: 'communication', operation: /(?:پیام بده|ارسال کن|ایمیل بزن|تماس بگیر|منتشر کن)/, target: /.+/ },
+  { intent: 'device_control', operation: /(?:باز کن|اجرا کن|روشن کن|خاموش کن|فعال کن|غیرفعال کن)/, target: /.+/ }
+];
+
+function extractExecutionSemantics(text) {
+  const value = normalize(text);
+  for (const rule of EXECUTION_SEMANTICS) {
+    if (rule.operation.test(value) && rule.target.test(value)) {
+      let target = '';
+      if (rule.intent === 'finance') {
+        if (/(?:تتر|usdt)/.test(value)) target = 'usdt';
+        else if (/(?:دلار|usd)/.test(value)) target = 'usd';
+        else if (/(?:یورو|eur)/.test(value)) target = 'eur';
+        else if (/(?:پوند|gbp)/.test(value)) target = 'gbp';
+        else if (/(?:بیت\\s*کوین|btc)/.test(value)) target = 'btc';
+        else if (/(?:اتریوم|eth)/.test(value)) target = 'eth';
+        else target = 'currency';
+      } else if (rule.intent === 'travel') {
+        target = /(?:اسنپ|تاکسی|اوبر|uber|snapp)/.test(value) ? 'ride' : 'travel';
+      } else {
+        target = value;
+      }
+      return {
+        intent: rule.intent,
+        operation: rule.intent === 'finance' && /(?:بفروش|فروش)/.test(value) ? 'sell' : 'execute',
+        target,
+        isExecutable: true,
+        requiresApproval: true
+      };
+    }
+  }
+  return { intent: null, operation: null, target: null, isExecutable: false, requiresApproval: false };
+}
+
 const INTENT_PATTERNS = [
   ['device_control', /(?:باز کن|بازش کن|اجرا کن|برنامه|تنظیمات گوشی|بلوتوث|وای.?فای|چراغ قوه)/],
   ['transaction', /(?:بخر|خرید|پرداخت|واریز|انتقال وجه|فروش|رزرو کن|سفارش بده|ثبت نام کن)/],
@@ -26,7 +63,7 @@ const COMPLEX = /(?:و بعد|سپس|همزمان|مرحله به مرحله|ا�
 
 export class ShaynHybridIntelligence {
   constructor() {
-    this.version = '1.0.0';
+    this.version = '1.1.0';
     this.lastDecision = null;
     this.ready = memoryManager.ready.then(() => ({ ready: true, memoryBackend: memoryManager.backend }));
   }
@@ -93,7 +130,8 @@ export class ShaynHybridIntelligence {
 
   async analyze(text) {
     await this.ready;
-    const intent = this.classify(text);
+    const semantics = extractExecutionSemantics(text);
+    const intent = semantics.intent || this.classify(text);
     const risk = this.assessRisk(text, intent);
     const plan = this.buildPlan(text, intent, risk);
     const isConversation = intent === 'conversation';
@@ -109,6 +147,7 @@ export class ShaynHybridIntelligence {
       route,
       cloudRecommended: needsCloud,
       localAnalysis: true,
+      commandSemantics: semantics,
       risk,
       plan,
       createdAt: new Date().toISOString()
