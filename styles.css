@@ -1819,6 +1819,7 @@ ul {
 .api-keys-note { margin:0; padding:10px 12px; border-radius:10px; background:var(--surface); color:var(--muted); font-size:12px; line-height:1.8; }
 
 .api-keys-status{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(37,99,235,.08);font-size:13px}.api-keys-status[data-state="error"]{background:rgba(239,68,68,.08)}.api-keys-status[data-state="success"]{background:rgba(16,185,129,.08)}.api-keys-drawer .setting__field{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
-/* Core architecture update marker v23 */
-.welcome__circle { background: #F43F5E !important; }
-.welcome__circle--second { background: #FB7185 !important; }
+
+/* Core routing update marker v24 */
+.welcome__circle { background: #10B981 !important; }
+.welcome__circle--second { background: #34D399 !important; }
