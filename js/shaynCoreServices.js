@@ -270,7 +270,7 @@ export class LiveDataRouter {
         let source = '';
 
         try {
-          const data = await fetchLiveJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
+          const data = await fetchLiveJson('https://api.nobitex.ir/v2/orderbook/USDTIRT');
           rialPrice = Number(data?.lastTradePrice);
           bid = Number(data?.bids?.[0]?.[0]);
           ask = Number(data?.asks?.[0]?.[0]);
