@@ -626,6 +626,69 @@ export class ShaynCore {
     return learningEngine.registerCorrection(originalText, correctedText);
   }
 
+  async handleMemoryCommand(text) {
+    const value = String(text || '').trim();
+    if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(value)) {
+      const result = await memoryManager.listMemories('personal_knowledge', 100);
+      const notes = result.memories.slice(0, 30).map(item => {
+        const content = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+        return '• ' + content.slice(0, 500);
+      });
+      return notes.length ? 'این موارد را در حافظه بلندمدتم دارم:\n' + notes.join('\n') : 'هنوز یادداشت بلندمدت مشخصی درباره‌ات ذخیره نشده است.';
+    }
+
+    const forgetMatch = value.match(/^(?:این(?:s+را)?s+فراموشs+کن|فراموشs+کن|ازs+حافظهs+پاکs+کن)s*[:：-]?s*(.+)$/i);
+    if (forgetMatch) {
+      const query = forgetMatch[1].trim();
+      if (!query) return 'بگو دقیقاً کدام یادداشت را فراموش کنم.';
+      const result = await memoryManager.listMemories('personal_knowledge', 500);
+      const matches = result.memories.filter(item => {
+        const body = (String(item.key) + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))).toLocaleLowerCase();
+        return body.includes(query.toLocaleLowerCase());
+      });
+      for (const item of matches) await memoryManager.deleteMemory(item.memoryId);
+      return matches.length ? matches.length + ' یادداشت مرتبط از حافظه بلندمدت حذف شد.' : 'یادداشت مطابق این عبارت پیدا نشد.';
+    }
+
+    if (/^(?:همهs+)?(?:حافظه|حافظه[‌ ]ات)(?:s+را|s+رو)?s+(?:کاملs+)?پاکs+کن$/i.test(value)) {
+      return 'برای جلوگیری از حذف تصادفی، اگر مطمئنی تمام حافظه شاین پاک شود، دقیقاً بنویس: «تأیید پاک‌سازی کامل حافظه».';
+    }
+    if (value === 'تأیید پاک‌سازی کامل حافظه') {
+      const result = await memoryManager.clearMemories();
+      return result.success ? 'تمام حافظه محلی شاین پاک شد.' : 'پاک‌سازی انجام نشد؛ خطای ذخیره‌ساز: ' + result.error;
+    }
+
+    const correction = value.match(/^(?:اصلاح|تصحیح|درستشs+این(?:ه| است))s*[:：-]s*(.+)$/i);
+    if (correction) {
+      const history = await memoryManager.listMemories('conversation', 300);
+      const lastAssistant = history.memories.find(item => item.value?.role === 'assistant' && item.value?.content);
+      if (lastAssistant) {
+        const learned = await learningEngine.registerCorrection(lastAssistant.value.content, correction[1].trim());
+        return learned.success ? null : 'اصلاح ذخیره نشد: ' + (learned.error || 'خطای حافظه');
+      }
+      return null;
+    }
+    return null;
+  }
+
+  async getMemorySummary() {
+    await this.memoryReady;
+    const [knowledge, corrections, feedback, conversations] = await Promise.all([
+      memoryManager.listMemories('personal_knowledge', 500),
+      memoryManager.listMemories('learning_correction', 500),
+      memoryManager.listMemories('learning_feedback', 500),
+      memoryManager.listMemories('conversation', 500)
+    ]);
+    return {
+      personalKnowledge: knowledge.memories.length,
+      learnedCorrections: corrections.memories.length,
+      feedbackRecords: feedback.memories.length,
+      conversationTurns: conversations.memories.length,
+      backend: memoryManager.backend,
+      persistent: memoryManager.backend === 'indexeddb' || memoryManager.backend === 'localstorage'
+    };
+  }
+
   async getMemoryStatus() {
     await this.memoryReady;
     const result = await memoryManager.listMemories(null, 1);
@@ -676,7 +739,7 @@ export class ShaynCore {
     }
 
     // Deterministic live-data requests bypass LLM classification to avoid misrouting and unnecessary API usage.
-    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.\n    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });\n    const requiresLiveData = isLiveInformationQuestion(userText);
+    const memoryCommandResult = await this.handleMemoryCommand(userText);\n    if (memoryCommandResult !== null) return memoryCommandResult;\n\n    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.\n    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });\n    const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
     if (!requiresLiveData) {
       try {
