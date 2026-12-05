@@ -1381,3 +1381,48 @@ ul {
   .camera-btn { right: 98px; }
   .vision-drawer__panel { width:100vw; height:100vh; border-radius:0; }
 }
+
+
+/* خوانایی کادرهای تنظیمات API و LiveKit */
+.settings-drawer .input,
+.settings-drawer input[type="text"],
+.settings-drawer input[type="url"],
+.settings-drawer input[type="password"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  caret-color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  direction: ltr;
+  opacity: 1;
+  outline: none;
+  -webkit-text-fill-color: var(--text);
+}
+
+.settings-drawer .input::placeholder,
+.settings-drawer input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.settings-drawer .input:focus,
+.settings-drawer input[type="text"]:focus,
+.settings-drawer input[type="url"]:focus,
+.settings-drawer input[type="password"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.settings-drawer input:-webkit-autofill,
+.settings-drawer input:-webkit-autofill:hover,
+.settings-drawer input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  transition: background-color 9999s ease-out 0s;
+}
