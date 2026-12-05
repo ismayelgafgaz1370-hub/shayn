@@ -2153,3 +2153,8 @@ ul {
 
 /* v98 power icon size */
 .power-btn .power-icon { width:40px !important; height:40px !important; }
+
+
+/* v100 button-fix test marker */
+.welcome__circle { background:#F59E0B !important; }
+.welcome__circle--second { background:#FCD34D !important; }
