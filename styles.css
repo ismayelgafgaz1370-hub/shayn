@@ -1603,3 +1603,17 @@ ul {
   .attachment-preview__toolbar .btn { padding: 6px 8px; font-size: 12px; }
   .attachment-preview__media-item { flex-basis: 64px; height: 64px; }
 }
+
+
+.msg__video {
+  display: block;
+  width: min(100%, 520px);
+  max-height: 55vh;
+  border-radius: 12px;
+  background: #000;
+  object-fit: contain;
+}
+.attachment-preview__media-item[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
