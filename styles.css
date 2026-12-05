@@ -1930,3 +1930,9 @@ ul {
 .api-keys-drawer .setting__field{flex-wrap:wrap}
 .api-keys-drawer .setting__field .input{flex:1 1 180px}
 @media(max-width:520px){.settings-drawer__back{left:10px}.settings-drawer__head h2,.api-keys-drawer .settings-drawer__head h2{padding-left:42px}}
+
+
+/* Back button placement for settings subwindows v48 */
+.operations-modal__head{position:relative}
+.operations-modal__close{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
+.operations-modal__close:hover{transform:translateY(-50%) translateX(-1px)}
