@@ -151,7 +151,7 @@ async function fetchJson(url, options = {}) {
 export class LiveDataRouter {
   constructor() {
     this.cache = new Map();
-    this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether' };
+    this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether', sol: 'solana' };
     this.fxCodes = { usd: 'USD', eur: 'EUR', gbp: 'GBP', try: 'TRY', chf: 'CHF', jpy: 'JPY', cad: 'CAD', aud: 'AUD' };
   }
 
@@ -163,10 +163,10 @@ export class LiveDataRouter {
 
   parse(text) {
     const value = this.normalize(text);
-    const crypto = value.match(/(?:بیت ?کوین|btc|اتریوم|eth|تتر|usdt)/i);
+    const crypto = value.match(/(?:بیت ?کوین|btc|اتریوم|eth|تتر|usdt|سولانا|sol)/i);
     if (crypto) {
-      const key = /اتریوم|eth/i.test(crypto[0]) ? 'eth' : /تتر|usdt/i.test(crypto[0]) ? 'usdt' : 'btc';
-      return { kind: 'crypto', asset: key, label: key === 'btc' ? 'بیت‌کوین' : key === 'eth' ? 'اتریوم' : 'تتر' };
+      const key = /اتریوم|eth/i.test(crypto[0]) ? 'eth' : /تتر|usdt/i.test(crypto[0]) ? 'usdt' : /سولانا|sol/i.test(crypto[0]) ? 'sol' : 'btc';
+      return { kind: 'crypto', asset: key, label: key === 'btc' ? 'بیت‌کوین' : key === 'eth' ? 'اتریوم' : key === 'sol' ? 'سولانا' : 'تتر' };
     }
 
     const names = [
@@ -524,12 +524,12 @@ async function classifyShaynIntent(userText, memoryContext = '') {
 
 export function isLiveInformationQuestion(text) {
   const value = String(text || '').toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
-  const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی|الان)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)\s*(?:به|to)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)/i;
+  const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی|الان)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)\s*(?:به|to)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)/i;
   const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
   const weather = /(?:آب[‌ ]?و[‌ ]?هوای|هوای|دما|درجه هوا|بارش|وضعیت هوا).{0,35}(?:امروز|الان|فردا|این هفته|فعلی|چطوره|چگونه است|چند درجه)?|(?:امروز|الان|فردا).{0,25}(?:هوا|باران|برف|دما)/i;
   const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i;
   const sports = /(?:نتیجه بازی|نتیجه مسابقه|بازی امروز|بازی امشب|جدول لیگ|جدول رده[‌ ]?بندی|نتیجه زنده|بازی چند چند|چند چند شد)/i;
-  const live = /(?:الان|همین الان|در حال حاضر|لحظه[‌ ]?ای|امروز|امشب|این هفته).{0,30}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|دلار|ارز|طلا|سکه|بیت ?کوین|بورس)|(?:قیمت|نرخ).{0,35}(?:طلا|سکه|بیت ?کوین|اتریوم|بورس|سهام).{0,20}(?:چنده|چقدر|امروز|الان|فعلی)?/i;
+  const live = /(?:الان|همین الان|در حال حاضر|لحظه[‌ ]?ای|امروز|امشب|این هفته).{0,30}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|دلار|ارز|طلا|سکه|بیت ?کوین|بورس)|(?:قیمت|نرخ).{0,35}(?:طلا|سکه|بیت ?کوین|اتریوم|سولانا|sol|بورس|سهام).{0,20}(?:چنده|چقدر|امروز|الان|فعلی)?/i;
   return currency.test(value) || currentPrice.test(value) || weather.test(value) || news.test(value) || sports.test(value) || live.test(value);
 }
 
