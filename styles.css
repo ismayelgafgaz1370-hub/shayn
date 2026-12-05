@@ -1483,6 +1483,8 @@ ul {
 }
 .plus-menu__item:hover { background: var(--surface); }
 .plus-menu__icon { width: 24px; text-align: center; font-size: 19px; }
+.plus-menu__icon { display:inline-flex; align-items:center; justify-content:center; flex:0 0 24px; }
+.plus-menu__icon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .composer__input { padding-left: 60px; }
 
 
