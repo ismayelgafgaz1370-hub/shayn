@@ -1,1 +1,1 @@
-import { imageGenerationAgent } from './lunaServices.js'; export { imageGenerationAgent };
+import { imageGenerationAgent } from './shaynCoreServices.js'; export { imageGenerationAgent };
