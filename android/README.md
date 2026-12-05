@@ -1,0 +1,2 @@
+# Shayn Android Agent
+پایهٔ APK اندرویدی شاین: WebView، پل JavaScript به Android، باز کردن برنامه‌ها، فهرست برنامه‌های نصب‌شده و Accessibility Service. فعال‌سازی دسترسی Accessibility باید توسط خود کاربر انجام شود.
