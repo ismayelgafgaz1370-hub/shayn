@@ -578,9 +578,12 @@ function applyLanguage(language) {
   set('#logoutBtn span', labels.logout);
   set('#settingsTitle', labels.settings);
   set('#apiKeysTitle', labels.keys);
-  const sectionTexts = document.querySelectorAll('#settingsDrawer .drawer-section__head strong');
-  const wanted = [labels.language, labels.appearance, labels.connection];
-  sectionTexts.forEach((el,i) => { if(i<3) el.textContent=wanted[i]; });
+  const languageHead = $('#languageSelect')?.closest('.drawer-section')?.querySelector('.drawer-section__head strong');
+  const appearanceHead = $('#darkToggle')?.closest('.drawer-section')?.querySelector('.drawer-section__head strong');
+  const connectionHead = $('#proxySettingsToggle')?.closest('.drawer-section')?.querySelector('.drawer-section__head strong');
+  if(languageHead) languageHead.textContent=labels.language;
+  if(appearanceHead) appearanceHead.textContent=labels.appearance;
+  if(connectionHead) connectionHead.textContent=labels.connection;
   set('#showOperationsWindow b', labels.operations);
   set('#openApiKeysFromSettings b', labels.keys);
   set('#saveLiveKitConfig b', labels.save);
