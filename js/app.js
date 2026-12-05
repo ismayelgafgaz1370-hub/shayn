@@ -656,9 +656,10 @@ function toggleShaynPower() {
     }
     voiceActive = false;
     voiceSpeaking = false;
-    notify('شاین خاموش شد.');
+    ['new','queue','active'].forEach((kind) => localStorage.setItem('shayn.execution.' + kind, '0'));
+    notify('شاین خاموش شد؛ همه اجرای دستورها متوقف و تا روشن‌کردن دستی اجراها متوقف می‌مانند.');
   } else {
-    notify('شاین روشن شد.');
+    notify('شاین روشن شد؛ برای ادامه اجرای دستورها، اجراهای موردنظر را از «عملیات شاین» روشن کن.');
   }
   updatePowerButton();
 }
@@ -1326,6 +1327,20 @@ bind($('#scrim'), 'click', closeSidebar);
 bind($('#settingsBtn'), 'click', openSettings);
 
 
+function getExecutionToggleState(kind) {
+  return localStorage.getItem('shayn.execution.' + kind) === '1' && shaynPoweredOn;
+}
+function setExecutionToggleState(kind, enabled) {
+  localStorage.setItem('shayn.execution.' + kind, enabled ? '1' : '0');
+  document.querySelectorAll('[data-execution-toggle="' + kind + '"]').forEach((button) => {
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    button.classList.toggle('is-on', enabled);
+  });
+}
+function renderExecutionToggleStates() {
+  ['new','queue','active'].forEach((kind) => setExecutionToggleState(kind, getExecutionToggleState(kind)));
+}
+
 function getOperationsSnapshot() {
   const core = shaynServices?.shaynCore;
   const status = core?.getStatus?.() || {};
@@ -1402,6 +1417,11 @@ function openOperationsWindow(kind = 'menu', missionId = null) {
     title.textContent = 'عملیات شاین';
     body.innerHTML = '<div class="operation-menu">' +
       '<p class="operation-text">بخش موردنظر را انتخاب کنید.</p>' +
+      '<div class="operation-execution-controls">' +
+      '<div class="operation-execution-row"><span>اجرای دستورهای جدید</span><button type="button" class="operation-run-toggle" data-execution-toggle="new" aria-pressed="false"></button></div>' +
+      '<div class="operation-execution-row"><span>اجرای دستورهای در صف</span><button type="button" class="operation-run-toggle" data-execution-toggle="queue" aria-pressed="false"></button></div>' +
+      '<div class="operation-execution-row"><span>اجرای عملیات فعال</span><button type="button" class="operation-run-toggle" data-execution-toggle="active" aria-pressed="false"></button></div>' +
+      '</div>' +
       '<button type="button" class="operation-menu__item" data-operation-kind="work">گزارش کارها</button>' +
       '<button type="button" class="operation-menu__item" data-operation-kind="queue">دستورهای در صف</button>' +
       '<button type="button" class="operation-menu__item" data-operation-kind="active">عملیات فعال</button>' +
@@ -1447,6 +1467,15 @@ bind($('#showOperationsWindow'), 'click', (event) => {
   event.preventDefault();
   event.stopPropagation();
   openOperationsWindow('menu');
+  requestAnimationFrame(renderExecutionToggleStates);
+});
+bind($('#operationsModalBody'), 'click', (event) => {
+  const toggle = event.target.closest('[data-execution-toggle]');
+  if (!toggle) return;
+  const kind = toggle.dataset.executionToggle;
+  const next = !getExecutionToggleState(kind);
+  setExecutionToggleState(kind, next);
+  notify((next ? 'اجرای ' : 'توقف اجرای ') + ({new:'دستورهای جدید',queue:'دستورهای در صف',active:'عملیات فعال'}[kind] || 'دستورها') + (next ? ' روشن شد.' : ' خاموش شد.'));
 });
 bind($('#operationsModalClose'), 'click', closeOperationsWindow);
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
