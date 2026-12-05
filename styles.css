@@ -2043,3 +2043,10 @@ ul {
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#7C3AED !important; }
 .chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#7C3AED !important; box-shadow:0 0 34px rgba(124,58,237,.55) !important; }
 .chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#7C3AED !important; }
+
+/* v67 test marker: live internet search */
+.welcome__circle { background:#EF4444 !important; }
+.welcome__circle--second { background:#FCA5A5 !important; }
+.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#EF4444 !important; }
+.chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#EF4444 !important; box-shadow:0 0 34px rgba(239,68,68,.55) !important; }
+.chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#EF4444 !important; }
