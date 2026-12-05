@@ -29,7 +29,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Stamp build version
-        run: sed -i "s/__BUILD_VERSION__/\${GITHUB_SHA}/g" index.html
+        run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
