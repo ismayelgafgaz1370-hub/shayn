@@ -78,6 +78,14 @@ export class LLMRouter {
     // Core 1: cloud providers. Core 2: local/offline fallback.
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
     const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
+    const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک'));
+    if (coreStatusQuestion) {
+      const decision = shaynCoreManager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
+      return {
+        text: 'برای پاسخ به همین سؤال از هسته محلی شاین استفاده می‌کنم؛ انتخاب هسته برای هر درخواست جداگانه انجام می‌شود.',
+        provider: 'offline', model: shaynOfflineCore.version, core: 'local', coreDecision: { ...decision, primary: 'local', reason: 'درخواست درباره وضعیت و انتخاب هسته است و بدون سرویس ابری پاسخ داده می‌شود.' }
+      };
+    }
     const coreDecision = shaynCoreManager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
     if (coreDecision.primary === 'local' || !configured.length) {
       return { text: shaynOfflineCore.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'local', coreDecision };
