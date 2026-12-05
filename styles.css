@@ -1844,7 +1844,7 @@ ul {
 
 /* Settings Privacy Proxy kill switch v36 */
 .proxy-btn { font-size: 15px; width: 42px; min-width: 42px; }
-.proxy-btn[data-proxy="online"] { color: #16A34A !important; }
+.proxy-btn[data-proxy="online"] { color: #7C3AED !important; }
 .proxy-btn[data-proxy="offline"] { color: #7C3AED !important; }
 .proxy-btn[data-proxy="on"] { color: #16A34A !important; }
 .proxy-btn[data-proxy="off"] { color: var(--muted) !important; }
@@ -1859,5 +1859,5 @@ ul {
 
 .proxy-pool-input{min-height:90px}.proxy-settings .setting__field{gap:8px}.proxy-settings .setting__field .input{flex:1;min-width:180px}
 .welcome__circle { background: #2563EB !important; }
-.welcome__circle--second { background: #86EFAC !important; }
-/* Live USDT source fallback v42 */
+.welcome__circle--second { background: #C4B5FD !important; }
+/* Live USDT CORS relay fallback v43 */
