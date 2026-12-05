@@ -1275,12 +1275,12 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #10b981;
+  background: #3b82f6;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #10b981;
+  background: #3b82f6;
 }
