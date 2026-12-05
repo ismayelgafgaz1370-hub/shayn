@@ -146,7 +146,12 @@ async function handleUserInput(userInput) {
       return;
     }
 
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    let response;
+    try {
+      response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      signal: controller.signal,
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -155,7 +160,10 @@ async function handleUserInput(userInput) {
         temperature: 0.7,
         max_completion_tokens: 1000
       })
-    });
+      });
+    } finally {
+      window.clearTimeout(timeout);
+    }
     if (!response.ok) throw new Error('خطای Groq API: ' + response.status);
     const data = await response.json();
     renderMessages(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.', 'agent');
