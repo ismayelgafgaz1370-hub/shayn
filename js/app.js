@@ -428,6 +428,12 @@ function bind(element, eventName, handler) {
   });
 }
 
+function normalizeAssistantText(message) {
+  let text = String(message ?? '').replace(/\uFFFD/g, '').replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
+  text = text.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return text;
+}
+
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -435,7 +441,7 @@ function renderMessages(message, type = 'assistant') {
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
-  bubble.textContent = String(message);
+  bubble.textContent = normalizeAssistantText(message);
   bubble.style.fontSize = getFontSize();
   row.appendChild(bubble);
   messagesEl.appendChild(row);
@@ -535,7 +541,7 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        const coreReply = typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult);
+        const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
         if (options.speakReply && voiceActive) speakShayn(coreReply);
@@ -554,7 +560,7 @@ async function handleUserInput(userInput, options = {}) {
           (item.content || '') + '\\nمنبع: ' + (item.url || '')
         ).join('\\n\\n');
         const liveAnswer = [liveData.answer || 'نتایج جست‌وجوی زنده:', liveLines].filter(Boolean).join('\\n\\n');
-        const liveReply = liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.';
+        const liveReply = normalizeAssistantText(liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
@@ -593,7 +599,7 @@ async function handleUserInput(userInput, options = {}) {
         messages: [
           {
             role: 'system',
-            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را به‌طور پیش‌فرض فارسی بده، مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن.\n\nاصل مهم اجرای دستور: پیام فعلی را همیشه در ادامه گفتگوی اخیر تفسیر کن. اگر پیام کوتاه یا مبهمی مثل «بده»، «بدهههه»، «همونو انجام بده»، «آره»، «پس انجامش بده» یا «ادامه بده» آمد، اول به آخرین درخواست و آخرین پاسخ شاین رجوع کن و همان کار را ادامه بده؛ مکالمه را از صفر شروع نکن و موضوع را بی‌دلیل عوض نکن. اگر درخواست قبلی نیاز به قابلیت یا ابزار خاصی دارد که واقعاً در دسترس نیست، همان را شفاف بگو و به‌جای وعده یا پیشنهاد ساختگی، نزدیک‌ترین اقدام واقعیِ موجود را انجام بده.\n\n' + (memoryContext ? 'حافظه مرتبط و ذخیره‌شده شاین؛ فقط موارد مرتبط را استفاده کن و اگر با پیام فعلی تعارض دارند، از کاربر سؤال کن:\n' + memoryContext : '') + (recentConversation ? '\n\nآخرین نوبت‌های همین گفتگو؛ برای فهم ادامه دستور از آنها استفاده کن و آخرین درخواست کاربر را در اولویت قرار بده:\n' + recentConversation : '')
+            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را همیشه و به‌صورت کامل فارسی بده، مگر کاربر صریحاً زبان دیگری بخواهد. از ترکیب بی‌دلیل فارسی و انگلیسی خودداری کن. از کاراکترهای تزئینی، مربع، ستاره، بولت‌های عجیب و نمادهای غیرضروری استفاده نکن؛ متن ساده، خوانا و مناسب نمایش در موبایل تولید کن. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن.\n\nاصل مهم اجرای دستور: پیام فعلی را همیشه در ادامه گفتگوی اخیر تفسیر کن. اگر پیام کوتاه یا مبهمی مثل «بده»، «بدهههه»، «همونو انجام بده»، «آره»، «پس انجامش بده» یا «ادامه بده» آمد، اول به آخرین درخواست و آخرین پاسخ شاین رجوع کن و همان کار را ادامه بده؛ مکالمه را از صفر شروع نکن و موضوع را بی‌دلیل عوض نکن. اگر درخواست قبلی نیاز به قابلیت یا ابزار خاصی دارد که واقعاً در دسترس نیست، همان را شفاف بگو و به‌جای وعده یا پیشنهاد ساختگی، نزدیک‌ترین اقدام واقعیِ موجود را انجام بده.\n\n' + (memoryContext ? 'حافظه مرتبط و ذخیره‌شده شاین؛ فقط موارد مرتبط را استفاده کن و اگر با پیام فعلی تعارض دارند، از کاربر سؤال کن:\n' + memoryContext : '') + (recentConversation ? '\n\nآخرین نوبت‌های همین گفتگو؛ برای فهم ادامه دستور از آنها استفاده کن و آخرین درخواست کاربر را در اولویت قرار بده:\n' + recentConversation : '')
           },
           { role: 'user', content: userInput }
         ],
@@ -606,7 +612,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     if (!response.ok) throw new Error('خطای Groq API: ' + response.status);
     const data = await response.json();
-    const assistantReply = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
+    const assistantReply = normalizeAssistantText(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.');
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
