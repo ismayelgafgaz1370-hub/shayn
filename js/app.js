@@ -926,12 +926,10 @@ bind($('#imageInput'), 'change', handleImageSelection);
 bind($('#videoInput'), 'change', handleVideoSelection);
 bind($('#fileInput'), 'change', handleFileSelection);
 
-let imageViewerZoom = 1;
 let imageViewerSrc = '';
 function closeImageViewer() {
   const viewer = $('#imageViewer');
   if (viewer) viewer.hidden = true;
-  imageViewerZoom = 1;
   const image = $('#imageViewerImage');
   if (image) image.style.transform = 'scale(1)';
 }
@@ -943,14 +941,8 @@ function openImageViewer(src, name = 'shayn-image.jpg') {
   if (!viewer || !image) return;
   image.src = src;
   image.dataset.filename = name;
-  imageViewerZoom = 1;
   image.style.transform = 'scale(1)';
   viewer.hidden = false;
-}
-function setImageViewerZoom(value) {
-  imageViewerZoom = Math.min(4, Math.max(1, value));
-  const image = $('#imageViewerImage');
-  if (image) image.style.transform = 'scale(' + imageViewerZoom + ')';
 }
 async function shareViewerImage() {
   if (!imageViewerSrc) return;
@@ -1011,12 +1003,36 @@ bind($('#attachmentCropCancelBtn'), 'click', () => {
 
 bind($('#imageViewerClose'), 'click', closeImageViewer);
 bind($('#imageViewerBackdrop'), 'click', closeImageViewer);
-bind($('#imageViewerZoomIn'), 'click', () => setImageViewerZoom(imageViewerZoom + 0.25));
-bind($('#imageViewerZoomOut'), 'click', () => setImageViewerZoom(imageViewerZoom - 0.25));
-bind($('#imageViewerZoomReset'), 'click', () => setImageViewerZoom(1));
 bind($('#imageViewerSave'), 'click', saveViewerImage);
 bind($('#imageViewerShare'), 'click', shareViewerImage);
-bind($('#imageViewerBody'), 'dblclick', () => setImageViewerZoom(imageViewerZoom === 1 ? 2 : 1));
+let viewerPinchStartDistance = 0;
+let viewerPinchStartScale = 1;
+bind($('#imageViewerBody'), 'touchstart', (event) => {
+  if (event.touches.length !== 2) return;
+  const dx = event.touches[0].clientX - event.touches[1].clientX;
+  const dy = event.touches[0].clientY - event.touches[1].clientY;
+  viewerPinchStartDistance = Math.hypot(dx, dy);
+  viewerPinchStartScale = parseFloat($('#imageViewerImage')?.dataset.zoom || '1') || 1;
+}, { passive: true });
+bind($('#imageViewerBody'), 'touchmove', (event) => {
+  if (event.touches.length !== 2 || !viewerPinchStartDistance) return;
+  event.preventDefault();
+  const dx = event.touches[0].clientX - event.touches[1].clientX;
+  const dy = event.touches[0].clientY - event.touches[1].clientY;
+  const distance = Math.hypot(dx, dy);
+  const scale = Math.min(4, Math.max(1, viewerPinchStartScale * (distance / viewerPinchStartDistance)));
+  const image = $('#imageViewerImage');
+  if (image) {
+    image.dataset.zoom = String(scale);
+    image.style.transform = 'scale(' + scale + ')';
+  }
+}, { passive: false });
+bind($('#imageViewerBody'), 'touchend', () => {
+  viewerPinchStartDistance = 0;
+});
+bind($('#imageViewerBody'), 'touchcancel', () => {
+  viewerPinchStartDistance = 0;
+});
 
 setupAttachmentDrawing();
 
