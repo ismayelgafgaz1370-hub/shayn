@@ -18,6 +18,7 @@ window.shaynAndroid = {
   available: () => typeof window.ShaynAndroid !== 'undefined',
   openAccessibilitySettings: () => window.ShaynAndroid?.openAccessibilitySettings?.() ?? false,
   isAccessibilityEnabled: () => window.ShaynAndroid?.isAccessibilityEnabled?.() ?? false,
+  startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
   installedApps: () => {
