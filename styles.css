@@ -1978,3 +1978,7 @@ ul {
 /* Self-diagnostic update marker v50 */
 .welcome__circle { background: #F97316 !important; }
 .welcome__circle--second { background: #FDBA74 !important; }
+
+/* v51 test marker: option 2 memory fix */
+.welcome__circle { background: #3B82F6 !important; }
+.welcome__circle--second { background: #93C5FD !important; }
