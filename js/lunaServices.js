@@ -652,7 +652,7 @@ export class ShaynCore {
     const forgetMatch = value.match(/^(?:این(?:\s+را)?\s+فراموش\s+کن|فراموش\s+کن|از\s+حافظه\s+پاک\s+کن)\s*[:：-]?\s*(.+)$/i);
     if (forgetMatch) {
       const query = forgetMatch[1].trim();
-      const result = await memoryManager.listMemories('personal_knowledge', 500);
+      const result = await memoryManager.listMemories(null, 5000);
       const matches = result.memories.filter(item => {
         const body = (String(item.key) + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))).toLocaleLowerCase();
         return body.includes(query.toLocaleLowerCase());
