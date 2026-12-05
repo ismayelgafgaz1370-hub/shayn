@@ -38,6 +38,29 @@ const sendBtn = $('#sendBtn');
 const messagesEl = $('#messages');
 const composerNote = $('.composer__note');
 const welcomeMarkup = $('#welcome')?.outerHTML || '';
+// --- Privacy Proxy control ---
+const PROXY_URL_KEY = 'shayn.proxy_url';
+const PROXY_ENABLED_KEY = 'shayn.proxy_enabled';
+function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY) || '').trim().replace(/\/$/, ''); } catch (_) { return ''; } }
+function isProxyEnabled() { try { return localStorage.getItem(PROXY_ENABLED_KEY) === '1'; } catch (_) { return false; } }
+function setProxyEnabled(enabled) { localStorage.setItem(PROXY_ENABLED_KEY, enabled ? '1' : '0'); }
+async function checkProxyHealth() { const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
+function updateProxyButton(state=null) {
+  const button=$('#proxyBtn'); if(!button) return;
+  const enabled=isProxyEnabled();
+  const label=state==='checking'?'در حال بررسی پروکسی…':state==='online'?'پروکسی متصل':state==='offline'?'پروکسی قطع؛ در انتظار اتصال':enabled?'پروکسی روشن':'پروکسی خاموش';
+  button.dataset.proxy=enabled?(state||'on'):'off'; button.textContent=enabled?(state==='online'?'🟢':state==='offline'?'🟠':'🔵'):'⚫'; button.title=label; button.setAttribute('aria-label',label);
+  const status=$('#proxyStatus'); if(status) status.textContent=label;
+}
+async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('off');return false;} updateProxyButton('checking'); const ok=await checkProxyHealth(); updateProxyButton(ok?'online':'offline'); return ok; }
+async function toggleProxy() {
+  const url=getProxyUrl();
+  if(!url){ notify('اول آدرس Privacy Proxy را در تنظیمات پروکسی وارد و ذخیره کن.',true); return; }
+  if(isProxyEnabled()){ setProxyEnabled(false); updateProxyButton('off'); notify('پروکسی از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.'); return; }
+  setProxyEnabled(true); const ok=await refreshProxyState(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
+}
+setInterval(()=>{if(isProxyEnabled()) refreshProxyState();},5000);
+
 
 const OFFLINE_QUEUE_KEY = 'shayn.offline_queue.v1';
 function readOfflineQueue() {
@@ -852,6 +875,7 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
 }
 
 function loadKeys() {
+  const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
   if (groqKey) window.GROQ_API_KEY = groqKey;
   const groqInput = $('#groqApiKey');
@@ -897,6 +921,8 @@ function toggleShaynPower() {
     notify('شاین روشن شد؛ برای ادامه اجرای دستورها، اجراهای موردنظر را از «عملیات شاین» روشن کن.');
   }
   updatePowerButton();
+loadKeys();
+refreshProxyState();
 }
 
 function closePlusMenu() {
@@ -1425,6 +1451,7 @@ async function handleFileSelection(event) {
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
 bind($('#powerBtn'), 'click', toggleShaynPower);
+bind($('#proxyBtn'), 'click', toggleProxy);
 bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendVideoBtn'), 'click', () => $('#videoInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
@@ -1886,6 +1913,11 @@ document.querySelectorAll('.chip[data-prompt]').forEach((chip) => {
 });
 
 updatePowerButton();
+
+
+// Privacy Proxy settings
+bind($('#saveProxyUrl'),'click',()=>{const value=$('#proxyUrlInput')?.value.trim().replace(/\/$/,'')||'';if(!value)return notify('آدرس پروکسی را وارد کن.',true);localStorage.setItem(PROXY_URL_KEY,value);setProxyEnabled(false);refreshProxyState();notify('آدرس پروکسی ذخیره شد؛ پروکسی فعلاً خاموش است.');});
+bind($('#testProxy'),'click',async()=>{const value=$('#proxyUrlInput')?.value.trim().replace(/\/$/,'')||getProxyUrl();if(!value)return notify('آدرس پروکسی را وارد کن.',true);localStorage.setItem(PROXY_URL_KEY,value);const ok=await checkProxyHealth();updateProxyButton(ok?'online':'offline');notify(ok?'پروکسی در دسترس است.':'پروکسی در دسترس نیست.',!ok);});
 
 bind($('#saveGroqKey'), 'click', () => {
   const input = $('#groqApiKey');
