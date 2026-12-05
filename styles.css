@@ -1979,6 +1979,6 @@ ul {
 .welcome__circle { background: #F97316 !important; }
 .welcome__circle--second { background: #FDBA74 !important; }
 
-/* v52 test marker: option 2 memory fix */
-.welcome__circle { background: #84CC16 !important; }
-.welcome__circle--second { background: #BEF264 !important; }
+/* v53 test marker: option 2 memory fix */
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
