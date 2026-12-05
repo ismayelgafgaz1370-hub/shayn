@@ -1845,9 +1845,9 @@ ul {
 /* Button fix v32 + Privacy Proxy pool control */
 .proxy-btn { font-size: 15px; width: 42px; min-width: 42px; }
 .proxy-btn[data-proxy="online"] { color: #16A34A !important; }
-.proxy-btn[data-proxy="offline"] { color: #F59E0B !important; }
+.proxy-btn[data-proxy="offline"] { color: #7C3AED !important; }
 .proxy-btn[data-proxy="on"] { color: #2563EB !important; }
 .proxy-btn[data-proxy="off"] { color: var(--muted) !important; }
 .proxy-settings .api-keys-status { margin-top: 8px; }
 .welcome__circle { background: #F59E0B !important; }
-.welcome__circle--second { background: #FDE68A !important; }
+.welcome__circle--second { background: #C4B5FD !important; }
