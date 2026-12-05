@@ -1387,4 +1387,132 @@ applyTheme(localStorage.getItem('shayn.dark_mode') === null
 applyFontSize(localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md');
 if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
+
+/* ویدیوی کوچک کاربر در تماس تصویری: حرکت آزاد + تغییر اندازه با دو انگشت */
+(function setupVisionUserTileControls() {
+  const tile = document.getElementById('visionUserTile') || document.querySelector('.vision-tile--user');
+  if (!tile) return;
+
+  let mode = '';
+  let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+  let startDistance = 0, startWidth = 0, startHeight = 0, startMidX = 0, startMidY = 0;
+
+  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+  function rect() {
+    return tile.getBoundingClientRect();
+  }
+
+  function applyPosition(left, top) {
+    const parent = tile.parentElement?.getBoundingClientRect();
+    if (!parent) return;
+    const r = rect();
+    const maxLeft = Math.max(0, parent.width - r.width);
+    const maxTop = Math.max(0, parent.height - r.height);
+    tile.style.left = clamp(left, 0, maxLeft) + 'px';
+    tile.style.top = clamp(top, 0, maxTop) + 'px';
+    tile.style.right = 'auto';
+  }
+
+  function distance(a, b) {
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+
+  function midpoint(a, b) {
+    return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+  }
+
+  tile.addEventListener('touchstart', (event) => {
+    if (!event.touches.length) return;
+    const r = rect();
+    const p = event.touches[0];
+    const parent = tile.parentElement?.getBoundingClientRect();
+    if (!parent) return;
+
+    if (event.touches.length >= 2) {
+      mode = 'pinch';
+      startDistance = distance(event.touches[0], event.touches[1]);
+      startWidth = r.width;
+      startHeight = r.height;
+      startLeft = r.left - parent.left;
+      startTop = r.top - parent.top;
+      const mid = midpoint(event.touches[0], event.touches[1]);
+      startMidX = mid.x;
+      startMidY = mid.y;
+    } else {
+      mode = 'drag';
+      startX = p.clientX;
+      startY = p.clientY;
+      startLeft = r.left - parent.left;
+      startTop = r.top - parent.top;
+      tile.classList.add('is-dragging');
+    }
+    event.preventDefault();
+  }, { passive: false });
+
+  tile.addEventListener('touchmove', (event) => {
+    const parent = tile.parentElement?.getBoundingClientRect();
+    if (!parent) return;
+
+    if (event.touches.length >= 2) {
+      if (mode !== 'pinch') {
+        mode = 'pinch';
+        const r = rect();
+        startWidth = r.width;
+        startHeight = r.height;
+        startLeft = r.left - parent.left;
+        startTop = r.top - parent.top;
+        startDistance = distance(event.touches[0], event.touches[1]);
+        const mid = midpoint(event.touches[0], event.touches[1]);
+        startMidX = mid.x;
+        startMidY = mid.y;
+      }
+      const d = distance(event.touches[0], event.touches[1]);
+      const scale = startDistance ? d / startDistance : 1;
+      const width = clamp(startWidth * scale, 90, Math.min(parent.width - 12, 360));
+      const height = clamp(startHeight * scale, 120, Math.min(parent.height - 12, 520));
+      tile.style.width = width + 'px';
+      tile.style.height = height + 'px';
+
+      const mid = midpoint(event.touches[0], event.touches[1]);
+      applyPosition(startLeft + (mid.x - startMidX), startTop + (mid.y - startMidY));
+      event.preventDefault();
+      return;
+    }
+
+    if (mode === 'drag' && event.touches.length === 1) {
+      applyPosition(startLeft + (event.touches[0].clientX - startX), startTop + (event.touches[0].clientY - startY));
+      event.preventDefault();
+    }
+  }, { passive: false });
+
+  const finish = () => {
+    mode = '';
+    tile.classList.remove('is-dragging');
+  };
+  tile.addEventListener('touchend', finish, { passive: true });
+  tile.addEventListener('touchcancel', finish, { passive: true });
+
+  /* روی دسکتاپ هم قابل جابه‌جایی باشد */
+  tile.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') return;
+    const parent = tile.parentElement?.getBoundingClientRect();
+    const r = rect();
+    if (!parent) return;
+    mode = 'pointer';
+    startX = event.clientX;
+    startY = event.clientY;
+    startLeft = r.left - parent.left;
+    startTop = r.top - parent.top;
+    tile.setPointerCapture?.(event.pointerId);
+    tile.classList.add('is-dragging');
+  });
+  tile.addEventListener('pointermove', (event) => {
+    if (mode !== 'pointer') return;
+    applyPosition(startLeft + (event.clientX - startX), startTop + (event.clientY - startY));
+  });
+  tile.addEventListener('pointerup', finish);
+  tile.addEventListener('pointercancel', finish);
+})();
+
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
