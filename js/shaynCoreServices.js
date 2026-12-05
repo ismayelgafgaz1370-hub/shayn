@@ -548,8 +548,21 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       if (job.status === 'failed') throw new Error(job.error || 'تحقیق فرصت‌های درآمدی ناموفق بود.');
       return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
     }
-    case 'finance':
+    case 'finance': {
+      if (/(?:دلار|یورو|ارز|پوند)/i.test(userText) && /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)) {
+        const amount = String(userText).match(/(?:\\d+(?:[.,]\\d+)?)\\s*(?:دلار|یورو|پوند)?/i)?.[0]?.trim();
+        if (!amount || !/\\d/.test(amount)) {
+          return 'برای خرید واقعی ارز، اول مقدار را مشخص کن؛ مثلاً «۱۰۰ دلار بخر».';
+        }
+        return {
+          action: 'currency_purchase',
+          status: 'awaiting_confirmation',
+          amount,
+          message: 'مقدار مشخص شد. برای انجام خرید واقعی باید حساب/صرافی مجاز و روش پرداخت مشخص باشد و تأیید نهایی خودت را بدهی.'
+        };
+      }
       return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
+    }
     case 'calendar':
       return JSON.stringify(calendarScheduler.getEvents(), null, 2);
     case 'voice':
@@ -937,7 +950,10 @@ export class ShaynCore {
       /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(userText) &&
       /(?:بگیر|رزرو|ثبت|درخواست|اجرا|انجام|باز کن|ببر|ببرم)/i.test(userText)
         ? 'travel'
-        : null;
+        : /(?:دلار|یورو|ارز|پوند)/i.test(userText) &&
+          /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)
+          ? 'finance'
+          : null;
     let intent = directActionIntent ||
       (requiresLiveData
         ? 'web_search'
