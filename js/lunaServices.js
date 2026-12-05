@@ -417,7 +417,7 @@ async function classifyShaynIntent(userText) {
   };
 }
 
-function isLiveInformationQuestion(text) {
+export function isLiveInformationQuestion(text) {
   const value = String(text || '').toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
   const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)/i;
   const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
