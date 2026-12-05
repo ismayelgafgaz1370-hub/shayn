@@ -124,7 +124,7 @@ async function tavily(query, options={}) {
 }
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
-  async search(query,options={}){if(this.cache.has(query))return this.cache.get(query);const data=await tavily(query,options);this.cache.set(query,data);return data;}
+  async search(query,options={}){const cached=this.cache.get(query);if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;const data=await tavily(query,options);this.cache.set(query,{data,at:Date.now()});return data;}
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
   getSearchStatus(){return {ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),cacheSize:this.cache.size};}
@@ -356,7 +356,17 @@ export const lunaCapabilityAgent = {
   async execute(requestData) {
     const text=requestData?.text||requestData||'', l=String(text).toLowerCase();
     if(/توقف اضطراری|همه عملیات را متوقف/.test(l)){emergencyStop.activateEmergencyStop(text);return 'همه عملیات متوقف شد.';}
-    if(/جستجو|وب|اینترنت|خبر|latest|search/.test(l)) return JSON.stringify(await webSearchEngine.search(text,{max_results:6}));
+    if(/جستجو|وب|اینترنت|خبر|latest|search/.test(l)) {
+      try {
+        const data=await webSearchEngine.search(text,{max_results:6,cacheTtlMs:0});
+        const results=(data.results||[]).slice(0,6);
+        const lines=results.map((r,i)=>`${i+1}. ${r.title||'بدون عنوان'}\n${r.content||''}\nمنبع: ${r.url||''}`).join('\n\n');
+        return [data.answer||'نتایج جست‌وجوی زنده اینترنت:',lines].filter(Boolean).join('\n\n')||'نتیجه‌ای پیدا نشد.';
+      } catch(error) {
+        if(/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای فعال شدن جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
+        throw error;
+      }
+    }
     if(/تحقیق|بررسی کامل|research/.test(l)) return (await researchAgent.startResearch(text)).result;
     if(/خرید|بخر|محصول|ارزانترین/.test(l)) return JSON.stringify((await purchaseAgent.searchProducts(text)).slice(0,6));
     if(/سفر|پرواز|هتل|بلیط|بلیت/.test(l)) return (await travelAgent.search(text)).result;
