@@ -96,6 +96,7 @@ inputEl.addEventListener('keydown', (e) => {
 
 // اتصال منوی سه‌خط بالا سمت راست به پنجره تنظیمات
 const menuBtn = document.getElementById('menuBtn');
+const settingsBtn = document.getElementById('settingsBtn');
 const settingsDrawer = document.getElementById('settingsDrawer');
 
 function openSettings() {
@@ -113,6 +114,7 @@ function closeSettings() {
 }
 
 if (menuBtn) menuBtn.addEventListener('click', openSettings);
+if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
 
 if (settingsDrawer) {
   settingsDrawer.querySelectorAll('[data-close], .settings-drawer__backdrop').forEach((el) => {
