@@ -1911,6 +1911,7 @@ bind($('#addManualProxy'), 'click', async () => {
 });
 bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await syncPublicProxySources(true); await refreshProxyState(); notify('استخر و منابع رایگان پروکسی بررسی شدند.'); }});
 bind($('#apiKeysBtn'), 'click', openApiKeys);
+bind($('#openApiKeysFromSettings'), 'click', () => { closeSettings(); openApiKeys(); });
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
