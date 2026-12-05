@@ -307,8 +307,34 @@ export class LiveDataRouter {
     } else {
       const base = this.fxCodes[parsed.from];
       const target = parsed.to ? this.fxCodes[parsed.to] : null;
-      if (target && base === target) result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
-      else {
+
+      // For standalone Iranian currency questions such as «دلار چنده»، use a
+      // Tehran free-market quote in toman. Global FX rates are only a fallback
+      // because they do not represent Iran's free-market price.
+      if (!target && ['usd','eur','gbp','try','chf','jpy','cad','aud'].includes(parsed.from)) {
+        try {
+          const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
+          const item = data?.item;
+          const price = Number(item?.price);
+          if (!Number.isFinite(price) || price <= 0) throw new Error('nerkhara_price_missing');
+          const label = item?.name?.fa || parsed.label || base;
+          const change = Number(item?.change_pct);
+          result = 'قیمت لحظه‌ای ' + label + ': ' + Math.round(price).toLocaleString('fa-IR') + ' تومان' +
+            (Number.isFinite(change) ? '\nتغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
+            '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
+            '\nمنبع داده: NerkhAra (بازار آزاد تهران)';
+        } catch (_) {
+          // Keep the existing global FX path as a fallback.
+          const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base);
+          const data = await fetchJson(url);
+          const rate = Number(data?.rates?.USD || data?.rates?.EUR || data?.rates?.TRY);
+          if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
+          result = 'نرخ مرجع جهانی ' + (parsed.label || base) + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) +
+            '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter (fallback)';
+        }
+      } else if (target && base === target) {
+        result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
+      } else {
         const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base) + (target ? '&quotes=' + encodeURIComponent(target) : '');
         const data = await fetchJson(url);
         const rates = data?.rates || {};
@@ -319,10 +345,7 @@ export class LiveDataRouter {
           result = parsed.amount.toLocaleString('en-US') + ' ' + base + ' = ' + converted.toLocaleString('en-US', { maximumFractionDigits: 6 }) + ' ' + target +
             '.\nنرخ مرجع: ' + rate + '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter';
         } else {
-          const entries = Object.entries(rates).slice(0, 7).map(([code, rate]) => code + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }));
-          const label = parsed.label || base;
-          result = 'نرخ مرجع ' + label + ': ۱ ' + base + ' ≈ ' + entries.filter(x => x.startsWith('EUR:') || x.startsWith('GBP:') || x.startsWith('TRY:') || x.startsWith('USD:')).join('، ') +
-            '.\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter';
+          throw new Error('live_fx_unavailable');
         }
       }
     }
