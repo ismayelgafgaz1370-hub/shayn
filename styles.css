@@ -2100,3 +2100,7 @@ ul {
 /* v78 test marker */
 .welcome__circle { background:#EC4899 !important; }
 .welcome__circle--second { background:#F9A8D4 !important; }
+
+/* v79 test marker */
+.welcome__circle { background:#8B5CF6 !important; }
+.welcome__circle--second { background:#C4B5FD !important; }
