@@ -1293,6 +1293,10 @@ export class ShaynCore {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     const memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+    const earlyCorrections = await this.learning.getRelevantCorrections(userText, 6).catch(() => []);
+    if (earlyCorrections.length) {
+      memoryContext += '\nاصلاحات یادگرفته‌شده مرتبط:\n' + earlyCorrections.map(x => '- اصلاح: ' + x.correctedText).join('\n');
+    }
     const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
     if (!requiresLiveData) {
@@ -1518,7 +1522,7 @@ export class ShaynCore {
             attempts: mission.attempts,
             durationMs: Date.now() - missionStartedAt,
             fallbackUsed,
-            strategy: attemptRecord?.strategy || 'direct'
+            strategy: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'direct'
           });
         } catch (_) {}
         continue;
