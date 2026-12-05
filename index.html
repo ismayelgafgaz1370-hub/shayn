@@ -110,6 +110,34 @@
     </main>
   </div>
 
+  <div class="attachment-preview" id="attachmentPreview" hidden>
+    <div class="attachment-preview__backdrop" id="attachmentPreviewBackdrop"></div>
+    <div class="attachment-preview__panel" role="dialog" aria-modal="true" aria-labelledby="attachmentPreviewTitle">
+      <div class="attachment-preview__head">
+        <h2 id="attachmentPreviewTitle">پیش‌نمایش پیوست</h2>
+        <button class="icon-btn" id="attachmentPreviewClose" aria-label="بستن">×</button>
+      </div>
+      <div class="attachment-preview__body">
+        <div class="attachment-preview__image-wrap" id="attachmentImageWrap" hidden>
+          <canvas id="attachmentCanvas"></canvas>
+          <div class="attachment-preview__hint">برای علامت‌گذاری، روی تصویر بکشید.</div>
+        </div>
+        <div class="attachment-preview__file" id="attachmentFileCard" hidden>
+          <div class="attachment-preview__file-icon">📎</div>
+          <div>
+            <strong id="attachmentFileName"></strong>
+            <small id="attachmentFileMeta"></small>
+          </div>
+        </div>
+        <label class="attachment-preview__check"><input type="checkbox" id="attachmentMarkCheck" /> علامت‌گذاری این پیوست در چت</label>
+      </div>
+      <div class="attachment-preview__actions">
+        <button type="button" class="btn btn--secondary" id="attachmentCancelBtn">لغو</button>
+        <button type="button" class="btn" id="attachmentSendBtn">ارسال</button>
+      </div>
+    </div>
+  </div>
+
   <div class="vision-drawer" id="visionDrawer" hidden>
     <div class="vision-drawer__backdrop" id="visionCloseBackdrop"></div>
     <div class="vision-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="visionTitle">
