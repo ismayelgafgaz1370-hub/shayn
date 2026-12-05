@@ -1810,8 +1810,8 @@ ul {
 }
 
 /* Live-data update marker: distinct test build color */
-.welcome__circle { background: #F97316 !important; }
-.welcome__circle--second { background: #FDBA74 !important; }
+.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle--second { background: #C4B5FD !important; }
 
 /* پنجره اختصاصی کلیدهای API — فقط از منوی کناری باز می‌شود */
 .api-keys-drawer { position:fixed; inset:0; z-index:70; display:block; pointer-events:none; visibility:hidden; }
