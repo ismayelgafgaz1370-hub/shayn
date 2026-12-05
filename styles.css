@@ -1825,7 +1825,7 @@ ul {
 .welcome__circle--second { background: #A78BFA !important; }
 
 
-/* Gemini key helper v27 */
+/* Universal API key helper v28 */
 .gemini-key-helper {
   margin: 0 0 12px;
   padding: 11px 12px;
@@ -1836,3 +1836,7 @@ ul {
   font-size: 12px;
   line-height: 1.8;
 }
+
+/* Universal API key buttons v28 */
+.api-keys-drawer .setting__field{flex-wrap:wrap}
+.api-keys-drawer .setting__field .btn{min-width:82px}
