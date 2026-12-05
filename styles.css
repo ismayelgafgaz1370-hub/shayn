@@ -2127,3 +2127,7 @@ ul {
 /* v83 button fix marker */
 .welcome__circle { background:#EF4444 !important; }
 .welcome__circle--second { background:#FCA5A5 !important; }
+
+/* v84 syntax-fix marker */
+.welcome__circle { background:#A855F7 !important; }
+.welcome__circle--second { background:#D8B4FE !important; }
