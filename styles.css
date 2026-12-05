@@ -1320,14 +1320,14 @@ ul {
   height: 18px;
   border-radius: 50%;
   margin: 0 auto 10px;
-  background: #D4AF37;
+  background: #3B82F6;
 }
 
 /* دایره دوم کمی پایین‌تر از دایره اول */
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #D4AF37;
+  background: #3B82F6;
 }
 
 /* مکالمه تصویری زنده */
@@ -1739,3 +1739,8 @@ ul {
 /* امضای سازنده در تنظیمات؛ فقط پس از ۱۵ کلیک پیاپی نمایش داده می‌شود. */
 .settings-signature{margin-left:auto;margin-right:8px;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .25s ease,opacity .2s ease;font-size:11px;color:var(--muted)}
 .settings-signature:not([hidden]){max-width:280px;opacity:1}
+
+
+.power-btn--off {
+  opacity: .45;
+}
