@@ -1852,3 +1852,7 @@ ul {
 .welcome__circle { background: #10B981 !important; }
 .welcome__circle--second { background: #6EE7B7 !important; }
 #proxySettingsToggle:checked + .switch__track { background: #10B981; }
+
+.proxy-switch{min-width:120px;font-weight:700}.proxy-switch[data-proxy="on"]{color:#16A34A!important}.proxy-switch[data-proxy="off"]{color:var(--muted)!important}
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
