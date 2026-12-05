@@ -1397,6 +1397,18 @@ export class ShaynCore {
   async handleMemoryCommand(text) {
     const value = String(text || '').trim();
 
+    // Explicit long-term memory commands are handled deterministically before normal intent routing.
+    // This guarantees phrases such as «یادت باشه اسم من اسماعیل است» become personal knowledge.
+    const rememberMatch = value.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:：-]?\s*(.+)$/i);
+    if (rememberMatch) {
+      const fact = rememberMatch[1].trim();
+      if (!fact) return 'چیزی برای ذخیره کردن مشخص نشده است.';
+      const saved = await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
+      return saved.success
+        ? 'باشه، این مورد را در حافظه بلندمدتم ذخیره کردم.'
+        : 'ذخیره در حافظه انجام نشد: ' + (saved.error || 'خطای ذخیره‌ساز');
+    }
+
     if (/^(?:وضعیت حافظه|گزارش حافظه|حافظه شاین چطوره)\s*[؟?]?$/i.test(value)) {
       const summary = await this.getMemorySummary();
       return 'وضعیت حافظه شاین:\n' +
