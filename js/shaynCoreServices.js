@@ -561,7 +561,8 @@ export class ShaynCore {
     this.lastMission = read('shayn.core.lastMission', null);
     this.missionHistory = read('shayn.core.missions', []);
     if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
-    this.maxRetries = 2;
+    // Persistent adaptive execution: Shayn learns from outcomes without storing the user's raw request.
+    this.maxRetries = 4;
     this.memory = memoryManager;
     this.learning = learningEngine;
     this.memoryReady = memoryManager.ready;
@@ -789,66 +790,91 @@ export class ShaynCore {
     this.activeMissions.set(mission.id, mission);
     this.saveMission(mission);
 
-    const executionIndex = Math.min(2, mission.steps.length - 1);
+    // Execute every real step in order. Never mark unfinished work as completed just to reach the final response.
+    const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
+    const maxAttempts = Math.max(this.maxRetries, Math.min(5, Number(strategy.maxAttempts) || this.maxRetries));
+    const missionStartedAt = Date.now();
+    let fallbackUsed = false;
+    let finalError = null;
+
     for (let i = 0; i < mission.steps.length; i++) {
       if (emergencyStop.isEmergencyStopped()) {
         mission.status = 'cancelled';
         setCoreStep(mission, i, 'cancelled', { error: 'توقف اضطراری فعال شد.' });
         return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
       }
-      if (i < executionIndex) {
-        setCoreStep(mission, i, 'completed', { result: 'هدف و روش اجرا مشخص شد.' });
-        continue;
-      }
-      if (i > executionIndex && i < mission.steps.length - 1) {
-        setCoreStep(mission, i, 'completed', { result: 'مرحله آماده‌سازی تکمیل شد.' });
-        continue;
-      }
-      if (i === executionIndex) {
-        setCoreStep(mission, i, 'running');
-        let result = null;
-        let lastError = null;
-        for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
-          mission.attempts = attempt;
-          try {
-            result = await executeCoreIntent(intent, userText, memoryContext);
-            const verification = verifyCoreResult(result);
-            if (!verification.ok) throw new Error(verification.reason);
-            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی غیرخالی انجام شد.', verification });
-            break;
-          } catch (error) {
-            lastError = error;
-            mission.steps[i].error = error?.message || String(error);
-            if (attempt < this.maxRetries && !emergencyStop.isEmergencyStopped()) {
-              await new Promise(resolve => window.setTimeout(resolve, 450 * attempt));
-            }
+
+      setCoreStep(mission, i, 'running');
+      let stepResult = null;
+      let lastError = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        mission.attempts = Math.max(mission.attempts || 0, attempt);
+        try {
+          stepResult = await executeCoreIntent(intent, userText, memoryContext);
+          const verification = verifyCoreResult(stepResult);
+          if (!verification.ok) throw new Error(verification.reason);
+          setCoreStep(mission, i, 'completed', { result: 'مرحله با خروجی معتبر تکمیل شد.', verification, attempts: attempt });
+          finalError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          mission.steps[i].error = error?.message || String(error);
+          if (attempt < maxAttempts && !emergencyStop.isEmergencyStopped()) {
+            // Short progressive backoff: retry quickly, but give transient services a little recovery time.
+            await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * attempt)));
           }
         }
-        if (lastError && result === null) {
-          if (intent === 'research') {
-            try {
-              const fallback = await webSearchEngine.search(userText, { max_results: 5, cacheTtlMs: 0 });
-              const entries = (fallback.results || []).slice(0, 5);
-              result = [fallback.answer || 'مسیر جایگزین تحقیق (جست‌وجوی وب):', ...entries.map((x, n) => (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || ''))].join('\n\n');
-              if (!result.trim()) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
-              mission.steps[i].fallbackUsed = true;
-              setCoreStep(mission, i, 'completed', { result: 'با مسیر جایگزین جست‌وجوی وب نتیجه دریافت شد.' });
-            } catch (fallbackError) {
-              setCoreStep(mission, i, 'failed', { error: fallbackError?.message || String(fallbackError) });
-              mission.status = 'failed';
-              throw new Error('روش اصلی و مسیر جایگزین هر دو ناموفق بودند: ' + (fallbackError?.message || fallbackError));
-            }
-          } else {
-            setCoreStep(mission, i, 'failed', { error: lastError?.message || String(lastError) });
-            mission.status = 'failed';
-            throw lastError;
-          }
+      }
+
+      if (stepResult === null && strategy.preferFallback && intent !== 'chat') {
+        try {
+          const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+          const entries = (fallback.results || []).slice(0, 7);
+          const fallbackText = [fallback.answer || 'مسیر جایگزین جست‌وجوی وب:', ...entries.map((x, n) =>
+            (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
+          )].join('\n\n').trim();
+          if (!fallbackText) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
+          stepResult = fallbackText;
+          fallbackUsed = true;
+          setCoreStep(mission, i, 'completed', { result: 'مرحله با مسیر جایگزین تکمیل شد.', fallbackUsed: true });
+        } catch (fallbackError) {
+          lastError = fallbackError;
         }
-        mission.result = result;
       }
-      if (i > executionIndex) {
-        setCoreStep(mission, i, 'completed', { result: 'خروجی بررسی شد؛ گزارش آماده است.' });
+
+      if (stepResult === null) {
+        setCoreStep(mission, i, 'failed', { error: lastError?.message || 'اجرای مرحله ناموفق بود.' });
+        mission.status = 'failed';
+        finalError = lastError || new Error('اجرای مرحله ناموفق بود.');
+        break;
       }
+
+      mission.result = stepResult;
+      // Learn from each completed step, not from the user's raw content.
+      try {
+        await this.learning.registerOutcome({
+          intent,
+          success: true,
+          attempts: mission.attempts,
+          durationMs: Date.now() - missionStartedAt,
+          fallbackUsed
+        });
+      } catch (_) {}
+    }
+
+    if (finalError) {
+      try {
+        await this.learning.registerOutcome({
+          intent,
+          success: false,
+          attempts: mission.attempts || maxAttempts,
+          durationMs: Date.now() - missionStartedAt,
+          fallbackUsed,
+          errorCategory: String(finalError.message || finalError).slice(0, 80)
+        });
+      } catch (_) {}
+      throw finalError;
     }
 
     const verification = verifyCoreResult(mission.result);
