@@ -1997,7 +1997,7 @@ updatePowerButton();
 
 
 // Privacy Proxy settings
-bind($('#saveProxyUrl'),'click',()=>{const value=$('#proxyUrlInput')?.value.trim().replace(/\/$/,'')||'';if(!value)return notify('آدرس پروکسی را وارد کن.',true);localStorage.setItem(PROXY_URL_KEY,value);setProxyEnabled(false);refreshProxyState();notify('آدرس پروکسی ذخیره شد؛ پروکسی فعلاً خاموش است.');});
+
 bind($('#testProxy'),'click',async()=>{const value=$('#proxyUrlInput')?.value.trim().replace(/\/$/,'')||getProxyUrl();if(!value)return notify('آدرس پروکسی را وارد کن.',true);localStorage.setItem(PROXY_URL_KEY,value);const ok=await checkProxyHealth();updateProxyButton(ok?'online':'offline');notify(ok?'پروکسی در دسترس است.':'پروکسی در دسترس نیست.',!ok);});
 
 bind($('#saveGroqKey'), 'click', () => {
