@@ -1,3 +1,12 @@
+
+// Shayn fast-update bootstrap: always check for a newer service worker immediately.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/shayn/sw.js', { updateViaCache: 'none' })
+      .then(registration => registration.update().catch(() => {}))
+      .catch(() => {});
+  });
+}
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
