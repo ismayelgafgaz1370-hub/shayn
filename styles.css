@@ -1033,6 +1033,23 @@ ul {
   gap: 12px;
 }
 
+.setting--stacked {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.setting--stacked .setting__field {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setting--stacked .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .setting__label {
   flex: 1;
 }
