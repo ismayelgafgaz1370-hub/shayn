@@ -1821,7 +1821,7 @@ ul {
 .api-keys-status{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(37,99,235,.08);font-size:13px}.api-keys-status[data-state="error"]{background:rgba(239,68,68,.08)}.api-keys-status[data-state="success"]{background:rgba(16,185,129,.08)}.api-keys-drawer .setting__field{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 
 /* Self-diagnostic update marker v27 */
-.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle { background: #EF4444 !important; }
 .welcome__circle--second { background: #A78BFA !important; }
 
 
@@ -1858,5 +1858,5 @@ ul {
 .welcome__circle--second { background: #F9A8D4 !important; }
 
 .proxy-pool-input{min-height:90px}.proxy-settings .setting__field{gap:8px}.proxy-settings .setting__field .input{flex:1;min-width:180px}
-.welcome__circle { background: #8B5CF6 !important; }
-.welcome__circle--second { background: #DDD6FE !important; }
+.welcome__circle { background: #EF4444 !important; }
+.welcome__circle--second { background: #FCA5A5 !important; }
