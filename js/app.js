@@ -59,7 +59,7 @@ async function refreshProxyPoolUI() {\n  const pool=await proxyPoolReady; if(!po
   if(isProxyEnabled()){ setProxyEnabled(false); updateProxyButton('off'); notify('پروکسی از مدار خارج شد؛ درخواست‌های جدید مستقیم ارسال می‌شوند.'); return; }
   setProxyEnabled(true); const ok=await refreshProxyState(); await refreshProxyPoolUI(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
 }
-setInterval(()=>{if(isProxyEnabled()) refreshProxyState();},5000);
+setInterval(async()=>{\n  if(!isProxyEnabled()) return;\n  const pool=await proxyPoolReady;\n  if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); }\n  await refreshProxyState();\n},15000);
 
 
 const OFFLINE_QUEUE_KEY = 'shayn.offline_queue.v1';
