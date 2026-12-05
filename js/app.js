@@ -1820,6 +1820,32 @@ bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiK
 bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ')); bind($('#testHiphapKey'), 'click', () => testApiKey('hiphap','هیپهاپ'));
 bind($('#saveAnthropicKey'), 'click', () => saveApiKey('shayn.anthropic_api_key','anthropicApiKey','Anthropic'));
 bind($('#saveGeminiKey'), 'click', () => saveApiKey('shayn.gemini_api_key','geminiApiKey','Google Gemini'));
+bind($('#getGeminiKey'), 'click', () => {
+  const url = 'https://aistudio.google.com/apikey';
+  const opened = window.open(url, '_blank', 'noopener,noreferrer');
+  if (opened) {
+    notify('صفحه رسمی Gemini باز شد. اگر CAPTCHA آمد، خودت حلش کن؛ بعد کلید را در همین پنجره وارد کن.');
+  } else {
+    notify('باز کردن صفحه Gemini توسط مرورگر مسدود شد؛ لینک رسمی را باز کن: aistudio.google.com/apikey', true);
+  }
+});
+bind($('#testGeminiKey'), 'click', async () => {
+  const key = (localStorage.getItem('shayn.gemini_api_key') || '').trim();
+  if (!key) return notify('اول کلید Gemini را وارد و ذخیره کن.', true);
+  notify('در حال تست کلید Gemini...');
+  try {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key), { method:'GET' });
+    if (response.ok) {
+      notify('کلید Gemini معتبر است و API پاسخ داد.');
+      return;
+    }
+    let detail = '';
+    try { const data = await response.json(); detail = data?.error?.message || ''; } catch (_) {}
+    notify('کلید Gemini تست نشد: HTTP ' + response.status + (detail ? ' — ' + detail : ''), true);
+  } catch (error) {
+    notify('اتصال به Gemini برقرار نشد: ' + (error?.message || error), true);
+  }
+});
 bind($('#saveOpenrouterKey'), 'click', () => saveApiKey('shayn.openrouter_api_key','openrouterApiKey','OpenRouter'));
 bind($('#saveDeepseekKey'), 'click', () => saveApiKey('shayn.deepseek_api_key','deepseekApiKey','DeepSeek'));
 bind($('#saveMistralKey'), 'click', () => saveApiKey('shayn.mistral_api_key','mistralApiKey','Mistral'));
