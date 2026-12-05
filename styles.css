@@ -1808,3 +1808,7 @@ ul {
   from { opacity: 0; transform: scale(.96); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* Live-data update marker: distinct test build color */
+.welcome__circle { background: #F97316 !important; }
+.welcome__circle--second { background: #FDBA74 !important; }
