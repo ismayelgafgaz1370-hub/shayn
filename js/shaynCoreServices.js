@@ -207,13 +207,27 @@ export class LiveDataRouter {
 
     let result;
     if (parsed.kind === 'crypto') {
-      const id = this.cryptoIds[parsed.asset];
-      const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
-      const quote = data?.[id]?.usd;
-      if (!Number.isFinite(Number(quote))) throw new Error('live_crypto_unavailable');
-      const change = Number(data[id].usd_24h_change);
-      result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + Number(quote).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' دلار آمریکا' +
-        (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') + '.\nمنبع داده: CoinGecko\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+      if (parsed.asset === 'usdt') {
+        // USDT/IRT is a local-market quote; CoinGecko only gives the USD quote.
+        // Nobitex publishes the public USDTIRT order book without authentication.
+        const data = await fetchJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
+        const rialPrice = Number(data?.lastTradePrice);
+        if (!Number.isFinite(rialPrice) || rialPrice <= 0) throw new Error('live_usdt_irt_unavailable');
+        const tomanPrice = rialPrice / 10;
+        const bid = Number(data?.bids?.[0]?.[0]) / 10;
+        const ask = Number(data?.asks?.[0]?.[0]) / 10;
+        result = 'قیمت لحظه‌ای تتر (USDT): ' + Math.round(tomanPrice).toLocaleString('fa-IR') + ' تومان' +
+          (Number.isFinite(bid) && Number.isFinite(ask) ? '\nبهترین خرید/فروش بازار: ' + Math.round(bid).toLocaleString('fa-IR') + ' / ' + Math.round(ask).toLocaleString('fa-IR') + ' تومان' : '') +
+          '\nمنبع داده: نوبیتکس (USDT/IRT)\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+      } else {
+        const id = this.cryptoIds[parsed.asset];
+        const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
+        const quote = data?.[id]?.usd;
+        if (!Number.isFinite(Number(quote))) throw new Error('live_crypto_unavailable');
+        const change = Number(data[id].usd_24h_change);
+        result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + Number(quote).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' دلار آمریکا' +
+          (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') + '.\nمنبع داده: CoinGecko\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+      }
     } else {
       const base = this.fxCodes[parsed.from];
       const target = parsed.to ? this.fxCodes[parsed.to] : null;
@@ -762,8 +776,11 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       const financeCommand = understandExecutionCommand(userText);
       if (financeCommand.isFinancialAction) {
         if (financeCommand.needsAmount) {
-          return 'متوجه شدم می‌خواهی ' + financeCommand.assetLabel + ' بخری. فقط مقدار را مشخص کن؛ مثلاً «۱۰۰ ' + financeCommand.assetLabel + '».';
+          return 'متوجه شدم می‌خواهی ' + financeCommand.assetLabel + ' بخری. فقط مبلغ یا مقدار را مشخص کن؛ مثلاً «۱۰۰ ' + financeCommand.assetLabel + '» یا «۵۰ دلار». بعد مسیر خرید واقعی را بررسی می‌کنم و فقط قبل از تراکنش نهایی از تو تأیید می‌گیرم.';
         }
+        const amountLabel = financeCommand.asset === 'usd' || financeCommand.asset === 'eur' || financeCommand.asset === 'gbp'
+          ? 'مبلغ'
+          : 'مقدار';
         return {
           action: 'currency_purchase',
           status: 'awaiting_confirmation',
@@ -771,8 +788,8 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           asset: financeCommand.asset,
           assetLabel: financeCommand.assetLabel,
           amount: financeCommand.amount,
-          message: 'درخواست ' + (financeCommand.action === 'buy' ? 'خرید' : 'فروش') + ' ' + financeCommand.amount + ' ' + financeCommand.assetLabel +
-            ' شناسایی شد. برای اجرای واقعی باید صرافی/حساب و روش پرداخت یا دریافت مشخص باشد و تأیید نهایی خودت لازم است.'
+          message: (financeCommand.action === 'buy' ? 'درخواست خرید ' : 'درخواست فروش ') + financeCommand.amount + ' ' + financeCommand.assetLabel +
+            ' ثبت شد. ' + amountLabel + ' مشخص است؛ حالا شاین باید مسیر و صرافی قابل‌استفاده را بررسی کند و فقط درست قبل از ایجاد اثر مالی واقعی تأیید نهایی تو را بگیرد. تا آن تأیید هیچ خرید یا پرداختی انجام نمی‌شود.'
         };
       }
       return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
