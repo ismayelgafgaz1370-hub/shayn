@@ -84,12 +84,23 @@
       <div class="composer">
         <div class="composer__inner">
           <textarea id="input" class="composer__input" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea>
-          <button type="button" class="camera-btn" id="cameraBtn" aria-label="شروع مکالمه تصویری" title="مکالمه تصویری">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z"/><path d="m17 11 5-3v8l-5-3z"/></svg>
-          </button>
-          <button type="button" class="voice-btn" id="voiceBtn" aria-label="شروع مکالمه صوتی" title="مکالمه صوتی">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4M8 22h8"/></svg>
-          </button>
+          <button type="button" class="plus-btn" id="plusBtn" aria-label="افزودن" aria-expanded="false" title="افزودن">+</button>
+          <div class="plus-menu" id="plusMenu" hidden role="menu" aria-label="گزینه‌های ارسال و مکالمه">
+            <button type="button" class="plus-menu__item" id="sendImageBtn" role="menuitem">
+              <span class="plus-menu__icon">🖼️</span><span>ارسال عکس</span>
+            </button>
+            <button type="button" class="plus-menu__item" id="sendFileBtn" role="menuitem">
+              <span class="plus-menu__icon">📎</span><span>ارسال فایل</span>
+            </button>
+            <button type="button" class="plus-menu__item" id="voiceBtn" role="menuitem">
+              <span class="plus-menu__icon">🎙️</span><span>گفتگوی صوتی</span>
+            </button>
+            <button type="button" class="plus-menu__item" id="cameraBtn" role="menuitem">
+              <span class="plus-menu__icon">📹</span><span>گفتگوی تصویری</span>
+            </button>
+          </div>
+          <input type="file" id="imageInput" accept="image/*" hidden />
+          <input type="file" id="fileInput" hidden />
           <button type="button" class="send-btn" id="sendBtn" aria-label="ارسال پیام" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7 7-17z"/></svg>
           </button>
