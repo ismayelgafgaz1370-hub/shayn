@@ -1636,7 +1636,7 @@ function renderLocationAttachment(latitude, longitude) {
   notify('لوکیشن ارسال شد.');
 }
 
-async async function handleImageSelection(event) {
+async function handleImageSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
@@ -1646,7 +1646,7 @@ async async function handleImageSelection(event) {
   await openAttachmentPreview(valid);
 }
 
-async async function handleVideoSelection(event) {
+async function handleVideoSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
@@ -1656,7 +1656,7 @@ async async function handleVideoSelection(event) {
   await openAttachmentPreview(valid);
 }
 
-async async function handleFileSelection(event) {
+async function handleFileSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
