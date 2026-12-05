@@ -2140,3 +2140,7 @@ ul {
 /* v90 cache-reset test marker */
 .welcome__circle { background:#14B8A6 !important; }
 .welcome__circle--second { background:#99F6E4 !important; }
+
+
+/* v92 test marker */
+.welcome__circle { background:#EF4444 !important; }
