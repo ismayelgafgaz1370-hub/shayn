@@ -20,7 +20,12 @@ export class MemoryManager {
     if (!text) return false;
     return [
       /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth(?:orization)?\s*[:=]|bearer\s+[a-z0-9._-]{12,})/i,
-      /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase)\s*[:=]/i,
+      /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase|api\s*key|access\s*token|refresh\s*token)\s*(?:[:=]|is\b)/i,
+      /(?:diagnos(?:ed|is)|medical\s+condition|prescription|medication|دچار\s+بیماری|بیماری\s+من|داروی\s+مصرفی|تشخیص\s+پزشکی)/i,
+      /(?:religious\s+affiliation|religion\s+is|مذهب\s+من|دین\s+من|اعتقاد\s+مذهبی)/i,
+      /(?:political\s+party|party\s+membership|حزب\s+سیاسی|عضو\s+حزب|گرایش\s+سیاسی)/i,
+      /(?:sexual\s+orientation|گرایش\s+جنسی|زندگی\s+جنسی)/i,
+      /(?:criminal\s+record|سابقه\s+کیفری|محکومیت\s+کیفری)/i,
       /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,}|sk[_-](?:live|test)[_-][a-z0-9]{12,}|ghp_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|xox[baprs]-[a-z0-9-]{12,})\b/i,
       /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
       /\b(?:\d[ -]*?){13,19}\b/,
@@ -167,7 +172,12 @@ export class MemoryManager {
       let pruned = false;
       const conversations = [...this.memoryStore.values()].filter(item => item.type === 'conversation').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
       while (conversations.length > 300 || this.memoryStore.size > MAX_ITEMS) {
-        const oldest = conversations.shift();
+        let oldest = conversations.length > 300 ? conversations.shift() : null;
+        if (!oldest && this.memoryStore.size > MAX_ITEMS) {
+          oldest = [...this.memoryStore.values()]
+            .filter(item => !['personal_knowledge', 'learning_correction'].includes(item.type))
+            .sort((a, b) => (Number(a.importance) || 1) - (Number(b.importance) || 1) || a.updatedAt.localeCompare(b.updatedAt))[0];
+        }
         if (!oldest) break;
         this.memoryStore.delete(oldest.memoryId);
         pruned = true;
