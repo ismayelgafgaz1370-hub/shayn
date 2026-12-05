@@ -1872,3 +1872,48 @@ ul {
 /* Self-diagnostic update marker v46 */
 .welcome__circle { background: #EF4444 !important; }
 .welcome__circle--second { background: #FCA5A5 !important; }
+
+/* Settings and service drawers redesign v47 */
+.drawer-eyebrow{display:block;font-size:10px;color:var(--muted);margin-bottom:2px;letter-spacing:.3px}
+.settings-drawer__head h2{margin:0}
+.settings-drawer__head>div{min-width:0}
+.settings-drawer__body{gap:12px;padding:14px 16px 24px}
+.settings-hero{padding:16px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(135deg,var(--surface),var(--panel));}
+.settings-hero strong{display:block;font-size:17px;margin-bottom:3px}
+.settings-hero small{display:block;color:var(--muted);font-size:12px}
+.drawer-section{padding:13px;border:1px solid var(--border);border-radius:16px;background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.03)}
+.drawer-section__head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.drawer-section__head strong{display:block;font-size:14px}
+.drawer-section__head small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.drawer-badge{padding:4px 8px;border-radius:999px;background:var(--surface);color:var(--muted);font-size:10px}
+.proxy-card{background:linear-gradient(180deg,var(--panel),var(--surface))}
+.proxy-card .proxy-settings{gap:10px}
+.proxy-card .setting__field{display:flex;flex-wrap:wrap}
+.proxy-card .setting__field .input{flex:1 1 190px}
+.proxy-card .setting__field .btn{flex:0 0 auto}
+.menu-action{width:100%;display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:right;color:var(--text);transition:.15s ease}
+.menu-action:hover{border-color:var(--accent);transform:translateY(-1px)}
+.menu-action__icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--panel);flex:0 0 32px}
+.menu-action>span:nth-child(2){min-width:0;flex:1}
+.menu-action b,.menu-action small{display:block}
+.menu-action b{font-size:13px}
+.menu-action small{font-size:11px;color:var(--muted);margin-top:2px}
+.menu-action i{font-style:normal;color:var(--muted)}
+.menu-action--danger{color:#dc2626}
+.menu-action--danger small{color:var(--muted)}
+.danger-section{border-color:rgba(220,38,38,.18)}
+.api-keys-drawer__body{gap:12px}
+.api-keys-drawer .drawer-section{padding:12px}
+.api-keys-drawer .setting{padding:8px 0;border-top:1px solid var(--border)}
+.api-keys-drawer .setting:first-child{border-top:0}
+.api-keys-drawer .setting__label span{font-size:13px}
+.api-keys-drawer .setting__label small{font-size:11px}
+.api-keys-drawer .setting__field{gap:6px}
+.api-keys-drawer .setting__field .input{min-width:0}
+.api-keys-drawer .api-keys-status{margin:0 0 8px}
+.api-keys-drawer .api-keys-note{margin:0}
+@media(max-width:520px){
+ .settings-drawer__panel,.api-keys-drawer__panel{width:94vw}
+ .drawer-section{border-radius:14px;padding:11px}
+ .proxy-card .setting__field .btn{flex:1 1 90px}
+}
