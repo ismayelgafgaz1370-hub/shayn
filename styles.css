@@ -2095,3 +2095,8 @@ ul {
 
 
 /* v77 fast-update marker */
+
+
+/* v78 test marker */
+.welcome__circle { background:#EC4899 !important; }
+.welcome__circle--second { background:#F9A8D4 !important; }
