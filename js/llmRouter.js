@@ -1,0 +1,102 @@
+const key = (name) => {
+  try { return localStorage.getItem(name) || ''; } catch (_) { return ''; }
+};
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function requestJson(url, init, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    let body = null;
+    try { body = await response.json(); } catch (_) {}
+    if (!response.ok) {
+      const detail = body?.error?.message || body?.error?.detail || body?.message || ('HTTP ' + response.status);
+      const error = new Error(detail);
+      error.status = response.status;
+      throw error;
+    }
+    return body || {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractText(provider, data) {
+  if (provider === 'openai') {
+    if (typeof data?.output_text === 'string') return data.output_text;
+    const items = Array.isArray(data?.output) ? data.output : [];
+    return items.flatMap(item => Array.isArray(item?.content) ? item.content : [])
+      .map(item => item?.text || '').filter(Boolean).join('\n').trim();
+  }
+  return String(data?.choices?.[0]?.message?.content || data?.output?.[0]?.content?.[0]?.text || '').trim();
+}
+
+export class LLMRouter {
+  constructor() {
+    this.providers = [
+      { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-sol' },
+      { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7' },
+      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' }
+    ];
+  }
+
+  configured() {
+    return this.providers.filter(provider => !!key(provider.key)).map(provider => provider.id);
+  }
+
+  async call(provider, messages) {
+    const apiKey = key(provider.key) || (provider.id === 'groq' ? (window.GROQ_API_KEY || '') : '');
+    if (!apiKey) throw new Error(provider.label + ' API key is not configured');
+    const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
+
+    if (provider.id === 'openai') {
+      return requestJson(provider.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: provider.model,
+          instructions: messages.find(m => m.role === 'system')?.content || '',
+          input: messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content })),
+          max_output_tokens: 1200
+        })
+      });
+    }
+
+    return requestJson(provider.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model: provider.model, messages, temperature: 0.7, max_tokens: 1200 })
+    });
+  }
+
+  async generate(messages, options = {}) {
+    const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
+    if (!configured.length) {
+      throw new Error('هیچ موتور هوش ابری برای پاسخ‌گویی تنظیم نشده است.');
+    }
+
+    const errors = [];
+    const preferred = options.preferredProvider;
+    const ordered = [...configured].sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
+    for (const provider of ordered) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await this.call(provider, messages);
+          const text = extractText(provider.id, data);
+          if (!text) throw new Error('پاسخ خالی از ' + provider.label);
+          return { text, provider: provider.id, model: provider.model };
+        } catch (error) {
+          errors.push(provider.label + ': ' + (error?.message || String(error)));
+          if (attempt === 0 && /429|408|timeout|network|failed|fetch/i.test(error?.message || '')) await sleep(350);
+        }
+      }
+    }
+    const error = new Error('تمام موتورهای هوش ابری ناموفق بودند.');
+    error.details = errors;
+    throw error;
+  }
+}
+
+export const llmRouter = new LLMRouter();
