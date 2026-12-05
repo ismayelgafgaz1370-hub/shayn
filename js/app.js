@@ -1,5 +1,11 @@
-import { llmRouter } from './llmRouter.js';
-import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
+let llmRouter = null;
+let multiAgentOrchestrator = null;
+const llmRouterReady = import('./llmRouter.js')
+  .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
+  .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
+  .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
+  .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
@@ -626,9 +632,11 @@ function getCasualChatReply(userInput = '') {
 
 async function handleLocationRequest(userInput, options = {}, shaynCore = null) {
   try {
-    await multiAgentOrchestrator.initialize();
+    const orchestrator = await multiAgentOrchestratorReady;
+    if (!orchestrator) throw new Error('موتور عامل شاین بارگذاری نشد.');
+    await orchestrator.initialize();
     const capability = { name: 'Location', enabled: true, requiredPermissions: [] };
-    const locationResult = await multiAgentOrchestrator.delegateTask({ text: userInput }, capability);
+    const locationResult = await orchestrator.delegateTask({ text: userInput }, capability);
     if (locationResult?.success) {
       try {
         const data = JSON.parse(String(locationResult.response));
@@ -757,7 +765,9 @@ async function handleUserInput(userInput, options = {}) {
 
     let llmResult;
     try {
-      llmResult = await llmRouter.generate([
+      const router = await llmRouterReady;
+      if (!router) throw new Error('موتور پاسخ شاین بارگذاری نشد.');
+      llmResult = await router.generate([
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userInput }
       ]);
