@@ -524,46 +524,155 @@ function togglePlusMenu() {
 }
 
 
-let pendingAttachment = null;
+let pendingAttachments = [];
+let activeAttachmentIndex = 0;
 let annotationState = null;
+let attachmentPreviewZoom = 1;
+let attachmentCropMode = false;
+let attachmentCropStart = null;
 
-function openAttachmentPreview(file, dataUrl = '') {
-  pendingAttachment = { file, dataUrl, isImage: file.type.startsWith('image/') };
+function currentAttachment() {
+  return pendingAttachments[activeAttachmentIndex] || null;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function openAttachmentPreview(files) {
+  const list = Array.from(files || []).filter(Boolean);
+  if (!list.length) return;
+  pendingAttachments = await Promise.all(list.map(async (file) => {
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    return {
+      file,
+      isImage,
+      isVideo,
+      dataUrl: isImage ? await readFileAsDataUrl(file) : '',
+      objectUrl: isVideo ? URL.createObjectURL(file) : '',
+      marked: false
+    };
+  }));
+  activeAttachmentIndex = 0;
+  attachmentPreviewZoom = 1;
+  attachmentCropMode = false;
+  annotationState = null;
+  renderAttachmentPreview();
+  const drawer = $('#attachmentPreview');
+  if (drawer) drawer.hidden = false;
+}
+
+function renderAttachmentPreview() {
+  const attachment = currentAttachment();
   const drawer = $('#attachmentPreview');
   const imageWrap = $('#attachmentImageWrap');
   const fileCard = $('#attachmentFileCard');
+  const video = $('#attachmentVideo');
   const canvas = $('#attachmentCanvas');
+  const toolbar = $('#attachmentImageToolbar');
+  const mediaList = $('#attachmentMediaList');
+  const cropBox = $('#attachmentCropBox');
   const check = $('#attachmentMarkCheck');
-  if (!drawer || !imageWrap || !fileCard || !canvas) return;
+  if (!drawer || !imageWrap || !fileCard || !canvas || !mediaList) return;
 
-  check.checked = false;
-  imageWrap.hidden = !pendingAttachment.isImage;
-  fileCard.hidden = pendingAttachment.isImage;
-  $('#attachmentFileName').textContent = file.name || 'فایل';
-  $('#attachmentFileMeta').textContent = (file.type || 'فایل') + ' • ' + formatFileSize(file.size);
+  if (attachmentCropMode) {
+    attachmentCropMode = false;
+    attachmentCropStart = null;
+  }
+  if (cropBox) cropBox.hidden = true;
+  attachmentPreviewZoom = 1;
+  imageWrap.hidden = true;
+  fileCard.hidden = true;
+  if (video) {
+    video.hidden = true;
+    video.removeAttribute('src');
+    video.load();
+  }
+  if (toolbar) toolbar.hidden = !attachment?.isImage;
+  check.checked = Boolean(attachment?.marked);
 
-  if (pendingAttachment.isImage) {
+  mediaList.replaceChildren();
+  pendingAttachments.forEach((item, index) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'attachment-preview__media-item';
+    tile.title = item.file?.name || 'پیوست ' + (index + 1);
+    tile.addEventListener('click', () => {
+      activeAttachmentIndex = index;
+      renderAttachmentPreview();
+    });
+    if (item.isImage && item.dataUrl) {
+      const img = document.createElement('img');
+      img.src = item.dataUrl;
+      img.alt = item.file?.name || 'تصویر';
+      tile.appendChild(img);
+    } else if (item.isVideo && item.objectUrl) {
+      const v = document.createElement('video');
+      v.src = item.objectUrl;
+      v.muted = true;
+      v.preload = 'metadata';
+      tile.appendChild(v);
+      const label = document.createElement('span');
+      label.textContent = 'ویدیو';
+      tile.appendChild(label);
+    } else {
+      tile.textContent = '📎';
+    }
+    mediaList.appendChild(tile);
+  });
+
+  if (pendingAttachments.length > 1) {
+    const count = document.createElement('div');
+    count.className = 'attachment-preview__count';
+    count.textContent = (activeAttachmentIndex + 1) + ' از ' + pendingAttachments.length + ' رسانه';
+    mediaList.parentElement?.appendChild(count);
+  }
+
+  if (!attachment) return;
+  $('#attachmentFileName').textContent = attachment.file.name || 'فایل';
+  $('#attachmentFileMeta').textContent = (attachment.file.type || 'فایل') + ' • ' + formatFileSize(attachment.file.size);
+
+  if (attachment.isImage) {
+    imageWrap.hidden = false;
     const img = new Image();
     img.onload = () => {
-      const maxW = 900;
-      const scale = Math.min(1, maxW / img.width);
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.width = Math.max(1, img.width);
+      canvas.height = Math.max(1, img.height);
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
       annotationState = { drawing: false, lastX: 0, lastY: 0 };
+      setAttachmentZoom(1);
     };
-    img.src = dataUrl;
+    img.src = attachment.dataUrl;
+  } else if (attachment.isVideo && video) {
+    imageWrap.hidden = false;
+    if (toolbar) toolbar.hidden = true;
+    video.hidden = false;
+    video.src = attachment.objectUrl;
+  } else {
+    fileCard.hidden = false;
   }
-  drawer.hidden = false;
 }
 
 function closeAttachmentPreview() {
   const drawer = $('#attachmentPreview');
   if (drawer) drawer.hidden = true;
-  pendingAttachment = null;
+  pendingAttachments.forEach((item) => {
+    if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+  });
+  pendingAttachments = [];
+  activeAttachmentIndex = 0;
   annotationState = null;
+  attachmentCropMode = false;
+  attachmentCropStart = null;
+  attachmentPreviewZoom = 1;
 }
 
 function formatFileSize(bytes = 0) {
@@ -574,27 +683,95 @@ function formatFileSize(bytes = 0) {
   return value.toFixed(i ? 1 : 0) + ' ' + units[i];
 }
 
+function setAttachmentZoom(value) {
+  attachmentPreviewZoom = Math.min(4, Math.max(1, value));
+  const canvas = $('#attachmentCanvas');
+  if (canvas) canvas.style.transform = 'scale(' + attachmentPreviewZoom + ')';
+  const reset = $('#attachmentZoomReset');
+  if (reset) reset.textContent = Math.round(attachmentPreviewZoom * 100) + '٪';
+}
+
+function attachmentPoint(event) {
+  const canvas = $('#attachmentCanvas');
+  const wrap = $('#attachmentImageWrap');
+  if (!canvas || !wrap) return null;
+  const rect = canvas.getBoundingClientRect();
+  const wrapRect = wrap.getBoundingClientRect();
+  const source = event.touches?.[0] || event;
+  return {
+    x: (source.clientX - rect.left) * canvas.width / rect.width,
+    y: (source.clientY - rect.top) * canvas.height / rect.height,
+    wrapX: source.clientX - wrapRect.left,
+    wrapY: source.clientY - wrapRect.top
+  };
+}
+
+function applyAttachmentCrop() {
+  const canvas = $('#attachmentCanvas');
+  const box = $('#attachmentCropBox');
+  if (!canvas || !box || !attachmentCropStart) return;
+  const end = attachmentCropStart.end;
+  if (!end) return;
+  const x = Math.max(0, Math.min(attachmentCropStart.x, end.x));
+  const y = Math.max(0, Math.min(attachmentCropStart.y, end.y));
+  const w = Math.min(canvas.width - x, Math.abs(end.x - attachmentCropStart.x));
+  const h = Math.min(canvas.height - y, Math.abs(end.y - attachmentCropStart.y));
+  if (w < 8 || h < 8) return;
+  const out = document.createElement('canvas');
+  out.width = Math.round(w);
+  out.height = Math.round(h);
+  out.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, out.width, out.height);
+  const attachment = currentAttachment();
+  if (attachment) attachment.dataUrl = out.toDataURL('image/jpeg', 0.92);
+  attachmentCropMode = false;
+  attachmentCropStart = null;
+  box.hidden = true;
+  const cropBtn = $('#attachmentCropBtn');
+  if (cropBtn) cropBtn.textContent = 'برش';
+  renderAttachmentPreview();
+}
+
 function setupAttachmentDrawing() {
   const canvas = $('#attachmentCanvas');
   if (!canvas) return;
-  const point = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const source = event.touches?.[0] || event;
-    return {
-      x: (source.clientX - rect.left) * canvas.width / rect.width,
-      y: (source.clientY - rect.top) * canvas.height / rect.height
-    };
-  };
   const begin = (event) => {
-    if (!pendingAttachment?.isImage) return;
+    if (!currentAttachment()?.isImage) return;
     event.preventDefault();
-    const p = point(event);
+    const p = attachmentPoint(event);
+    if (!p) return;
+    if (attachmentCropMode) {
+      attachmentCropStart = { x: p.x, y: p.y, wrapX: p.wrapX, wrapY: p.wrapY, end: null };
+      const box = $('#attachmentCropBox');
+      if (box) {
+        box.hidden = false;
+        box.style.left = p.wrapX + 'px';
+        box.style.top = p.wrapY + 'px';
+        box.style.width = '0px';
+        box.style.height = '0px';
+      }
+      return;
+    }
     annotationState = { ...(annotationState || {}), drawing: true, lastX: p.x, lastY: p.y };
   };
-  const draw = (event) => {
+  const move = (event) => {
+    const p = attachmentPoint(event);
+    if (!p) return;
+    if (attachmentCropMode && attachmentCropStart) {
+      event.preventDefault();
+      attachmentCropStart.end = { x: p.x, y: p.y };
+      const box = $('#attachmentCropBox');
+      if (box) {
+        const left = Math.min(attachmentCropStart.wrapX, p.wrapX);
+        const top = Math.min(attachmentCropStart.wrapY, p.wrapY);
+        box.style.left = left + 'px';
+        box.style.top = top + 'px';
+        box.style.width = Math.abs(p.wrapX - attachmentCropStart.wrapX) + 'px';
+        box.style.height = Math.abs(p.wrapY - attachmentCropStart.wrapY) + 'px';
+      }
+      return;
+    }
     if (!annotationState?.drawing) return;
     event.preventDefault();
-    const p = point(event);
     const ctx = canvas.getContext('2d');
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = Math.max(3, canvas.width / 180);
@@ -606,37 +783,45 @@ function setupAttachmentDrawing() {
     annotationState.lastX = p.x;
     annotationState.lastY = p.y;
   };
-  const end = () => { if (annotationState) annotationState.drawing = false; };
+  const end = () => {
+    if (attachmentCropMode && attachmentCropStart?.end) {
+      applyAttachmentCrop();
+      return;
+    }
+    if (annotationState) annotationState.drawing = false;
+  };
   canvas.addEventListener('pointerdown', begin);
-  canvas.addEventListener('pointermove', draw);
+  canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('pointerleave', end);
 }
 
 async function sendPendingAttachment() {
-  const attachment = pendingAttachment;
-  if (!attachment) return;
-  const marked = $('#attachmentMarkCheck')?.checked;
+  const attachments = [...pendingAttachments];
+  if (!attachments.length) return;
+  const markedAll = Boolean($('#attachmentMarkCheck')?.checked);
+  attachments.forEach((item) => { item.marked = markedAll; });
   closeAttachmentPreview();
 
-  if (attachment.isImage) {
-    let dataUrl = attachment.dataUrl;
-    if (marked) dataUrl = $('#attachmentCanvas')?.toDataURL('image/jpeg', 0.9) || dataUrl;
-    renderImageAttachment(attachment.file, dataUrl, marked);
-    const module = await visionAgentReady;
-    visionAgent = module?.visionAgent || visionAgent;
-    if (!visionAgent) return;
-    try {
-      const reply = await visionAgent.analyzeImage(dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
-      if (reply) renderMessages(reply, 'agent');
-    } catch (error) {
-      notify('عکس ارسال شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
+  for (const attachment of attachments) {
+    if (attachment.isImage) {
+      renderImageAttachment(attachment.file, attachment.dataUrl, attachment.marked);
+      const module = await visionAgentReady;
+      visionAgent = module?.visionAgent || visionAgent;
+      if (visionAgent) {
+        try {
+          const reply = await visionAgent.analyzeImage(attachment.dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
+          if (reply) renderMessages(reply, 'agent');
+        } catch (error) {
+          notify('عکس ارسال شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
+        }
+      }
+    } else if (attachment.isVideo) {
+      renderVideoAttachment(attachment.file, attachment.objectUrl, attachment.marked);
+    } else {
+      renderFileAttachment(attachment.file, attachment.marked);
     }
-    return;
   }
-
-  renderFileAttachment(attachment.file, marked);
 }
 
 function renderImageAttachment(file, dataUrl, marked = false) {
@@ -662,6 +847,30 @@ function renderImageAttachment(file, dataUrl, marked = false) {
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
+function renderVideoAttachment(file, objectUrl, marked = false) {
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--user';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  const video = document.createElement('video');
+  video.className = 'msg__video';
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.src = objectUrl || URL.createObjectURL(file);
+  bubble.appendChild(video);
+  if (marked) {
+    const tag = document.createElement('span');
+    tag.className = 'msg__time';
+    tag.textContent = '✏️ علامت‌گذاری شده';
+    bubble.appendChild(tag);
+  }
+  row.appendChild(bubble);
+  messagesEl?.appendChild(row);
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
 function renderFileAttachment(file, marked = false) {
   $('#welcome')?.remove();
   const row = document.createElement('div');
@@ -674,34 +883,42 @@ function renderFileAttachment(file, marked = false) {
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function handleImageSelection(event) {
-  const file = event.target.files?.[0];
+async function handleImageSelection(event) {
+  const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
-  if (!file) return;
-  if (!file.type.startsWith('image/')) {
-    notify('فایل انتخاب‌شده تصویر نیست.', true);
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => openAttachmentPreview(file, String(reader.result || ''));
-  reader.readAsDataURL(file);
+  if (!files.length) return;
+  const valid = files.filter((file) => file.type.startsWith('image/'));
+  if (!valid.length) return notify('فایل‌های انتخاب‌شده تصویر نیستند.', true);
+  await openAttachmentPreview(valid);
 }
 
-function handleFileSelection(event) {
-  const file = event.target.files?.[0];
+async function handleVideoSelection(event) {
+  const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
-  if (!file) return;
-  openAttachmentPreview(file);
+  if (!files.length) return;
+  const valid = files.filter((file) => file.type.startsWith('video/'));
+  if (!valid.length) return notify('فایل‌های انتخاب‌شده ویدیو نیستند.', true);
+  await openAttachmentPreview(valid);
+}
+
+async function handleFileSelection(event) {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
+  closePlusMenu();
+  if (!files.length) return;
+  await openAttachmentPreview(files);
 }
 
 
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
 bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
+bind($('#sendVideoBtn'), 'click', () => $('#videoInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
 bind($('#imageInput'), 'change', handleImageSelection);
+bind($('#videoInput'), 'change', handleVideoSelection);
 bind($('#fileInput'), 'change', handleFileSelection);
 
 let imageViewerZoom = 1;
@@ -767,6 +984,26 @@ bind($('#attachmentPreviewClose'), 'click', closeAttachmentPreview);
 bind($('#attachmentPreviewBackdrop'), 'click', closeAttachmentPreview);
 bind($('#attachmentCancelBtn'), 'click', closeAttachmentPreview);
 bind($('#attachmentSendBtn'), 'click', sendPendingAttachment);
+
+bind($('#attachmentZoomIn'), 'click', () => setAttachmentZoom(attachmentPreviewZoom + 0.25));
+bind($('#attachmentZoomOut'), 'click', () => setAttachmentZoom(attachmentPreviewZoom - 0.25));
+bind($('#attachmentZoomReset'), 'click', () => setAttachmentZoom(1));
+bind($('#attachmentCropBtn'), 'click', () => {
+  attachmentCropMode = !attachmentCropMode;
+  attachmentCropStart = null;
+  const btn = $('#attachmentCropBtn');
+  if (btn) btn.textContent = attachmentCropMode ? 'انتخاب ناحیه' : 'برش';
+  const cancel = $('#attachmentCropCancelBtn');
+  if (cancel) cancel.hidden = !attachmentCropMode;
+});
+bind($('#attachmentCropCancelBtn'), 'click', () => {
+  attachmentCropMode = false;
+  attachmentCropStart = null;
+  $('#attachmentCropBox').hidden = true;
+  $('#attachmentCropBtn').textContent = 'برش';
+  $('#attachmentCropCancelBtn').hidden = true;
+});
+
 bind($('#imageViewerClose'), 'click', closeImageViewer);
 bind($('#imageViewerBackdrop'), 'click', closeImageViewer);
 bind($('#imageViewerZoomIn'), 'click', () => setImageViewerZoom(imageViewerZoom + 0.25));
