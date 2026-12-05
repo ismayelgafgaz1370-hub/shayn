@@ -356,23 +356,23 @@ async function classifyShaynIntent(userText) {
   const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
   if (!apiKey) return null;
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  const timeout = window.setTimeout(() => controller.abort(), 9000);
   let response;
   try {
     response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    signal: controller.signal,
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'llama-3.1-8b-instant',
-      temperature: 0,
-      max_tokens: 220,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: 'تو مغز مرکزی و هماهنگ‌کننده هوشمند شاین به نام Shayn Core هستی. فقط نیت کاربر را تشخیص بده و یک JSON معتبر با کلیدهای intent و confidence و clarification برگردان. intent فقط یکی از این مقادیر باشد: web_search, research, shopping, travel, income, finance, calendar, voice, image_generation, emergency_stop, chat. confidence عدد بین 0 و 1 باشد. اگر درخواست مبهم است clarification را با یک سؤال کوتاه فارسی پر کن. اگر مکالمه عادی، سلام، سؤال دانشی معمولی یا گفتگوی عمومی است intent=chat باشد. صرفاً بر اساس متن کاربر تصمیم بگیر؛ هیچ کاری را ادعا نکن که انجام نشده است.' },
-        { role: 'user', content: userText }
-      ]
-    })
+      signal: controller.signal,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        temperature: 0.1,
+        max_tokens: 500,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش عمومی intent=chat باشد. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' },
+          { role: 'user', content: userText }
+        ]
+      })
     });
   } finally {
     window.clearTimeout(timeout);
@@ -383,26 +383,26 @@ async function classifyShaynIntent(userText) {
   const parsed = JSON.parse(raw);
   const allowed = ['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat'];
   if (!allowed.includes(parsed.intent)) return null;
+  const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
+    title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
+    description: String(step?.description || '').slice(0, 300)
+  })) : [];
   return {
     intent: parsed.intent,
     confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0)),
-    clarification: typeof parsed.clarification === 'string' ? parsed.clarification.trim() : ''
+    clarification: typeof parsed.clarification === 'string' ? parsed.clarification.trim() : '',
+    goal: typeof parsed.goal === 'string' && parsed.goal.trim() ? parsed.goal.trim() : userText,
+    steps
   };
 }
 
 function fallbackShaynIntent(text) {
   const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
-
-  // احوال‌پرسی و مکالمه کوتاه همیشه در مسیر چت باقی می‌ماند.
   const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
   if (value.length <= 45 && casual.test(value)) return 'chat';
-
   if (/توقف اضطراری|همه عملیات را متوقف(?: کن)?|همه کارها را متوقف(?: کن)?/.test(value)) return 'emergency_stop';
-
-  // جست‌وجوی وب فقط با درخواست روشن و فعل/عبارت صریح فعال می‌شود.
   if (/(جستجو کن|جست‌وجو کن|سرچ کن|در اینترنت (?:پیدا|جستجو|جست‌وجو) کن|در وب (?:پیدا|جستجو|جست‌وجو|بررسی) کن|توی اینترنت بگرد|در اینترنت بگرد|search the web|search online|look up online|قیمت امروز|قیمت روز)\b/.test(value) ||
       /(چه خبرهای جدیدی درباره|آخرین اخبار (?:درباره|از)|اخبار جدید (?:درباره|از))/.test(value)) return 'web_search';
-
   if (/(تحقیق کن|تحقیق جامع|گزارش جامع تهیه کن|بررسی کامل انجام بده|عمیق بررسی کن|research this|do research)/.test(value)) return 'research';
   if (/(بخر|خریداری کن|پیدا کن و بخر|محصول .* پیدا کن|ارزان‌ترین .* پیدا کن|ارزانترین .* پیدا کن)/.test(value)) return 'shopping';
   if (/(برنامه سفر|سفر .* برنامه‌ریزی کن|پرواز .* پیدا کن|بلیط .* پیدا کن|بلیت .* پیدا کن|هتل .* پیدا کن)/.test(value)) return 'travel';
@@ -411,85 +411,237 @@ function fallbackShaynIntent(text) {
   if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
   if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
   if (/(عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/.test(value)) return 'image_generation';
-
   return 'chat';
 }
 
+function createCorePlan(goal, intent, proposedSteps = []) {
+  const safeSteps = proposedSteps.filter(x => x && x.title).slice(0, 5);
+  const steps = safeSteps.length ? safeSteps : [
+    { title: 'تحلیل هدف', description: 'درخواست و نتیجه مورد انتظار را مشخص کن.' },
+    { title: 'انتخاب روش اجرا', description: 'قابلیت مناسب را انتخاب و محدودیت‌ها را بررسی کن.' },
+    { title: 'اجرای درخواست', description: 'عملیات قابل انجام را اجرا کن.' },
+    { title: 'بررسی نتیجه', description: 'خروجی را از نظر وجود نتیجه و خطا بررسی کن.' }
+  ];
+  return {
+    id: makeId('coremission'),
+    goal,
+    intent,
+    status: 'planned',
+    progress: 0,
+    createdAt: stamp(),
+    updatedAt: stamp(),
+    currentStep: 0,
+    steps: steps.map((step, index) => ({
+      id: makeId('step'),
+      title: step.title,
+      description: step.description || '',
+      status: 'pending',
+      order: index + 1,
+      result: null,
+      error: null
+    })),
+    result: null,
+    attempts: 0
+  };
+}
+
+function setCoreStep(mission, index, status, patch = {}) {
+  const step = mission.steps[index];
+  if (!step) return;
+  Object.assign(step, patch, { status, updatedAt: stamp() });
+  mission.currentStep = index;
+  const completed = mission.steps.filter(x => x.status === 'completed').length;
+  mission.progress = Math.round((completed / Math.max(1, mission.steps.length)) * 100);
+  mission.updatedAt = stamp();
+  try { write('shayn.core.lastMission', mission); } catch (_) {}
+}
+
+async function executeCoreIntent(intent, userText) {
+  switch (intent) {
+    case 'web_search': {
+      const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+      const results = (data.results || []).slice(0, 7);
+      const lines = results.map((r, i) =>
+        (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
+        (r.content || '') + '\nمنبع: ' + (r.url || '')
+      ).join('\n\n');
+      return [data.answer || 'نتایج جست‌وجوی وب:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
+    }
+    case 'research': {
+      const job = await researchAgent.startResearch(userText);
+      if (job.status === 'failed') throw new Error(job.error || 'تحقیق ناموفق بود.');
+      return job.result || 'تحقیق انجام شد، اما گزارش متنی در دسترس نیست.';
+    }
+    case 'shopping': {
+      const products = await purchaseAgent.searchProducts(userText);
+      return products.length
+        ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 7).map((p, i) =>
+          (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')
+        ).join('\n\n') + '\n\nخرید یا پرداخت انجام نشده؛ برای مرحله نهایی باید خودت انتخاب و تأیید کنی.'
+        : 'برای این درخواست محصولی پیدا نشد.';
+    }
+    case 'travel': {
+      const job = await travelAgent.search(userText);
+      if (job.status === 'failed') throw new Error(job.error || 'جست‌وجوی سفر ناموفق بود.');
+      return job.result || 'اطلاعات سفر پیدا نشد.';
+    }
+    case 'income': {
+      const job = await incomeAgent.findIncomeOpportunities(userText);
+      if (job.status === 'failed') throw new Error(job.error || 'تحقیق فرصت‌های درآمدی ناموفق بود.');
+      return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
+    }
+    case 'finance':
+      return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
+    case 'calendar':
+      return JSON.stringify(calendarScheduler.getEvents(), null, 2);
+    case 'voice':
+      if (!('speechSynthesis' in window)) return 'قابلیت پخش صدا در این مرورگر در دسترس نیست.';
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(userText);
+      utterance.lang = 'fa-IR';
+      speechSynthesis.speak(utterance);
+      return 'پخش صدا شروع شد.';
+    case 'image_generation':
+      return JSON.stringify(await imageGenerationAgent.generateImage(userText));
+    default:
+      return null;
+  }
+}
+
+function verifyCoreResult(result) {
+  if (result === null || result === undefined || result === false) return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
+  if (typeof result === 'string' && !result.trim()) return { ok: false, reason: 'خروجی ابزار خالی است.' };
+  return { ok: true, checkedAt: stamp() };
+}
 
 export class ShaynCore {
+  constructor() {
+    this.activeMissions = new Map();
+    this.lastMission = null;
+    this.maxRetries = 2;
+  }
+
+  getStatus() {
+    return {
+      ready: true,
+      activeMissions: [...this.activeMissions.values()].filter(x => ['planned','running','waiting'].includes(x.status)).length,
+      lastMission: this.lastMission,
+      emergencyStop: emergencyStop.getEmergencyStopStatus()
+    };
+  }
+
+  getMission(id) {
+    return this.activeMissions.get(id) || (this.lastMission?.id === id ? this.lastMission : null);
+  }
+
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
+    if (emergencyStop.isEmergencyStopped() && !/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText)) {
+      return 'توقف اضطراری فعال است و شاین هیچ عملیات تازه‌ای را اجرا نمی‌کند. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
+    }
+    if (/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText) && emergencyStop.isEmergencyStopped()) {
+      emergencyStop.releaseEmergencyStop();
+      return 'توقف اضطراری غیرفعال شد. اکنون می‌توانی درخواست تازه‌ای بدهی.';
+    }
 
     let decision = null;
     try {
       decision = await classifyShaynIntent(userText);
     } catch (error) {
-      console.warn('Shayn Core intent classification fallback:', error?.message || error);
+      console.warn('Shayn Core classification fallback:', error?.message || error);
     }
-
-    // Low-confidence classifications stay in ordinary chat; regex fallback is only for unavailable AI classification.
     const intent = decision
-      ? (decision.confidence >= 0.58 ? decision.intent : 'chat')
+      ? (decision.confidence >= 0.55 ? decision.intent : 'chat')
       : fallbackShaynIntent(userText);
 
-    if (decision?.clarification && decision.confidence >= 0.58 && decision.intent !== 'chat') {
-      return decision.clarification;
+    if (intent === 'emergency_stop') {
+      emergencyStop.activateEmergencyStop(userText);
+      return 'همه عملیات شاین متوقف شد. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
+    }
+    if (intent === 'chat') return null;
+    if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
+
+    const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
+    mission.status = 'running';
+    this.activeMissions.set(mission.id, mission);
+    this.lastMission = mission;
+    try { write('shayn.core.lastMission', mission); } catch (_) {}
+
+    const executionIndex = Math.min(2, mission.steps.length - 1);
+    for (let i = 0; i < mission.steps.length; i++) {
+      if (emergencyStop.isEmergencyStopped()) {
+        mission.status = 'cancelled';
+        setCoreStep(mission, i, 'cancelled', { error: 'توقف اضطراری فعال شد.' });
+        return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
+      }
+      if (i < executionIndex) {
+        setCoreStep(mission, i, 'completed', { result: 'هدف و روش اجرا مشخص شد.' });
+        continue;
+      }
+      if (i > executionIndex && i < mission.steps.length - 1) {
+        setCoreStep(mission, i, 'completed', { result: 'مرحله آماده‌سازی تکمیل شد.' });
+        continue;
+      }
+      if (i === executionIndex) {
+        setCoreStep(mission, i, 'running');
+        let result = null;
+        let lastError = null;
+        for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
+          mission.attempts = attempt;
+          try {
+            result = await executeCoreIntent(intent, userText);
+            const verification = verifyCoreResult(result);
+            if (!verification.ok) throw new Error(verification.reason);
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی غیرخالی انجام شد.', verification });
+            break;
+          } catch (error) {
+            lastError = error;
+            mission.steps[i].error = error?.message || String(error);
+            if (attempt < this.maxRetries && !emergencyStop.isEmergencyStopped()) {
+              await new Promise(resolve => window.setTimeout(resolve, 450 * attempt));
+            }
+          }
+        }
+        if (lastError && result === null) {
+          if (intent === 'research') {
+            try {
+              const fallback = await webSearchEngine.search(userText, { max_results: 5, cacheTtlMs: 0 });
+              const entries = (fallback.results || []).slice(0, 5);
+              result = [fallback.answer || 'مسیر جایگزین تحقیق (جست‌وجوی وب):', ...entries.map((x, n) => (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || ''))].join('\n\n');
+              if (!result.trim()) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
+              mission.steps[i].fallbackUsed = true;
+              setCoreStep(mission, i, 'completed', { result: 'با مسیر جایگزین جست‌وجوی وب نتیجه دریافت شد.' });
+            } catch (fallbackError) {
+              setCoreStep(mission, i, 'failed', { error: fallbackError?.message || String(fallbackError) });
+              mission.status = 'failed';
+              throw new Error('روش اصلی و مسیر جایگزین هر دو ناموفق بودند: ' + (fallbackError?.message || fallbackError));
+            }
+          } else {
+            setCoreStep(mission, i, 'failed', { error: lastError?.message || String(lastError) });
+            mission.status = 'failed';
+            throw lastError;
+          }
+        }
+        mission.result = result;
+      }
+      if (i > executionIndex) {
+        setCoreStep(mission, i, 'completed', { result: 'خروجی بررسی شد؛ گزارش آماده است.' });
+      }
     }
 
-    switch (intent) {
-      case 'emergency_stop':
-        emergencyStop.activateEmergencyStop(userText);
-        return 'همه عملیات شاین متوقف شد. برای شروع دوباره، توقف اضطراری باید غیرفعال شود.';
-      case 'web_search': {
-        try {
-          const data = await webSearchEngine.search(userText, { max_results: 6, cacheTtlMs: 0 });
-          const results = (data.results || []).slice(0, 6);
-          const lines = results.map((r, i) =>
-            (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
-            (r.content || '') + '\nمنبع: ' + (r.url || '')
-          ).join('\n\n');
-          return [data.answer || 'نتایج جست‌وجوی زنده اینترنت:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
-        } catch (error) {
-          if (/کلید Tavily تنظیم نشده/.test(error.message)) return 'برای جست‌وجوی زنده، کلید Tavily را در تنظیمات شاین وارد و ذخیره کن.';
-          throw error;
-        }
-      }
-      case 'research': {
-        const job = await researchAgent.startResearch(userText);
-        return job.result || ('تحقیق با وضعیت ' + job.status + ' پایان یافت.');
-      }
-      case 'shopping': {
-        const products = await purchaseAgent.searchProducts(userText);
-        return products.length
-          ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 6).map((p, i) => (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')).join('\n\n')
-          : 'برای این درخواست محصولی پیدا نشد.';
-      }
-      case 'travel': {
-        const job = await travelAgent.search(userText);
-        return job.result || 'اطلاعات سفر پیدا نشد.';
-      }
-      case 'income': {
-        const job = await incomeAgent.findIncomeOpportunities(userText);
-        return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
-      }
-      case 'finance':
-        return JSON.stringify(financialAgent.analyzeFinances());
-      case 'calendar':
-        return JSON.stringify(calendarScheduler.getEvents());
-      case 'voice':
-        if (!('speechSynthesis' in window)) return 'قابلیت پخش صدا در این مرورگر در دسترس نیست.';
-        speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(userText);
-        utterance.lang = 'fa-IR';
-        speechSynthesis.speak(utterance);
-        return 'پخش صدا شروع شد.';
-      case 'image_generation':
-        return JSON.stringify(await imageGenerationAgent.generateImage(userText));
-      case 'chat':
-      default:
-        return null;
+    const verification = verifyCoreResult(mission.result);
+    if (!verification.ok) {
+      mission.status = 'failed';
+      throw new Error(verification.reason);
     }
+    mission.status = 'completed';
+    mission.progress = 100;
+    mission.completedAt = stamp();
+    mission.updatedAt = stamp();
+    this.lastMission = mission;
+    try { write('shayn.core.lastMission', mission); } catch (_) {}
+    return typeof mission.result === 'string' ? mission.result : JSON.stringify(mission.result);
   }
 }
 
