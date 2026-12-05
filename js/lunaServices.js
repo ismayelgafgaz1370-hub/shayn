@@ -335,6 +335,22 @@ export class LongTermMissionEngine {
   getMissionHistory(){return this.missions;}
 }
 export const longTermMissionEngine = new LongTermMissionEngine();
+export class ConditionalMonitor {
+  constructor(){this.conditions=new Map();}
+  createCondition(condition){const x={id:makeId('condition'),enabled:true,createdAt:stamp(),...condition};this.conditions.set(x.id,x);return x;}
+  updateCondition(id,patch){const x=this.conditions.get(id);if(!x)return null;Object.assign(x,patch);return x;}
+  deleteCondition(id){return this.conditions.delete(id);}
+  enableCondition(id){return !!this.updateCondition(id,{enabled:true});}
+  disableCondition(id){return !!this.updateCondition(id,{enabled:false});}
+  getCondition(id){return this.conditions.get(id)||null;}
+  listConditions(){return [...this.conditions.values()];}
+  evaluateCondition(condition,value){if(!condition?.enabled)return false;const op=condition.operator||'==';if(op==='>')return value>condition.value;if(op==='<')return value<condition.value;if(op==='>=')return value>=condition.value;if(op==='<=')return value<=condition.value;if(op==='!=')return value!==condition.value;return value===condition.value;}
+  checkConditions(values={}){return this.listConditions().filter(x=>this.evaluateCondition(x,values[x.key]));}
+  executeConditionAction(id,action){return {conditionId:id,action,executed:false,requiresApproval:true};}
+  getConditionStatus(){return this.listConditions();}
+}
+export const conditionalMonitor = new ConditionalMonitor();
+
 
 export const lunaCapabilityAgent = {
   async execute(requestData) {
