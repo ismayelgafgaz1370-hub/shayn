@@ -523,7 +523,123 @@ function togglePlusMenu() {
   button.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
 }
 
-function renderImageAttachment(file, dataUrl) {
+
+let pendingAttachment = null;
+let annotationState = null;
+
+function openAttachmentPreview(file, dataUrl = '') {
+  pendingAttachment = { file, dataUrl, isImage: file.type.startsWith('image/') };
+  const drawer = $('#attachmentPreview');
+  const imageWrap = $('#attachmentImageWrap');
+  const fileCard = $('#attachmentFileCard');
+  const canvas = $('#attachmentCanvas');
+  const check = $('#attachmentMarkCheck');
+  if (!drawer || !imageWrap || !fileCard || !canvas) return;
+
+  check.checked = false;
+  imageWrap.hidden = !pendingAttachment.isImage;
+  fileCard.hidden = pendingAttachment.isImage;
+  $('#attachmentFileName').textContent = file.name || 'فایل';
+  $('#attachmentFileMeta').textContent = (file.type || 'فایل') + ' • ' + formatFileSize(file.size);
+
+  if (pendingAttachment.isImage) {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      annotationState = { drawing: false, lastX: 0, lastY: 0 };
+    };
+    img.src = dataUrl;
+  }
+  drawer.hidden = false;
+}
+
+function closeAttachmentPreview() {
+  const drawer = $('#attachmentPreview');
+  if (drawer) drawer.hidden = true;
+  pendingAttachment = null;
+  annotationState = null;
+}
+
+function formatFileSize(bytes = 0) {
+  if (!bytes) return 'اندازه نامشخص';
+  const units = ['B','KB','MB','GB'];
+  let value = bytes, i = 0;
+  while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+  return value.toFixed(i ? 1 : 0) + ' ' + units[i];
+}
+
+function setupAttachmentDrawing() {
+  const canvas = $('#attachmentCanvas');
+  if (!canvas) return;
+  const point = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const source = event.touches?.[0] || event;
+    return {
+      x: (source.clientX - rect.left) * canvas.width / rect.width,
+      y: (source.clientY - rect.top) * canvas.height / rect.height
+    };
+  };
+  const begin = (event) => {
+    if (!pendingAttachment?.isImage) return;
+    event.preventDefault();
+    const p = point(event);
+    annotationState = { ...(annotationState || {}), drawing: true, lastX: p.x, lastY: p.y };
+  };
+  const draw = (event) => {
+    if (!annotationState?.drawing) return;
+    event.preventDefault();
+    const p = point(event);
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = Math.max(3, canvas.width / 180);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(annotationState.lastX, annotationState.lastY);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    annotationState.lastX = p.x;
+    annotationState.lastY = p.y;
+  };
+  const end = () => { if (annotationState) annotationState.drawing = false; };
+  canvas.addEventListener('pointerdown', begin);
+  canvas.addEventListener('pointermove', draw);
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerleave', end);
+}
+
+async function sendPendingAttachment() {
+  const attachment = pendingAttachment;
+  if (!attachment) return;
+  const marked = $('#attachmentMarkCheck')?.checked;
+  closeAttachmentPreview();
+
+  if (attachment.isImage) {
+    let dataUrl = attachment.dataUrl;
+    if (marked) dataUrl = $('#attachmentCanvas')?.toDataURL('image/jpeg', 0.9) || dataUrl;
+    renderImageAttachment(attachment.file, dataUrl, marked);
+    const module = await visionAgentReady;
+    visionAgent = module?.visionAgent || visionAgent;
+    if (!visionAgent) return;
+    try {
+      const reply = await visionAgent.analyzeImage(dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
+      if (reply) renderMessages(reply, 'agent');
+    } catch (error) {
+      notify('عکس ارسال شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
+    }
+    return;
+  }
+
+  renderFileAttachment(attachment.file, marked);
+}
+
+function renderImageAttachment(file, dataUrl, marked = false) {
   $('#welcome')?.remove();
   const row = document.createElement('div');
   row.className = 'msg msg--user';
@@ -534,24 +650,24 @@ function renderImageAttachment(file, dataUrl) {
   image.src = dataUrl;
   image.alt = file?.name || 'تصویر ارسال‌شده';
   bubble.appendChild(image);
-  if (file?.name) {
-    const name = document.createElement('span');
-    name.className = 'msg__time';
-    name.textContent = file.name;
-    bubble.appendChild(name);
+  if (marked) {
+    const tag = document.createElement('span');
+    tag.className = 'msg__time';
+    tag.textContent = '✏️ علامت‌گذاری شده';
+    bubble.appendChild(tag);
   }
   row.appendChild(bubble);
   messagesEl?.appendChild(row);
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function renderFileAttachment(file) {
+function renderFileAttachment(file, marked = false) {
   $('#welcome')?.remove();
   const row = document.createElement('div');
   row.className = 'msg msg--user';
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
-  bubble.textContent = '📎 ' + (file?.name || 'فایل ارسال‌شده');
+  bubble.textContent = '📎 ' + (file?.name || 'فایل ارسال‌شده') + (marked ? '  ✏️ علامت‌گذاری شده' : '');
   row.appendChild(bubble);
   messagesEl?.appendChild(row);
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -567,19 +683,7 @@ function handleImageSelection(event) {
     return;
   }
   const reader = new FileReader();
-  reader.onload = async () => {
-    const dataUrl = String(reader.result || '');
-    renderImageAttachment(file, dataUrl);
-    const module = await visionAgentReady;
-    visionAgent = module?.visionAgent || visionAgent;
-    if (!visionAgent) return;
-    try {
-      const reply = await visionAgent.analyzeImage(dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
-      if (reply) renderMessages(reply, 'agent');
-    } catch (error) {
-      notify('عکس به چت اضافه شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
-    }
-  };
+  reader.onload = () => openAttachmentPreview(file, String(reader.result || ''));
   reader.readAsDataURL(file);
 }
 
@@ -588,9 +692,9 @@ function handleFileSelection(event) {
   event.target.value = '';
   closePlusMenu();
   if (!file) return;
-  renderFileAttachment(file);
-  notify('فایل در گفتگو اضافه شد. برای ارسال محتوای فایل به Agent باید مسیر دریافت فایل در backend هم فعال باشد.');
+  openAttachmentPreview(file);
 }
+
 
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
@@ -598,6 +702,12 @@ bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
 bind($('#imageInput'), 'change', handleImageSelection);
 bind($('#fileInput'), 'change', handleFileSelection);
+bind($('#attachmentPreviewClose'), 'click', closeAttachmentPreview);
+bind($('#attachmentPreviewBackdrop'), 'click', closeAttachmentPreview);
+bind($('#attachmentCancelBtn'), 'click', closeAttachmentPreview);
+bind($('#attachmentSendBtn'), 'click', sendPendingAttachment);
+setupAttachmentDrawing();
+
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
 });
