@@ -55,6 +55,7 @@ async function waitForProxy() {
   }
   throw new Error('پروکسی توسط کاربر خاموش شد.');
 }
+
 let shaynOfflineCore = null;
 const offlineCoreReady = import('./offlineCore.js')
   .then((module) => { shaynOfflineCore = module.shaynOfflineCore; return shaynOfflineCore; })
@@ -155,51 +156,56 @@ export class LLMRouter {
   }
 
   async generate(messages, options = {}) {
-    // Core 1: cloud providers. Core 2: local/offline fallback.
+    // Online/cloud engine is always the primary response path.
+    // Local/offline is used only when no cloud key exists or every cloud provider fails.
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
     const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
-    const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک'));
-    const offline = shaynOfflineCore || await offlineCoreReady;
-    const manager = shaynCoreManager || await coreManagerReady;
-    if (!offline || !manager) {
-      return { text: 'موتور پاسخ محلی شاین در حال بارگذاری است؛ لطفاً دوباره همین پیام را بفرست.', provider: 'offline-loading', model: 'fallback', core: 'local' };
-    }
+    const normalizedMessage = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+    const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalizedMessage);
+
+    // This diagnostic question is intentionally local so it does not consume an online request.
     if (coreStatusQuestion) {
-      const decision = manager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
-      return {
-        text: 'برای پاسخ به همین سؤال از هسته محلی شاین استفاده می‌کنم؛ انتخاب هسته برای هر درخواست جداگانه انجام می‌شود.',
-        provider: 'offline', model: offline.version, core: 'local', coreDecision: { ...decision, primary: 'local', reason: 'درخواست درباره وضعیت و انتخاب هسته است و بدون سرویس ابری پاسخ داده می‌شود.' }
-      };
-    }
-    const coreDecision = manager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
-    if (coreDecision.primary === 'local' || !configured.length) {
-      return { text: offline.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'local', coreDecision };
+      const manager = shaynCoreManager || await coreManagerReady;
+      if (manager) {
+        const decision = manager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
+        return {
+          text: 'برای پاسخ به همین سؤال از هسته محلی شاین استفاده می‌کنم؛ انتخاب هسته برای هر درخواست جداگانه انجام می‌شود.',
+          provider: 'offline',
+          model: 'local',
+          core: 'local',
+          coreDecision: { ...decision, primary: 'local', reason: 'درخواست درباره وضعیت و انتخاب هسته است و بدون سرویس ابری پاسخ داده می‌شود.' }
+        };
+      }
     }
 
-    if (coreDecision.primary === 'agent') {
-      try {
-        await multiAgentOrchestrator.initialize();
-        const result = await multiAgentOrchestrator.delegateTask(
-          { text: userMessage },
-          { name: 'Chat', sensitive: false }
-        );
-        if (result?.success && result?.response) {
-          return { text: String(result.response), provider: 'agent', model: 'orchestrator', core: 'agent', coreDecision };
-        }
-      } catch (_) {}
-      // If the agent path cannot respond, continue to the available cloud models.
+    // No online key: local engine is the only available path.
+    if (!configured.length) {
+      const offline = shaynOfflineCore || await offlineCoreReady;
+      if (!offline) {
+        return { text: 'موتور پاسخ محلی شاین در حال بارگذاری است؛ لطفاً دوباره همین پیام را بفرست.', provider: 'offline-loading', model: 'fallback', core: 'local' };
+      }
+      return { text: offline.respond(userMessage), provider: 'offline', model: offline.version, core: 'local' };
     }
 
     const errors = [];
     const preferred = options.preferredProvider;
     const ordered = [...configured].sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
+
+    // Online-first: try the configured cloud providers before any local fallback.
     for (const provider of ordered) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const data = await this.call(provider, messages);
           const text = extractText(provider.id, data);
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
-          return { text, provider: provider.id, model: provider.model, core: configured.length > 1 ? 'multi-model' : 'cloud', coreDecision, transport: proxyEnabled() ? 'privacy-proxy' : 'direct' };
+          return {
+            text,
+            provider: provider.id,
+            model: provider.model,
+            core: configured.length > 1 ? 'multi-model' : 'cloud',
+            coreDecision: { primary: 'cloud', reason: 'موتور آنلاین اولویت اول است.' },
+            transport: proxyEnabled() ? 'privacy-proxy' : 'direct'
+          };
         } catch (error) {
           if (proxyToggleEnabled() && proxyConfigured() && !error?.status) {
             errors.push(provider.label + ': اتصال پروکسی قطع شد؛ شاین منتظر اتصال مجدد می‌ماند.');
@@ -216,19 +222,33 @@ export class LLMRouter {
         }
       }
     }
+
+    // Every online provider failed: fall back to local only now.
+    const offline = shaynOfflineCore || await offlineCoreReady;
+    if (!offline) {
+      return {
+        text: 'موتورهای آنلاین در دسترس نبودند و موتور محلی هم هنوز بارگذاری نشده است؛ لطفاً دوباره پیام را بفرست.',
+        provider: 'offline-loading',
+        model: 'fallback',
+        core: 'local',
+        cloudErrors: errors
+      };
+    }
+
     const problemReport = {
       hasProblem: true,
       section: 'موتورهای هوش ابری',
       title: 'همه موتورهای ابری ناموفق بودند',
       details: errors,
-      message: 'شاین نتوانست از موتورهای ابری استفاده کند؛ علت و بخش مشکل‌دار را گزارش کردم و پاسخ را با هسته محلی ادامه می‌دهم.'
+      message: 'شاین ابتدا موتور آنلاین را امتحان کرد؛ چون همه موتورهای آنلاین ناموفق بودند، پاسخ با هسته محلی ادامه داده شد.'
     };
+
     return {
       text: offline.respond(userMessage),
       provider: 'offline',
-      model: shaynOfflineCore.version,
+      model: offline.version,
       core: 'local',
-      coreDecision,
+      coreDecision: { primary: 'local', reason: 'همه موتورهای آنلاین قبل از fallback محلی امتحان شدند.' },
       cloudErrors: errors,
       problemReport
     };
