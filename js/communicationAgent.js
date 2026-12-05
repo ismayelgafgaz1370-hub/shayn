@@ -1,1 +1,1 @@
-import { communicationAgent } from './lunaServices.js'; export { communicationAgent };
+import { communicationAgent } from './shaynCoreServices.js'; export { communicationAgent };
