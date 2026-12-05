@@ -888,9 +888,9 @@ function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts =
   const candidates = [];
   const learnedStrategies = Array.isArray(learned?.preferredStrategies) ? learned.preferredStrategies : [];
   learnedStrategies.forEach((item, index) => {
-    if (item?.strategy && item.strategy !== 'direct') {
-      candidates.push({ label: 'learned-' + (index + 1), intent, text: base });
-    }
+    const strategy = String(item?.strategy || '').trim();
+    if (!strategy || strategy === 'direct') return;
+    candidates.push({ label: 'learned-' + (index + 1) + ':' + strategy, intent, text: base, strategyClass: strategy });
   });
   candidates.push({ label: 'direct', intent, text: base });
 
@@ -947,11 +947,22 @@ function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts =
         text: prefix + base
       });
     });
+    const adaptivePrefixes = [
+      'منابع رسمی را پیدا کن: ','منابع مستقل را مقایسه کن: ','نتیجه قابل‌اعتبارسنجی را استخراج کن: ',
+      'جدیدترین داده‌ها را بررسی کن: ','گزینه‌های جایگزین را هم بررسی کن: ','فقط منابع معتبر را بررسی کن: ',
+      'با نام انگلیسی موضوع جست‌وجو کن: ','با مترادف‌های فارسی جست‌وجو کن: ','با مترادف‌های انگلیسی جست‌وجو کن: ',
+      'نتایج فروشگاهی/رسمی را جدا کن: ','نتایج تکراری را حذف کن: ','اطلاعات متناقض را مقایسه کن: '
+    ];
+    adaptivePrefixes.forEach((prefix, index) => candidates.push({
+      label: 'adaptive-deep-' + (index + 1),
+      intent: intent === 'shopping' ? 'shopping' : (intent === 'income' ? 'research' : intent),
+      text: prefix + base
+    }));
   }
 
   const seen = new Set();
   const out = [];
-  const limit = safeRetry ? Math.min(12, Math.max(1, Number(maxAttempts) || 12)) : 1;
+  const limit = safeRetry ? Math.min(100, Math.max(1, Number(maxAttempts) || 100)) : 1;
   for (const candidate of candidates) {
     const key = candidate.intent + '|' + candidate.text;
     if (!seen.has(key)) {
@@ -1393,9 +1404,10 @@ export class ShaynCore {
 
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
-    const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = isSafeToRetry(intent, userText) ? Math.min(12, Math.max(1, Number(strategy.maxAttempts) || 12)) : 1;
-    const learnedCorrections = await this.learning.getRelevantCorrections(userText, 6).catch(() => []);
+    const contextKey = String(userText || '').toLocaleLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 160);
+    const strategy = await this.learning.getExecutionStrategy(intent, contextKey).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
+    const maxAttempts = isSafeToRetry(intent, userText) ? Math.min(100, Math.max(1, Number(strategy.maxAttempts) || 100)) : 1;
+    const learnedCorrections = await this.learning.getRelevantCorrections(userText, 8).catch(() => []);
     if (learnedCorrections.length) {
       mission.learnedCorrections = learnedCorrections.map(x => ({ originalText: x.originalText, correctedText: x.correctedText }));
       memoryContext += '\nاصلاحات مرتبطی که قبلاً یاد گرفته‌ام:\n' + learnedCorrections.map(x => '- قبلاً: ' + x.originalText + '\n- اصلاح: ' + x.correctedText).join('\n');
@@ -1522,7 +1534,9 @@ export class ShaynCore {
             attempts: mission.attempts,
             durationMs: Date.now() - missionStartedAt,
             fallbackUsed,
-            strategy: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'direct'
+            strategy: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'direct',
+            strategyClass: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'direct',
+            contextKey
           });
         } catch (_) {}
         continue;
@@ -1540,6 +1554,8 @@ export class ShaynCore {
           durationMs: Date.now() - missionStartedAt,
           fallbackUsed,
           strategy: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'failed',
+          strategyClass: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'failed',
+          contextKey,
           errorCategory: String(finalError.message || finalError).slice(0, 80)
         });
       } catch (_) {}
