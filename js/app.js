@@ -819,6 +819,8 @@ function updatePowerButton() {
   button.setAttribute('aria-label', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
   button.dataset.power = shaynPoweredOn ? 'on' : 'off';
   button.classList.toggle('power-btn--off', !shaynPoweredOn);
+  button.style.setProperty('color', shaynPoweredOn ? '#2563EB' : '#DC2626', 'important');
+  button.style.setProperty('opacity', '1', 'important');
 }
 
 function toggleShaynPower() {
