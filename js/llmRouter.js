@@ -121,13 +121,21 @@ export class LLMRouter {
         }
       }
     }
+    const problemReport = {
+      hasProblem: true,
+      section: 'موتورهای هوش ابری',
+      title: 'همه موتورهای ابری ناموفق بودند',
+      details: errors,
+      message: 'شاین نتوانست از موتورهای ابری استفاده کند؛ علت و بخش مشکل‌دار را گزارش کردم و پاسخ را با هسته محلی ادامه می‌دهم.'
+    };
     return {
       text: shaynOfflineCore.respond(userMessage),
       provider: 'offline',
       model: shaynOfflineCore.version,
       core: 'local',
       coreDecision,
-      cloudErrors: errors
+      cloudErrors: errors,
+      problemReport
     };
   }
 }
