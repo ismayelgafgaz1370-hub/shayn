@@ -19,6 +19,7 @@ const messagesEl = $('#messages');
 const composerNote = $('.composer__note');
 const welcomeMarkup = $('#welcome')?.outerHTML || '';
 let sending = false;
+let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
@@ -607,7 +608,7 @@ async function handleUserInput(userInput, options = {}) {
 
 async function sendMessage(text = inputEl?.value || '', options = {}) {
   const message = String(text).trim();
-  if (!message || sending) return;
+  if (!shaynPoweredOn || !message || sending) return;
   sending = true;
   if (inputEl) inputEl.value = '';
   if (sendBtn) sendBtn.disabled = true;
@@ -634,6 +635,33 @@ function loadKeys() {
   if (livekitAgentInput) livekitAgentInput.value = localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent';
 }
 
+
+function updatePowerButton() {
+  const button = $('#powerBtn');
+  if (!button) return;
+  button.setAttribute('aria-pressed', shaynPoweredOn ? 'true' : 'false');
+  button.setAttribute('title', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
+  button.setAttribute('aria-label', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
+  button.classList.toggle('power-btn--off', !shaynPoweredOn);
+}
+
+function toggleShaynPower() {
+  shaynPoweredOn = !shaynPoweredOn;
+  localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
+  if (!shaynPoweredOn) {
+    closePlusMenu();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (voiceRecognition) {
+      try { voiceRecognition.stop(); } catch (_) {}
+    }
+    voiceActive = false;
+    voiceSpeaking = false;
+    notify('شاین خاموش شد.');
+  } else {
+    notify('شاین روشن شد.');
+  }
+  updatePowerButton();
+}
 
 function closePlusMenu() {
   const menu = $('#plusMenu');
@@ -1144,6 +1172,7 @@ async function handleFileSelection(event) {
 
 bind(sendBtn, 'click', () => sendMessage());
 bind($('#plusBtn'), 'click', togglePlusMenu);
+bind($('#powerBtn'), 'click', toggleShaynPower);
 bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendVideoBtn'), 'click', () => $('#videoInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
@@ -1430,7 +1459,6 @@ bind($('#operationsModalBody'), 'click', (event) => {
 });
 
 bind($('#newChatBtn'), 'click', resetConversation);
-bind($('#newChatBtnTop'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
   resetConversation();
   $('#historyItems')?.replaceChildren();
@@ -1444,6 +1472,8 @@ bind($('#settingsDrawer'), 'click', (event) => {
 document.querySelectorAll('.chip[data-prompt]').forEach((chip) => {
   bind(chip, 'click', () => sendMessage(chip.dataset.prompt || ''));
 });
+
+updatePowerButton();
 
 bind($('#saveGroqKey'), 'click', () => {
   const input = $('#groqApiKey');
