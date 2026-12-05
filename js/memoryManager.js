@@ -6,8 +6,8 @@ const FALLBACK_KEY = 'shayn.core.memory.v1';
 const MAX_ITEMS = 5000;
 const MEMORY_STOP_WORDS = new Set(['من','تو','او','ما','شما','آنها','از','به','با','برای','در','را','این','آن','یک','و','یا','که','اگر','اما','هم','چی','چه','چطور','چگونه','هست','است','بود','شد','می','میخوام','میخواهم','لطفا','لطفاً']);
 const normalizeMemoryText = value => String(value || '').normalize('NFKC').toLocaleLowerCase()
-  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\\u200c\\u200d]/g, ' ')
-  .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200d]/g, ' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 export class MemoryManager {
   constructor() {
