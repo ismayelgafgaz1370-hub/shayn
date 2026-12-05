@@ -192,7 +192,7 @@ function detectIntent(text, contextText='') {
     const intent = priority.find(x=>candidates.includes(x)) || candidates[0];
     let confidence = 0.88;
     if (intent === 'continue_previous' && !contextText) confidence = 0.68;
-    if (intent === 'continue_previous' && contextText && tokens.length > 3 && !REFERENCE_PATTERNS.some(([,p])=>p.test(canonical))) {
+    if (intent === 'continue_previous' && contextText && tokenize(canonical).length > 3 && !REFERENCE_PATTERNS.some(([,p])=>p.test(canonical))) {
       confidence -= 0.08;
     }
     if (candidates.length > 1) confidence -= 0.04;
