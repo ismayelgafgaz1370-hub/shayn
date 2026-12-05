@@ -1076,6 +1076,41 @@ bind($('#menuBtn'), 'click', () => {
 bind($('#sidebarClose'), 'click', closeSidebar);
 bind($('#scrim'), 'click', closeSidebar);
 bind($('#settingsBtn'), 'click', openSettings);
+
+function getOperationsSnapshot() {
+  const core = shaynServices?.shaynCore;
+  const status = core?.getStatus?.() || {};
+  const history = core?.getMissionHistory?.() || [];
+  const active = history.filter(m => ['planned','running','waiting'].includes(m.status));
+  const completed = history.filter(m => m.status === 'completed');
+  const failed = history.filter(m => ['failed','cancelled'].includes(m.status));
+  const attempts = history.reduce((sum, m) => sum + Number(m.attempts || 0), 0);
+  return { status, history, active, completed, failed, attempts };
+}
+
+function showOperationsReport(kind = 'work') {
+  const box = $('#operationsReport');
+  if (!box) return;
+  const s = getOperationsSnapshot();
+  const rows = s.history.slice(0, 20).map(m => {
+    const title = String(m.goal || m.title || m.id || 'دستور').slice(0, 160);
+    return '<div class="setting__report-row"><strong>' + title.replace(/[<>&]/g, '') + '</strong><span>' +
+      String(m.status || 'unknown') + (m.attempts ? ' · ' + m.attempts + ' تلاش' : '') + '</span></div>';
+  }).join('');
+  let title = 'گزارش کارها';
+  let body = '<p>تکمیل‌شده: ' + s.completed.length + ' · ناموفق/لغوشده: ' + s.failed.length + ' · فعال: ' + s.active.length + ' · مجموع تلاش‌ها: ' + s.attempts + '</p>' + (rows || '<p>هنوز گزارشی ثبت نشده است.</p>');
+  if (kind === 'queue') { title = 'دستورهای در صف'; body = '<p>تعداد عملیات در حال انتظار/اجرا: <strong>' + s.active.length + '</strong></p>'; }
+  if (kind === 'active') { title = 'عملیات فعال'; body = s.active.length ? s.active.map(m => '<div class="setting__report-row"><strong>' + String(m.goal || m.id).replace(/[<>&]/g, '') + '</strong><span>' + String(m.status) + '</span></div>').join('') : '<p>عملیات فعالی وجود ندارد.</p>'; }
+  if (kind === 'history') { title = 'تاریخچه عملیات'; body = rows || '<p>تاریخچه‌ای وجود ندارد.</p>'; }
+  if (kind === 'system') { title = 'وضعیت سیستم'; body = '<p>Core: ' + (s.status.ready ? 'آماده' : 'غیرفعال') + '</p><p>عملیات فعال: ' + s.active.length + '</p><p>توقف اضطراری: ' + (s.status.emergencyStop?.active ? 'فعال' : 'خاموش') + '</p><p>ذخیره‌سازی حافظه: ' + (s.status.ready ? 'در دسترس' : 'نامشخص') + '</p>'; }
+  box.innerHTML = '<div class="setting__report-title">' + title + '</div>' + body;
+  box.hidden = false;
+}
+bind($('#showWorkReport'), 'click', () => showOperationsReport('work'));
+bind($('#showQueueStatus'), 'click', () => showOperationsReport('queue'));
+bind($('#showActiveMissions'), 'click', () => showOperationsReport('active'));
+bind($('#showMissionHistory'), 'click', () => showOperationsReport('history'));
+bind($('#showSystemStatus'), 'click', () => showOperationsReport('system'));
 bind($('#newChatBtn'), 'click', resetConversation);
 bind($('#newChatBtnTop'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
