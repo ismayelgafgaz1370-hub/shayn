@@ -2080,3 +2080,7 @@ ul {
 /* v74 conversation-role test marker */
 .welcome__circle { background:#06B6D4 !important; }
 .welcome__circle--second { background:#A5F3FC !important; }
+
+/* v75 maximum conversation-role understanding marker */
+.welcome__circle { background:#F97316 !important; }
+.welcome__circle--second { background:#FDBA74 !important; }
