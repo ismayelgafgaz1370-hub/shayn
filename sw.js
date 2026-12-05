@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v10';
+const CACHE_NAME = 'shayn-shell-v11';
 const SHELL = [
   '/',
   '/index.html',
@@ -15,6 +15,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(SHELL.map(url => cache.add(url).catch(() => null)));
