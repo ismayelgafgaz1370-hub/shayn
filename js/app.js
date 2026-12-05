@@ -1127,6 +1127,10 @@ function sendCurrentLocation() {
       const latitude = Number(position.coords.latitude).toFixed(6);
       const longitude = Number(position.coords.longitude).toFixed(6);
       renderLocationAttachment(latitude, longitude);
+      const locationText = '📍 لوکیشن من: ' + latitude + ', ' + longitude + '\nنقشه: https://www.google.com/maps?q=' + latitude + ',' + longitude;
+      shaynCoreReady.then(async (core) => {
+        try { await core?.rememberConversation('user', locationText, { type: 'location', latitude, longitude }); } catch (_) {}
+      });
     },
     (error) => {
       const messages = {
@@ -1155,7 +1159,19 @@ function renderLocationAttachment(latitude, longitude) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.textContent = 'باز کردن روی نقشه';
-  bubble.append(title, coords, link);
+  const send = document.createElement('button');
+  send.type = 'button';
+  send.className = 'btn btn--secondary';
+  send.textContent = 'اشتراک‌گذاری لوکیشن';
+  send.addEventListener('click', async () => {
+    const shareText = '📍 لوکیشن من: ' + latitude + ', ' + longitude + '\nhttps://www.google.com/maps?q=' + latitude + ',' + longitude;
+    try {
+      if (navigator.share) await navigator.share({ title: 'لوکیشن شاین', text: shareText });
+      else await navigator.clipboard.writeText(shareText);
+      notify('لوکیشن آماده اشتراک‌گذاری شد.');
+    } catch (_) {}
+  });
+  bubble.append(title, coords, link, send);
   row.appendChild(bubble);
   messagesEl?.appendChild(row);
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
