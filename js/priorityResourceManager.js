@@ -1,1 +1,1 @@
-import { priorityResourceManager } from './lunaServices.js'; export { priorityResourceManager };
+import { priorityResourceManager } from './shaynCoreServices.js'; export { priorityResourceManager };
