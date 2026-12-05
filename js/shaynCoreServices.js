@@ -566,6 +566,33 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
   }
 }
 
+async function executeNaturalDeviceCommand(userText) {
+  const text = String(userText || '').trim();
+  const native = typeof window !== 'undefined' ? window.shaynAndroid : null;
+  const openMatch = text.match(/(?:باز\\s*کن|بازش\\s*کن|اجرا\\s*کن|برنامه\\s+)(واتساپ|واتس‌اپ|تلگرام|اینستاگرام|کروم|گوگل|یوتیوب|دوربین|گالری|نقشه|مسیریاب|اسنپ)/i);
+  if (openMatch && native?.openApp) {
+    const apps = {
+      'واتساپ':'com.whatsapp','واتس‌اپ':'com.whatsapp','تلگرام':'org.telegram.messenger',
+      'اینستاگرام':'com.instagram.android','کروم':'com.android.chrome','گوگل':'com.google.android.googlequicksearchbox',
+      'یوتیوب':'com.google.android.youtube','دوربین':'com.android.camera2','گالری':'com.google.android.gallery3d',
+      'نقشه':'com.google.android.apps.maps','مسیریاب':'com.google.android.apps.maps','اسنپ':'cab.snapp'
+    };
+    const packageName = apps[openMatch[1]];
+    if (!packageName) throw new Error('برنامه شناخته نشد.');
+    if (!native.openApp(packageName)) throw new Error('این برنامه روی گوشی نصب نیست یا قابل اجرا نیست.');
+    return 'انجام شد؛ برنامه ' + openMatch[1] + ' باز شد.';
+  }
+  if (/(?:دسترسی|Accessibility).*(?:فعال|روشن)|(?:فعال|روشن).*(?:Accessibility|دسترسی)/i.test(text) && native?.openAccessibilitySettings) {
+    native.openAccessibilitySettings();
+    return 'تنظیمات دسترسی شاین باز شد.';
+  }
+  if (/(?:تمام|همه).*(?:برنامه|اپ)/i.test(text) && native?.installedApps) {
+    const apps = native.installedApps();
+    return apps.length ? apps.map((a, i) => (i + 1) + '. ' + (a.label || a.package)).join('\\n') : 'برنامه‌ای پیدا نشد.';
+  }
+  return null;
+}
+
 function verifyCoreResult(result) {
   if (result === null || result === undefined || result === false) return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
   if (typeof result === 'string' && !result.trim()) return { ok: false, reason: 'خروجی ابزار خالی است.' };
@@ -932,16 +959,11 @@ export class ShaynCore {
       const actionRequest = /(?:بده|بیار|بفرست|ارسالs*کن|پیداs*کن|پیداشs*کن|درستs*کن|انجامs*بده|اجراs*کن|بازs*کن|دانلودs*کن|نشانs*بده|نشونs*بده|پیداs*شده|لینکs*بده|لینکs*شو|بگیر)/i.test(userText);
       const concreteThingRequest = /(?:شیر\s*مرغ|تخم\s*مرغ|لینک|عکس|تصویر|استیکر|ویدئو|فیلم|محصول|قیمت|آدرس|فایل|اطلاعات|خبر)/i.test(userText);
       if (actionRequest || concreteThingRequest) {
-        try {
-          const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
-          const entries = (fallback.results || []).slice(0, 7);
-          const fallbackText = [fallback.answer || '', ...entries.map((x, n) =>
-            (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
-          )].filter(Boolean).join('\n\n').trim();
-          if (fallbackText) return fallbackText;
-        } catch (error) {
-          console.warn('Execution-first web fallback failed:', error?.message || error);
-        }
+        const executed = await executeNaturalDeviceCommand(userText);
+        if (executed) return executed;
+        // A request that cannot be executed by an available tool must not be disguised as execution.
+        // Return null so the UI can route it to the normal assistant only when no executable capability exists.
+        return null;
       }
       return null;
     }
