@@ -1,0 +1,354 @@
+// Luna capability services for Shayn.
+// Browser-safe implementations; sensitive external actions always require explicit user approval.
+const getKey = (name) => localStorage.getItem(name) || '';
+const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(name) || 'null') ?? fallback; } catch { return fallback; } };
+const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
+const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+const stamp = () => new Date().toISOString();
+
+export class SelfCheckEngine {
+  async run() {
+    const checks = {
+      storage: typeof localStorage !== 'undefined',
+      fetch: typeof fetch === 'function',
+      groq: !!(getKey('shayn.groq_api_key') || window.GROQ_API_KEY),
+      webSearch: !!(getKey('shayn.tavily_api_key') || getKey('shayn.web_search_api_key')),
+      imageGeneration: !!getKey('shayn.replicate_api_key'),
+      speech: 'speechSynthesis' in window,
+      geolocation: !!navigator.geolocation
+    };
+    return { ok: Object.values(checks).every(Boolean), checks, checkedAt: stamp() };
+  }
+}
+export const selfCheckEngine = new SelfCheckEngine();
+
+export class SelfRecoveryEngine {
+  async recover(error, context = {}) {
+    const message = error?.message || String(error);
+    const action = /401|403|api.?key/i.test(message) ? 'credentials' : /network|fetch|timeout|429|5\d\d/i.test(message) ? 'retry' : 'fallback';
+    return { recovered: false, action, error: message, context, at: stamp() };
+  }
+}
+export const selfRecoveryEngine = new SelfRecoveryEngine();
+
+export class RetryFallbackEngine {
+  async executeWithRetry(fn, attempts = 3, delayMs = 350) {
+    let last;
+    for (let i = 0; i < Math.max(1, attempts); i++) {
+      try { return await fn(i); } catch (e) { last = e; if (i < attempts - 1) await new Promise(r => setTimeout(r, delayMs * (i + 1))); }
+    }
+    throw last;
+  }
+  async executeFallback(error, capability) {
+    return { success: false, error: error?.message || String(error), capability, fallback: true };
+  }
+}
+export const retryFallbackEngine = new RetryFallbackEngine();
+
+export class PriorityResourceManager {
+  constructor() { this.queue = []; this.active = 0; this.limit = 2; }
+  setPriority(taskId, priority = 1) { const t = this.queue.find(x => x.id === taskId); if (t) t.priority = priority; this.queue.sort((a,b) => b.priority-a.priority); return !!t; }
+  enqueue(task, priority = 1) { const item = { id: task.id || makeId('task'), task, priority, queuedAt: stamp() }; this.queue.push(item); this.queue.sort((a,b)=>b.priority-a.priority); return item.id; }
+  getNextTask() { return this.queue.shift() || null; }
+  acquireResource() { if (this.active >= this.limit) return false; this.active++; return true; }
+  releaseResource() { this.active = Math.max(0, this.active - 1); }
+  getQueueStatus() { return { active:this.active, limit:this.limit, queued:this.queue.length, queue:this.queue.map(x=>({id:x.id,priority:x.priority})) }; }
+}
+export const priorityResourceManager = new PriorityResourceManager();
+
+export class ActivityMonitor {
+  constructor() { this.activities = new Map(); }
+  startActivity(taskId, data = {}) { const a={taskId,...data,status:data.status||'running',startedAt:data.startedAt||stamp(),updatedAt:stamp()}; this.activities.set(taskId,a); return a; }
+  updateActivityStatus(taskId,status,data={}) { const a=this.activities.get(taskId)||{taskId}; Object.assign(a,data,{status,updatedAt:stamp()}); this.activities.set(taskId,a); return a; }
+  getActiveActivities() { return [...this.activities.values()].filter(a=>!['completed','failed','cancelled','stopped','blocked'].includes(a.status)); }
+  getRecentActivities(limit=20) { return [...this.activities.values()].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,limit); }
+  getActivityDetails(taskId) { return this.activities.get(taskId)||null; }
+}
+export const activityMonitor = new ActivityMonitor();
+
+export class AccessManager {
+  constructor() { this.permissions = new Set(read('shayn.permissions', [])); }
+  async checkPermission(required=[]) { const missing=required.filter(p=>!this.permissions.has(p)); return {granted:missing.length===0,missing}; }
+  grantPermission(permission) { this.permissions.add(permission); write('shayn.permissions',[...this.permissions]); return true; }
+  revokePermission(permission) { this.permissions.delete(permission); write('shayn.permissions',[...this.permissions]); return true; }
+  getPermissions() { return [...this.permissions]; }
+}
+export const accessManager = new AccessManager();
+
+export class UserApprovalCenter {
+  constructor() { this.pending = new Map(); }
+  async requestApproval(request={}) {
+    const sensitive=!!request.sensitive || /purchase|payment|delete|transfer|send|financial/i.test(request.operation||'');
+    if (!sensitive) return {granted:true,automatic:true};
+    const approvalId=makeId('approval'); this.pending.set(approvalId,{approvalId,...request,status:'pending',createdAt:stamp()});
+    return {granted:false,pending:true,approvalId,message:'تأیید کاربر برای این عملیات لازم است.'};
+  }
+  approve(id) { const x=this.pending.get(id); if(!x)return false; x.status='approved'; this.pending.delete(id); return true; }
+  reject(id) { const x=this.pending.get(id); if(!x)return false; x.status='rejected'; this.pending.delete(id); return true; }
+  cancel(id) { return this.reject(id); }
+  getPendingApprovals() { return [...this.pending.values()]; }
+  getApprovalDetails(id) { return this.pending.get(id)||null; }
+}
+export const userApprovalCenter = new UserApprovalCenter();
+
+export class EmergencyStop {
+  constructor() { this.active=false; this.reason=null; this.at=null; }
+  activateEmergencyStop(reason='User requested stop') { this.active=true; this.reason=reason; this.at=stamp(); return this.getEmergencyStopStatus(); }
+  releaseEmergencyStop() { this.active=false; this.reason=null; this.at=stamp(); return true; }
+  isEmergencyStopped() { return this.active; }
+  stopActivity(taskId) { return activityMonitor.updateActivityStatus(taskId,'stopped',{reason:this.reason}); }
+  getEmergencyStopStatus() { return {active:this.active,reason:this.reason,at:this.at}; }
+}
+export const emergencyStop = new EmergencyStop();
+
+export class SecurityGuard {
+  constructor(){this.windowStart=Date.now();this.calls=0;this.maxCalls=30;}
+  async checkSecurity(request={}) {
+    if (emergencyStop.isEmergencyStopped()) return {allowed:false,error:'Emergency Stop is active.'};
+    return this.checkRateLimit();
+  }
+  checkRateLimit() { const now=Date.now(); if(now-this.windowStart>60000){this.windowStart=now;this.calls=0;} this.calls++; return this.calls<=this.maxCalls?{allowed:true}:{allowed:false,error:'Rate limit reached. Try again shortly.'}; }
+  checkResourceLimit(){return priorityResourceManager.getQueueStatus();}
+  checkRisk(request={}){return {allowed:!(/password|private key|secret/i.test(request.request||'')),risk:'normal'};}
+  blockOperation(reason){return {allowed:false,error:reason};}
+  getSecurityStatus(){return {rate:this.calls+'/'+this.maxCalls,emergencyStop:emergencyStop.getEmergencyStopStatus()};}
+}
+export const securityGuard = new SecurityGuard();
+
+async function tavily(query, options={}) {
+  const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
+  if(!apiKey) throw new Error('کلید Tavily تنظیم نشده است.');
+  const response=await fetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:options.max_results||6,search_depth:options.search_depth||'advanced',include_answer:true})});
+  if(!response.ok) throw new Error('Tavily error '+response.status);
+  return response.json();
+}
+export class WebSearchEngine {
+  constructor(){this.cache=new Map();}
+  async search(query,options={}){if(this.cache.has(query))return this.cache.get(query);const data=await tavily(query,options);this.cache.set(query,data);return data;}
+  getSearchResultDetails(query){return this.cache.get(query)||null;}
+  clearSearchCache(){this.cache.clear();}
+  getSearchStatus(){return {ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),cacheSize:this.cache.size};}
+}
+export const webSearchEngine = new WebSearchEngine();
+
+async function groq(prompt) {
+  const apiKey=getKey('shayn.groq_api_key')||window.GROQ_API_KEY;
+  if(!apiKey)return null;
+  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
+  if(!r.ok)throw new Error('Groq error '+r.status);
+  const d=await r.json(); return d.choices?.[0]?.message?.content||null;
+}
+export class ResearchAgent {
+  constructor(){this.jobs=new Map();}
+  async startResearch(query,options={}) {
+    const researchId=makeId('research'),job={researchId,query,status:'running',startedAt:stamp()};this.jobs.set(researchId,job);
+    try {
+      const queries=[query,query+' latest',query+' official'];
+      const groups=[]; for(const q of queries) groups.push(await webSearchEngine.search(q,{max_results:options.max_results||4}));
+      const findings=groups.flatMap(g=>(g.results||[]).map(r=>({title:r.title,url:r.url,content:r.content||''})));
+      job.findings=findings;
+      job.result=await groq('به فارسی یک گزارش دقیق و منظم بساز. پرسش: '+query+'\nمنابع:\n'+findings.map(x=>x.title+' | '+x.url+' | '+x.content).join('\n')) || (groups[0]?.answer||findings.map(x=>x.title+' — '+x.content).join('\n'));
+      job.status='completed';job.completedAt=stamp();return job;
+    } catch(e){job.status='failed';job.error=e.message;return job;}
+  }
+  planResearch(query){return [query,query+' latest',query+' official'];}
+  collectFindings(id){return this.jobs.get(id)?.findings||[];}
+  evaluateFindings(id){return {count:this.collectFindings(id).length};}
+  synthesizeResults(id){return this.jobs.get(id)?.result||null;}
+  getResearchStatus(id){return this.jobs.get(id)||null;}
+  cancelResearch(id){const x=this.jobs.get(id);if(!x)return false;x.status='cancelled';return true;}
+}
+export const researchAgent = new ResearchAgent();
+
+export class WebExtractor {
+  constructor(){this.jobs=new Map();}
+  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
+  extractText(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();}
+  extractLinks(html){return [...String(html).matchAll(/href=["']([^"']+)["']/gi)].map(x=>x[1]);}
+  extractStructuredData(html){return [...String(html).matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);}
+  extractSection(text,start,end){const a=String(text).indexOf(start);if(a<0)return '';const b=end?String(text).indexOf(end,a+start.length):String(text).length;return String(text).slice(a,b<0?undefined:b);}
+  getExtractionStatus(id){return this.jobs.get(id)||null;}
+  cancelExtraction(id){return this.jobs.delete(id);}
+}
+export const webExtractor = new WebExtractor();
+
+export class LiveMonitor {
+  constructor(){this.sources=new Map();}
+  registerSource(name,source){this.sources.set(name,{name,source,status:'registered',data:null,updatedAt:null,timer:null});return name;}
+  async getLiveData(name){const s=this.sources.get(name);if(!s)throw new Error('Source not found');s.data=typeof s.source==='function'?await s.source():await (await fetch(s.source)).text();s.updatedAt=stamp();return s.data;}
+  startMonitoring(name,interval=60000,callback){const s=this.sources.get(name);if(!s)return false;this.stopMonitoring(name);s.status='monitoring';s.timer=setInterval(async()=>{try{const d=await this.getLiveData(name);callback?.(d,s)}catch(e){s.error=e.message}},interval);return true;}
+  stopMonitoring(name){const s=this.sources.get(name);if(s?.timer)clearInterval(s.timer);if(s)s.status='stopped';}
+  getSourceStatus(name){return this.sources.get(name)||null;}
+  getMonitoringStatus(){return [...this.sources.values()].map(({timer,...x})=>x);}
+  removeSource(name){this.stopMonitoring(name);return this.sources.delete(name);}
+}
+export const liveMonitor = new LiveMonitor();
+
+export class CalendarScheduler {
+  constructor(){this.events=read('shayn.calendar.events',[]);}
+  save(){write('shayn.calendar.events',this.events);}
+  createEvent(event){const e={id:makeId('event'),createdAt:stamp(),...event};this.events.push(e);this.save();return e;}
+  updateEvent(id,patch){const e=this.events.find(x=>x.id===id);if(!e)return null;Object.assign(e,patch);this.save();return e;}
+  deleteEvent(id){this.events=this.events.filter(x=>x.id!==id);this.save();return true;}
+  getEvents(from=null,to=null){return this.events.filter(e=>(!from||new Date(e.start)>=new Date(from))&&(!to||new Date(e.start)<=new Date(to))).sort((a,b)=>new Date(a.start)-new Date(b.start));}
+  setReminder(id,minutes=10){const e=this.events.find(x=>x.id===id);if(!e)return null;e.reminderMinutes=minutes;this.save();return e;}
+  getEventStatus(id){return this.events.find(x=>x.id===id)||null;}
+}
+export const calendarScheduler = new CalendarScheduler();
+
+export class BackgroundAssistant {
+  constructor(){this.tasks=new Map();}
+  registerTask(task){const t={id:makeId('background'),enabled:true,createdAt:stamp(),...task};this.tasks.set(t.id,t);return t;}
+  checkAndExecuteTask(id,handler){const t=this.tasks.get(id);if(!t||!t.enabled)return false;if(t.runAt&&new Date(t.runAt)>new Date())return false;return handler?.(t);}
+  resumeTasks(){return [...this.tasks.values()].filter(t=>t.enabled);}
+  getBackgroundStatus(){return {tasks:[...this.tasks.values()],browserLimitation:true};}
+}
+export const backgroundAssistant = new BackgroundAssistant();
+
+export class CommunicationAgent {
+  getSupportedChannels(){return ['share','email','sms','phone','clipboard'];}
+  getChannelStatus(channel){return {channel,available:channel==='share'?!!navigator.share:true};}
+  async sendMessage(channel,payload={}){if(channel==='share'&&navigator.share)return navigator.share({title:payload.title||'Shayn',text:payload.text||'',url:payload.url});if(channel==='email'){location.href='mailto:'+(payload.to||'')+'?subject='+encodeURIComponent(payload.subject||'')+'&body='+encodeURIComponent(payload.text||'');return true;}if(channel==='sms'){location.href='sms:'+(payload.to||'')+'?body='+encodeURIComponent(payload.text||'');return true;}if(channel==='phone'){location.href='tel:'+(payload.to||'');return true;}if(channel==='clipboard'){await navigator.clipboard.writeText(payload.text||'');return true;}throw new Error('کانال پشتیبانی نمی‌شود.');}
+  cancelSend(){return true;}
+}
+export const communicationAgent = new CommunicationAgent();
+
+export class DeviceControlAgent {
+  async executeAppAction(action,payload={}){if(action==='clipboard'){await navigator.clipboard.writeText(payload.text||'');return true;}if(action==='fullscreen'){await document.documentElement.requestFullscreen?.();return true;}return this.openDeepLink(payload.url||'');}
+  openDeepLink(url){if(!url)throw new Error('URL لازم است');location.href=url;return true;}
+  checkHardwareAccess(){return {geolocation:!!navigator.geolocation,microphone:!!navigator.mediaDevices?.getUserMedia,camera:!!navigator.mediaDevices?.getUserMedia,bluetooth:!!navigator.bluetooth,serial:!!navigator.serial};}
+  getDeviceCapabilities(){return this.checkHardwareAccess();}
+}
+export const deviceControlAgent = new DeviceControlAgent();
+
+export class SensorManager {
+  constructor(){this.sources=new Map();}
+  registerSource(name,type){this.sources.set(name,{name,type,status:'registered',data:null});return name;}
+  async startMonitoring(name,callback){const s=this.sources.get(name);if(!s)throw new Error('Sensor not found');if((name==='motion'||s.type==='motion')&&window.DeviceMotionEvent){window.addEventListener('devicemotion',e=>{s.data={x:e.accelerationIncludingGravity?.x,y:e.accelerationIncludingGravity?.y,z:e.accelerationIncludingGravity?.z,at:stamp()};callback?.(s.data)});s.status='monitoring';return true;}if((name==='orientation'||s.type==='orientation')&&window.DeviceOrientationEvent){window.addEventListener('deviceorientation',e=>{s.data={alpha:e.alpha,beta:e.beta,gamma:e.gamma,at:stamp()};callback?.(s.data)});s.status='monitoring';return true;}throw new Error('Sensor unavailable');}
+  stopMonitoring(name){const s=this.sources.get(name);if(s)s.status='stopped';return true;}
+  getLiveData(name){return this.sources.get(name)?.data||null;}
+  getSourceStatus(name){return this.sources.get(name)||null;}
+  getMonitoringStatus(){return [...this.sources.values()];}
+  removeSource(name){return this.sources.delete(name);}
+}
+export const sensorManager = new SensorManager();
+
+export class ExternalDeviceController {
+  constructor(){this.devices=new Map();}
+  async connectDevice(type='bluetooth'){if(type==='bluetooth'&&navigator.bluetooth){const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true});const i=makeId('device');this.devices.set(i,{id:i,type,device:d,status:'connected'});return this.devices.get(i);}if(type==='serial'&&navigator.serial){const p=await navigator.serial.requestPort();await p.open({baudRate:9600});const i=makeId('device');this.devices.set(i,{id:i,type,port:p,status:'connected'});return this.devices.get(i);}throw new Error('اتصال '+type+' در این مرورگر در دسترس نیست.');}
+  async disconnectDevice(id){const d=this.devices.get(id);if(!d)return false;try{await d.port?.close();d.device?.gatt?.disconnect();}catch{}d.status='disconnected';return true;}
+  async readData(id){return this.devices.get(id)?.lastData||null;}
+  async writeData(id,data){const d=this.devices.get(id);if(!d)throw new Error('Device not found');d.lastData=data;return true;}
+  getSupportedDevices(){return {bluetooth:!!navigator.bluetooth,serial:!!navigator.serial};}
+  getDeviceStatus(id){return this.devices.get(id)||null;}
+}
+export const externalDeviceController = new ExternalDeviceController();
+
+export class PurchaseAgent {
+  constructor(){this.activePurchase=null;}
+  async searchProducts(query){return (await webSearchEngine.search(query+' price buy',{max_results:8})).results||[];}
+  compareProducts(options=[]){return [...options].sort((a,b)=>(parseFloat(String(a.price||'').replace(/[^0-9.]/g,''))||Infinity)-(parseFloat(String(b.price||'').replace(/[^0-9.]/g,''))||Infinity));}
+  selectProduct(product){this.activePurchase={product,status:'selected'};return this.activePurchase;}
+  preparePurchase(product=this.activePurchase?.product){if(!product)return null;this.activePurchase={product,status:'ready',preparedAt:stamp()};return this.activePurchase;}
+  async requestPurchaseApproval(){return userApprovalCenter.requestApproval({operation:'purchase',sensitive:true,requestData:this.activePurchase});}
+  executePurchase(){return {success:false,status:'requires_external_checkout',message:'انتخاب و آماده‌سازی انجام شد؛ پرداخت نهایی باید در سایت فروشنده و با تأیید کاربر انجام شود.'};}
+  cancelPurchase(){this.activePurchase=null;return true;}
+  getPurchaseStatus(){return this.activePurchase||{status:'idle'};}
+}
+export const purchaseAgent = new PurchaseAgent();
+
+export class TravelAgent {
+  async search(query){return researchAgent.startResearch(query);}
+  async findTrip(origin,destination,date){return researchAgent.startResearch('پرواز یا سفر '+origin+' به '+destination+' در '+date);}
+  async compare(options=[]){return [...options].sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));}
+}
+export const travelAgent = new TravelAgent();
+
+export class FinancialAgent {
+  constructor(){this.transactions=read('shayn.finance.transactions',[]);}
+  save(){write('shayn.finance.transactions',this.transactions);}
+  addTransaction(t){const x={id:makeId('tx'),date:stamp(),...t};this.transactions.push(x);this.save();return x;}
+  getTransactions(){return this.transactions;}
+  getBalance(){return this.transactions.reduce((s,t)=>s+(t.type==='income'?Number(t.amount):-Number(t.amount)),0);}
+  categorizeTransactions(){return this.transactions.reduce((a,t)=>{const c=t.category||'سایر';(a[c]??=[]).push(t);return a;},{});}
+  calculateBudget(income,p={needs:.5,wants:.3,savings:.2}){return {income,needs:income*p.needs,wants:income*p.wants,savings:income*p.savings};}
+  analyzeExpenses(){return this.transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);}
+  async compareFinancialOptions(query){return researchAgent.startResearch(query);}
+  prepareFinancialAction(action){return {id:makeId('financial'),action,status:'ready'};}
+  async requestFinancialApproval(action){return userApprovalCenter.requestApproval({operation:'financial',sensitive:true,requestData:action});}
+  executeFinancialAction(){return {success:false,message:'عملیات مالی خارجی بدون تأیید صریح و اتصال بانکی اجرا نمی‌شود.'};}
+  cancelFinancialAction(){return true;}
+  getFinancialStatus(){return {balance:this.getBalance(),transactions:this.transactions.length};}
+  analyzeFinances(){return {balance:this.getBalance(),expenses:this.analyzeExpenses(),byCategory:this.categorizeTransactions()};}
+}
+export const financialAgent = new FinancialAgent();
+
+export class IncomeAgent {
+  async findIncomeOpportunities(query='راه‌های درآمدزایی آنلاین'){return researchAgent.startResearch(query);}
+  async researchOpportunity(query){return researchAgent.startResearch(query);}
+  evaluateOpportunity(o){return {opportunity:o,score:o?.score??null};}
+  compareOpportunities(list=[]){return [...list].sort((a,b)=>(b.score||0)-(a.score||0));}
+  createIncomePlan(opportunity){return {id:makeId('incomePlan'),opportunity,steps:['تحقیق','ارزیابی','شروع آزمایشی','اندازه‌گیری'],createdAt:stamp()};}
+  prepareIncomeTask(task){return {id:makeId('incomeTask'),task,status:'ready'};}
+  async requestIncomeApproval(task){return userApprovalCenter.requestApproval({operation:'income',sensitive:true,requestData:task});}
+  executeIncomeTask(){return {success:false,message:'اجرای مالی خودکار بدون تأیید کاربر انجام نمی‌شود.'};}
+  trackIncomeTask(task){return {task,status:'tracked'};}
+  cancelIncomeTask(){return true;}
+  getIncomeStatus(){return {ready:true};}
+}
+export const incomeAgent = new IncomeAgent();
+
+export class ImageGenerationAgent {
+  constructor(){this.jobs=new Map();}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
+  getGenerationStatus(id){return this.jobs.get(id)||null;}
+  cancelGeneration(id){return this.jobs.delete(id);}
+  getImageCapabilities(){return {provider:'Replicate',ready:!!getKey('shayn.replicate_api_key')};}
+}
+export const imageGenerationAgent = new ImageGenerationAgent();
+
+export class AutonomousIncomeAgent {
+  async find(query){return incomeAgent.findIncomeOpportunities(query);}
+  createPlan(opportunity){return incomeAgent.createIncomePlan(opportunity);}
+  getStatus(){return {enabled:true,requiresApproval:true};}
+}
+export const autonomousIncomeAgent = new AutonomousIncomeAgent();
+
+export class LongTermMissionEngine {
+  constructor(){this.missions=read('shayn.longMissions',[]);}
+  save(){write('shayn.longMissions',this.missions);}
+  createMission(goal,steps=[]){const m={id:makeId('mission'),goal,steps,status:'created',progress:0,createdAt:stamp()};this.missions.push(m);this.save();return m;}
+  updateMission(id,patch){const m=this.missions.find(x=>x.id===id);if(!m)return null;Object.assign(m,patch);this.save();return m;}
+  startMission(id){return this.updateMission(id,{status:'running'});}
+  pauseMission(id){return this.updateMission(id,{status:'paused'});}
+  resumeMission(id){return this.updateMission(id,{status:'running'});}
+  cancelMission(id){return this.updateMission(id,{status:'cancelled'});}
+  getMission(id){return this.missions.find(x=>x.id===id)||null;}
+  listMissions(){return this.missions;}
+  getMissionStatus(id){return this.getMission(id)?.status||'unknown';}
+  addMissionStep(id,step){const m=this.getMission(id);if(!m)return null;m.steps.push(step);this.save();return m;}
+  updateMissionStep(id,index,patch){const m=this.getMission(id);if(!m?.steps[index])return null;Object.assign(m.steps[index],patch);this.save();return m.steps[index];}
+  executeNextStep(id){const m=this.getMission(id);if(!m)return null;const i=m.steps.findIndex(s=>s.status!=='completed');if(i<0){m.status='completed';m.progress=100;this.save();return m;}m.steps[i].status='ready';m.progress=Math.round(i/m.steps.length*100);this.save();return m.steps[i];}
+  checkMissionProgress(id){const m=this.getMission(id);return m?{progress:m.progress,status:m.status}:null;}
+  retryMissionStep(id,index){return this.updateMissionStep(id,index,{status:'ready',error:null});}
+  getMissionHistory(){return this.missions;}
+}
+export const longTermMissionEngine = new LongTermMissionEngine();
+
+export const lunaCapabilityAgent = {
+  async execute(requestData) {
+    const text=requestData?.text||requestData||'', l=String(text).toLowerCase();
+    if(/توقف اضطراری|همه عملیات را متوقف/.test(l)){emergencyStop.activateEmergencyStop(text);return 'همه عملیات متوقف شد.';}
+    if(/جستجو|وب|اینترنت|خبر|latest|search/.test(l)) return JSON.stringify(await webSearchEngine.search(text,{max_results:6}));
+    if(/تحقیق|بررسی کامل|research/.test(l)) return (await researchAgent.startResearch(text)).result;
+    if(/خرید|بخر|محصول|ارزانترین/.test(l)) return JSON.stringify((await purchaseAgent.searchProducts(text)).slice(0,6));
+    if(/سفر|پرواز|هتل|بلیط|بلیت/.test(l)) return (await travelAgent.search(text)).result;
+    if(/درآمد|پول درآوردن|کسب درآمد/.test(l)) return (await incomeAgent.findIncomeOpportunities(text)).result;
+    if(/مالی|بودجه|هزینه|حساب/.test(l)) return JSON.stringify(financialAgent.analyzeFinances());
+    if(/تقویم|یادآور|یادآوری/.test(l)) return JSON.stringify(calendarScheduler.getEvents());
+    if(/صدا|بلند بخوان/.test(l)&&'speechSynthesis' in window){const u=new SpeechSynthesisUtterance(text);u.lang='fa-IR';speechSynthesis.speak(u);return 'پخش صدا شروع شد.';}
+    if(/عکس بساز|تصویر بساز|تصویر تولید/.test(l)) return JSON.stringify(await imageGenerationAgent.generateImage(text));
+    return null;
+  }
+};
