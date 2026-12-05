@@ -1328,7 +1328,8 @@ bind($('#settingsBtn'), 'click', openSettings);
 
 
 function getExecutionToggleState(kind) {
-  return localStorage.getItem('shayn.execution.' + kind) === '1' && shaynPoweredOn;
+  const saved = localStorage.getItem('shayn.execution.' + kind);
+  return shaynPoweredOn && (saved === null ? true : saved === '1');
 }
 function setExecutionToggleState(kind, enabled) {
   localStorage.setItem('shayn.execution.' + kind, enabled ? '1' : '0');
