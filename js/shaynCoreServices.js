@@ -855,11 +855,17 @@ export class ShaynCore {
     // Execution-first policy: never stop at a conversational refusal when a real capability
     // or a safe fallback can accomplish the user's goal. Planning must prefer an executable
     // route and only ask the user when required information/permission is genuinely missing.
-    let intent = requiresLiveData
-      ? 'web_search'
-      : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
-        ? decision.intent
-        : fallbackShaynIntent(userText);
+    const directActionIntent =
+      /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(userText) &&
+      /(?:بگیر|رزرو|ثبت|درخواست|اجرا|انجام|باز کن|ببر|ببرم)/i.test(userText)
+        ? 'travel'
+        : null;
+    let intent = directActionIntent ||
+      (requiresLiveData
+        ? 'web_search'
+        : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
+          ? decision.intent
+          : fallbackShaynIntent(userText));
 
     if (intent === 'emergency_stop') {
       emergencyStop.activateEmergencyStop(userText);
