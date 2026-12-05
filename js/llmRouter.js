@@ -4,7 +4,7 @@ const key = (name) => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function proxyUrl() {
+async function bestProxyUrl() {\n  const best = await shaynProxyPool.best();\n  return best?.url || '';\n}\n\nfunction proxyUrl() {
   try {
     return String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, '');
   } catch (_) {
@@ -47,6 +47,7 @@ async function waitForProxy() {
 import { shaynOfflineCore } from './offlineCore.js';
 import { shaynCoreManager } from './coreManager.js';
 import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
+import { shaynProxyPool } from './proxyPool.js';
 
 async function requestJson(url, init, timeoutMs = 30000) {
   const controller = new AbortController();
