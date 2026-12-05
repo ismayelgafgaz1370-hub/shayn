@@ -1849,5 +1849,5 @@ ul {
 .proxy-btn[data-proxy="on"] { color: #2563EB !important; }
 .proxy-btn[data-proxy="off"] { color: var(--muted) !important; }
 .proxy-settings .api-keys-status { margin-top: 8px; }
-.welcome__circle { background: #06B6D4 !important; }
-.welcome__circle--second { background: #67E8F9 !important; }
+.welcome__circle { background: #F97316 !important; }
+.welcome__circle--second { background: #FDBA74 !important; }
