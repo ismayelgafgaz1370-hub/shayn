@@ -1,132 +1,68 @@
+// Persistent feedback and correction learning for Shayn Core.
+import { memoryManager } from './memoryManager.js';
+
 export class LearningEngine {
-  constructor() {
-    this.records = new Map();
-    this.patterns = new Map();
-  }
+  constructor() { this.manager = memoryManager; }
 
-  registerFeedback(userFeedback) {
-    if (this.isSensitive(userFeedback)) {
-      return { error: "sensitive_data" };
-    }
-    const record = {
-      id: Date.now().toString(),
-      userFeedback: userFeedback,
-      correction: null,
-      learningType: "feedback",
-      timestamp: new Date().toISOString(),
-      source: "user"
-    };
-    this.records.set(record.id, record);
-    this.detectPatterns();
-    return { success: true, recordId: record.id };
-  }
+  isSensitive(value) { return this.manager._isSensitive(value); }
 
-  registerCorrection(originalText, correctedText) {
-    if (this.isSensitive(originalText) || this.isSensitive(correctedText)) {
-      return { error: "sensitive_data" };
-    }
-    const record = {
-      id: new Date().toISOString(),
-      originalText: originalText,
-      correctedText: correctedText,
-      learningType: "correction",
-      timestamp: new Date().toISOString(),
-      source: "user"
-    };
-    this.records.set(record.id, record);
-    this.detectPatterns();
-    return { success: true, recordId: record.id };
-  }
-
-  detectPatterns() {
-    // Scan for repeated patterns in recent records
-    const recentRecords = Array.from(this.records.values()).filter(r => 
-      (r.learningType === "feedback" || r.learningType === "correction") &&
-      new Date().getTime() - new Date(r.timestamp).getTime() < 86400000 // 24 hours
+  async registerFeedback(userFeedback) {
+    if (this.isSensitive(userFeedback)) return { success: false, error: 'sensitive_data' };
+    const result = await this.manager.saveMemory(
+      'feedback:' + String(userFeedback).trim().slice(0, 120),
+      { userFeedback: String(userFeedback).trim() },
+      'learning_feedback', 'user', 3
     );
+    return result.success ? { success: true, recordId: result.memory.memoryId } : result;
+  }
 
-    const feedbackPatterns = new Map();
-    const correctionPatterns = new Map();
+  async registerCorrection(originalText, correctedText) {
+    if (this.isSensitive(originalText) || this.isSensitive(correctedText)) return { success: false, error: 'sensitive_data' };
+    const result = await this.manager.saveMemory(
+      'correction:' + String(originalText).trim().slice(0, 100),
+      { originalText: String(originalText), correctedText: String(correctedText) },
+      'learning_correction', 'user', 5
+    );
+    return result.success ? { success: true, recordId: result.memory.memoryId } : result;
+  }
 
-    recentRecords.forEach(record => {
-      if (record.learningType === "feedback") {
-        const key = record.userFeedback.toLowerCase().substring(0, 50);
-        feedbackPatterns.set(key, (feedbackPatterns.get(key) || 0) + 1);
-      } else if (record.learningType === "correction") {
-        const key = `${record.originalText.toLowerCase().substring(0, 30)} -> ${record.correctedText.toLowerCase().substring(0, 30)}`;
-        correctionPatterns.set(key, (correctionPatterns.get(key) || 0) + 1);
-      }
+  async detectPatterns() {
+    const [feedback, corrections] = await Promise.all([
+      this.manager.listMemories('learning_feedback', 500),
+      this.manager.listMemories('learning_correction', 500)
+    ]);
+    return {
+      feedbackCount: feedback.memories.length,
+      correctionCount: corrections.memories.length,
+      repeatedFeedback: this._repeated(feedback.memories, 'userFeedback'),
+      repeatedCorrections: this._repeated(corrections.memories, 'originalText')
+    };
+  }
+
+  _repeated(records, field) {
+    const counts = new Map();
+    records.forEach(record => {
+      const value = record.value?.[field];
+      if (value) counts.set(value, (counts.get(value) || 0) + 1);
     });
-
-    // Store patterns for future reference
-    this.patterns.set("feedbackPatterns", feedbackPatterns);
-    this.patterns.set("correctionPatterns", correctionPatterns);
+    return [...counts.entries()].filter(([, count]) => count > 1).map(([value, count]) => ({ value, count }));
   }
 
-  retrieveRecords(filter = {}) {
-    const allRecords = Array.from(this.records.values());
-    return allRecords.filter(record => {
-      return Object.keys(filter).every(key => {
-        const value = filter[key];
-        switch(key) {
-          case "learningType":
-            return record.learningType === value;
-          case "timestamp":
-            return new Date(record.timestamp).getTime() >= new Date(filter.timestamp).getTime();
-          case "source":
-            return record.source === value;
-          default:
-            return true;
-        }
-      });
+  async retrieveRecords(filter = {}) {
+    const result = await this.manager.listMemories(null, 1000);
+    return result.memories.filter(record => {
+      if (filter.learningType && record.type !== filter.learningType) return false;
+      if (filter.source && record.source !== filter.source) return false;
+      if (filter.timestamp && new Date(record.updatedAt) < new Date(filter.timestamp)) return false;
+      return record.type === 'learning_feedback' || record.type === 'learning_correction';
     });
   }
 
-  updateRecord(learningRecordId, updates) {
-    if (!this.records.has(learningRecordId)) {
-      return { error: "record_not_found" };
-    }
-    const record = this.records.get(learningRecordId);
-    Object.keys(updates).forEach(key => {
-      if (key in record) {
-        record[key] = updates[key];
-      }
-    });
-    this.records.set(learningRecordId, record);
-    return { success: true };
-  }
-
-  deleteRecord(learningRecordId) {
-    if (!this.records.has(learningRecordId)) {
-      return { error: "record_not_found" };
-    }
-    this.records.delete(learningRecordId);
-    return { success: true };
-  }
-
-  listRecords() {
-    return Array.from(this.records.values()).map(record => ({
-      id: record.id,
-      type: record.learningType,
-      timestamp: record.timestamp,
-      source: record.source
-    }));
-  }
-
-  isSensitive(text) {
-    const sensitivePatterns = [
-      /api[_\-]?key/i,
-      /token/i,
-      /password/i,
-      /secret/i,
-      /key/i,
-      /credential/i,
-      /secret/i,
-      /token/i,
-      /pass/i
-    ];
-    return sensitivePatterns.some(pattern => pattern.test(text));
+  async updateRecord(id, updates) { return this.manager.updateMemory(id, updates); }
+  async deleteRecord(id) { return this.manager.deleteMemory(id); }
+  async listRecords() {
+    const records = await this.retrieveRecords();
+    return records.map(record => ({ id: record.memoryId, type: record.type, timestamp: record.updatedAt, source: record.source }));
   }
 }
-
 export const learningEngine = new LearningEngine();
