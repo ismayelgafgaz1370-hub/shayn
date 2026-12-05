@@ -147,11 +147,12 @@ function detectConversationStyle(text, tone) {
   if (tone === 'polite') return 'polite';
   if (tone === 'very_casual' || tone === 'playful') return 'very_casual';
   if (tone === 'casual') return 'casual';
+  if (/(?:خب|ها؟|ها$|پس؟|چی شد|چی داش|یعنی چی|حالا چی|چیکار کنیم|بگو ببینم|یه چیزی بگو|مگه میشه|اوکی؟|درسته؟|نه بابا|بابا)/i.test(text)) return 'very_casual';
   return /[؟?]|(?:چی|چنده|چطوری|الان|میگی|بگو|خب|پس)/i.test(text) ? 'casual' : 'natural';
 }
 
 const QUANTITY_WORDS = /(?:یکی|چندتا|چند تا|یه دونه|دو تا|سه تا|همه|هیچ|فقط یکی)/i;
-const DISCOURSE_MARKERS = /(?:ولی|اما|البته|راستی|خب|پس|حالا|در ضمن|یعنی|منظورم|درستش اینه|نه اینکه)/i;
+const DISCOURSE_MARKERS = /(?:ولی|اما|البته|راستی|خب|پس|حالا|در ضمن|یعنی|منظورم|درستش اینه|نه اینکه|ها|بابا|داداش|داش)/i;
 const DIRECT_REFERENCE = /(?:همون|همینو|همونو|اونو|اینو|اون کار|این کار|قبلی|بالایی|پایینی|همین)/i;
 const COLLOQUIAL_ACTION = /(?:یه|یک)\s*(?:کاری|کاریش)\s*(?:بکن|کن)|جمعش\s*کن|رو\s*راه\s*بنداز|بزن\s*تو\s*کار|بیا\s*بریم|بریم\s*سراغ/i;
 
