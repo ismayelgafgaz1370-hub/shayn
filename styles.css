@@ -1484,3 +1484,25 @@ ul {
 .plus-menu__item:hover { background: var(--surface); }
 .plus-menu__icon { width: 24px; text-align: center; font-size: 19px; }
 .composer__input { padding-left: 60px; }
+
+
+/* پیش‌نمایش پیوست قبل از ارسال */
+.attachment-preview { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.attachment-preview[hidden] { display: none; }
+.attachment-preview__backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.62); }
+.attachment-preview__panel { position: relative; z-index: 1; width: min(94vw, 560px); max-height: 90vh; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--panel); box-shadow: 0 24px 70px rgba(0,0,0,.3); display: flex; flex-direction: column; }
+.attachment-preview__head { display:flex; align-items:center; justify-content:space-between; padding: 14px 16px; border-bottom:1px solid var(--border); }
+.attachment-preview__head h2 { font-size: 17px; }
+.attachment-preview__body { padding: 16px; overflow:auto; }
+.attachment-preview__image-wrap { position:relative; display:flex; justify-content:center; background:var(--surface); border-radius:14px; padding:8px; overflow:hidden; }
+.attachment-preview__image-wrap[hidden], .attachment-preview__file[hidden] { display:none; }
+#attachmentCanvas { max-width:100%; max-height:58vh; width:auto; height:auto; border-radius:10px; touch-action:none; cursor:crosshair; }
+.attachment-preview__hint { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); padding:5px 10px; border-radius:999px; background:rgba(0,0,0,.58); color:#fff; font-size:12px; pointer-events:none; }
+.attachment-preview__file { display:flex; align-items:center; gap:14px; padding:20px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.attachment-preview__file-icon { font-size:34px; }
+.attachment-preview__file strong, .attachment-preview__file small { display:block; overflow-wrap:anywhere; }
+.attachment-preview__file small { color:var(--muted); margin-top:4px; }
+.attachment-preview__check { display:flex; align-items:center; gap:8px; margin-top:14px; font-size:14px; }
+.attachment-preview__check input { width:18px; height:18px; accent-color:var(--accent); }
+.attachment-preview__actions { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
+.msg__image { display:block; max-width:min(280px, 70vw); max-height:320px; object-fit:cover; border-radius:12px; }
