@@ -227,6 +227,47 @@ export class LiveDataRouter {
 }
 export const liveDataRouter = new LiveDataRouter();
 
+export class ExchangeDirectory {
+  constructor() {
+    this.cache = null;
+    this.cacheAt = 0;
+    this.fallback = [
+      ['binance','Binance'],['coinbase','Coinbase'],['okx','OKX'],['bybit','Bybit'],['kraken','Kraken'],
+      ['gate','Gate.io'],['mexc','MEXC'],['bitget','Bitget'],['kucoin','KuCoin'],['htx','HTX'],
+      ['crypto.com','Crypto.com'],['upbit','Upbit'],['bitstamp','Bitstamp'],['gemini','Gemini'],['bitfinex','Bitfinex'],
+      ['bitmart','BitMart'],['pionex','Pionex'],['coinex','CoinEx'],['lbank','LBank'],['whitebit','WhiteBIT'],
+      ['bingx','BingX'],['bitunix','Bitunix'],['deepcoin','Deepcoin'],['blofin','BloFin'],['phemex','Phemex'],
+      ['bitrue','Bitrue'],['poloniex','Poloniex'],['bitso','Bitso'],['bithumb','Bithumb'],['korbit','Korbit'],
+      ['coincheck','Coincheck'],['bitflyer','bitFlyer'],['bitopro','BitoPro'],['indodax','Indodax'],['luno','Luno'],
+      ['wazirx','WazirX'],['ndax','NDAX'],['btcmarkets','BTC Markets'],['coinmetro','Coinmetro'],['ascendex','AscendEX']
+    ];
+  }
+  async list() {
+    if (this.cache && Date.now() - this.cacheAt < 300000) return this.cache;
+    try {
+      const data = await fetchJson('https://api.coingecko.com/api/v3/exchanges?per_page=250&page=1');
+      const rows = Array.isArray(data) ? data.filter(x => x && x.id && x.name).map(x => ({ id:x.id, name:x.name, url:x.url || '', trustScore:x.trust_score ?? null, volume24hUsd:x.trade_volume_24h_btc ? Number(x.trade_volume_24h_btc) : null })) : [];
+      if (rows.length) { this.cache = rows; this.cacheAt = Date.now(); return rows; }
+    } catch (error) { console.warn('Exchange directory live source failed:', error?.message || error); }
+    const rows = this.fallback.map(([id,name]) => ({id,name,url:'',trustScore:null,volume24hUsd:null}));
+    this.cache = rows; this.cacheAt = Date.now(); return rows;
+  }
+  async search(query = '') {
+    const rows = await this.list();
+    const q = normalizeShaynCommand(query);
+    if (!q || /(?:همه|تمام|لیست|فهرست)/i.test(q)) return rows;
+    return rows.filter(x => (x.name + ' ' + x.id).toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+  }
+  async answer(query = '') {
+    const rows = await this.search(query);
+    const shown = rows.slice(0, 60);
+    const suffix = rows.length > shown.length ? '\\n... و ' + (rows.length - shown.length) + ' صرافی دیگر در فهرست زنده.' : '';
+    return 'صرافی‌های قابل شناسایی شاین (' + rows.length + ' مورد):\\n' + shown.map((x,i) => (i+1) + '. ' + x.name + (x.url ? ' — ' + x.url : '')).join('\\n') + suffix + '\\n\\nاین فهرست برای شناسایی و مقایسه است؛ اتصال حساب، API Key و معامله واقعی باید جداگانه و با تأیید تو انجام شود.';
+  }
+}
+export const exchangeDirectory = new ExchangeDirectory();
+
+
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
   async search(query,options={}){const cached=this.cache.get(query);if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;const data=await tavily(query,options);this.cache.set(query,{data,at:Date.now()});return data;}
@@ -507,7 +548,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
-  const allowed = ['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat'];
+  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat'];
   if (!allowed.includes(parsed.intent)) return null;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
     title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
@@ -552,6 +593,13 @@ function understandExecutionCommand(text = '') {
   const buy = /(?:بخر|خرید|خریداری کن|تهیه کن|بگیر|برایم بخر|برام بخر)/i.test(value);
   const sell = /(?:بفروش|فروش|فروختن|برایم بفروش|برام بفروش)/i.test(value);
   const action = buy ? 'buy' : sell ? 'sell' : null;
+  const exchangeAliases = [
+    ['binance','Binance'],['بایننس','Binance'],['coinbase','Coinbase'],['کوین بیس','Coinbase'],['okx','OKX'],['اوکی اکس','OKX'],
+    ['bybit','Bybit'],['بای بیت','Bybit'],['kraken','Kraken'],['کراکن','Kraken'],['gate','Gate.io'],['gate.io','Gate.io'],
+    ['mexc','MEXC'],['مکس سی','MEXC'],['bitget','Bitget'],['بیت گت','Bitget'],['kucoin','KuCoin'],['کوکوین','KuCoin'],
+    ['htx','HTX'],['crypto.com','Crypto.com'],['upbit','Upbit'],['bitstamp','Bitstamp'],['gemini','Gemini'],['bitfinex','Bitfinex']
+  ];
+  const exchangeHit = exchangeAliases.find(([alias]) => value.includes(alias));
   const assets = [
     { key: 'usdt', label: 'تتر', patterns: /(?:تتر|usdt|تیتر)/i },
     { key: 'usd', label: 'دلار آمریکا', patterns: /(?:دلار(?:\s+آمریکا)?|usd)/i },
@@ -567,6 +615,8 @@ function understandExecutionCommand(text = '') {
   return {
     text: value,
     action,
+    exchange: exchangeHit?.[1] || null,
+    exchangeQuery: exchangeHit?.[0] || '',
     asset: asset?.key || null,
     assetLabel: asset?.label || '',
     amount,
@@ -580,6 +630,7 @@ function fallbackShaynIntent(text) {
   const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
   if (value.length <= 45 && casual.test(value)) return 'chat';
   if (/توقف اضطراری|همه عملیات را متوقف(?: کن)?|همه کارها را متوقف(?: کن)?/.test(value)) return 'emergency_stop';
+  if (/(?:صرافی|اکسچنج|exchange|بایننس|binance|coinbase|کوین بیس|okx|bybit|kraken|gate\.io|mexc|bitget|kucoin|htx|upbit|bitstamp|gemini|bitfinex)/i.test(value) && /(?:لیست|فهرست|همه|تمام|چه|کدام|کدوم|چی|معرفی|مقایسه|درباره)/i.test(value)) return 'exchange_directory';
   if (isLiveInformationQuestion(value)) return 'web_search';
   if (/(جستجو کن|جست‌وجو کن|سرچ کن|در اینترنت (?:پیدا|جستجو|جست‌وجو) کن|در وب (?:پیدا|جستجو|جست‌وجو|بررسی) کن|توی اینترنت بگرد|در اینترنت بگرد|search the web|search online|look up online|قیمت امروز|قیمت روز)\b/.test(value) ||
       /(چه خبرهای جدیدی درباره|آخرین اخبار (?:درباره|از)|اخبار جدید (?:درباره|از))/.test(value)) return 'web_search';
@@ -648,6 +699,8 @@ function getPersonalMemoryContext(memoryContext = '') {
 
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
+    case 'exchange_directory':
+      return exchangeDirectory.answer(userText);
     case 'web_search': {
       if (isLiveInformationQuestion(userText)) {
         try {
@@ -1233,7 +1286,7 @@ export class ShaynCore {
     }
 
     let agentCouncil = null;
-    const councilEligible = ['finance', 'shopping', 'travel', 'income', 'web_search', 'research'].includes(intent) ||
+    const councilEligible = ['finance', 'shopping', 'travel', 'income', 'web_search', 'research', 'exchange_directory'].includes(intent) ||
       /(?:بخر|خرید|رزرو|تهیه|بگیر|پرداخت|ثبت|انجام بده)/i.test(userText);
     if (councilEligible) {
       agentCouncil = await consultAgentCouncil(userText, intent, memoryContext);
