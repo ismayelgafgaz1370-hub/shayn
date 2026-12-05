@@ -883,6 +883,9 @@ async function consultAgentCouncil(userText, intent, memoryContext = '') {
 }
 
 function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 12, agentCouncil = null, learned = null) {
+  // Maximum-effort mission execution: build a capability ladder instead of
+  // blindly repeating one request. Every candidate must represent a distinct
+  // route, and side-effecting intents remain single-attempt unless confirmed.
   const base = String(userText || '').trim();
   const safeRetry = isSafeToRetry(intent, base);
   const candidates = [];
@@ -951,12 +954,42 @@ function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts =
       'منابع رسمی را پیدا کن: ','منابع مستقل را مقایسه کن: ','نتیجه قابل‌اعتبارسنجی را استخراج کن: ',
       'جدیدترین داده‌ها را بررسی کن: ','گزینه‌های جایگزین را هم بررسی کن: ','فقط منابع معتبر را بررسی کن: ',
       'با نام انگلیسی موضوع جست‌وجو کن: ','با مترادف‌های فارسی جست‌وجو کن: ','با مترادف‌های انگلیسی جست‌وجو کن: ',
-      'نتایج فروشگاهی/رسمی را جدا کن: ','نتایج تکراری را حذف کن: ','اطلاعات متناقض را مقایسه کن: '
+      'نتایج فروشگاهی/رسمی را جدا کن: ','نتایج تکراری را حذف کن: ','اطلاعات متناقض را مقایسه کن: ',
+      'مقایسه مستقیم گزینه‌ها را انجام بده: ','قیمت و موجودی فعلی را بررسی کن: ','شرایط و محدودیت‌های مهم را استخراج کن: ',
+      'اولویت را به نتیجه قابل‌اجرا بده: ','نتیجه را از چند منبع مستقل راستی‌آزمایی کن: ',
+      'اگر مسیر اول جواب نداد، گزینه بعدی را پیدا کن: ','منبع اصلی را به جای بازنشرها بررسی کن: ',
+      'اطلاعات قدیمی را کنار بگذار و تازه‌ترین نتیجه را پیدا کن: ','نتیجه نهایی را کوتاه و قابل استفاده استخراج کن: '
     ];
     adaptivePrefixes.forEach((prefix, index) => candidates.push({
       label: 'adaptive-deep-' + (index + 1),
       intent: intent === 'shopping' ? 'shopping' : (intent === 'income' ? 'research' : intent),
       text: prefix + base
+    }));
+
+    // Expand the safe execution ladder with controlled query mutations.
+    // These are intentionally different routes, not repeated API calls.
+    const mutations = [
+      ['short','نسخه کوتاه و دقیق درخواست: '],
+      ['entities','نام‌ها، برندها و موجودیت‌های دقیق را استخراج کن و سپس بررسی کن: '],
+      ['location','با درنظرگرفتن موقعیت/کشور مرتبط با درخواست بررسی کن: '],
+      ['official','فقط صفحه یا منبع رسمی مرتبط را پیدا کن: '],
+      ['recent','نتایج تازه‌تر را نسبت به نتایج قبلی ترجیح بده: '],
+      ['comparison','گزینه‌ها را کنار هم مقایسه کن و بهترین گزینه قابل‌استفاده را پیدا کن: '],
+      ['availability','موجودی، دسترسی یا امکان انجام واقعی را بررسی کن: '],
+      ['requirements','پیش‌نیازهای لازم برای انجام کار را پیدا کن: '],
+      ['alternative','اگر گزینه اصلی در دسترس نیست، جایگزین عملی پیدا کن: '],
+      ['verification','نتیجه را با منبع دوم راستی‌آزمایی کن: '],
+      ['language-en','همین درخواست را با کلیدواژه‌های انگلیسی بررسی کن: '],
+      ['language-fa','همین درخواست را با کلیدواژه‌های فارسی رایج بررسی کن: '],
+      ['market','بازار/فروشگاه/ارائه‌دهنده مناسب را برای این درخواست پیدا کن: '],
+      ['technical','راه فنی قابل‌اجرای این درخواست را پیدا کن: '],
+      ['fallback','ساده‌ترین مسیر جایگزین برای رسیدن به همان هدف را پیدا کن: ']
+    ];
+    mutations.forEach(([kind, prefix]) => candidates.push({
+      label: 'mutation-' + kind,
+      intent: intent === 'shopping' ? 'shopping' : (intent === 'income' ? 'research' : intent),
+      text: prefix + base,
+      strategyClass: 'mutation:' + kind
     }));
   }
 
@@ -978,6 +1011,36 @@ function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts =
   }
   return out;
 }
+function buildExecutionRecoveryStrategies(intent, userText, error, attemptRecord = {}, memoryContext = '') {
+  const base = String(userText || '').trim();
+  const message = String(error?.message || attemptRecord?.error || '').toLocaleLowerCase();
+  const candidates = [];
+  const add = (label, text, nextIntent = intent) => {
+    if (!text || text === base) return;
+    candidates.push({ label: 'recovery-' + label, intent: nextIntent, userText: text, memoryContext });
+  };
+
+  if (/401|403|api.?key|credential|unauthor/i.test(message)) {
+    add('credentials', 'کلید یا دسترسی لازم برای انجام این درخواست را بررسی کن: ' + base, 'web_search');
+    add('public-source', 'اگر دسترسی مستقیم ممکن نیست، منبع عمومی معتبر برای این درخواست پیدا کن: ' + base, 'web_search');
+  } else if (/429|rate|too many/i.test(message)) {
+    add('rate-limit', 'با منبع جایگزین و بدون تکرار سریع درخواست بررسی کن: ' + base, 'web_search');
+    add('delayed-alternative', 'مسیر جایگزین و کم‌فشار برای انجام این درخواست پیدا کن: ' + base, 'research');
+  } else if (/timeout|abort|network|fetch|offline|failed to fetch/i.test(message)) {
+    add('network-alternative', 'اگر مسیر قبلی در دسترس نیست، منبع یا روش آنلاین جایگزین پیدا کن: ' + base, 'web_search');
+    add('research-fallback', 'با چند منبع مستقل مسیر جایگزین برای رسیدن به هدف پیدا کن: ' + base, 'research');
+  } else if (/not found|no result|نتیجه|پیدا نشد|محصولی/i.test(message)) {
+    add('synonym', 'با مترادف‌ها، نام انگلیسی و نام‌های رایج‌تر دنبال همان هدف بگرد: ' + base, 'web_search');
+    add('broaden', 'جست‌وجو را کمی گسترده‌تر کن ولی هدف اصلی درخواست را حفظ کن: ' + base, 'research');
+    add('narrow', 'جست‌وجوی دقیق‌تر و محدودتر برای همان هدف انجام بده: ' + base, 'web_search');
+  } else {
+    add('alternative-route', 'یک روش متفاوت اما هم‌هدف برای انجام این درخواست پیدا کن: ' + base, 'research');
+    add('verify-route', 'مسیر دیگری برای انجام و راستی‌آزمایی این درخواست پیدا کن: ' + base, 'web_search');
+  }
+
+  return candidates.slice(0, 6);
+}
+
 function isExecutionEnabled(kind) {
   return localStorage.getItem('shayn.power') !== '0' && localStorage.getItem('shayn.execution.' + kind) === '1';
 }
@@ -1438,7 +1501,8 @@ export class ShaynCore {
 
         // Maximum-effort execution means up to 100 DISTINCT strategies, not 100 blind
         // repetitions of the same API call. Each attempt changes the route/query/strategy.
-        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts, agentCouncil, strategy);
+        let executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts, agentCouncil, strategy);
+        const attemptedStrategyKeys = new Set();
         for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
           await waitForExecutionEnabled('active');
           if (emergencyStop.isEmergencyStopped()) {
@@ -1448,6 +1512,9 @@ export class ShaynCore {
           }
           mission.attempts = attempt;
           const strategyAttempt = executionStrategies[attempt - 1];
+          const strategyKey = String(strategyAttempt.intent) + '|' + String(strategyAttempt.userText);
+          if (attemptedStrategyKeys.has(strategyKey)) continue;
+          attemptedStrategyKeys.add(strategyKey);
           const attemptRecord = {
             number: attempt,
             strategy: strategyAttempt.label,
@@ -1497,8 +1564,17 @@ export class ShaynCore {
             mission.steps[i].error = error?.message || String(error);
             mission.steps[i].strategy = strategyAttempt.label;
             this.saveMission(mission);
-            if (attempt < executionStrategies.length && !emergencyStop.isEmergencyStopped()) {
-              await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * Math.min(attempt, 5))));
+            // Learn from the concrete failure immediately and add new recovery
+            // routes instead of replaying the same static ladder.
+            if (attempt < maxAttempts && !emergencyStop.isEmergencyStopped()) {
+              const recovery = buildExecutionRecoveryStrategies(intent, userText, lastError, attemptRecord, memoryContext);
+              for (const candidate of recovery) {
+                const key = String(candidate.intent) + '|' + String(candidate.userText);
+                if (!attemptedStrategyKeys.has(key)) {
+                  executionStrategies.push(candidate);
+                }
+              }
+              await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 180 * Math.min(attempt, 6))));
             }
           }
         }
