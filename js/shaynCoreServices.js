@@ -369,7 +369,22 @@ export class WebSearchEngine {
       const batch=await Promise.allSettled(q.map(x=>tavily(x,{...options,max_results:20})));
       batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
     }
-    const data={answer:answers[0]||'نتایج از چند منبع وب جمع‌آوری، ادغام و موارد تکراری حذف شد.',results:merged.slice(0,target),providers:[...providerNames],sourceCount:Math.min(merged.length,target),deepSearch:deep,target};
+    const results=merged.slice(0,target);
+    // Search broadly, but never dump the raw result list to the user.
+    // First collect evidence, then synthesize a short answer from the strongest sources.
+    let synthesized=answers[0]||'';
+    try {
+      const evidence=results.slice(0,120).map((r,i)=>[
+        '['+(i+1)+']',
+        r.title||'',
+        r.url||'',
+        String(r.content||'').slice(0,900)
+      ].join(' | ')).join('\n');
+      const prompt='تو موتور جمع‌بندی شاین هستی. سؤال کاربر: '+query+
+        '\nاز شواهد زیر استفاده کن. تناقض‌ها را مقایسه کن، ادعاهای ضعیف را کنار بگذار و فقط نتیجه‌ای را بگو که بیشترین پشتوانه را دارد. پاسخ را به فارسی، خیلی کوتاه و مستقیم، حداکثر 5 جمله بده. اگر موضوع عدد/قیمت/خبر است، عدد یا نتیجه نهایی و زمان/وضعیت را واضح بگو. اگر منابع با هم اختلاف دارند، فقط اختلاف مهم را در یک جمله بگو. هیچ فهرست طولانی از لینک‌ها یا منابع خام نده.\n\nشواهد:\n'+evidence;
+      synthesized=await groq(prompt) || synthesized;
+    } catch (_) {}
+    const data={answer:synthesized||'نتیجه قابل اتکایی از منابع پیدا نشد.',results,providers:[...providerNames],sourceCount:results.length,deepSearch:deep,target,summaryOnly:true};
 
     this.cache.set(query,{data,at:Date.now()});
     return data;
