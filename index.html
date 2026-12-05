@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#212121" />
+  <title>شاین</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- نوار کناری: تاریخچه گفتگوها و تنظیمات -->
+    <aside class="sidebar" id="sidebar" aria-label="منوی کناری">
+      <div class="sidebar__head">
+        <button class="icon-btn sidebar__close" id="sidebarClose" aria-label="بستن منو">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">✦</span>
+          <span class="brand__name">شاین</span>
+        </div>
+      </div>
+
+      <div class="sidebar__actions">
+        <button class="new-chat" id="newChatBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>شروع چت جدید</span>
+        </button>
+      </div>
+
+      <nav class="history" id="historyList" aria-label="تاریخچه گفتگوها">
+        <div class="history__title">گفتگوهای اخیر</div>
+        <ul class="history__items" id="historyItems"></ul>
+      </nav>
+
+      <div class="sidebar__foot">
+        <button class="side-link" id="settingsBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.1a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/>
+          </svg>
+          <span>تنظیمات</span>
+        </button>
+        <div class="side-link side-link--static">
+          <span class="avatar">م</span>
+          <span>کاربر مهمان</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ناحیه اصلی چت -->
+    <main class="chat" id="chat">
+      <header class="topbar">
+        <button class="icon-btn" id="menuBtn" aria-label="باز کردن منو">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
+        <button class="icon-btn" id="newChatBtnTop" aria-label="چت جدید">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </header>
+
+      <div class="messages" id="messages">
+        <!-- صفحه خوش‌آمد -->
+        <section class="welcome" id="welcome">
+          <div class="welcome__mark" aria-hidden="true">✦</div>
+          <h1 class="welcome__title">سلام، من شاین هستم.</h1>
+          <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
+          <div class="welcome__chips">
+            <button class="chip" data-prompt="یک ایده برای پروژه‌ی بعدی معرفی کن">ایده‌ی پروژه</button>
+            <button class="chip" data-prompt="خلاصه کن و نکات کلیدی را بنویس">خلاصه‌سازی</button>
+            <button class="chip" data-prompt="یک برنامه‌ی هفتگی ساده پیشنهاد بده">برنامه‌ی هفتگی</button>
+            <button class="chip" data-prompt="کد را توضیح بده و مرحله به مرحله تحلیل کن">توضیح کد</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- کادر پیام -->
+      <div class="composer">
+        <div class="composer__inner">
+          <textarea
+            id="input"
+            class="composer__input"
+            rows="1"
+            placeholder="پیام خود را بنویسید..."
+            aria-label="متن پیام"></textarea>
+          <button class="send-btn" id="sendBtn" aria-label="ارسال پیام" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7 7-17z"/></svg>
+          </button>
+        </div>
+        <p class="composer__note">پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- منوی کناری تنظیمات (دrawer از سمت راست) -->
+  <div class="settings-drawer" id="settingsDrawer" hidden>
+    <div class="settings-drawer__backdrop" data-close></div>
+    <div class="settings-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-drawer__head">
+        <h2 id="settingsTitle">تنظیمات</h2>
+        <button class="icon-btn settings-drawer__close" data-close aria-label="بستن">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="settings-drawer__body">
+        <div class="setting">
+          <div class="setting__label">
+            <span>نمایش تیره</span>
+            <small>پس‌زمینه‌ی تیره برای چشم‌های راحت‌تر</small>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="darkToggle" checked />
+            <span class="switch__track"><span class="switch__thumb"></span></span>
+          </label>
+        </div>
+        <div class="setting">
+          <div class="setting__label">
+            <span>فونت فارسی</span>
+            <small>اندازه‌ی متن پیام‌ها</small>
+          </div>
+          <select id="fontSelect" class="select">
+            <option value="md">استاندارد</option>
+            <option value="lg">بزرگ</option>
+            <option value="sm">کوچک</option>
+          </select>
+        </div>
+        <div class="setting">
+          <div class="setting__label">
+            <span>حذف تاریخچه</span>
+            <small>همه‌ی گفتگوهای ذخیره‌شده پاک می‌شود</small>
+          </div>
+          <button class="btn btn--danger" id="clearHistory">پاک کردن</button>
+        </div>
+        <div class="setting">
+          <div class="setting__label">
+            <span>کلید API Groq</span>
+            <small>برای چت واقعی و پاسخ‌های لحظه‌ای</small>
+          </div>
+          <div class="setting__field">
+            <input type="password" id="groqApiKey" class="input" placeholder="gsk_..." />
+            <button class="btn btn--secondary" id="saveGroqKey">ذخیره</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/secrets.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
