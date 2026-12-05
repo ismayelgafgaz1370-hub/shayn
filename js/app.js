@@ -1448,8 +1448,9 @@ function openOperationsWindow(kind = 'menu', missionId = null) {
         ? '<p class="operation-text">هر دستور در این فهرست قابل باز کردن است. داخل جزئیات، تعداد تلاش‌ها، مسیرهای امتحان‌شده، مراحل اجرا و منابع بررسی‌شده نمایش داده می‌شود.</p>'
         : '<p class="operation-text">برای دیدن گزارش کامل هر دستور، روی همان مورد بزن.</p>';
       body.innerHTML = intro + (list.length ? '<div class="operation-list">' + list.map(m =>
-        '<button type="button" class="operation-list__item" data-mission-id="' + escapeOperationText(m.id) + '">' +
-        '<span><strong>' + escapeOperationText(m.goal || m.id) + '</strong><small>' + escapeOperationText(operationStatusLabel(m.status)) + ' — ' + Number(m.attempts || 0) + ' تلاش</small></span><b>›</b></button>'
+        '<div class="operation-list__item" data-mission-id="' + escapeOperationText(m.id) + '">' +
+        '<button type="button" class="operation-list__open" data-mission-id="' + escapeOperationText(m.id) + '"><span><strong>' + escapeOperationText(m.goal || m.id) + '</strong><small>' + escapeOperationText(operationStatusLabel(m.status)) + ' — ' + Number(m.attempts || 0) + ' تلاش</small></span><b>›</b></button>' +
+        '<button type="button" class="operation-list__delete" data-delete-mission-id="' + escapeOperationText(m.id) + '" aria-label="حذف گزارش">حذف</button></div>'
       ).join('') + '</div>' : '<div class="operation-empty">موردی برای نمایش وجود ندارد.</div>');
     }
   }
@@ -1483,6 +1484,18 @@ bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', (event) => {
   const menuItem = event.target.closest('[data-operation-kind]');
   if (menuItem) return openOperationsWindow(menuItem.dataset.operationKind);
+  const deleteButton = event.target.closest('[data-delete-mission-id]');
+  if (deleteButton) {
+    event.stopPropagation();
+    const missionId = deleteButton.dataset.deleteMissionId;
+    if (!window.confirm('این گزارش کار حذف شود؟ این حذف قابل بازگشت نیست.')) return;
+    const core = shaynServices?.shaynCore;
+    if (!core?.deleteMission) return notify('امکان حذف گزارش فعلاً در دسترس نیست.', true);
+    const deleted = await core.deleteMission(missionId);
+    if (!deleted) return notify('گزارش موردنظر پیدا نشد.', true);
+    notify('گزارش کار حذف شد.');
+    return openOperationsWindow('work');
+  }
   const item = event.target.closest('[data-mission-id]');
   if (item) return openOperationsWindow('work', item.dataset.missionId);
   if (event.target.closest('#operationBackBtn')) return openOperationsWindow('menu');
