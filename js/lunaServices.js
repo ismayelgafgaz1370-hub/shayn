@@ -269,7 +269,7 @@ export const externalDeviceController = new ExternalDeviceController();
 
 export class PurchaseAgent {
   constructor(){this.activePurchase=null;}
-  async searchProducts(query){return (await webSearchEngine.search(query+' price buy',{max_results:8})).results||[];}
+  async searchProducts(query,options={}){const preferences=options.memoryContext?'\\nUser preferences (apply only when relevant):\\n'+options.memoryContext:'';return (await webSearchEngine.search(query+' price buy'+preferences,{max_results:8})).results||[];}
   compareProducts(options=[]){return [...options].sort((a,b)=>(parseFloat(String(a.price||'').replace(/[^0-9.]/g,''))||Infinity)-(parseFloat(String(b.price||'').replace(/[^0-9.]/g,''))||Infinity));}
   selectProduct(product){this.activePurchase={product,status:'selected'};return this.activePurchase;}
   preparePurchase(product=this.activePurchase?.product){if(!product)return null;this.activePurchase={product,status:'ready',preparedAt:stamp()};return this.activePurchase;}
@@ -323,7 +323,7 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\\nRelevant saved preferences (use only if relevant):\\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
@@ -491,6 +491,12 @@ function setCoreStep(mission, index, status, patch = {}) {
   try { write('shayn.core.lastMission', mission); } catch (_) {}
 }
 
+function getPersonalMemoryContext(memoryContext = '') {
+  return String(memoryContext).split('\n')
+    .filter(line => line.includes('[personal_knowledge]') || line.includes('[learning_correction]'))
+    .slice(0, 8).join('\n');
+}
+
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
     case 'web_search': {
@@ -508,7 +514,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       return job.result || 'تحقیق انجام شد، اما گزارش متنی در دسترس نیست.';
     }
     case 'shopping': {
-      const products = await purchaseAgent.searchProducts(userText);
+      const products = await purchaseAgent.searchProducts(userText, { memoryContext: getPersonalMemoryContext(memoryContext) });
       return products.length
         ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 7).map((p, i) =>
           (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')
@@ -537,7 +543,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       speechSynthesis.speak(utterance);
       return 'پخش صدا شروع شد.';
     case 'image_generation':
-      return JSON.stringify(await imageGenerationAgent.generateImage(userText));
+      return JSON.stringify(await imageGenerationAgent.generateImage(userText, { memoryContext: getPersonalMemoryContext(memoryContext) }));
     default:
       return null;
   }
