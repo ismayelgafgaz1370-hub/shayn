@@ -136,7 +136,7 @@ async function handleUserInput(userInput) {
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
-    const needsLiveData = shaynServices?.isLiveInformationQuestion?.(userInput) === true;
+    const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
     let coreResult = null;
     if (shaynCore) {
       try {
