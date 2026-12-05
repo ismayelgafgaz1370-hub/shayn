@@ -838,6 +838,8 @@ ul {
   position: absolute;
   right: 7px;
   bottom: 5px;
+  z-index: 2;
+  pointer-events: auto;
   width: 34px;
   height: 34px;
   border-radius: 11px;
