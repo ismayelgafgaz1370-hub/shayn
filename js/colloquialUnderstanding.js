@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v60.
+// Shayn Persian semantic/colloquial understanding v61.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
@@ -34,7 +34,7 @@ const WORD_FIXES = new Map([
 const STOP = new Set(['و','یا','که','از','به','را','رو','برای','من','تو','این','آن','یک','است','هست','بود','شد','می','کن','کنم','بده','بگو','لطفا','لطفاً','یه']);
 
 const INTENTS = [
-  ['memory_save', /^(?:یادت (?:باشد|بمونه)|به خاطر بسپار|ذخیره کن)\b/i],
+  ['memory_save', /^(?:یادت (?:باشد|بمونه|باشه)|به خاطر بسپار|ذخیره کن|یادت بمونه)\b/i],
   ['memory_recall', /^(?:(?:چی|چه چیزهایی|از من چی|یادت چی|حافظه).{0,100}(?:یادت|می دانی|می دونی|مونده|حافظه)|حافظه.*(?:نشون بده|بگو))/i],
   ['cancel', /^(?:لغو کن|بیخیال|ولش کن|کنسلش کن|متوقفش کن|متوقف کن)\b/i],
   ['continue_previous', /^(?:همان|همون|همینو|همان را|همونو|این|اینو|آن|اونو|قبلی|ادامه بده|بزن بریم|آره|اره|بله|اوکی|باشه)\b/i],
@@ -108,7 +108,9 @@ const RELATIONAL_PATTERNS = [
 const ACTION_VERBS = /(?:انجام|بکن|کن|بده|بگو|پیدا|بگرد|بساز|درست|اصلاح|بررسی|چک|باز|ببند|بخر|رزرو|ارسال|بفرست|ذخیره|پاک|حذف|فعال|غیرفعال|روشن|خاموش|تست)/i;
 const FUTURE_OR_INTENT = /(?:میخوام|می خواهم|قراره|قرار است|میخای|می خواهی|میخوای|می خواهی|باید)/i;
 const CONDITIONAL = /(?:اگر|اگه|اگ[ه]ر|در صورتی که|اگه شد|اگه تونستی|اگه میشه|اگر می شود)/i;
-const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|غیر از|فقط همین)/i;
+const EXCLUSION = /(?:فقط|تنها|نه .* بلکه|بدون|به جز|به‌جز|غیر از|جز این|فقط همین|صرفاً|صرفا)/i;
+const DISCOURSE_MARKERS = /(?:ولی|اما|البته|راستی|خب|پس|حالا|در ضمن|یعنی|منظورم|درستش اینه|نه اینکه)/i;
+const COLLOQUIAL_ACTION = /(?:یه|یک)\s*(?:کاری|کاریش)\s*(?:بکن|کن)|جمعش\s*کن|رو\s*راه\s*بنداز|بزن\s*تو\s*کار|بیا\s*بریم|بریم\s*سراغ/i;
 
 function detectPhraseTypes(text) {
   return PHRASE_PATTERNS.filter(([,p])=>p.test(text)).map(([type])=>type);
@@ -143,12 +145,12 @@ function detectTemporalIntent(text) {
 }
 
 function detectCorrectionTarget(text) {
-  const m=text.match(/(?:منظورم|یعنی|نه،? منظورم)s*(.+)$/i);
+  const m=text.match(/(?:منظورم|یعنی|نه،?\s*منظورم)\s*(?:این(?:ه| است| هست)?\s*)?(.+)$/i);
   return m ? m[1].trim() : '';
 }
 
 function detectComparisonTarget(text) {
-  const m=text.match(/(?:بین|میان)s+(.+?)s+(?:کدوم|کدام|بهتر|ارزون|ارزان)/i);
+  const m=text.match(/(?:بین|میان)\s+(.+?)\s+(?:کدوم|کدام|بهتر|ارزون|ارزان)/i);
   return m ? m[1].trim() : '';
 }
 
@@ -237,6 +239,8 @@ function detectSignals(original, canonical, contextText, features) {
   if (features.futureOrIntent) signals.push('نیت/برنامه آینده');
   if (features.hasActionVerb) signals.push('فعل عملی');
   if (features.correctionTarget) signals.push('اصلاح برداشت قبلی');
+  if (features.discourseMarker) signals.push('رابط گفتاری/تغییر جهت');
+  if (features.colloquialAction) signals.push('درخواست عملی محاوره‌ای');
   if (/[؟?]$/.test(original)) signals.push('سؤال');
   if (original.length < 5) signals.push('پیام کوتاه/وابسته به زمینه');
   if (/(?:خخخ|😂|🤣|😄|😅|haha|lol)/i.test(original)) signals.push('شوخی/واکنش');
@@ -247,12 +251,12 @@ function resolveReference(original, canonical, contextText) {
   const hit = REFERENCE_PATTERNS.find(([type,p])=>p.test(original));
   if (!hit) return null;
   const lines=String(contextText||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  const recent=lines.slice(-12).filter(line=>!/^[-•]?\s*\[/.test(line));
-  const last=recent[recent.length-1]||'';
-  if (!last) return { type:'unresolved', confidence:0.35, trigger:hit[0], note:'مرجع قبلی تشخیص داده شد اما زمینه کافی وجود ندارد.' };
-  const relevant=recent.filter(line=>/(?:کاربر|user|شاین|assistant|درخواست|نتیجه|جواب)/i.test(line));
-  const candidate=(relevant[relevant.length-1]||last).slice(-1000);
-  return { type:hit[0], confidence:0.88, candidate, note:'مرجع با آخرین زمینه مرتبط حل شد.' };
+  const recent=lines.slice(-20).filter(line=>!/^[-•]?\s*\[/.test(line));
+  const userLines=recent.filter(line=>/(?:کاربر|user|^user\s*:|^کاربر\s*:)/i.test(line));
+  const actionLike=userLines.filter(line=>/(?:بکن|کن|پیدا|بگرد|بخر|رزرو|باز|بفرست|ارسال|درست|بررسی|چک|بساز|انجام|میخوام|می خواهم|میخام)/i.test(line));
+  const candidate=((actionLike[actionLike.length-1]||userLines[userLines.length-1]||recent[recent.length-1])||'').slice(-1200);
+  if (!candidate) return { type:'unresolved', confidence:0.35, trigger:hit[0], note:'مرجع قبلی تشخیص داده شد اما زمینه کافی وجود ندارد.' };
+  return { type:hit[0], confidence:0.93, candidate, note:'مرجع با اولویت دادن به آخرین درخواست کاربر حل شد.' };
 }
 
 function detectAmbiguity(original, analysis, contextText) {
@@ -289,7 +293,9 @@ function understand(input, options={}) {
     hasActionVerb:ACTION_VERBS.test(originalText),
     exclusion:EXCLUSION.test(originalText),
     correctionTarget:detectCorrectionTarget(originalText),
-    comparisonTarget:detectComparisonTarget(originalText)
+    comparisonTarget:detectComparisonTarget(originalText),
+    discourseMarker:DISCOURSE_MARKERS.test(originalText),
+    colloquialAction:COLLOQUIAL_ACTION.test(originalText)
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -316,7 +322,9 @@ function understand(input, options={}) {
     features.temporalIntent!=='unspecified'?'زمان: '+features.temporalIntent:'',
     features.conditional?'شرطی':'',
     features.correctionTarget?'اصلاح هدف: '+features.correctionTarget:'',
-    features.comparisonTarget?'موضوع مقایسه: '+features.comparisonTarget:''
+    features.comparisonTarget?'موضوع مقایسه: '+features.comparisonTarget:'',
+    features.discourseMarker?'رابط گفتاری/تغییر جهت':'',
+    features.colloquialAction?'درخواست عملی محاوره‌ای':''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -327,6 +335,7 @@ function understand(input, options={}) {
     constraints:features.constraints,temporalIntent:features.temporalIntent,
     conditional:features.conditional,futureOrIntent:features.futureOrIntent,
     hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
+    discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
