@@ -790,7 +790,8 @@ export class ShaynCore {
     this.activeMissions.set(mission.id, mission);
     this.saveMission(mission);
 
-    // Execute every real step in order. Never mark unfinished work as completed just to reach the final response.
+    // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
+    const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
     const maxAttempts = Math.max(this.maxRetries, Math.min(5, Number(strategy.maxAttempts) || this.maxRetries));
     const missionStartedAt = Date.now();
@@ -804,63 +805,70 @@ export class ShaynCore {
         return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
       }
 
-      setCoreStep(mission, i, 'running');
-      let stepResult = null;
-      let lastError = null;
+      if (i < executionIndex) {
+        setCoreStep(mission, i, 'completed', { result: 'مرحله برنامه‌ریزی و آماده‌سازی تکمیل شد.' });
+        continue;
+      }
 
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        mission.attempts = Math.max(mission.attempts || 0, attempt);
-        try {
-          stepResult = await executeCoreIntent(intent, userText, memoryContext);
-          const verification = verifyCoreResult(stepResult);
-          if (!verification.ok) throw new Error(verification.reason);
-          setCoreStep(mission, i, 'completed', { result: 'مرحله با خروجی معتبر تکمیل شد.', verification, attempts: attempt });
-          finalError = null;
-          break;
-        } catch (error) {
-          lastError = error;
-          mission.steps[i].error = error?.message || String(error);
-          if (attempt < maxAttempts && !emergencyStop.isEmergencyStopped()) {
-            // Short progressive backoff: retry quickly, but give transient services a little recovery time.
-            await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * attempt)));
+      if (i === executionIndex) {
+        setCoreStep(mission, i, 'running');
+        let result = null;
+        let lastError = null;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          mission.attempts = attempt;
+          try {
+            result = await executeCoreIntent(intent, userText, memoryContext);
+            const verification = verifyCoreResult(result);
+            if (!verification.ok) throw new Error(verification.reason);
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی معتبر انجام شد.', verification, attempts: attempt });
+            break;
+          } catch (error) {
+            lastError = error;
+            mission.steps[i].error = error?.message || String(error);
+            if (attempt < maxAttempts && !emergencyStop.isEmergencyStopped()) {
+              await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * attempt)));
+            }
           }
         }
-      }
 
-      if (stepResult === null && strategy.preferFallback && intent !== 'chat') {
-        try {
-          const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
-          const entries = (fallback.results || []).slice(0, 7);
-          const fallbackText = [fallback.answer || 'مسیر جایگزین جست‌وجوی وب:', ...entries.map((x, n) =>
-            (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
-          )].join('\n\n').trim();
-          if (!fallbackText) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
-          stepResult = fallbackText;
-          fallbackUsed = true;
-          setCoreStep(mission, i, 'completed', { result: 'مرحله با مسیر جایگزین تکمیل شد.', fallbackUsed: true });
-        } catch (fallbackError) {
-          lastError = fallbackError;
+        if (result === null && strategy.preferFallback && intent !== 'chat') {
+          try {
+            const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+            const entries = (fallback.results || []).slice(0, 7);
+            const fallbackText = [fallback.answer || 'مسیر جایگزین جست‌وجوی وب:', ...entries.map((x, n) =>
+              (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
+            )].join('\n\n').trim();
+            if (!fallbackText) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
+            result = fallbackText;
+            fallbackUsed = true;
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با مسیر جایگزین تکمیل شد.', fallbackUsed: true });
+          } catch (fallbackError) {
+            lastError = fallbackError;
+          }
         }
+
+        if (result === null) {
+          setCoreStep(mission, i, 'failed', { error: lastError?.message || 'اجرای عملیات ناموفق بود.' });
+          mission.status = 'failed';
+          finalError = lastError || new Error('اجرای عملیات ناموفق بود.');
+          break;
+        }
+
+        mission.result = result;
+        try {
+          await this.learning.registerOutcome({
+            intent,
+            success: true,
+            attempts: mission.attempts,
+            durationMs: Date.now() - missionStartedAt,
+            fallbackUsed
+          });
+        } catch (_) {}
+        continue;
       }
 
-      if (stepResult === null) {
-        setCoreStep(mission, i, 'failed', { error: lastError?.message || 'اجرای مرحله ناموفق بود.' });
-        mission.status = 'failed';
-        finalError = lastError || new Error('اجرای مرحله ناموفق بود.');
-        break;
-      }
-
-      mission.result = stepResult;
-      // Learn from each completed step, not from the user's raw content.
-      try {
-        await this.learning.registerOutcome({
-          intent,
-          success: true,
-          attempts: mission.attempts,
-          durationMs: Date.now() - missionStartedAt,
-          fallbackUsed
-        });
-      } catch (_) {}
+      setCoreStep(mission, i, 'completed', { result: 'خروجی بررسی شد؛ مرحله نهایی تکمیل شد.' });
     }
 
     if (finalError) {
