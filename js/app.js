@@ -562,6 +562,33 @@ function applyTheme(enabled) {
   const toggle = $('#darkToggle');
   if (toggle) toggle.checked = !!enabled;
 }
+function applyLanguage(language) {
+  const safe = ['fa','en','tr'].includes(language) ? language : 'fa';
+  const labels = {
+    fa: { dir:'rtl', lang:'fa', settings:'تنظیمات', login:'ورود به حساب', logout:'خروج از حساب', language:'زبان', appearance:'ظاهر', connection:'اتصال و حریم خصوصی', operations:'مرکز عملیات شاین', keys:'کلیدها و سرویس‌ها', save:'ذخیره تنظیمات مکالمه زنده', clear:'حذف همه گفتگوها', standard:'استاندارد', large:'بزرگ', small:'کوچک' },
+    en: { dir:'ltr', lang:'en', settings:'Settings', login:'Sign in', logout:'Sign out', language:'Language', appearance:'Appearance', connection:'Connection & Privacy', operations:'Shayn Operations', keys:'Keys & Services', save:'Save live conversation settings', clear:'Clear all conversations', standard:'Standard', large:'Large', small:'Small' },
+    tr: { dir:'ltr', lang:'tr', settings:'Ayarlar', login:'Hesaba giriş', logout:'Hesaptan çıkış', language:'Dil', appearance:'Görünüm', connection:'Bağlantı ve Gizlilik', operations:'Shayn İşlemleri', keys:'Anahtarlar ve Servisler', save:'Canlı konuşma ayarlarını kaydet', clear:'Tüm konuşmaları sil', standard:'Standart', large:'Büyük', small:'Küçük' }
+  }[safe];
+  document.documentElement.lang = labels.lang;
+  document.documentElement.dir = labels.dir;
+  localStorage.setItem('shayn.language', safe);
+  const set = (selector, value) => { const el=document.querySelector(selector); if(el) el.textContent=value; };
+  set('#settingsBtn span', labels.settings);
+  set('#loginBtn span', labels.login);
+  set('#logoutBtn span', labels.logout);
+  set('#settingsTitle', labels.settings);
+  set('#apiKeysTitle', labels.keys);
+  const sectionTexts = document.querySelectorAll('#settingsDrawer .drawer-section__head strong');
+  const wanted = [labels.language, labels.appearance, labels.connection];
+  sectionTexts.forEach((el,i) => { if(i<3) el.textContent=wanted[i]; });
+  set('#showOperationsWindow b', labels.operations);
+  set('#openApiKeysFromSettings b', labels.keys);
+  set('#saveLiveKitConfig b', labels.save);
+  set('#clearHistory b', labels.clear);
+  const font = $('#fontSelect');
+  if(font){ const opts=font.options; if(opts[0]) opts[0].textContent=labels.standard; if(opts[1]) opts[1].textContent=labels.large; if(opts[2]) opts[2].textContent=labels.small; }
+  const languageSelect=$('#languageSelect'); if(languageSelect) languageSelect.value=safe;
+}
 
 function closeSidebar() {
   $('#sidebar')?.classList.remove('open');
@@ -581,8 +608,13 @@ function openSidebar() {
   $('#menuBtn')?.setAttribute('aria-expanded', 'true');
 }
 
-function openApiKeys() {
-  closeSidebar();
+let settingsOpenedFromSidebar = false;
+let apiKeysOpenedFromSettings = false;
+let operationsReturnToSettings = false;
+
+function openApiKeys(fromSettings = false) {
+  apiKeysOpenedFromSettings = !!fromSettings;
+  if (!fromSettings) closeSidebar();
   const drawer = $('#apiKeysDrawer');
   if (!drawer) return;
   drawer.hidden = false;
@@ -592,7 +624,23 @@ function closeApiKeys() {
   const drawer = $('#apiKeysDrawer');
   if (!drawer) return;
   drawer.classList.remove('open');
-  window.setTimeout(() => { drawer.hidden = true; }, 350);
+  window.setTimeout(() => {
+    drawer.hidden = true;
+    if (apiKeysOpenedFromSettings) {
+      apiKeysOpenedFromSettings = false;
+      openSettings(false);
+    }
+  }, 350);
+}
+function backFromApiKeys() {
+  apiKeysOpenedFromSettings = false;
+  const drawer = $('#apiKeysDrawer');
+  if (!drawer) return;
+  drawer.classList.remove('open');
+  window.setTimeout(() => {
+    drawer.hidden = true;
+    openSettings(false);
+  }, 350);
 }
 function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
@@ -648,14 +696,26 @@ async function testApiKey(kind, label) {
   }
 }
 
-function openSettings() {
+function openSettings(fromSidebar = true) {
+  settingsOpenedFromSidebar = !!fromSidebar;
   closeSidebar();
   const drawer = $('#settingsDrawer');
   if (!drawer) return;
   drawer.hidden = false;
   requestAnimationFrame(() => drawer.classList.add('open'));
 }
-
+function backFromSettings() {
+  const drawer = $('#settingsDrawer');
+  if (!drawer) return;
+  drawer.classList.remove('open');
+  window.setTimeout(() => {
+    drawer.hidden = true;
+    if (settingsOpenedFromSidebar) {
+      settingsOpenedFromSidebar = false;
+      openSidebar();
+    }
+  }, 620);
+}
 function closeSettings() {
   const drawer = $('#settingsDrawer');
   if (!drawer) return;
@@ -1703,7 +1763,9 @@ bind($('#sidebar .brand__name'), 'click', () => {
   }, 1500);
 });
 
-bind($('#settingsBtn'), 'click', openSettings);
+bind($('#settingsBtn'), 'click', () => openSettings(true));
+bind($('#settingsBackBtn'), 'click', backFromSettings);
+bind($('#apiBackBtn'), 'click', backFromApiKeys);
 
 
 function getExecutionToggleState(kind) {
@@ -1856,16 +1918,22 @@ function closeOperationsWindow(forceClose = false) {
   if (!forceClose && operationsViewStack.length) return backOperationsWindow();
   operationsViewStack = [];
   operationsCurrentView = { kind: 'menu', missionId: null };
+  const returnToSettings = operationsReturnToSettings;
+  operationsReturnToSettings = false;
   const modal = $('#operationsModal');
   if (!modal) return;
   modal.classList.remove('open');
-  window.setTimeout(() => { modal.hidden = true; }, 220);
+  window.setTimeout(() => {
+    modal.hidden = true;
+    if (returnToSettings) openSettings(false);
+  }, 220);
 }
 
 bind($('#showOperationsWindow'), 'click', (event) => {
   event.preventDefault();
   event.stopPropagation();
   operationsViewStack = [];
+  operationsReturnToSettings = true;
   openOperationsWindow('menu');
   requestAnimationFrame(renderExecutionToggleStates);
 });
@@ -1910,8 +1978,7 @@ bind($('#addManualProxy'), 'click', async () => {
   notify('پروکسی دستی اضافه و بررسی شد.');
 });
 bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await syncPublicProxySources(true); await refreshProxyState(); notify('استخر و منابع رایگان پروکسی بررسی شدند.'); }});
-bind($('#apiKeysBtn'), 'click', openApiKeys);
-bind($('#openApiKeysFromSettings'), 'click', () => { closeSettings(); openApiKeys(); });
+bind($('#openApiKeysFromSettings'), 'click', () => openApiKeys(true));
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
@@ -1999,7 +2066,6 @@ updatePowerButton();
 
 // Privacy Proxy settings
 
-bind($('#testProxy'),'click',async()=>{const value=$('#proxyUrlInput')?.value.trim().replace(/\/$/,'')||getProxyUrl();if(!value)return notify('آدرس پروکسی را وارد کن.',true);localStorage.setItem(PROXY_URL_KEY,value);const ok=await checkProxyHealth();updateProxyButton(ok?'online':'offline');notify(ok?'پروکسی در دسترس است.':'پروکسی در دسترس نیست.',!ok);});
 
 bind($('#saveGroqKey'), 'click', () => {
   const input = $('#groqApiKey');
@@ -2034,6 +2100,7 @@ bind($('#saveLiveKitConfig'), 'click', () => {
 
 bind($('#darkToggle'), 'change', (event) => applyTheme(event.target.checked));
 bind($('#fontSelect'), 'change', (event) => applyFontSize(event.target.value));
+bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value));
 
 
 // دریافت کلید برای همه سرویس‌های API — فقط صفحه رسمی سرویس را باز می‌کند و CAPTCHA/ورود را به کاربر می‌سپارد.
@@ -2090,6 +2157,7 @@ applyTheme(localStorage.getItem('shayn.dark_mode') === null
   ? ($('#darkToggle')?.checked ?? true)
   : localStorage.getItem('shayn.dark_mode') === '1');
 applyFontSize(localStorage.getItem('shayn.font_size') || $('#fontSelect')?.value || 'md');
+applyLanguage(localStorage.getItem('shayn.language') || $('#languageSelect')?.value || 'fa');
 if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
 
