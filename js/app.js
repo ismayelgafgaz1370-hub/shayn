@@ -579,6 +579,7 @@ function renderAttachmentPreview() {
   const mediaList = $('#attachmentMediaList');
   const cropBox = $('#attachmentCropBox');
   const check = $('#attachmentMarkCheck');
+  const cropCancel = $('#attachmentCropCancelBtn');
   if (!drawer || !imageWrap || !fileCard || !canvas || !mediaList) return;
 
   if (attachmentCropMode) {
@@ -595,6 +596,9 @@ function renderAttachmentPreview() {
     video.load();
   }
   if (toolbar) toolbar.hidden = !attachment?.isImage;
+  if (cropCancel) cropCancel.hidden = true;
+  const cropBtn = $('#attachmentCropBtn');
+  if (cropBtn) cropBtn.textContent = 'برش';
   check.checked = Boolean(attachment?.marked);
 
   mediaList.replaceChildren();
@@ -627,6 +631,7 @@ function renderAttachmentPreview() {
     mediaList.appendChild(tile);
   });
 
+  mediaList.parentElement?.querySelectorAll('.attachment-preview__count').forEach((el) => el.remove());
   if (pendingAttachments.length > 1) {
     const count = document.createElement('div');
     count.className = 'attachment-preview__count';
@@ -817,7 +822,7 @@ async function sendPendingAttachment() {
         }
       }
     } else if (attachment.isVideo) {
-      renderVideoAttachment(attachment.file, attachment.objectUrl, attachment.marked);
+      renderVideoAttachment(attachment.file, URL.createObjectURL(attachment.file), attachment.marked);
     } else {
       renderFileAttachment(attachment.file, attachment.marked);
     }
