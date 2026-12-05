@@ -272,8 +272,14 @@ export class LiveDataRouter {
         // NerkhAra provides a browser-safe, no-key USDT/IRT quote.
         // Use it first so GitHub Pages does not depend on exchange CORS/proxy behavior.
         try {
-          const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/usdt.json');
-          const item = data?.item;
+          let item = null;
+          try {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/usdt.json');
+            item = data?.item || null;
+          } catch (_) {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
+            item = Array.isArray(data?.items) ? data.items.find(x => x?.id === 'usdt') : null;
+          }
           const tomanPrice = Number(item?.price);
           if (Number.isFinite(tomanPrice) && tomanPrice > 0) {
             const change = Number(item?.change_pct);
@@ -331,8 +337,14 @@ export class LiveDataRouter {
       // because they do not represent Iran's free-market price.
       if (!target && ['usd','eur','gbp','try','chf','jpy','cad','aud'].includes(parsed.from)) {
         try {
-          const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
-          const item = data?.item;
+          let item = null;
+          try {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
+            item = data?.item || null;
+          } catch (_) {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
+            item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.from) : null;
+          }
           const price = Number(item?.price);
           if (!Number.isFinite(price) || price <= 0) throw new Error('nerkhara_price_missing');
           const label = item?.name?.fa || parsed.label || base;
@@ -342,10 +354,10 @@ export class LiveDataRouter {
             '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
             '\nمنبع داده: NerkhAra (بازار آزاد تهران)';
         } catch (_) {
-          // Keep the existing global FX path as a fallback.
           const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base);
           const data = await fetchJson(url);
-          const rate = Number(data?.rates?.USD || data?.rates?.EUR || data?.rates?.TRY);
+          const quoteKey = target || (base === 'USD' ? 'EUR' : 'USD');
+          const rate = Number(data?.rates?.[quoteKey]);
           if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
           result = 'نرخ مرجع جهانی ' + (parsed.label || base) + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) +
             '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter (fallback)';
