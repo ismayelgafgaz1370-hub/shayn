@@ -9,6 +9,8 @@ const sendBtn = document.getElementById('sendBtn');
 // --- مدیریت keyin API Groq ---
 const groqApiKeyInput = document.getElementById('groqApiKey');
 const saveGroqKeyBtn = document.getElementById('saveGroqKey');
+const tavilyApiKeyInput = document.getElementById('tavilyApiKey');
+const saveTavilyKeyBtn = document.getElementById('saveTavilyKey');
 
 // نمایش پیام و خطا قبل از هر استفاده
 function showMessage(msg) {
@@ -51,6 +53,18 @@ saveGroqKeyBtn.addEventListener('click', () => {
   groqApiKeyInput.value = '';
   showMessage('ک keyin API با موفقیت ذخیره شد');
 });
+
+// ذخیره کلید جست‌وجوی زنده اینترنت
+if (saveTavilyKeyBtn) {
+  saveTavilyKeyBtn.addEventListener('click', () => {
+    const key = tavilyApiKeyInput.value.trim();
+    if (!key) { showError('لطفاً کلید Tavily را وارد کنید'); return; }
+    localStorage.setItem('shayn.tavily_api_key', key);
+    tavilyApiKeyInput.value = '';
+    showMessage('کلید جست‌وجوی زنده ذخیره شد');
+    showError('جست‌وجوی زنده اینترنت فعال شد.');
+  });
+}
 
 // keyin را هنگام لود صفحه دریافت کن
 loadGroqKey();
