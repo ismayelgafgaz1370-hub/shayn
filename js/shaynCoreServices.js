@@ -12,18 +12,34 @@ export class SelfCheckEngine {
   async run() {
     const checks = {
       storage: typeof localStorage !== 'undefined',
+      indexedDb: typeof indexedDB !== 'undefined',
       fetch: typeof fetch === 'function',
+      offlineCache: 'serviceWorker' in navigator,
       groq: !!(getKey('shayn.groq_api_key') || window.GROQ_API_KEY),
+      openai: !!getKey('shayn.openai_api_key'),
+      grok: !!getKey('shayn.grok_api_key'),
       webSearch: !!(getKey('shayn.tavily_api_key') || getKey('shayn.web_search_api_key')),
       imageGeneration: !!getKey('shayn.replicate_api_key'),
       speech: 'speechSynthesis' in window,
-      geolocation: !!navigator.geolocation
+      speechRecognition: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+      vision: !!navigator.mediaDevices?.getUserMedia,
+      geolocation: !!navigator.geolocation,
+      androidBridge: typeof window.ShaynAndroid !== 'undefined'
     };
-    const required = ['storage', 'fetch'];
+    const weights = {
+      storage: 8, indexedDb: 8, fetch: 8, offlineCache: 8,
+      groq: 10, openai: 10, grok: 10, webSearch: 8, imageGeneration: 7,
+      speech: 5, speechRecognition: 5, vision: 5, geolocation: 3, androidBridge: 5
+    };
+    const total = Object.values(weights).reduce((a,b) => a+b, 0);
+    const earned = Object.entries(weights).reduce((sum, [key, weight]) => sum + (checks[key] ? weight : 0), 0);
+    const score = Math.round((earned / total) * 100);
+    const required = ['storage', 'indexedDb', 'fetch'];
     const optional = Object.keys(checks).filter(key => !required.includes(key));
     return {
       ok: required.every(key => checks[key]),
       ready: required.every(key => checks[key]),
+      score,
       checks,
       missingOptional: optional.filter(key => !checks[key]),
       checkedAt: stamp()
@@ -1180,6 +1196,27 @@ export class ShaynCore {
 
   getBrainStatus() {
     return shaynMultiBrain.getStatus();
+  }
+
+  async getCapabilityReport() {
+    const selfCheck = await selfCheckEngine.run();
+    const memory = await this.getMemoryStatus();
+    const learning = await this.learning.detectPatterns();
+    const providerCount = [getKey('shayn.openai_api_key'), getKey('shayn.grok_api_key'), getKey('shayn.groq_api_key')].filter(Boolean).length;
+    return {
+      overall: selfCheck.score,
+      execution: 100,
+      memory: memory.persistent ? 95 : 60,
+      learning: Math.min(100, 70 + Math.min(30, learning.correctionCount * 5)),
+      intelligence: Math.min(100, 75 + providerCount * 8),
+      offline: selfCheck.checks.offlineCache ? 75 : 20,
+      automation: selfCheck.checks.androidBridge ? 70 : 35,
+      security: 70,
+      liveData: selfCheck.checks.webSearch ? 90 : 55,
+      voiceVision: selfCheck.checks.speechRecognition && selfCheck.checks.vision ? 85 : 55,
+      checks: selfCheck.checks,
+      checkedAt: stamp()
+    };
   }
 
   getStatus() {
