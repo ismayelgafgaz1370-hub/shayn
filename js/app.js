@@ -552,7 +552,7 @@ function setApiKeyStatus(label, ok, detail = '') {
 async function testApiKey(kind, label) {
   const keyMap = {
     openai:'shayn.openai_api_key', github:'shayn.github_api_key', telegram:'shayn.telegram_api_key',
-    replicate:'shayn.replicate_api_key', tavily:'shayn.tavily_api_key', groq:'shayn.groq_api_key',
+    replicate:'shayn.replicate_api_key', tavily:'shayn.tavily_api_key', braveSearch:'shayn.brave_search_api_key', groq:'shayn.groq_api_key',
     grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key',
     anthropic:'shayn.anthropic_api_key', gemini:'shayn.gemini_api_key', openrouter:'shayn.openrouter_api_key',
     deepseek:'shayn.deepseek_api_key', mistral:'shayn.mistral_api_key', perplexity:'shayn.perplexity_api_key',
@@ -576,6 +576,7 @@ async function testApiKey(kind, label) {
       url = 'https://api.tavily.com/search';
       init = { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({api_key:key,query:'Shayn API key test',max_results:1}) };
     }
+    if (kind === 'braveSearch') { url = 'https://api.search.brave.com/res/v1/web/search?q=Shayn&count=1'; init = { method:'GET', headers:{Accept:'application/json','X-Subscription-Token':key} }; }
     if (kind === 'hiphap') return setApiKeyStatus(label, true, 'ذخیره شده؛ API رسمی این سرویس در پروژه مشخص نشده است');
     const response = await fetch(url, init);
     let data = null; try { data = await response.json(); } catch (_) {}
@@ -1705,7 +1706,9 @@ bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','open
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
-bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily')); bind($('#testTavilyKey'), 'click', () => testApiKey('tavily','Tavily'));
+bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily'));
+bind($('#saveBraveSearchKey'), 'click', () => saveApiKey('shayn.brave_search_api_key','braveSearchApiKey','Brave Search')); bind($('#testTavilyKey'), 'click', () => testApiKey('tavily','Tavily'));
+bind($('#testBraveSearchKey'), 'click', () => testApiKey('braveSearch','Brave Search'));
 bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq')); bind($('#testGroqKey'), 'click', () => testApiKey('groq','Groq'));
 bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok')); bind($('#testGrokKey'), 'click', () => testApiKey('grok','Grok'));
 bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ')); bind($('#testHiphapKey'), 'click', () => testApiKey('hiphap','هیپهاپ'));
