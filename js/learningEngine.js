@@ -34,7 +34,9 @@ export class LearningEngine {
       durationMs: Math.max(0, Number(outcome.durationMs) || 0),
       fallbackUsed: !!outcome.fallbackUsed,
       strategy: String(outcome.strategy || '').slice(0, 120),
-      errorCategory: String(outcome.errorCategory || '').slice(0, 80)
+      errorCategory: String(outcome.errorCategory || '').slice(0, 80),
+      contextKey: String(outcome.contextKey || '').slice(0, 160),
+      strategyClass: String(outcome.strategyClass || outcome.strategy || 'direct').slice(0, 120)
     };
     const result = await this.manager.saveMemory(
       'outcome:' + safe.intent + ':' + safe.success + ':' + Date.now(),
@@ -44,35 +46,45 @@ export class LearningEngine {
     return result.success ? { success: true, recordId: result.memory.memoryId } : result;
   }
 
-  async getExecutionStrategy(intent = 'unknown') {
-    const records = (await this.manager.listMemories('learning_outcome', 1000)).memories
+  async getExecutionStrategy(intent = 'unknown', contextKey = '') {
+    const records = (await this.manager.listMemories('learning_outcome', 2000)).memories
       .filter(record => record.value?.intent === intent);
-    const recent = records.slice(-100);
+    const recent = records.slice(-300);
     const successes = recent.filter(record => record.value?.success).length;
     const failures = recent.length - successes;
     const avgAttempts = recent.length
       ? recent.reduce((sum, record) => sum + (Number(record.value?.attempts) || 1), 0) / recent.length
       : 1;
+    const now = Date.now();
     const strategyStats = new Map();
     recent.forEach(record => {
-      const strategy = String(record.value?.strategy || '').trim();
+      const strategy = String(record.value?.strategyClass || record.value?.strategy || '').trim();
       if (!strategy) return;
-      const item = strategyStats.get(strategy) || { strategy, success: 0, total: 0 };
-      item.total++;
-      if (record.value?.success) item.success++;
+      const ageMs = Math.max(0, now - new Date(record.updatedAt || now).getTime());
+      const recency = Math.exp(-ageMs / (1000 * 60 * 60 * 24 * 30));
+      const contextMatch = contextKey && record.value?.contextKey === contextKey ? 2 : 1;
+      const item = strategyStats.get(strategy) || { strategy, success: 0, total: 0, weight: 0 };
+      item.total += recency * contextMatch;
+      if (record.value?.success) item.success += recency * contextMatch;
+      item.weight += recency * contextMatch;
       strategyStats.set(strategy, item);
     });
     const preferredStrategies = [...strategyStats.values()]
-      .map(x => ({ ...x, successRate: x.success / x.total }))
-      .sort((a,b) => (b.successRate - a.successRate) || (b.total - a.total))
-      .slice(0, 5);
+      .map(x => ({
+        ...x,
+        successRate: x.weight ? x.success / x.weight : 0,
+        confidence: Math.min(1, x.weight / 5)
+      }))
+      .sort((a,b) => ((b.successRate * b.confidence) - (a.successRate * a.confidence)) || (b.weight - a.weight))
+      .slice(0, 8);
     return {
       intent,
+      contextKey,
       samples: recent.length,
       successRate: recent.length ? successes / recent.length : null,
       failureRate: recent.length ? failures / recent.length : null,
       averageAttempts: Number(avgAttempts.toFixed(2)),
-      maxAttempts: recent.length && failures > successes ? 8 : 12,
+      maxAttempts: 100,
       preferFallback: recent.length >= 3 && failures >= successes,
       preferredStrategies
     };
