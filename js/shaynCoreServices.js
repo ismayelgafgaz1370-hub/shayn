@@ -882,10 +882,17 @@ async function consultAgentCouncil(userText, intent, memoryContext = '') {
   }
 }
 
-function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 12, agentCouncil = null) {
+function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 12, agentCouncil = null, learned = null) {
   const base = String(userText || '').trim();
   const safeRetry = isSafeToRetry(intent, base);
-  const candidates = [{ label: 'direct', intent, text: base }];
+  const candidates = [];
+  const learnedStrategies = Array.isArray(learned?.preferredStrategies) ? learned.preferredStrategies : [];
+  learnedStrategies.forEach((item, index) => {
+    if (item?.strategy && item.strategy !== 'direct') {
+      candidates.push({ label: 'learned-' + (index + 1), intent, text: base });
+    }
+  });
+  candidates.push({ label: 'direct', intent, text: base });
 
   // Keep fallback routes within the same safe, read-only mission family.
   // A purchase, booking, message, deletion, or device action must never be
@@ -1285,7 +1292,7 @@ export class ShaynCore {
     }
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
-    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });
+    const memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
     const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
     if (!requiresLiveData) {
@@ -1383,7 +1390,12 @@ export class ShaynCore {
     // Keep planning/verification steps lightweight; perform the real external action once, with adaptive retries.
     const executionIndex = Math.min(2, mission.steps.length - 1);
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
-    const maxAttempts = isSafeToRetry(intent, userText) ? 12 : 1;
+    const maxAttempts = isSafeToRetry(intent, userText) ? Math.min(12, Math.max(1, Number(strategy.maxAttempts) || 12)) : 1;
+    const learnedCorrections = await this.learning.getRelevantCorrections(userText, 6).catch(() => []);
+    if (learnedCorrections.length) {
+      mission.learnedCorrections = learnedCorrections.map(x => ({ originalText: x.originalText, correctedText: x.correctedText }));
+      memoryContext += '\nاصلاحات مرتبطی که قبلاً یاد گرفته‌ام:\n' + learnedCorrections.map(x => '- قبلاً: ' + x.originalText + '\n- اصلاح: ' + x.correctedText).join('\n');
+    }
     const missionStartedAt = Date.now();
     mission.executionStartedAt = stamp();
     this.saveMission(mission);
@@ -1410,7 +1422,7 @@ export class ShaynCore {
 
         // Maximum-effort execution means up to 100 DISTINCT strategies, not 100 blind
         // repetitions of the same API call. Each attempt changes the route/query/strategy.
-        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts, agentCouncil);
+        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts, agentCouncil, strategy);
         for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
           await waitForExecutionEnabled('active');
           if (emergencyStop.isEmergencyStopped()) {
@@ -1505,7 +1517,8 @@ export class ShaynCore {
             success: true,
             attempts: mission.attempts,
             durationMs: Date.now() - missionStartedAt,
-            fallbackUsed
+            fallbackUsed,
+            strategy: attemptRecord?.strategy || 'direct'
           });
         } catch (_) {}
         continue;
@@ -1522,6 +1535,7 @@ export class ShaynCore {
           attempts: mission.attempts || maxAttempts,
           durationMs: Date.now() - missionStartedAt,
           fallbackUsed,
+          strategy: mission.attemptLog?.[mission.attemptLog.length - 1]?.strategy || 'failed',
           errorCategory: String(finalError.message || finalError).slice(0, 80)
         });
       } catch (_) {}
