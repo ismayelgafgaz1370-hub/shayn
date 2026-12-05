@@ -142,6 +142,35 @@ async function handleUserInput(userInput) {
     }
 }
 
+function renderMessages(message, type = 'assistant') {
+  const messagesEl = document.getElementById('messages');
+  if (!messagesEl || !message) return;
+
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+
+  const row = document.createElement('div');
+  row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  bubble.textContent = String(message);
+
+  row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderTitle(title) {
+  const titleEl = document.getElementById('topbarTitle');
+  if (titleEl) titleEl.textContent = title;
+}
+
+function renderAll() {
+  const messagesEl = document.getElementById('messages');
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
 // برای تست داخلی، یک فراخوانی شبیه‌سازی شده انجام می‌دهیم:
 // handleUserInput("سلام، خودت را معرفی کن"); // تست چت واقعی
 // handleUserInput("یک فایل ساده بساز"); // تست موفقیت منطقی
