@@ -1,4 +1,4 @@
-// Shayn Persian semantic/colloquial understanding v62.
+// Shayn Persian semantic/colloquial understanding v63.
 // A stronger meaning layer: normalization, speech-act detection, negation, question type,
 // entities, references, idioms, context resolution and ambiguity scoring.
 // It preserves the user's original wording; the LLM remains the final semantic judge.
