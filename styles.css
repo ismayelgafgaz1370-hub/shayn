@@ -1744,3 +1744,39 @@ ul {
 .power-btn--off {
   opacity: .45;
 }
+
+
+.operation-execution-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.operation-execution-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.operation-execution-row span {
+  font-size: 13px;
+  color: var(--text);
+}
+.operation-run-toggle {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.03);
+  cursor: pointer;
+}
+.operation-run-toggle.is-on {
+  background: #3b82f6;
+  border-color: #3b82f6;
+}
