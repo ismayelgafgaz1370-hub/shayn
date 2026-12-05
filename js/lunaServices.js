@@ -1,3 +1,5 @@
+import { memoryManager } from './memoryManager.js';
+import { learningEngine } from './learningEngine.js';
 // Luna capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 const getKey = (name) => localStorage.getItem(name) || '';
@@ -373,7 +375,7 @@ export class ConditionalMonitor {
 export const conditionalMonitor = new ConditionalMonitor();
 
 
-async function classifyShaynIntent(userText) {
+async function classifyShaynIntent(userText, memoryContext = '') {
   const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
   if (!apiKey) return null;
   const controller = new AbortController();
@@ -390,7 +392,7 @@ async function classifyShaynIntent(userText) {
         max_tokens: 500,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' },
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\\n\\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\\n' + memoryContext : '') },
           { role: 'user', content: userText }
         ]
       })
@@ -554,6 +556,75 @@ export class ShaynCore {
     this.missionHistory = read('shayn.core.missions', []);
     if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
     this.maxRetries = 2;
+    this.memory = memoryManager;
+    this.learning = learningEngine;
+    this.memoryReady = memoryManager.ready;
+  }
+
+  async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
+    await this.memoryReady;
+    return memoryManager.saveMemory(key, value, type, source, importance, metadata);
+  }
+
+  async recallMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.readMemory(memoryId);
+  }
+
+  async searchMemory(query = '', options = {}) {
+    await this.memoryReady;
+    return memoryManager.searchMemory(query, options.type || null, options.key || null, options.limit || 100);
+  }
+
+  async updateMemory(memoryId, updates) {
+    await this.memoryReady;
+    return memoryManager.updateMemory(memoryId, updates);
+  }
+
+  async deleteMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.deleteMemory(memoryId);
+  }
+
+  async listMemories(type = null, limit = 500) {
+    await this.memoryReady;
+    return memoryManager.listMemories(type, limit);
+  }
+
+  async clearMemories(type = null) {
+    await this.memoryReady;
+    return memoryManager.clearMemories(type);
+  }
+
+  async getMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    return memoryManager.getContext(query, options);
+  }
+
+  async rememberConversation(role, content, metadata = {}) {
+    const text = String(content || '').trim();
+    if (!text) return { success: false, error: 'empty_conversation_turn' };
+    return this.saveMemory(
+      'conversation:' + makeId('turn'),
+      { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
+      'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
+    );
+  }
+
+  async learnFromFeedback(feedback) {
+    await this.memoryReady;
+    return learningEngine.registerFeedback(feedback);
+  }
+
+  async learnFromCorrection(originalText, correctedText) {
+    await this.memoryReady;
+    return learningEngine.registerCorrection(originalText, correctedText);
+  }
+
+  async getMemoryStatus() {
+    await this.memoryReady;
+    const result = await memoryManager.listMemories(null, 1);
+    return { ready: true, backend: memoryManager.backend, count: memoryManager.memoryStore.size, persistent: memoryManager.backend === 'indexeddb' || memoryManager.backend === 'localstorage' };
   }
 
   saveMission(mission) {
@@ -604,7 +675,7 @@ export class ShaynCore {
     let decision = null;
     if (!requiresLiveData) {
       try {
-        decision = await classifyShaynIntent(userText);
+        decision = await classifyShaynIntent(userText, memoryContext);
       } catch (error) {
         console.warn('Shayn Core classification fallback:', error?.message || error);
       }
