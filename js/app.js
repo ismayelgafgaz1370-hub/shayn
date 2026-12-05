@@ -136,6 +136,7 @@ async function handleUserInput(userInput) {
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
+    if (shaynCore) await shaynCore.rememberConversation('user', userInput);
     const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
     let coreResult = null;
     if (shaynCore) {
@@ -146,7 +147,9 @@ async function handleUserInput(userInput) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        renderMessages(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult), 'agent');
+        const coreReply = typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult);
+        renderMessages(coreReply, 'agent');
+        if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
         return;
       }
     }
@@ -162,7 +165,9 @@ async function handleUserInput(userInput) {
           (item.content || '') + '\\nمنبع: ' + (item.url || '')
         ).join('\\n\\n');
         const liveAnswer = [liveData.answer || 'نتایج جست‌وجوی زنده:', liveLines].filter(Boolean).join('\\n\\n');
-        renderMessages(liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.', 'agent');
+        const liveReply = liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.';
+        renderMessages(liveReply, 'agent');
+        if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
       } catch (liveError) {
         renderMessages('برای این سؤال به اطلاعات زنده نیاز است، اما جست‌وجوی وب موفق نشد. لطفاً اتصال و اعتبار کلید Tavily را در تنظیمات بررسی کن. جزئیات خطا: ' + (liveError?.message || liveError), 'system_error');
       }
@@ -175,6 +180,7 @@ async function handleUserInput(userInput) {
       return;
     }
 
+    const memoryContext = shaynCore ? await shaynCore.getMemoryContext(userInput, { maxItems: 10 }) : '';
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 20000);
     let response;
@@ -188,7 +194,7 @@ async function handleUserInput(userInput) {
         messages: [
           {
             role: 'system',
-            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را به‌طور پیش‌فرض فارسی بده، مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن. لحن تو طبیعی، محترمانه و دوستانه باشد.'
+            content: 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. Groq فقط سرویس فنیِ پردازش پاسخ‌هاست، نه هویت تو. اگر کاربر پرسید «تو کی هستی؟» یا خواست خودت را معرفی کنی، طبیعی و کوتاه بگو: «من شاین هستم، دستیار هوشمند اختصاصی شما.» پاسخ‌ها را به‌طور پیش‌فرض فارسی بده، مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز قابلیت یا اقدامی را که واقعاً در دسترس تو نیست، انجام‌شده یا فعال معرفی نکن. لحن تو طبیعی، محترمانه و دوستانه باشد.' + (memoryContext ? '\n\nحافظه مرتبط و ذخیره‌شده شاین؛ فقط موارد مرتبط را استفاده کن و اگر با پیام فعلی تعارض دارند، از کاربر سؤال کن:\n' + memoryContext : '')
           },
           { role: 'user', content: userInput }
         ],
@@ -201,7 +207,9 @@ async function handleUserInput(userInput) {
     }
     if (!response.ok) throw new Error('خطای Groq API: ' + response.status);
     const data = await response.json();
-    renderMessages(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.', 'agent');
+    const assistantReply = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
+    renderMessages(assistantReply, 'agent');
+    if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
   } catch (error) {
     renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
   } finally {
