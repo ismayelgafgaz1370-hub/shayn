@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v22';
+const CACHE_NAME = 'shayn-shell-v23';
 const SHELL = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   '/js/learningEngine.js',
   '/js/localIntelligenceCore.js',
   '/js/offlineCore.js',
+  '/js/coreManager.js',
   '/js/llmRouter.js',
   '/js/hybridBridge.js',
   '/js/voiceAgent.js',
