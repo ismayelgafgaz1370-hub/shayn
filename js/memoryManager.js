@@ -51,6 +51,7 @@ export class MemoryManager {
         records.forEach(record => {
           if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
         });
+        this.backend = 'indexeddb';
         // Import an older local fallback only when its records are not already in IndexedDB.
         if (typeof localStorage !== 'undefined') {
           try {
