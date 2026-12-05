@@ -1,7 +1,7 @@
 const CACHE_NAME = 'shayn-shell-v80';
 const SHELL = [
   '/',
-  '/index.html?v=78',
+  '/index.html?v=80',
   '/styles.css?v=80',
   '/js/app.js?v=80',
   '/js/colloquialUnderstanding.js?v=80',
@@ -48,10 +48,10 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         const cache = await caches.open(CACHE_NAME);
-        cache.put('/index.html?v=78', response.clone()).catch(() => {});
+        cache.put('/index.html?v=80', response.clone()).catch(() => {});
         return response;
       } catch (_) {
-        return (await caches.match('/index.html?v=78')) || Response.error();
+        return (await caches.match('/index.html?v=80')) || Response.error();
       }
     })());
     return;
