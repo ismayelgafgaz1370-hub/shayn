@@ -284,6 +284,14 @@ export class TravelAgent {
   async search(query,options={}){return researchAgent.startResearch(query,options);}
   async findTrip(origin,destination,date){return researchAgent.startResearch('پرواز یا سفر '+origin+' به '+destination+' در '+date);}
   async compare(options=[]){return [...options].sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));}
+  isBookingRequest(query=''){return /(?:بخر|خریداری کن|رزرو کن|رزروش کن|برایم بگیر|برام بگیر|ثبت کن|پرداخت کن|تهیه کن)/i.test(String(query));}
+  isRideRequest(query=''){return /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(String(query));}
+  async executeBookingRequest(query,options={}){
+    const result=await this.search(query,options);
+    if(result.status==='failed') throw new Error(result.error||'جست‌وجوی سفر ناموفق بود.');
+    const approval=await userApprovalCenter.requestApproval({operation:'travel_booking',sensitive:true,requestData:{query,result:result.result||''}});
+    return {type:'booking_action',status:approval.granted?'approved':'awaiting_user_approval',approvalId:approval.approvalId||null,provider:this.isRideRequest(query)?'ride_hailing':'travel',result:result.result||'',message:approval.granted?'رزرو آماده اجراست.':'گزینه مناسب پیدا و برای رزرو آماده شد؛ برای ثبت نهایی تأیید کاربر لازم است.'};
+  }
 }
 export const travelAgent = new TravelAgent();
 
@@ -525,6 +533,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
         : 'برای این درخواست محصولی پیدا نشد.';
     }
     case 'travel': {
+      if (travelAgent.isBookingRequest(userText)) return JSON.stringify(await travelAgent.executeBookingRequest(userText, { memoryContext }));
       const job = await travelAgent.search(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'جست‌وجوی سفر ناموفق بود.');
       return job.result || 'اطلاعات سفر پیدا نشد.';
