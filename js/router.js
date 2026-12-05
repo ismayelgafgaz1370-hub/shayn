@@ -13,7 +13,7 @@ export class Router {
     if(/فایل/.test(t))return 'file';
     if(/موقعیت|لوکیشن|location/.test(t))return 'location';
     if(/جستجو|وب|اینترنت|خبر|latest|search/.test(t))return 'websearch';
-    return 'luna';
+    return 'chat';
   }
   _findCapability(type){
     const map={chat:'Chat',translation:'Translation',writing:'Writing',voice:'Voice',vision:'Vision',file:'TXT',location:'Location',websearch:'WebSearch',luna:'LunaAgent'};
