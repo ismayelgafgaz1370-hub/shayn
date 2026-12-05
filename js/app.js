@@ -642,6 +642,7 @@ function updatePowerButton() {
   button.setAttribute('aria-pressed', shaynPoweredOn ? 'true' : 'false');
   button.setAttribute('title', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
   button.setAttribute('aria-label', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
+  button.dataset.power = shaynPoweredOn ? 'on' : 'off';
   button.classList.toggle('power-btn--off', !shaynPoweredOn);
 }
 
@@ -657,6 +658,7 @@ function toggleShaynPower() {
     voiceActive = false;
     voiceSpeaking = false;
     ['new','queue','active'].forEach((kind) => localStorage.setItem('shayn.execution.' + kind, '0'));
+    renderExecutionToggleStates();
     notify('شاین خاموش شد؛ همه اجرای دستورها متوقف و تا روشن‌کردن دستی اجراها متوقف می‌مانند.');
   } else {
     notify('شاین روشن شد؛ برای ادامه اجرای دستورها، اجراهای موردنظر را از «عملیات شاین» روشن کن.');
