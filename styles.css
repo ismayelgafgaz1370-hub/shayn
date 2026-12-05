@@ -28,3 +28,8 @@
 
 /* Open application windows above the top navigation controls */
 .sidebar{z-index:110}.mission-panel{z-index:110}.settings-drawer,.feature-access-modal{z-index:110}
+
+
+/* White application windows */
+.sidebar,.mission-panel,.settings-drawer__panel,.feature-access-modal__panel,.composer-popup,.designer-credit{background:#fff!important;color:#17171b!important;border-color:#d8d8e0!important}
+.sidebar__head{border-bottom-color:#d8d8e0!important}.setting{border-bottom-color:#e5e5ea!important}.feature-row{border-bottom-color:#e5e5ea!important}.history__title,.mission-empty{color:#6b6b76!important}.brand__name{color:#17171b!important}.brand__mark{color:var(--accent)!important}.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button{color:#22c55e!important}.side-link,.new-chat,.composer-tool-btn{color:#17171b!important}.history-item:hover{background:#f1f1f4!important}.select,.api-key-input{background:#f4f4f7!important;color:#17171b!important;border-color:#d8d8e0!important}.designer-credit{color:#17171b!important}
