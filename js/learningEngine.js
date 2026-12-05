@@ -26,14 +26,53 @@ export class LearningEngine {
     return result.success ? { success: true, recordId: result.memory.memoryId } : result;
   }
 
+  async registerOutcome(outcome = {}) {
+    const safe = {
+      intent: String(outcome.intent || 'unknown').slice(0, 60),
+      success: !!outcome.success,
+      attempts: Math.max(1, Number(outcome.attempts) || 1),
+      durationMs: Math.max(0, Number(outcome.durationMs) || 0),
+      fallbackUsed: !!outcome.fallbackUsed,
+      errorCategory: String(outcome.errorCategory || '').slice(0, 80)
+    };
+    const result = await this.manager.saveMemory(
+      'outcome:' + safe.intent + ':' + safe.success + ':' + Date.now(),
+      safe,
+      'learning_outcome', 'shayn_core', safe.success ? 2 : 3
+    );
+    return result.success ? { success: true, recordId: result.memory.memoryId } : result;
+  }
+
+  async getExecutionStrategy(intent = 'unknown') {
+    const records = (await this.manager.listMemories('learning_outcome', 1000)).memories
+      .filter(record => record.value?.intent === intent);
+    const recent = records.slice(-100);
+    const successes = recent.filter(record => record.value?.success).length;
+    const failures = recent.length - successes;
+    const avgAttempts = recent.length
+      ? recent.reduce((sum, record) => sum + (Number(record.value?.attempts) || 1), 0) / recent.length
+      : 1;
+    return {
+      intent,
+      samples: recent.length,
+      successRate: recent.length ? successes / recent.length : null,
+      failureRate: recent.length ? failures / recent.length : null,
+      averageAttempts: Number(avgAttempts.toFixed(2)),
+      maxAttempts: recent.length && failures > successes ? 5 : 4,
+      preferFallback: recent.length >= 3 && failures >= successes
+    };
+  }
+
   async detectPatterns() {
-    const [feedback, corrections] = await Promise.all([
+    const [feedback, corrections, outcomes] = await Promise.all([
       this.manager.listMemories('learning_feedback', 500),
-      this.manager.listMemories('learning_correction', 500)
+      this.manager.listMemories('learning_correction', 500),
+      this.manager.listMemories('learning_outcome', 500)
     ]);
     return {
       feedbackCount: feedback.memories.length,
       correctionCount: corrections.memories.length,
+      outcomeCount: outcomes.memories.length,
       repeatedFeedback: this._repeated(feedback.memories, 'userFeedback'),
       repeatedCorrections: this._repeated(corrections.memories, 'originalText')
     };
