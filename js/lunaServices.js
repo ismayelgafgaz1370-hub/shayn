@@ -591,9 +591,12 @@ export class ShaynCore {
     } catch (error) {
       console.warn('Shayn Core classification fallback:', error?.message || error);
     }
-    const intent = decision
+    const currencyRateQuestion = /(?:قیمت|نرخ)\\s*(?:لحظه[‌ ]?ای|امروز|روز)?\\s*(?:دلار|یورو|پوند|درهم|لیر|ارز)|(?:دلار|یورو|پوند|درهم|لیر)\\s*(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)/i.test(userText);
+    let intent = decision
       ? (decision.confidence >= 0.55 ? decision.intent : 'chat')
       : fallbackShaynIntent(userText);
+    // Current exchange-rate questions must use live web search even if the language model labels them as ordinary chat.
+    if (currencyRateQuestion) intent = 'web_search';
 
     if (intent === 'emergency_stop') {
       emergencyStop.activateEmergencyStop(userText);
