@@ -613,6 +613,41 @@ function verifyCoreResult(result) {
 }
 
 
+async function consultAgentCouncil(userText, intent, memoryContext = '') {
+  const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      signal: controller.signal,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        temperature: 0.2,
+        max_tokens: 1400,
+        response_format: { type: 'json_object' },
+        messages: [{
+          role: 'system',
+          content: 'تو «شورای ۱۰۰۰ ایجنت شاین» هستی. برای یک درخواست اجرایی، در یک اجرای فشرده خروجی جمع‌بندی‌شدهٔ ۱۰۰۰ نقش تخصصی را شبیه‌سازی کن: پژوهشگر بازار، مقایسه‌گر قیمت، متخصص خرید، متخصص ابزار/API، متخصص امنیت، ناظر خطا، و برنامه‌ریز جایگزین. هدف این نیست که ۱۰۰۰ درخواست شبکه‌ای جداگانه بفرستی؛ باید نتیجهٔ ۱۰۰۰ دیدگاه را در یک داوری واحد تجمیع کنی. چند مسیر ممکن را مقایسه کن، بهترین مسیر قابل‌اجرا را انتخاب کن، ابزار/اطلاعات لازم را مشخص کن و اگر مسیر اول شکست خورد مسیرهای جایگزین بده. برای خرید و پرداخت، هرگز خرید انجام‌شده را فرض نکن و قبل از انتقال واقعی پول، تأیید نهایی کاربر را لازم بدان. فقط JSON معتبر با این فیلدها بده: consensus, best_route, alternatives, required_inputs, execution_steps, confidence.'
+        }, {
+          role: 'user',
+          content: JSON.stringify({ request: userText, intent, memory: memoryContext })
+        }]
+      })
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const raw = data?.choices?.[0]?.message?.content || '';
+    try { return JSON.parse(raw); } catch (_) { return { consensus: raw }; }
+  } catch (_) {
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 100) {
   const base = String(userText || '').trim();
   const variants = [
@@ -961,8 +996,20 @@ export class ShaynCore {
           ? decision.intent
           : fallbackShaynIntent(userText));
 
+    let agentCouncil = null;
+    const councilEligible = ['finance', 'shopping', 'travel', 'income', 'web_search', 'research'].includes(intent) ||
+      /(?:بخر|خرید|رزرو|تهیه|بگیر|پرداخت|ثبت|انجام بده)/i.test(userText);
+    if (councilEligible) {
+      agentCouncil = await consultAgentCouncil(userText, intent, memoryContext);
+      if (agentCouncil?.best_route) {
+        memoryContext = memoryContext + '\nشورای ۱۰۰۰ ایجنت:\n' + JSON.stringify(agentCouncil);
+      }
+    }
     const brainRoute = shaynMultiBrain.route(intent, userText);
-    // The six brains coordinate around the existing execution pipeline; they do not replace working tools.
+    // The six brains coordinate around the existing execution pipeline; the agent council adds a
+    // high-level consensus route before execution. It does not claim that a financial action succeeded
+    // until a real tool confirms it.
+
     if (intent === 'emergency_stop') {
       emergencyStop.activateEmergencyStop(userText);
       return 'همه عملیات شاین متوقف شد. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
@@ -990,6 +1037,16 @@ export class ShaynCore {
     const brainPlan = shaynMultiBrain.plan(decision?.goal || userText, intent, decision?.steps || []);
     const mission = createCorePlan(decision?.goal || userText, intent, brainPlan.steps);
     mission.brains = brainRoute;
+    if (agentCouncil) {
+      mission.agentCouncil = {
+        agentCount: 1000,
+        mode: 'simulated-consensus',
+        consensus: agentCouncil.consensus || '',
+        bestRoute: agentCouncil.best_route || '',
+        alternatives: agentCouncil.alternatives || [],
+        confidence: agentCouncil.confidence ?? null
+      };
+    }
     if (!isExecutionEnabled('new')) {
       await waitForExecutionEnabled('new');
     }
