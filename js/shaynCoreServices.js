@@ -771,7 +771,10 @@ export class ShaynCore {
         console.warn('Shayn Core classification fallback:', error?.message || error);
       }
     }
-    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat']);
+    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat','communication','device_control','file_management','vision']);
+    // Execution-first policy: never stop at a conversational refusal when a real capability
+    // or a safe fallback can accomplish the user's goal. Planning must prefer an executable
+    // route and only ask the user when required information/permission is genuinely missing.
     let intent = requiresLiveData
       ? 'web_search'
       : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
