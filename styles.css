@@ -2068,3 +2068,7 @@ ul {
 /* v71 conversational test marker */
 .welcome__circle { background:#FB7185 !important; }
 .welcome__circle--second { background:#FDA4AF !important; }
+
+/* v72 live USDT fix marker */
+.welcome__circle { background:#22C55E !important; }
+.welcome__circle--second { background:#86EFAC !important; }
