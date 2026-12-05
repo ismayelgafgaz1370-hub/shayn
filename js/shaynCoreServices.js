@@ -794,7 +794,8 @@ export class ShaynCore {
     // «بده»، «پیدا کن»، «بیار»، «بفرست» and similar follow-ups.
     if (intent === 'chat') {
       const actionRequest = /(?:بده|بیار|بفرست|ارسالs*کن|پیداs*کن|پیداشs*کن|درستs*کن|انجامs*بده|اجراs*کن|بازs*کن|دانلودs*کن|نشانs*بده|نشونs*بده|پیداs*شده|لینکs*بده|لینکs*شو|بگیر)/i.test(userText);
-      if (actionRequest) {
+      const concreteThingRequest = /(?:شیر\s*مرغ|تخم\s*مرغ|لینک|عکس|تصویر|استیکر|ویدئو|فیلم|محصول|قیمت|آدرس|فایل|اطلاعات|خبر)/i.test(userText);
+      if (actionRequest || concreteThingRequest) {
         try {
           const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
           const entries = (fallback.results || []).slice(0, 7);
