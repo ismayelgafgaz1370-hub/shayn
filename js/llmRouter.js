@@ -4,6 +4,7 @@ const key = (name) => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 import { shaynOfflineCore } from './offlineCore.js';
+import { shaynCoreManager } from './coreManager.js';
 
 async function requestJson(url, init, timeoutMs = 30000) {
   const controller = new AbortController();
@@ -76,8 +77,9 @@ export class LLMRouter {
     // Core 1: cloud providers. Core 2: local/offline fallback.
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
     const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
+    const coreDecision = shaynCoreManager.choose(userMessage, { cloudAvailable: configured.length > 0, cloudCount: configured.length });
     if (!configured.length) {
-      return { text: shaynOfflineCore.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'offline' };
+      return { text: shaynOfflineCore.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'local', coreDecision };
     }
 
     const errors = [];
@@ -89,7 +91,7 @@ export class LLMRouter {
           const data = await this.call(provider, messages);
           const text = extractText(provider.id, data);
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
-          return { text, provider: provider.id, model: provider.model };
+          return { text, provider: provider.id, model: provider.model, core: configured.length > 1 ? 'multi-model' : 'cloud', coreDecision };
         } catch (error) {
           errors.push(provider.label + ': ' + (error?.message || String(error)));
           if (attempt === 0 && /429|408|timeout|network|failed|fetch/i.test(error?.message || '')) await sleep(350);
@@ -100,7 +102,8 @@ export class LLMRouter {
       text: shaynOfflineCore.respond(userMessage),
       provider: 'offline',
       model: shaynOfflineCore.version,
-      core: 'offline',
+      core: 'local',
+      coreDecision,
       cloudErrors: errors
     };
   }
