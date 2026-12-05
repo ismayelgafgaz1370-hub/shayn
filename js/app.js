@@ -1488,7 +1488,7 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
 
 /* ویدیوی کوچک کاربر در تماس تصویری: حرکت آزاد + تغییر اندازه با دو انگشت */
-(function setupVisionUserTileControls() {
+function setupVisionUserTileControls() {
   const tile = document.querySelector('.vision-tile--user');
   const stage = document.querySelector('.vision-call-stage');
   if (!tile || !stage || tile.dataset.controlsReady === '1') return;
@@ -1564,8 +1564,6 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
       setPosition(startLeft + (mid.x - startMidX), startTop + (mid.y - startMidY));
     } else if (pointers.size === 1) {
       const p = pointers.get(event.pointerId);
-      setPosition(startLeft + (p.x - event.clientX) + (event.clientX - event.clientX), startTop + (p.y - event.clientY) + (event.clientY - event.clientY));
-      // موقعیت بر اساس نقطه شروع هر اشاره
       const origin = tile._visionPointerOrigin;
       if (origin) setPosition(origin.left + (p.x - origin.x), origin.top + (p.y - origin.y));
     }
@@ -1606,6 +1604,7 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
     setPosition(t.left - s.left, t.top - s.top);
   });
 }
+
 setupVisionUserTileControls();
 
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
