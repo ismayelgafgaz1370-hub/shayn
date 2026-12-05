@@ -53,9 +53,20 @@
           </svg>
           <span>تنظیمات</span>
         </button>
-        <button class="side-link" id="apiKeysBtn" type="button" aria-label="کلیدهای API">
-          <span aria-hidden="true">🔑</span>
-          <span>کلیدهای API</span>
+        <button class="side-link" id="loginBtn" type="button" aria-label="ورود به حساب">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M21 5v14"/></svg>
+          <span>ورود به حساب</span>
+        </button>
+        <button class="side-link" id="logoutBtn" type="button" aria-label="خروج از حساب">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M21 5v14"/></svg>
+          <span>خروج از حساب</span>
+        </button>
+        <button class="side-link" id="settingsBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.1a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 1-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/>
+          </svg>
+          <span>تنظیمات</span>
         </button>
         <div class="side-link side-link--static">
           <span class="avatar">م</span>
@@ -245,7 +256,7 @@
     <div class="api-keys-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="apiKeysTitle">
       <div class="settings-drawer__head">
         <div><span class="drawer-eyebrow">اتصال‌ها</span><h2 id="apiKeysTitle">کلیدها و سرویس‌ها</h2></div>
-        <button class="icon-btn settings-drawer__close" data-api-close aria-label="بستن">×</button>
+        <button class="icon-btn settings-drawer__back" id="apiBackBtn" type="button" aria-label="بازگشت به تنظیمات" title="بازگشت">←</button>
       </div>
       <div class="settings-drawer__body api-keys-drawer__body">
         <div id="apiKeysStatus" class="api-keys-status" aria-live="polite"></div>
@@ -289,16 +300,12 @@
         </section>
       </div>
     </div>
-  </div>  <script src="js/secrets.js?v=__BUILD_VERSION__"></script>
-  <script type="module" src="js/hybridBridge.js?v=__BUILD_VERSION__"></script>
-  <script type="module" src="js/app.js?v=47"></script>
-</body>
-</html>  <div class="settings-drawer" id="settingsDrawer" hidden>
+  </div><div class="settings-drawer" id="settingsDrawer" hidden>
     <div class="settings-drawer__backdrop" data-close></div>
     <div class="settings-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="settings-drawer__head">
         <div><span class="drawer-eyebrow">شاین</span><h2 id="settingsTitle">تنظیمات</h2></div>
-        <button class="icon-btn settings-drawer__close" data-close aria-label="بستن">×</button>
+        <button class="icon-btn settings-drawer__back" id="settingsBackBtn" type="button" aria-label="بازگشت" title="بازگشت">←</button>
       </div>
       <div class="settings-drawer__body">
         <section class="settings-hero">
@@ -310,9 +317,20 @@
           <button class="menu-action" id="showOperationsWindow"><span class="menu-action__icon">⚙️</span><span><b>مرکز عملیات شاین</b><small>گزارش کارها و وضعیت اجرا</small></span><i>←</i></button>
         </section>
         <section class="drawer-section">
+          <div class="drawer-section__head"><div><strong>زبان</strong><small>زبان رابط کاربری شاین را انتخاب کن</small></div><span class="drawer-badge">Language</span></div>
+          <div class="setting"><div class="setting__label"><span>زبان برنامه</span><small>فارسی، English یا Türkçe</small></div><select id="languageSelect" class="select"><option value="fa">فارسی</option><option value="en">English</option><option value="tr">Türkçe</option></select></div>
+        </section>
+        <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>ظاهر</strong><small>نمایش و اندازه متن</small></div></div>
           <div class="setting"><div class="setting__label"><span>نمایش تیره</span><small>حالت تاریک برای محیط کم‌نور</small></div><label class="switch"><input type="checkbox" id="darkToggle" checked /><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
           <div class="setting"><div class="setting__label"><span>اندازه متن</span><small>اندازه نوشته‌های گفتگو</small></div><select id="fontSelect" class="select"><option value="md">استاندارد</option><option value="lg">بزرگ</option><option value="sm">کوچک</option></select></div>
+        </section>
+        <section class="drawer-section">
+          <div class="drawer-section__head"><div><strong>مکالمه زنده</strong><small>تنظیم اتصال LiveKit برای مکالمه صوتی زنده</small></div><span class="drawer-badge">صدا</span></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit Server URL</span><small>آدرس سرور LiveKit</small></div><div class="setting__field"><input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." autocomplete="off"/></div></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>Token Endpoint</span><small>مسیر دریافت توکن</small></div><div class="setting__field"><input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://..." autocomplete="off"/></div></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>Agent Name</span><small>نام عامل صوتی</small></div><div class="setting__field"><input type="text" id="livekitAgentName" class="input" placeholder="ShaynVoiceAgent" autocomplete="off"/></div></div>
+          <button class="menu-action" id="saveLiveKitConfig" type="button"><span class="menu-action__icon">🎙️</span><span><b>ذخیره تنظیمات مکالمه زنده</b><small>اتصال LiveKit را روی همین دستگاه ذخیره می‌کند</small></span><i>←</i></button>
         </section>
         <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>اتصال و حریم خصوصی</strong><small>مسیر ارتباط شاین با اینترنت</small></div></div>
@@ -329,6 +347,6 @@
 
   <script src="js/secrets.js?v=__BUILD_VERSION__"></script>
   <script type="module" src="js/hybridBridge.js?v=__BUILD_VERSION__"></script>
-  <script type="module" src="js/app.js?v=47"></script>
+  <script type="module" src="js/app.js?v=48"></script>
 </body>
 </html>
