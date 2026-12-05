@@ -1,10 +1,69 @@
-// VisionAgent: Handles image processing, OCR, and visual question answering, strictly guarded.
+// Shayn Vision Agent — Groq Vision is the visual intelligence layer.
+// Live camera transport may be provided by LiveKit; this agent only analyzes frames.
 import { securityGuard } from './securityGuard.js';
 import { emergencyStop } from './emergencyStop.js';
-import { webExtractor } from './webExtractor.js';
 
-class VisionAgent {
-  // Methods: analyzeImage, describeImage, extractTextFromImage, answerImageQuestion, getAnalysisStatus, cancelAnalysis
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+
+function getApiKey() {
+  return window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key') || '';
+}
+
+export class VisionAgent {
+  constructor() {
+    this.active = false;
+    this.busy = false;
+    this.lastAnalysisAt = 0;
+    this.minIntervalMs = 2500;
+  }
+
+  setActive(active) { this.active = Boolean(active); }
+
+  async analyzeImage(imageData, userQuestion = '') {
+    if (!imageData) throw new Error('تصویری برای تحلیل وجود ندارد.');
+    if (this.busy) return null;
+    if (emergencyStop.isEmergencyStopped()) throw new Error('توقف اضطراری فعال است.');
+    const security = await securityGuard.checkSecurity({ request: userQuestion || 'تحلیل تصویر دوربین', capability: 'Vision' });
+    if (!security.allowed) throw new Error(security.error || 'بررسی امنیتی اجازه تحلیل تصویر نداد.');
+    const apiKey = getApiKey();
+    if (!apiKey) throw new Error('کلید API Groq تنظیم نشده است.');
+    const now = Date.now();
+    if (now - this.lastAnalysisAt < this.minIntervalMs) return null;
+    this.busy = true;
+    try {
+      const instruction = userQuestion.trim()
+        ? 'به سؤال کاربر درباره این تصویر پاسخ بده: ' + userQuestion.trim()
+        : 'این تصویر دوربین کاربر است. موارد قابل مشاهده مثل لباس، مو، استایل، اشیای اطراف و محیط را دقیق و کوتاه به فارسی توصیف کن. اگر کاربر بخواهد نظر بدهی، فقط بر اساس چیزهای واضح در تصویر نظر بده. درباره هویت، ویژگی‌های حساس یا چیزهایی که واضح نیستند حدس نزن.';
+      const response = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: VISION_MODEL,
+          messages: [{ role: 'user', content: [
+            { type: 'text', text: instruction },
+            { type: 'image_url', image_url: { url: imageData } }
+          ] }],
+          temperature: 0.25,
+          max_completion_tokens: 350
+        })
+      });
+      if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
+      const data = await response.json();
+      const reply = data.choices?.[0]?.message?.content?.trim();
+      if (!reply) throw new Error('Groq برای تصویر پاسخ قابل استفاده‌ای برنگرداند.');
+      this.lastAnalysisAt = Date.now();
+      return reply;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  getAnalysisStatus() {
+    return { active: this.active, busy: this.busy, lastAnalysisAt: this.lastAnalysisAt, model: VISION_MODEL };
+  }
+
+  cancelAnalysis() { this.busy = false; }
 }
 
 export const visionAgent = new VisionAgent();
