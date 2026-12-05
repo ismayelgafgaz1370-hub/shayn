@@ -1975,6 +1975,6 @@ ul {
   .side-link{min-height:42px}
 }
 
-/* Self-diagnostic update marker v49 */
-.welcome__circle { background: #8B5CF6 !important; }
-.welcome__circle--second { background: #C4B5FD !important; }
+/* Self-diagnostic update marker v50 */
+.welcome__circle { background: #F97316 !important; }
+.welcome__circle--second { background: #FDBA74 !important; }
