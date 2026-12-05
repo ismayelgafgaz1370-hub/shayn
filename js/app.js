@@ -1605,4 +1605,6 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
     setPosition(t.left - s.left, t.top - s.top);
   });
 }
+setupVisionUserTileControls();
+
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
