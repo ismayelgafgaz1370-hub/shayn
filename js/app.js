@@ -966,7 +966,15 @@ async function handleUserInput(userInput, options = {}) {
           if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(routingText);
         } catch (_) {}
         if (liveDataText) {
-          renderMessages(normalizeAssistantText(liveDataText), 'agent');
+          // Live-data replies should sound like a real Persian chat, not a report.
+          const naturalLiveReply = normalizeAssistantText(String(liveDataText)
+            .replace(/^قیمت لحظه‌ای تتر \(USDT\):/i, 'الان تتر')
+            .replace(/^قیمت لحظه‌ای /i, 'الان قیمت ')
+            .replace(/\nمنبع داده: [^\n]+/gi, '')
+            .replace(/\nزمان دریافت: [^\n]+/gi, '')
+            .replace(/\nتغییر ۲۴ ساعت:/gi, ' — تغییر ۲۴ ساعت:')
+            .trim());
+          renderMessages(naturalLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
           if (options.speakReply && voiceActive) speakShayn(liveDataText);
           return;
@@ -983,7 +991,7 @@ async function handleUserInput(userInput, options = {}) {
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
       } catch (liveError) {
-        renderMessages('برای این سؤال اطلاعات زنده لازم است، اما منبع داده فعلاً در دسترس نبود. دوباره چند لحظه بعد امتحان کن.', 'system_error');
+        renderMessages('یه لحظه، منبع زنده قیمت جواب نداد 😅 الان نتونستم قیمت دقیق تتر رو بگیرم. دوباره بگو «تتر چنده؟» تا دوباره چکش کنم.', 'system_error');
       }
       return;
     }
