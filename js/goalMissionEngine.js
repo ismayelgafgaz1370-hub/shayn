@@ -1,4 +1,4 @@
-// Goal & Mission Engine for Luna
+// Goal & Mission Engine coordinated by Shayn Core
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { taskManager } from './taskManager.js';
 import { AgentPlanner } from './agentPlanner.js';
