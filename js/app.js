@@ -94,6 +94,32 @@ inputEl.addEventListener('keydown', (e) => {
   }
 });
 
+// اتصال منوی سه‌خط بالا سمت راست به پنجره تنظیمات
+const menuBtn = document.getElementById('menuBtn');
+const settingsDrawer = document.getElementById('settingsDrawer');
+
+function openSettings() {
+  if (!settingsDrawer) return;
+  settingsDrawer.hidden = false;
+  requestAnimationFrame(() => settingsDrawer.classList.add('open'));
+}
+
+function closeSettings() {
+  if (!settingsDrawer) return;
+  settingsDrawer.classList.remove('open');
+  setTimeout(() => {
+    settingsDrawer.hidden = true;
+  }, 280);
+}
+
+if (menuBtn) menuBtn.addEventListener('click', openSettings);
+
+if (settingsDrawer) {
+  settingsDrawer.querySelectorAll('[data-close], .settings-drawer__backdrop').forEach((el) => {
+    el.addEventListener('click', closeSettings);
+  });
+}
+
 // Initialize orchestrator with default agents
 multiAgentOrchestrator.initialize().catch(err => {
   console.error('Orchestrator initialization failed:', err);
