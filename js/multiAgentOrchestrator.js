@@ -53,7 +53,42 @@ export class MultiAgentOrchestrator {
     this.registerAgent('Voice',{async execute(d){if(!('SpeechSynthesisUtterance'in window))throw new Error('Speech synthesis unavailable.');const u=new SpeechSynthesisUtterance(d.text||d);u.lang='fa-IR';speechSynthesis.speak(u);return 'پخش صدا شروع شد.';}});
     this.registerAgent('Vision',{async execute(d){const apiKey=window.GROQ_API_KEY||localStorage.getItem('shayn.groq_api_key');if(!apiKey)throw new Error('GROQ_API_KEY is not set.');const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen/qwen3-32b',messages:[{role:'user',content:d.text||d}],temperature:.2,max_tokens:1000})});if(!r.ok)throw new Error('Vision API error ('+r.status+')');const x=await r.json();return x.choices?.[0]?.message?.content||'No vision result.';}});
     this.registerAgent('TXT',{async execute(d){return String(d.text||d);}});
-    this.registerAgent('Location',{async execute(){if(!navigator.geolocation)throw new Error('Geolocation unavailable.');return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve(JSON.stringify({latitude:p.coords.latitude,longitude:p.coords.longitude})),reject));}});
+    this.registerAgent('Location',{async execute(){
+      const readBrowserLocation=()=>new Promise((resolve,reject)=>{
+        if(!navigator.geolocation)return reject(new Error('Geolocation API unavailable.'));
+        navigator.geolocation.getCurrentPosition(
+          p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,source:'device'}),
+          e=>reject(e),
+          {enableHighAccuracy:true,maximumAge:0,timeout:12000}
+        );
+      });
+      const readIpLocation=async()=>{
+        const endpoints=['https://ipapi.co/json/','https://ipwho.is/'];
+        for(const endpoint of endpoints){
+          try{
+            const r=await fetch(endpoint,{cache:'no-store'});
+            if(!r.ok)continue;
+            const d=await r.json();
+            const lat=Number(d.latitude??d.lat),lon=Number(d.longitude??d.lon);
+            if(Number.isFinite(lat)&&Number.isFinite(lon))return {latitude:lat,longitude:lon,accuracy:null,source:'ip'};
+          }catch(_){}
+        }
+        throw new Error('IP geolocation unavailable.');
+      };
+      try{
+        return JSON.stringify(await readBrowserLocation());
+      }catch(deviceError){
+        try{
+          return JSON.stringify(await readIpLocation());
+        }catch(ipError){
+          const code=deviceError?.code;
+          const detail=code===1
+            ? 'دسترسی موقعیت مکانی دستگاه رد شده است. لطفاً Location را برای شاین فعال کن تا دوباره تلاش کنم.'
+            : 'نتوانستم موقعیت را به‌طور خودکار پیدا کنم. اگر اجازه بدهی، از موقعیت مکانی دستگاه دوباره تلاش می‌کنم.';
+          throw new Error(detail);
+        }
+      }
+    }});
     this.registerAgent('ShaynCoreAgent',shaynCore);
     this.registerAgent('WebSearch',{async execute(data){return webSearchEngine.search(data?.text||data,{max_results:7,cacheTtlMs:0});}});
     this.isInitialized=true;return true;
