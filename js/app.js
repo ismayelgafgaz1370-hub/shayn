@@ -13,6 +13,22 @@ const sendBtn = document.getElementById('sendBtn');
 const groqApiKeyInput = document.getElementById('groqApiKey');
 const saveGroqKeyBtn = document.getElementById('saveGroqKey');
 
+// نمایش پیام و خطا قبل از هر استفاده
+function showMessage(msg) {
+  console.log(msg);
+}
+
+function showError(msg) {
+  console.error(msg);
+  const composerNote = document.querySelector('.composer__note');
+  if (composerNote) {
+    composerNote.textContent = '⚠️ ' + msg;
+    setTimeout(() => {
+      composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
+    }, 5000);
+  }
+}
+
 // keyin را از localStorage خواندن روی‌اندازش
 function loadGroqKey() {
   const storedKey = localStorage.getItem('shayn.groq_api_key');
@@ -41,22 +57,6 @@ saveGroqKeyBtn.addEventListener('click', () => {
 
 // keyin را هنگام لود صفحه دریافت کن
 loadGroqKey();
-showMessage = function(msg) {
-  // نمایش پیام کوتاه (می‌توانید این 부분을 به سیستم نمایش موجود وصل کنید)
-  console.log(msg);
-};
-showError = function(msg) {
-  console.error(msg);
-  // می‌توانید پیام خطا را در UI نشان دهید
-  const composerNote = document.querySelector('.composer__note');
-  if (composerNote) {
-    composerNote.textContent = '⚠️ ' + msg;
-    setTimeout(() => {
-      composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
-    }, 5000);
-  }
-};
-
 // فعال کردن دکمه ارسال (حذف disabled)
 if (sendBtn) {
   sendBtn.removeAttribute('disabled');
