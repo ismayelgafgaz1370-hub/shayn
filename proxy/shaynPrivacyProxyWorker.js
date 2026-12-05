@@ -54,10 +54,12 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
+    const url = new URL(request.url);
+
     if (request.method === 'GET' && url.pathname === '/health') {
       return new Response(JSON.stringify({ ok: true, service: 'shayn-privacy-proxy' }), {
         status: 200,
-        headers: { ...corsHeaders(), 'Content-Type': 'application/json' }
+        headers: { ...headers, 'Content-Type': 'application/json' }
       });
     }
 
@@ -68,7 +70,6 @@ export default {
       });
     }
 
-    const url = new URL(request.url);
     const match = url.pathname.match(/^\/v1\/(openai|groq|grok)$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
