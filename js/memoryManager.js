@@ -4,6 +4,10 @@ const DB_VERSION = 1;
 const STORE_NAME = 'memories';
 const FALLBACK_KEY = 'shayn.core.memory.v1';
 const MAX_ITEMS = 5000;
+const MEMORY_STOP_WORDS = new Set(['من','تو','او','ما','شما','آنها','از','به','با','برای','در','را','این','آن','یک','و','یا','که','اگر','اما','هم','چی','چه','چطور','چگونه','هست','است','بود','شد','می','میخوام','میخواهم','لطفا','لطفاً']);
+const normalizeMemoryText = value => String(value || '').normalize('NFKC').toLocaleLowerCase()
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\\u200c\\u200d]/g, ' ')
+  .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
 
 export class MemoryManager {
   constructor() {
@@ -236,14 +240,15 @@ export class MemoryManager {
 
   async searchMemory(query = '', type = null, key = null, limit = 100) {
     await this.ready;
-    const terms = String(query || '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const terms = normalizeMemoryText(query).split(/\s+/).filter(term => term.length > 1 && !MEMORY_STOP_WORDS.has(term));
     const results = [...this.memoryStore.values()].filter(memory => {
-      const body = (String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value))).toLocaleLowerCase();
+      const body = normalizeMemoryText(String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value)));
       return (!type || memory.type === type) && (!key || memory.key === key) && (!terms.length || terms.some(term => body.includes(term)));
     }).map(memory => {
       const ageDays = Math.max(0, (Date.now() - new Date(memory.updatedAt).getTime()) / 86400000);
       const recency = 1 / (1 + ageDays);
-      const matchedTerms = terms.filter(term => (String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value))).toLocaleLowerCase().includes(term)).length;
+      const body = normalizeMemoryText(String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value)));
+      const matchedTerms = terms.filter(term => body.includes(term)).length;
       const score = (Number(memory.importance) || 1) * 2 + recency + Math.log1p(memory.accessCount || 0) * 0.2 + matchedTerms * 1.5;
       return { ...memory, relevanceScore: score };
     }).sort((a,b) => b.relevanceScore - a.relevanceScore).slice(0, Math.max(1, Math.min(500, limit)));
@@ -287,7 +292,7 @@ export class MemoryManager {
     await this.ready;
     const seen = new Map();
     for (const item of this.memoryStore.values()) {
-      const signature = item.type + '|' + item.key + '|' + String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).toLowerCase();
+      const signature = item.type + '|' + normalizeMemoryText(item.key) + '|' + normalizeMemoryText(typeof item.value === 'string' ? item.value : JSON.stringify(item.value));
       const previous = seen.get(signature);
       if (!previous || new Date(item.updatedAt) > new Date(previous.updatedAt)) seen.set(signature, item);
     }
