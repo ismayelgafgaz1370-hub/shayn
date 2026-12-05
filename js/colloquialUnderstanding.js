@@ -314,24 +314,51 @@ function resolveReference(original, canonical, contextText) {
 function detectConversationRoles(text, contextText='') {
   const value=String(text||'').trim();
   const context=String(contextText||'').trim();
-  const labeledAssistant=/(?:^|\\n)\\s*(?:شاین|shayn|assistant|دستیار)\\s*:/i.test(value);
-  const labeledUser=/(?:^|\\n)\\s*(?:کاربر|user|من)\\s*:/i.test(value);
-  const labeledContextAssistant=/(?:^|\\n)\\s*(?:شاین|shayn|assistant|دستیار)\\s*:/i.test(context);
-  const labeledContextUser=/(?:^|\\n)\\s*(?:کاربر|user|من)\\s*:/i.test(context);
-  const hasQuotedReply=/(?:یه لحظه،|منبع زنده|جواب نداد|نتونستم|در حال پردازش|پاسخ شاین|شاین گفت|شاین جواب داد)/i.test(value);
+
+  const rolePatterns = {
+    assistantLabel: /(?:^|\n)\s*(?:شاین|shayn|assistant|دستیار|ai)\s*[:：-]/i,
+    userLabel: /(?:^|\n)\s*(?:کاربر|user|من|من\s*گفتم)\s*[:：-]/i,
+    assistantMention: /(?:شاین|دستیار|assistant)\s+(?:گفت|گفته|جواب داد|جوابش|نوشت|این(?:و| را)? گفت)/i,
+    userMention: /(?:من|کاربر)\s+(?:گفتم|گفت|نوشتم|پرسیدم|فرستادم)/i,
+    quotedAssistantText: /(?:یه لحظه،|منبع زنده|جواب نداد|نتونستم|نتونست|در حال پردازش|پاسخی دریافت نشد|جست‌وجوی اینترنت|قیمت لحظه‌ای|پاسخ شاین)/i,
+    quoteFrame: /(?:این(?:و| رو)? گفت|اینو جواب داد|این جوابش بود|جوابش این بود|شاین گفت|شاین جواب داد|شاین نوشت|گفت که|جواب داد که)/i
+  };
+
+  const labeledAssistant=rolePatterns.assistantLabel.test(value);
+  const labeledUser=rolePatterns.userLabel.test(value);
+  const assistantMention=rolePatterns.assistantMention.test(value);
+  const userMention=rolePatterns.userMention.test(value);
+  const quotedReply=rolePatterns.quotedAssistantText.test(value);
+  const quoteFrame=rolePatterns.quoteFrame.test(value);
+
   let currentRole='user_message';
   if (labeledAssistant && !labeledUser) currentRole='quoted_assistant_message';
   else if (labeledUser && !labeledAssistant) currentRole='quoted_user_message';
-  else if (hasQuotedReply) currentRole='likely_quoted_assistant_message';
-  const contextRoles=[];
-  if (labeledContextUser) contextRoles.push('user');
-  if (labeledContextAssistant) contextRoles.push('assistant');
-  const roleSignals=[];
-  if (currentRole!=='user_message') roleSignals.push('متن فعلی احتمالاً نقل‌قول/گزارش پاسخ شاین است');
-  if (contextRoles.includes('user') && contextRoles.includes('assistant')) roleSignals.push('زمینه شامل نوبت‌های کاربر و شاین است');
-  return { currentRole, contextRoles, roleSignals, quoted:currentRole!=='user_message' };
-}
+  else if (assistantMention || quoteFrame || (quotedReply && !userMention)) currentRole='likely_quoted_assistant_message';
 
+  const contextRoles=[];
+  if (/(?:^|\n)\s*(?:کاربر|user|من)\s*[:：-]/im.test(context)) contextRoles.push('user');
+  if (/(?:^|\n)\s*(?:شاین|shayn|assistant|دستیار|ai)\s*[:：-]/im.test(context)) contextRoles.push('assistant');
+
+  const roleSignals=[];
+  if (currentRole!=='user_message') roleSignals.push('متن فعلی احتمالاً نقل‌قول/گزارش یک نوبت قبلی است');
+  if (assistantMention || quoteFrame) roleSignals.push('کاربر صریحاً به پاسخ شاین اشاره کرده');
+  if (contextRoles.includes('user') && contextRoles.includes('assistant')) roleSignals.push('زمینه شامل نوبت‌های هر دو طرف است');
+
+  const metaQuestion = /(?:چرا|چطور|چگونه|یعنی چی|منظورش|منظور شاین|این جواب|این حرف|این پیام|این متن|چی میگه|چرا اینطوری|چرا اینجوری)/i.test(value);
+  const isReportAboutAssistant = currentRole!=='user_message' && metaQuestion;
+  const isUserCorrectingAssistant = /(?:جوابش اشتباهه|شاین اشتباه گفت|شاین غلط گفت|این جواب غلطه|این درست نیست|چرا اینو گفت|اینطوری جواب نده|نباید اینو میگفت)/i.test(value);
+
+  return {
+    currentRole,
+    contextRoles,
+    roleSignals,
+    quoted:currentRole!=='user_message',
+    metaQuestion,
+    isReportAboutAssistant,
+    isUserCorrectingAssistant
+  };
+}
 function detectAmbiguity(original, analysis, contextText) {
   const tokens=tokenize(original), short=tokens.length<=3;
   if (analysis.reference?.type==='unresolved') return {isAmbiguous:true,confidence:0.92,reason:'به «آن/همان/قبلی» اشاره شده اما مرجع روشن نیست.'};
@@ -377,7 +404,11 @@ function understand(input, options={}) {
     playful:shouldJoke(originalText),
     stickerCue:detectStickerCue(originalText),
     conversationRole:conversationRoles.currentRole,
-    contextRoles:conversationRoles.contextRoles
+    contextRoles:conversationRoles.contextRoles,
+    quotedMessage:conversationRoles.quoted,
+    metaQuestion:conversationRoles.metaQuestion,
+    isReportAboutAssistant:conversationRoles.isReportAboutAssistant,
+    isUserCorrectingAssistant:conversationRoles.isUserCorrectingAssistant
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -414,7 +445,9 @@ function understand(input, options={}) {
     features.playful?'فضای شوخی/رفاقتی':'',
     features.stickerCue && features.stickerCue!=='none'?'استیکر مناسب: '+features.stickerCue:'',
     conversationRoles.currentRole!=='user_message'?'نقش پیام: '+conversationRoles.currentRole:'',
-    conversationRoles.contextRoles.length?'نقش‌های موجود در زمینه: '+conversationRoles.contextRoles.join('، '):''
+    conversationRoles.contextRoles.length?'نقش‌های موجود در زمینه: '+conversationRoles.contextRoles.join('، '):'',
+    conversationRoles.metaQuestion?'کاربر درباره پاسخ/متن قبلی شاین سؤال می‌کند':'',
+    conversationRoles.isUserCorrectingAssistant?'کاربر در حال اصلاح/اعتراض به پاسخ شاین است':''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -428,6 +461,7 @@ function understand(input, options={}) {
     discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
     directReference:features.directReference,quantityCue:features.quantityCue,tone:features.tone,playful:features.playful,stickerCue:features.stickerCue,
     conversationRole:conversationRoles.currentRole,contextRoles:conversationRoles.contextRoles,quotedMessage:conversationRoles.quoted,
+    metaQuestion:conversationRoles.metaQuestion,isReportAboutAssistant:conversationRoles.isReportAboutAssistant,isUserCorrectingAssistant:conversationRoles.isUserCorrectingAssistant,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
