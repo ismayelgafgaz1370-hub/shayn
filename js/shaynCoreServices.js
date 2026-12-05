@@ -269,8 +269,23 @@ export class LiveDataRouter {
         let ask = NaN;
         let source = '';
 
+        // NerkhAra provides a browser-safe, no-key USDT/IRT quote.
+        // Use it first so GitHub Pages does not depend on exchange CORS/proxy behavior.
         try {
-          const data = await fetchLiveJson('https://api.nobitex.ir/v2/orderbook/USDTIRT');
+          const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/usdt.json');
+          const item = data?.item;
+          const tomanPrice = Number(item?.price);
+          if (Number.isFinite(tomanPrice) && tomanPrice > 0) {
+            const change = Number(item?.change_pct);
+            result = 'قیمت لحظه‌ای تتر (USDT): ' + Math.round(tomanPrice).toLocaleString('fa-IR') + ' تومان' +
+              (Number.isFinite(change) ? '\nتغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
+              '\nمنبع داده: NerkhAra' + '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR'));
+          }
+        } catch (_) {}
+
+        if (!result) {
+        try {
+          const data = await fetchLiveJson('https://apiv2.nobitex.ir/v3/orderbook/USDTIRT');
           rialPrice = Number(data?.lastTradePrice);
           bid = Number(data?.bids?.[0]?.[0]);
           ask = Number(data?.asks?.[0]?.[0]);
@@ -288,13 +303,16 @@ export class LiveDataRouter {
           } catch (_) {}
         }
 
-        if (!Number.isFinite(rialPrice) || rialPrice <= 0) throw new Error('live_usdt_irt_unavailable');
+        if (!result && (!Number.isFinite(rialPrice) || rialPrice <= 0)) throw new Error('live_usdt_irt_unavailable');
         const tomanPrice = rialPrice >= 100000 ? rialPrice / 10 : rialPrice;
         const bidToman = Number.isFinite(bid) ? (bid >= 100000 ? bid / 10 : bid) : NaN;
         const askToman = Number.isFinite(ask) ? (ask >= 100000 ? ask / 10 : ask) : NaN;
-        result = 'قیمت لحظه‌ای تتر (USDT): ' + Math.round(tomanPrice).toLocaleString('fa-IR') + ' تومان' +
-          (Number.isFinite(bidToman) && Number.isFinite(askToman) ? '\nبهترین خرید/فروش بازار: ' + Math.round(bidToman).toLocaleString('fa-IR') + ' / ' + Math.round(askToman).toLocaleString('fa-IR') + ' تومان' : '') +
-          '\nمنبع داده: ' + source + '\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+        if (!result) {
+          result = 'قیمت لحظه‌ای تتر (USDT): ' + Math.round(tomanPrice).toLocaleString('fa-IR') + ' تومان' +
+            (Number.isFinite(bidToman) && Number.isFinite(askToman) ? '\nبهترین خرید/فروش بازار: ' + Math.round(bidToman).toLocaleString('fa-IR') + ' / ' + Math.round(askToman).toLocaleString('fa-IR') + ' تومان' : '') +
+            '\nمنبع داده: ' + source + '\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+        }
+        }
       } else {
         const id = this.cryptoIds[parsed.asset];
         const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
