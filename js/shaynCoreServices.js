@@ -552,7 +552,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
         max_tokens: 500,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat,device_control,communication,file_management,vision باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
           { role: 'user', content: userText }
         ]
       })
@@ -564,7 +564,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
-  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat'];
+  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision'];
   if (!allowed.includes(parsed.intent)) return null;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
     title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
@@ -777,6 +777,34 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       }
       return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
     }
+    case 'device_control': {
+      const executed = await executeNaturalDeviceCommand(userText);
+      if (executed) return executed;
+      if (/(?:باز\s*کن|اجرا\s*کن|برو\s+به|بازش\s*کن)/i.test(userText)) {
+        const url = extractUrlFromCommand(userText);
+        if (url && typeof window !== 'undefined' && window.shaynAndroid?.openUrl) {
+          return window.shaynAndroid.openUrl(url) ? 'انجام شد؛ مقصد باز شد.' : 'نتوانستم مقصد را باز کنم.';
+        }
+      }
+      throw new Error('برای این کنترل دستگاه، ابزار اجرایی لازم در دسترس نیست.');
+    }
+    case 'communication': {
+      const sendRequest = /(?:بفرست|ارسال\s*کن|پیام\s*بده|مسج\s*بفرست|ارسال)/i.test(userText);
+      if (sendRequest) {
+        return {
+          status: 'awaiting_confirmation',
+          action: 'communication',
+          message: 'درخواست ارسال پیام شناسایی شد. برای ارسال واقعی، مقصد و متن پیام باید مشخص باشد و تأیید نهایی تو لازم است.'
+        };
+      }
+      const executed = await executeNaturalDeviceCommand(userText);
+      if (executed) return executed;
+      throw new Error('ابزار ارسال/ارتباط مستقیم در این نسخه در دسترس نیست.');
+    }
+    case 'file_management':
+      throw new Error('مدیریت مستقیم فایل نیاز به ابزار فایل/Android bridge دارد که فعلاً برای این عملیات در دسترس نیست.');
+    case 'vision':
+      throw new Error('برای این عملیات بینایی، ورودی تصویر باید از ماژول Vision در دسترس باشد.');
     case 'calendar':
       return JSON.stringify(calendarScheduler.getEvents(), null, 2);
     case 'voice':
@@ -791,6 +819,14 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
     default:
       return null;
   }
+}
+
+function extractUrlFromCommand(userText) {
+  const text = String(userText || '').trim();
+  const match = text.match(/https?:\/\/[^\s]+/i);
+  if (match) return match[0].replace(/[)\]،؛.,]+$/g, '');
+  const domain = text.match(/(?:سایت|وب\s*سایت|آدرس)\s+([a-z0-9][a-z0-9.-]+\.[a-z]{2,})(?:\s|$)/i);
+  return domain ? 'https://' + domain[1] : '';
 }
 
 async function executeNaturalDeviceCommand(userText) {
@@ -1430,13 +1466,17 @@ export class ShaynCore {
     // the user for another instruction. This is especially important for requests like
     // «بده»، «پیدا کن»، «بیار»، «بفرست» and similar follow-ups.
     if (intent === 'chat') {
-      const actionRequest = /(?:بده|بیار|بفرست|ارسالs*کن|پیداs*کن|پیداشs*کن|درستs*کن|انجامs*بده|اجراs*کن|بازs*کن|دانلودs*کن|نشانs*بده|نشونs*بده|پیداs*شده|لینکs*بده|لینکs*شو|بگیر)/i.test(userText);
+      const actionRequest = /(?:بده|بیار|بفرست|ارسال\s*کن|پیدا\s*کن|پیداش\s*کن|درست\s*کن|انجام\s*بده|اجرا\s*کن|باز\s*کن|دانلود\s*کن|نشان\s*بده|نشون\s*بده|پیدا\s*شده|لینک\s*بده|لینک\s*شو|بگیر)/i.test(userText);
       const concreteThingRequest = /(?:شیر\s*مرغ|تخم\s*مرغ|لینک|عکس|تصویر|استیکر|ویدئو|فیلم|محصول|قیمت|آدرس|فایل|اطلاعات|خبر)/i.test(userText);
       if (actionRequest || concreteThingRequest) {
         const executed = await executeNaturalDeviceCommand(userText);
         if (executed) return executed;
-        // A request that cannot be executed by an available tool must not be disguised as execution.
-        // Return null so the UI can route it to the normal assistant only when no executable capability exists.
+        // For read-only/concrete requests, fall through to the real web executor rather
+        // than ending the mission in chat. Never claim an external side effect succeeded.
+        try {
+          const fallback = await executeCoreIntent('web_search', userText, memoryContext);
+          if (fallback) return fallback;
+        } catch (_) {}
         return null;
       }
       return null;
