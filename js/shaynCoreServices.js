@@ -476,7 +476,10 @@ function createCorePlan(goal, intent, proposedSteps = []) {
       error: null
     })),
     result: null,
-    attempts: 0
+    attempts: 0,
+    attemptLog: [],
+    executionStartedAt: null,
+    completedAt: null
   };
 }
 
@@ -859,6 +862,8 @@ export class ShaynCore {
     const strategy = await this.learning.getExecutionStrategy(intent).catch(() => ({ maxAttempts: this.maxRetries, preferFallback: false }));
     const maxAttempts = Math.max(this.maxRetries, Math.min(100, Number(strategy.maxAttempts) || this.maxRetries));
     const missionStartedAt = Date.now();
+    mission.executionStartedAt = stamp();
+    this.saveMission(mission);
     let fallbackUsed = false;
     let finalError = null;
 
@@ -885,16 +890,42 @@ export class ShaynCore {
         for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
           mission.attempts = attempt;
           const strategyAttempt = executionStrategies[attempt - 1];
+          const attemptRecord = {
+            number: attempt,
+            strategy: strategyAttempt.label,
+            query: strategyAttempt.userText,
+            intent: strategyAttempt.intent,
+            startedAt: stamp(),
+            success: false,
+            error: null,
+            sources: []
+          };
           try {
             result = await executeCoreIntent(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
             const verification = verifyCoreResult(result);
+            const cachedSearch = webSearchEngine.getSearchResultDetails(strategyAttempt.userText);
+            if (cachedSearch?.data?.results) {
+              attemptRecord.sources = cachedSearch.data.results.slice(0, 7).map(x => ({title:x.title || '', url:x.url || ''})).filter(x => x.url);
+            }
+            attemptRecord.success = true;
+            attemptRecord.completedAt = stamp();
+            mission.attemptLog.push(attemptRecord);
+            this.saveMission(mission);
             if (!verification.ok) throw new Error(verification.reason);
             setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی معتبر انجام شد.', verification, attempts: attempt, strategy: strategyAttempt.label });
             break;
           } catch (error) {
             lastError = error;
+            attemptRecord.error = error?.message || String(error);
+            attemptRecord.completedAt = stamp();
+            const cachedSearch = webSearchEngine.getSearchResultDetails(strategyAttempt.userText);
+            if (cachedSearch?.data?.results) {
+              attemptRecord.sources = cachedSearch.data.results.slice(0, 7).map(x => ({title:x.title || '', url:x.url || ''})).filter(x => x.url);
+            }
+            mission.attemptLog.push(attemptRecord);
             mission.steps[i].error = error?.message || String(error);
             mission.steps[i].strategy = strategyAttempt.label;
+            this.saveMission(mission);
             if (attempt < executionStrategies.length && !emergencyStop.isEmergencyStopped()) {
               await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * Math.min(attempt, 5))));
             }
