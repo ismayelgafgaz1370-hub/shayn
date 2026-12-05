@@ -844,6 +844,10 @@ export class ShaynCore {
     return this.missionHistory.slice().reverse();
   }
 
+  getBrainStatus() {
+    return shaynMultiBrain.getStatus();
+  }
+
   getStatus() {
     return {
       ready: true,
