@@ -524,9 +524,29 @@ function resetConversation() {
   closeSettings();
 }
 
+function getCasualChatReply(userInput = '') {
+  const text = String(userInput).trim().replace(/[؟?!.،]+$/g, '').trim();
+  if (/^(?:سلام|درود|های|هلو|hello|hi)$/i.test(text)) return 'سلام! خوبم، ممنون. در خدمتم؛ بگو چه کاری انجام بدم.';
+  if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/i.test(text)) return 'آره، خوبم 😊 بگو ببینم چه کاری برات انجام بدم.';
+  if (/^(?:چه خبر|خبری هست)$/i.test(text)) return 'همه‌چیز آماده‌ست. بگو چه کاری می‌خوای انجام بدم.';
+  return null;
+}
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
+
+  // مکالمه‌های کوتاه و عادی نباید بی‌دلیل به Groq وابسته باشند.
+  const casualReply = getCasualChatReply(userInput);
+  if (casualReply) {
+    renderMessages(casualReply, 'agent');
+    const shaynCoreForChat = await shaynCoreReady;
+    if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
+    if (options.speakReply && voiceActive) speakShayn(casualReply);
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
@@ -610,7 +630,14 @@ async function handleUserInput(userInput, options = {}) {
     } finally {
       window.clearTimeout(timeout);
     }
-    if (!response.ok) throw new Error('خطای Groq API: ' + response.status);
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const errorBody = await response.json();
+        detail = errorBody?.error?.message || errorBody?.message || '';
+      } catch (_) {}
+      throw new Error('خطای Groq API: ' + response.status + (detail ? ' — ' + detail : ''));
+    }
     const data = await response.json();
     const assistantReply = normalizeAssistantText(data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.');
     renderMessages(assistantReply, 'agent');
