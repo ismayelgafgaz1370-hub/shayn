@@ -1500,7 +1500,7 @@ bind($('#operationsModalBody'), 'click', (event) => {
 });
 bind($('#operationsModalClose'), 'click', () => closeOperationsWindow());
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
-bind($('#operationsModalBody'), 'click', (event) => {
+bind($('#operationsModalBody'), 'click', async (event) => {
   const menuItem = event.target.closest('[data-operation-kind]');
   if (menuItem) return navigateOperationsWindow(menuItem.dataset.operationKind);
   const deleteButton = event.target.closest('[data-delete-mission-id]');
