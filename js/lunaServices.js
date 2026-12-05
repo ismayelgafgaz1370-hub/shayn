@@ -352,7 +352,7 @@ export class ConditionalMonitor {
 export const conditionalMonitor = new ConditionalMonitor();
 
 
-async function classifyLunaIntent(userText) {
+async function classifyShaynIntent(userText) {
   const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
   if (!apiKey) return null;
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -364,7 +364,7 @@ async function classifyLunaIntent(userText) {
       max_tokens: 220,
       response_format: { type: 'json_object' },
       messages: [
-        { role: 'system', content: 'تو مغز مسیریابی هوشمند شاین به نام لونا هستی. فقط نیت کاربر را تشخیص بده و یک JSON معتبر با کلیدهای intent و confidence و clarification برگردان. intent فقط یکی از این مقادیر باشد: web_search, research, shopping, travel, income, finance, calendar, voice, image_generation, emergency_stop, chat. confidence عدد بین 0 و 1 باشد. اگر درخواست مبهم است clarification را با یک سؤال کوتاه فارسی پر کن. اگر مکالمه عادی، سلام، سؤال دانشی معمولی یا گفتگوی عمومی است intent=chat باشد. صرفاً بر اساس متن کاربر تصمیم بگیر؛ هیچ کاری را ادعا نکن که انجام نشده است.' },
+        { role: 'system', content: 'تو مغز مرکزی و هماهنگ‌کننده هوشمند شاین به نام Shayn Core هستی. فقط نیت کاربر را تشخیص بده و یک JSON معتبر با کلیدهای intent و confidence و clarification برگردان. intent فقط یکی از این مقادیر باشد: web_search, research, shopping, travel, income, finance, calendar, voice, image_generation, emergency_stop, chat. confidence عدد بین 0 و 1 باشد. اگر درخواست مبهم است clarification را با یک سؤال کوتاه فارسی پر کن. اگر مکالمه عادی، سلام، سؤال دانشی معمولی یا گفتگوی عمومی است intent=chat باشد. صرفاً بر اساس متن کاربر تصمیم بگیر؛ هیچ کاری را ادعا نکن که انجام نشده است.' },
         { role: 'user', content: userText }
       ]
     })
@@ -382,7 +382,7 @@ async function classifyLunaIntent(userText) {
   };
 }
 
-function fallbackLunaIntent(text) {
+function fallbackShaynIntent(text) {
   const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
 
   // احوال‌پرسی و مکالمه کوتاه همیشه در مسیر چت باقی می‌ماند.
@@ -407,23 +407,24 @@ function fallbackLunaIntent(text) {
   return 'chat';
 }
 
-export const lunaCapabilityAgent = {
+
+  async execute(requestData) {
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
 
     let decision = null;
     try {
-      decision = await classifyLunaIntent(userText);
+      decision = await classifyShaynIntent(userText);
     } catch (error) {
-      console.warn('Luna intent classification fallback:', error?.message || error);
+      console.warn('Shayn Core intent classification fallback:', error?.message || error);
     }
 
     // اگر مدل پاسخ داده ولی اطمینانش کافی نیست، حدسِ واژه‌ای نزن؛ چت امن‌تر است.
     // فقط وقتی سرویس تشخیص نیت در دسترس نبوده/خطا داده، از fallback محافظه‌کار استفاده کن.
     const intent = decision
       ? (decision.confidence >= 0.58 ? decision.intent : 'chat')
-      : fallbackLunaIntent(userText);
+      : fallbackShaynIntent(userText);
 
     if (decision?.clarification && decision.confidence >= 0.58 && decision.intent !== 'chat') {
       return decision.clarification;
@@ -483,4 +484,7 @@ export const lunaCapabilityAgent = {
         return null;
     }
   }
-};
+  }
+}
+
+export const shaynCore = new ShaynCore();
