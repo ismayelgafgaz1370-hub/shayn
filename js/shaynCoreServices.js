@@ -785,7 +785,26 @@ export class ShaynCore {
       emergencyStop.activateEmergencyStop(userText);
       return 'همه عملیات شاین متوقف شد. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
     }
-    if (intent === 'chat') return null;
+    // Execution-first: imperative requests should not fall through to a generic chat reply.
+    // If no specialized executor matched, use the web as a practical fallback before asking
+    // the user for another instruction. This is especially important for requests like
+    // «بده»، «پیدا کن»، «بیار»، «بفرست» and similar follow-ups.
+    if (intent === 'chat') {
+      const actionRequest = /(?:بده|بیار|بفرست|ارسالs*کن|پیداs*کن|پیداشs*کن|درستs*کن|انجامs*بده|اجراs*کن|بازs*کن|دانلودs*کن|نشانs*بده|نشونs*بده|پیداs*شده|لینکs*بده|لینکs*شو|بگیر)/i.test(userText);
+      if (actionRequest) {
+        try {
+          const fallback = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+          const entries = (fallback.results || []).slice(0, 7);
+          const fallbackText = [fallback.answer || '', ...entries.map((x, n) =>
+            (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
+          )].filter(Boolean).join('\n\n').trim();
+          if (fallbackText) return fallbackText;
+        } catch (error) {
+          console.warn('Execution-first web fallback failed:', error?.message || error);
+        }
+      }
+      return null;
+    }
     if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
 
     const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
