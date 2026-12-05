@@ -195,6 +195,7 @@ export const shaynProxyPool = {
   }
 };
 
+shaynProxyPool.syncSources().catch(() => {});
 setInterval(() => {
   shaynProxyPool.syncSources().catch(() => {});
 }, SOURCE_REFRESH_MS);
