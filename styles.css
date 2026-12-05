@@ -6,3 +6,6 @@
 
 /* Icon-only controls: no button backgrounds or borders */
 .icon-btn,.power-toggle,.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button,.send-btn,.composer-plus,.video-control{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}.power-toggle{width:50px;height:50px}.icon-btn{width:50px;height:50px}.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button{width:auto;height:auto}.send-btn,.composer-plus,.video-control{width:42px;height:42px}
+
+/* Slightly larger power icon */
+.power-icon{width:28px;height:28px}.power-icon:before{width:4px;height:14px}.power-icon:after{inset:1px;border-width:4px}
