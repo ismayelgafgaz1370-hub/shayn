@@ -1483,129 +1483,121 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
 /* ویدیوی کوچک کاربر در تماس تصویری: حرکت آزاد + تغییر اندازه با دو انگشت */
 (function setupVisionUserTileControls() {
-  const tile = document.getElementById('visionUserTile') || document.querySelector('.vision-tile--user');
-  if (!tile) return;
+  const tile = document.querySelector('.vision-tile--user');
+  const stage = document.querySelector('.vision-call-stage');
+  if (!tile || !stage || tile.dataset.controlsReady === '1') return;
+  tile.dataset.controlsReady = '1';
 
-  let mode = '';
-  let startX = 0, startY = 0, startLeft = 0, startTop = 0;
-  let startDistance = 0, startWidth = 0, startHeight = 0, startMidX = 0, startMidY = 0;
+  const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+  const pointers = new Map();
+  let startLeft = 0, startTop = 0, startWidth = 0, startHeight = 0;
+  let startDistance = 0, startMidX = 0, startMidY = 0;
 
-  const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+  const getStage = () => stage.getBoundingClientRect();
+  const getTile = () => tile.getBoundingClientRect();
 
-  function rect() {
-    return tile.getBoundingClientRect();
-  }
-
-  function applyPosition(left, top) {
-    const parent = tile.parentElement?.getBoundingClientRect();
-    if (!parent) return;
-    const r = rect();
-    const maxLeft = Math.max(0, parent.width - r.width);
-    const maxTop = Math.max(0, parent.height - r.height);
-    tile.style.left = clamp(left, 0, maxLeft) + 'px';
-    tile.style.top = clamp(top, 0, maxTop) + 'px';
+  function setPosition(left, top) {
+    const s = getStage();
+    const t = getTile();
+    tile.style.left = clamp(left, 0, Math.max(0, s.width - t.width)) + 'px';
+    tile.style.top = clamp(top, 0, Math.max(0, s.height - t.height)) + 'px';
     tile.style.right = 'auto';
   }
 
-  function distance(a, b) {
-    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  function distance() {
+    const pts = [...pointers.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   }
 
-  function midpoint(a, b) {
-    return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+  function midpoint() {
+    const pts = [...pointers.values()];
+    return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
   }
 
-  tile.addEventListener('touchstart', (event) => {
-    if (!event.touches.length) return;
-    const r = rect();
-    const p = event.touches[0];
-    const parent = tile.parentElement?.getBoundingClientRect();
-    if (!parent) return;
+  tile.addEventListener('pointerdown', (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    tile.setPointerCapture?.(event.pointerId);
+    const s = getStage();
+    const t = getTile();
 
-    if (event.touches.length >= 2) {
-      mode = 'pinch';
-      startDistance = distance(event.touches[0], event.touches[1]);
-      startWidth = r.width;
-      startHeight = r.height;
-      startLeft = r.left - parent.left;
-      startTop = r.top - parent.top;
-      const mid = midpoint(event.touches[0], event.touches[1]);
+    if (pointers.size === 1) {
+      startLeft = t.left - s.left;
+      startTop = t.top - s.top;
+      startWidth = t.width;
+      startHeight = t.height;
+      tile.classList.add('is-dragging');
+    } else if (pointers.size === 2) {
+      startDistance = distance();
+      startWidth = t.width;
+      startHeight = t.height;
+      startLeft = t.left - s.left;
+      startTop = t.top - s.top;
+      const mid = midpoint();
       startMidX = mid.x;
       startMidY = mid.y;
-    } else {
-      mode = 'drag';
-      startX = p.clientX;
-      startY = p.clientY;
-      startLeft = r.left - parent.left;
-      startTop = r.top - parent.top;
-      tile.classList.add('is-dragging');
     }
     event.preventDefault();
   }, { passive: false });
 
-  tile.addEventListener('touchmove', (event) => {
-    const parent = tile.parentElement?.getBoundingClientRect();
-    if (!parent) return;
+  tile.addEventListener('pointermove', (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const s = getStage();
 
-    if (event.touches.length >= 2) {
-      if (mode !== 'pinch') {
-        mode = 'pinch';
-        const r = rect();
-        startWidth = r.width;
-        startHeight = r.height;
-        startLeft = r.left - parent.left;
-        startTop = r.top - parent.top;
-        startDistance = distance(event.touches[0], event.touches[1]);
-        const mid = midpoint(event.touches[0], event.touches[1]);
-        startMidX = mid.x;
-        startMidY = mid.y;
-      }
-      const d = distance(event.touches[0], event.touches[1]);
+    if (pointers.size >= 2) {
+      const d = distance();
       const scale = startDistance ? d / startDistance : 1;
-      const width = clamp(startWidth * scale, 90, Math.min(parent.width - 12, 360));
-      const height = clamp(startHeight * scale, 120, Math.min(parent.height - 12, 520));
+      const width = clamp(startWidth * scale, 90, Math.min(360, Math.max(90, s.width - 12)));
+      const height = clamp(startHeight * scale, 120, Math.min(520, Math.max(120, s.height - 12)));
       tile.style.width = width + 'px';
       tile.style.height = height + 'px';
 
-      const mid = midpoint(event.touches[0], event.touches[1]);
-      applyPosition(startLeft + (mid.x - startMidX), startTop + (mid.y - startMidY));
-      event.preventDefault();
-      return;
+      const mid = midpoint();
+      setPosition(startLeft + (mid.x - startMidX), startTop + (mid.y - startMidY));
+    } else if (pointers.size === 1) {
+      const p = pointers.get(event.pointerId);
+      setPosition(startLeft + (p.x - event.clientX) + (event.clientX - event.clientX), startTop + (p.y - event.clientY) + (event.clientY - event.clientY));
+      // موقعیت بر اساس نقطه شروع هر اشاره
+      const origin = tile._visionPointerOrigin;
+      if (origin) setPosition(origin.left + (p.x - origin.x), origin.top + (p.y - origin.y));
     }
+    event.preventDefault();
+  }, { passive: false });
 
-    if (mode === 'drag' && event.touches.length === 1) {
-      applyPosition(startLeft + (event.touches[0].clientX - startX), startTop + (event.touches[0].clientY - startY));
-      event.preventDefault();
+  tile.addEventListener('pointerup', (event) => {
+    pointers.delete(event.pointerId);
+    tile.releasePointerCapture?.(event.pointerId);
+    if (pointers.size === 0) {
+      tile.classList.remove('is-dragging');
+      tile._visionPointerOrigin = null;
+    }
+  });
+
+  tile.addEventListener('pointercancel', (event) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) tile.classList.remove('is-dragging');
+  });
+
+  tile.addEventListener('pointerdown', (event) => {
+    if (pointers.size === 1) {
+      const s = getStage();
+      const t = getTile();
+      tile._visionPointerOrigin = {
+        x: event.clientX,
+        y: event.clientY,
+        left: t.left - s.left,
+        top: t.top - s.top
+      };
     }
   }, { passive: false });
 
-  const finish = () => {
-    mode = '';
-    tile.classList.remove('is-dragging');
-  };
-  tile.addEventListener('touchend', finish, { passive: true });
-  tile.addEventListener('touchcancel', finish, { passive: true });
-
-  /* روی دسکتاپ هم قابل جابه‌جایی باشد */
-  tile.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch') return;
-    const parent = tile.parentElement?.getBoundingClientRect();
-    const r = rect();
-    if (!parent) return;
-    mode = 'pointer';
-    startX = event.clientX;
-    startY = event.clientY;
-    startLeft = r.left - parent.left;
-    startTop = r.top - parent.top;
-    tile.setPointerCapture?.(event.pointerId);
-    tile.classList.add('is-dragging');
+  window.addEventListener('resize', () => {
+    const s = getStage();
+    const t = getTile();
+    if (!s.width || !t.width) return;
+    setPosition(t.left - s.left, t.top - s.top);
   });
-  tile.addEventListener('pointermove', (event) => {
-    if (mode !== 'pointer') return;
-    applyPosition(startLeft + (event.clientX - startX), startTop + (event.clientY - startY));
-  });
-  tile.addEventListener('pointerup', finish);
-  tile.addEventListener('pointercancel', finish);
-})();
-
+}
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
