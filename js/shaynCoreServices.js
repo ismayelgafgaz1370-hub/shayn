@@ -549,7 +549,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
     }
     case 'finance': {
-      if (/(?:دلار|یورو|ارز|پوند)/i.test(userText) && /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)) {
+      if (/(?:دلار|یورو|ارز|پوند|تتر|usdt|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) && /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)) {
         const amount = String(userText).match(/(?:\\d+(?:[.,]\\d+)?)\\s*(?:دلار|یورو|پوند)?/i)?.[0]?.trim();
         if (!amount || !/\\d/.test(amount)) {
           return 'برای خرید واقعی ارز، اول مقدار را مشخص کن؛ مثلاً «۱۰۰ دلار بخر».';
