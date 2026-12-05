@@ -54,42 +54,93 @@ export class MultiAgentOrchestrator {
     this.registerAgent('Vision',{async execute(d){const apiKey=window.GROQ_API_KEY||localStorage.getItem('shayn.groq_api_key');if(!apiKey)throw new Error('GROQ_API_KEY is not set.');const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen/qwen3-32b',messages:[{role:'user',content:d.text||d}],temperature:.2,max_tokens:1000})});if(!r.ok)throw new Error('Vision API error ('+r.status+')');const x=await r.json();return x.choices?.[0]?.message?.content||'No vision result.';}});
     this.registerAgent('TXT',{async execute(d){return String(d.text||d);}});
     this.registerAgent('Location',{async execute(){
-      const readBrowserLocation=()=>new Promise((resolve,reject)=>{
-        if(!navigator.geolocation)return reject(new Error('Geolocation API unavailable.'));
-        navigator.geolocation.getCurrentPosition(
-          p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,source:'device'}),
-          e=>reject(e),
-          {enableHighAccuracy:true,maximumAge:0,timeout:12000}
-        );
-      });
-      const readIpLocation=async()=>{
-        const endpoints=['https://ipapi.co/json/','https://ipwho.is/'];
-        for(const endpoint of endpoints){
-          try{
-            const r=await fetch(endpoint,{cache:'no-store'});
-            if(!r.ok)continue;
-            const d=await r.json();
-            const lat=Number(d.latitude??d.lat),lon=Number(d.longitude??d.lon);
-            if(Number.isFinite(lat)&&Number.isFinite(lon))return {latitude:lat,longitude:lon,accuracy:null,source:'ip'};
-          }catch(_){}
-        }
-        throw new Error('IP geolocation unavailable.');
-      };
-      try{
-        return JSON.stringify(await readBrowserLocation());
-      }catch(deviceError){
+      const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+      const reverseGeocode=async(lat,lon)=>{
         try{
-          return JSON.stringify(await readIpLocation());
-        }catch(ipError){
-          const code=deviceError?.code;
-          const detail=code===1
-            ? 'دسترسی موقعیت مکانی دستگاه رد شده است. لطفاً Location را برای شاین فعال کن تا دوباره تلاش کنم.'
-            : 'نتوانستم موقعیت را به‌طور خودکار پیدا کنم. اگر اجازه بدهی، از موقعیت مکانی دستگاه دوباره تلاش می‌کنم.';
-          throw new Error(detail);
+          const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon),{headers:{Accept:'application/json'},cache:'no-store'});
+          if(r.ok){
+            const d=await r.json();
+            return d.display_name||d.address?.city||d.address?.town||d.address?.village||null;
+          }
+        }catch(_){}
+        return null;
+      };
+      const normalize=(d,source)=>{
+        const lat=Number(d?.latitude??d?.lat??d?.location?.latitude);
+        const lon=Number(d?.longitude??d?.lon??d?.lng??d?.location?.longitude);
+        if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+        return {
+          latitude:lat,longitude:lon,accuracy:d?.accuracy??null,source,
+          city:d?.city??d?.city_name??d?.town??d?.locality??d?.location?.city??null,
+          region:d?.region??d?.regionName??d?.state??d?.location?.region??null,
+          country:d?.country_name??d?.country??d?.countryName??d?.location?.country??null
+        };
+      };
+      const ipMethods=[
+        ['ipapi','https://ipapi.co/json/'],
+        ['ipwho','https://ipwho.is/'],
+        ['ipinfo','https://ipinfo.io/json'],
+        ['ip-api','https://ip-api.com/json/'],
+        ['freeipapi','https://free.freeipapi.com/api/json/'],
+        ['geojs','https://get.geojs.io/v1/ip/geo.json'],
+        ['geolocation-db','https://geolocation-db.com/json/']
+      ];
+      let lastError=null;
+      for(const [name,url] of ipMethods){
+        try{
+          const r=await fetch(url,{cache:'no-store',headers:{Accept:'application/json'}});
+          if(!r.ok)throw new Error(name+' HTTP '+r.status);
+          const d=await r.json();
+          const found=normalize(d,name);
+          if(found){
+            if(!found.city){
+              found.city=await reverseGeocode(found.latitude,found.longitude);
+            }
+            return JSON.stringify(found);
+          }
+        }catch(error){lastError=error;}
+        await sleep(120);
+      }
+
+      if(navigator.geolocation){
+        const browserPosition=()=>new Promise((resolve,reject)=>{
+          navigator.geolocation.getCurrentPosition(
+            p=>resolve(p),
+            e=>reject(e),
+            {enableHighAccuracy:true,maximumAge:0,timeout:15000}
+          );
+        });
+        try{
+          const p=await browserPosition();
+          const found={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,source:'device'};
+          found.address=await reverseGeocode(found.latitude,found.longitude);
+          return JSON.stringify(found);
+        }catch(deviceError){
+          lastError=deviceError;
+          try{
+            const watched=await new Promise((resolve,reject)=>{
+              let done=false;
+              const finish=(fn,v)=>{if(done)return;done=true;try{navigator.geolocation.clearWatch(id);}catch(_){};fn(v);};
+              const id=navigator.geolocation.watchPosition(
+                p=>finish(resolve,p),
+                e=>finish(reject,e),
+                {enableHighAccuracy:true,maximumAge:0,timeout:10000}
+              );
+              setTimeout(()=>finish(reject,new Error('watchPosition timeout')),11000);
+            });
+            const found={latitude:watched.coords.latitude,longitude:watched.coords.longitude,accuracy:watched.coords.accuracy,source:'device-watch'};
+            found.address=await reverseGeocode(found.latitude,found.longitude);
+            return JSON.stringify(found);
+          }catch(watchError){lastError=watchError;}
         }
       }
+
+      const code=lastError?.code;
+      if(code===1){
+        throw new Error('همه روش‌های خودکار بررسی شد، اما برای موقعیت دقیق دستگاه نیاز به اجازه Location دارم. لطفاً دسترسی موقعیت را فعال کن و دوباره درخواست بده.');
+      }
+      throw new Error('همه روش‌های خودکار موقعیت‌یابی بررسی شد، اما موقعیت قابل دریافت نبود. اگر اجازه بدهی، از موقعیت دقیق دستگاه دوباره تلاش می‌کنم.');
     }});
-    this.registerAgent('ShaynCoreAgent',shaynCore);
     this.registerAgent('WebSearch',{async execute(data){return webSearchEngine.search(data?.text||data,{max_results:7,cacheTtlMs:0});}});
     this.isInitialized=true;return true;
   }
