@@ -609,8 +609,8 @@ export class ShaynCore {
       { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
       'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
     );
-    if (role !== 'assistant' && /(?:یادت\\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن|ترجیح می\\s*دهم|ترجیح می\\s*دم|من دوست دارم)/i.test(text)) {
-      const fact = text.replace(/^(?:یادت\\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن)\\s*[:،-]?\\s*/i, '').trim();
+    if (role !== 'assistant' && /(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن|ترجیح می\s*دهم|ترجیح می\s*دم|من دوست دارم)/i.test(text)) {
+      const fact = text.replace(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن)\s*[:،-]?\s*/i, '').trim();
       if (fact) await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
     }
     return saved;
