@@ -1861,3 +1861,10 @@ ul {
 .welcome__circle { background: #2563EB !important; }
 .welcome__circle--second { background: #C4B5FD !important; }
 /* Live USDT CORS relay fallback v43 */
+
+.proxy-quick{position:absolute;top:58px;right:48px;z-index:40;width:min(330px,calc(100vw - 32px));padding:12px;border:1px solid var(--border,#2a2a2a);border-radius:14px;background:var(--panel,#151515);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.proxy-quick__title{font-weight:700;margin-bottom:8px}
+.proxy-quick .input{width:100%;box-sizing:border-box;margin-bottom:8px}
+.proxy-quick__actions{display:flex;gap:8px}
+.proxy-quick__actions .btn{flex:1}
+.proxy-quick small{display:block;margin-top:8px;opacity:.65;line-height:1.5}
