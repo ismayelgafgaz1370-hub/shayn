@@ -9,13 +9,14 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let memoryManagerReady = import('./memoryManager.js?v=56')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=57').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=57')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=56')
+let shaynCoreReady = import('./shaynCoreServices.js?v=57')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -836,21 +837,17 @@ async function handleUserInput(userInput, options = {}) {
   renderMessages(userInput, 'user');
 
 
-  // Conversational Persian normalization: understand common colloquial phrasing before routing.
-  const colloquialText = String(userInput).trim()
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
-    .replace(/می‌/g, 'می').replace(/نمی‌/g, 'نمی')
-    .replace(/مو/g, 'من را').replace(/اسممو/g, 'اسم من')
-    .replace(/اسمتو/g, 'اسم تو').replace(/یادت بمونه/g, 'یادت باشه')
-    .replace(/یادت هست/g, 'یادت مونده').replace(/واسه/g, 'برای')
-    .replace(/رو/g, 'را');
-  const normalizedUserInput = colloquialText !== userInput.trim() ? colloquialText : userInput;
-  userInput = normalizedUserInput;
+  const originalUserInput = String(userInput).trim();
+  const colloquialUnderstanding = await colloquialUnderstandingReady;
+  const understood = colloquialUnderstanding
+    ? colloquialUnderstanding.understand(originalUserInput)
+    : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [] };
+  const routingText = understood.canonicalText || originalUserInput;
 
   // Memory commands must bypass the LLM completely. This is a safe fallback
   // so a failed Shayn Core module cannot turn a memory request into a generic answer.
   const memoryManagerDirect = await memoryManagerReady;
-  const memoryText = String(userInput).trim();
+  const memoryText = String(routingText).trim();
   const rememberMatch = memoryText.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:：-]?\s*(.+)$/i);
   if (rememberMatch && memoryManagerDirect) {
     const fact = rememberMatch[1].trim();
@@ -885,7 +882,7 @@ async function handleUserInput(userInput, options = {}) {
   }
 
   // تمام درخواست‌های موقعیت فقط از یک مسیر اختصاصی عبور می‌کنند.
-  if (/موقعیت|لوکیشن|location/i.test(userInput)) {
+  if (/موقعیت|لوکیشن|location/i.test(routingText)) {
     const shaynCoreForLocation = await shaynCoreReady;
     renderTitle('در حال پیدا کردن موقعیت...');
     return handleLocationRequest(userInput, options, shaynCoreForLocation);
@@ -895,7 +892,7 @@ async function handleUserInput(userInput, options = {}) {
   // response here; otherwise USD/EUR/USDT and other commands get collapsed into
   // the same reply before the central executor can understand the user's intent.
   // مکالمه‌های کوتاه و عادی نباید بی‌دلیل به Groq وابسته باشند.
-  const casualReply = getCasualChatReply(userInput);
+  const casualReply = getCasualChatReply(originalUserInput);
   if (casualReply) {
     renderMessages(casualReply, 'agent');
     const shaynCoreForChat = await shaynCoreReady;
@@ -908,12 +905,12 @@ async function handleUserInput(userInput, options = {}) {
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
-    if (shaynCore) await shaynCore.rememberConversation('user', userInput);
-    const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(userInput) === true;
+    if (shaynCore) await shaynCore.rememberConversation('user', originalUserInput);
+    const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(routingText) === true;
     let coreResult = null;
     if (shaynCore) {
       try {
-        coreResult = await shaynCore.execute({ text: userInput });
+        coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
       } catch (coreError) {
         if (!needsLiveData) throw coreError;
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
@@ -933,7 +930,7 @@ async function handleUserInput(userInput, options = {}) {
         if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
         let liveDataText = null;
         try {
-          if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(userInput);
+          if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(routingText);
         } catch (_) {}
         if (liveDataText) {
           renderMessages(normalizeAssistantText(liveDataText), 'agent');
@@ -941,7 +938,7 @@ async function handleUserInput(userInput, options = {}) {
           if (options.speakReply && voiceActive) speakShayn(liveDataText);
           return;
         }
-        const liveData = await shaynServices.webSearchEngine.search(userInput, { max_results: 7, cacheTtlMs: 0 });
+        const liveData = await shaynServices.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
         const liveResults = (liveData.results || []).slice(0, 7);
         const liveLines = liveResults.map((item, index) =>
           (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\\n' +
@@ -958,7 +955,7 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    const memoryContext = shaynCore ? await shaynCore.getMemoryContext(userInput, { maxItems: 10 }) : '';
+    const memoryContext = shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '';
     let recentConversation = '';
     if (shaynCore) {
       try {
@@ -967,9 +964,12 @@ async function handleUserInput(userInput, options = {}) {
       } catch (_) {}
     }
 
+    const colloquialContext = understood.intent !== 'unknown'
+      ? '\n\nفهم محاوره‌ای شاین:\nمنظور تشخیص‌داده‌شده: ' + understood.intent + '\nعبارت استانداردشده: ' + understood.canonicalText + '\nنشانه‌ها: ' + (understood.signals || []).join('، ') + '\n'
+      : '';
     const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را در ادامه گفتگوی اخیر تفسیر کن. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده.\n\n' +
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
-      (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '');
+      (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext;
 
     let llmResult;
     try {
@@ -977,7 +977,7 @@ async function handleUserInput(userInput, options = {}) {
       if (!router) throw new Error('موتور پاسخ شاین بارگذاری نشد.');
       llmResult = await router.generate([
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: userInput }
+        { role: 'user', content: originalUserInput }
       ]);
     } catch (llmError) {
       if (!navigator.onLine) {
