@@ -155,14 +155,14 @@ ul {
 }
 
 .menu-btn {
-  width: 42px;
-  height: 42px;
+  width: 84px;
+  height: 84px;
   border-radius: 10px;
 }
 
 .menu-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 48px;
+  height: 48px;
 }
 
 .icon-btn svg {
@@ -181,8 +181,8 @@ ul {
 
 /* دکمه Power — مینیمال و مدرن */
 .power-btn {
-  width: 42px;
-  height: 42px;
+  width: 84px;
+  height: 84px;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
@@ -196,8 +196,8 @@ ul {
 }
 
 .power-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 48px;
+  height: 48px;
 }
 
 .power-btn[data-power="on"] {
