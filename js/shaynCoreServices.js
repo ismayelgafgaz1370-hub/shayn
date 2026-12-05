@@ -967,6 +967,30 @@ export class ShaynCore {
     const memoryCommandResult = await this.handleMemoryCommand(userText);
     if (memoryCommandResult !== null) return memoryCommandResult;
 
+    // Deterministic crypto-purchase routing runs BEFORE any LLM classification,
+    // so a model refusal can never swallow a clear buy request.
+    const cryptoPurchaseRequest =
+      /(?:تتر|usdt|دلار|یورو|ارز|پوند|بیت[‌ ]?کوین|btc|اتریوم|eth)/i.test(userText) &&
+      /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText);
+    if (cryptoPurchaseRequest) {
+      const normalizedCryptoText = userText
+        .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+        .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+      const amountMatch = normalizedCryptoText.match(/(?:^|\\s)(\\d+(?:[.,]\\d+)?)(?:\\s|$)/);
+      const asset = /تتر|usdt/i.test(userText) ? 'تتر' :
+        /بیت[‌ ]?کوین|btc/i.test(userText) ? 'بیت‌کوین' :
+        /اتریوم|eth/i.test(userText) ? 'اتریوم' : 'ارز درخواستی';
+      if (!amountMatch) {
+        return 'حتماً، درخواست خرید ' + asset + ' را پیگیری می‌کنم. فقط مقدار را مشخص کن؛ چند ' + asset + ' می‌خواهی؟';
+      }
+      const amount = amountMatch[1];
+      let council = null;
+      try { council = await consultAgentCouncil(userText, 'finance', ''); } catch (_) {}
+      const route = council?.best_route ? '\\nمسیر پیشنهادی شورا: ' + council.best_route : '';
+      return 'درخواست خرید ' + amount + ' ' + asset + ' شناسایی شد.' + route +
+        '\\nبرای خرید واقعی هنوز باید یک صرافی/حساب متصل و روش پرداخت در دسترس باشد. هیچ خرید یا پرداختی انجام نشده؛ پس از انتخاب مسیر و نمایش قیمت نهایی، تأیید صریح تو لازم است.';
+    }
+
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });
     const requiresLiveData = isLiveInformationQuestion(userText);
