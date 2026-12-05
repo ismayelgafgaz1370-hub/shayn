@@ -1365,6 +1365,7 @@ function openOperationsWindow(kind = 'menu', missionId = null) {
   const title = $('#operationsModalTitle');
   const body = $('#operationsModalBody');
   if (!modal || !title || !body) return;
+  closeSettings();
   const s = getOperationsSnapshot();
   const selected = missionId ? s.history.find(m => m.id === missionId) : null;
   if (kind === 'menu') {
@@ -1412,7 +1413,11 @@ function closeOperationsWindow() {
   window.setTimeout(() => { modal.hidden = true; }, 220);
 }
 
-bind($('#showOperationsWindow'), 'click', () => openOperationsWindow('menu'));
+bind($('#showOperationsWindow'), 'click', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  openOperationsWindow('menu');
+});
 bind($('#operationsModalClose'), 'click', closeOperationsWindow);
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', (event) => {
