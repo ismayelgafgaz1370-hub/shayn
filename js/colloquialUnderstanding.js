@@ -311,6 +311,27 @@ function resolveReference(original, canonical, contextText) {
   return { type:hit[0], confidence:0.93, candidate, note:'مرجع با اولویت دادن به آخرین درخواست کاربر حل شد.' };
 }
 
+function detectConversationRoles(text, contextText='') {
+  const value=String(text||'').trim();
+  const context=String(contextText||'').trim();
+  const labeledAssistant=/(?:^|\\n)\\s*(?:شاین|shayn|assistant|دستیار)\\s*:/i.test(value);
+  const labeledUser=/(?:^|\\n)\\s*(?:کاربر|user|من)\\s*:/i.test(value);
+  const labeledContextAssistant=/(?:^|\\n)\\s*(?:شاین|shayn|assistant|دستیار)\\s*:/i.test(context);
+  const labeledContextUser=/(?:^|\\n)\\s*(?:کاربر|user|من)\\s*:/i.test(context);
+  const hasQuotedReply=/(?:یه لحظه،|منبع زنده|جواب نداد|نتونستم|در حال پردازش|پاسخ شاین|شاین گفت|شاین جواب داد)/i.test(value);
+  let currentRole='user_message';
+  if (labeledAssistant && !labeledUser) currentRole='quoted_assistant_message';
+  else if (labeledUser && !labeledAssistant) currentRole='quoted_user_message';
+  else if (hasQuotedReply) currentRole='likely_quoted_assistant_message';
+  const contextRoles=[];
+  if (labeledContextUser) contextRoles.push('user');
+  if (labeledContextAssistant) contextRoles.push('assistant');
+  const roleSignals=[];
+  if (currentRole!=='user_message') roleSignals.push('متن فعلی احتمالاً نقل‌قول/گزارش پاسخ شاین است');
+  if (contextRoles.includes('user') && contextRoles.includes('assistant')) roleSignals.push('زمینه شامل نوبت‌های کاربر و شاین است');
+  return { currentRole, contextRoles, roleSignals, quoted:currentRole!=='user_message' };
+}
+
 function detectAmbiguity(original, analysis, contextText) {
   const tokens=tokenize(original), short=tokens.length<=3;
   if (analysis.reference?.type==='unresolved') return {isAmbiguous:true,confidence:0.92,reason:'به «آن/همان/قبلی» اشاره شده اما مرجع روشن نیست.'};
@@ -325,6 +346,7 @@ function understand(input, options={}) {
   const originalText=String(input||'').trim();
   const canonicalText=fixWords(normalizeBasic(originalText));
   const contextText=String(options.context||options.conversation||'').trim();
+  const conversationRoles=detectConversationRoles(originalText,contextText);
   const intentInfo=detectIntent(canonicalText,contextText);
   const entities=extractEntities(canonicalText);
   const keywords=extractKeywords(canonicalText);
@@ -353,7 +375,9 @@ function understand(input, options={}) {
     tone:detectTone(originalText),
     conversationStyle:detectConversationStyle(originalText, detectTone(originalText)),
     playful:shouldJoke(originalText),
-    stickerCue:detectStickerCue(originalText)
+    stickerCue:detectStickerCue(originalText),
+    conversationRole:conversationRoles.currentRole,
+    contextRoles:conversationRoles.contextRoles
   };
   const speechAct=detectSpeechAct(originalText,canonicalText,intentInfo.intent);
   const analysis={intent:intentInfo.intent,confidence:intentInfo.confidence,entities,keywords,reference};
@@ -388,7 +412,9 @@ function understand(input, options={}) {
     features.tone && features.tone!=='neutral'?'لحن '+features.tone:'',
     features.conversationStyle && features.conversationStyle!=='natural'?'سبک پاسخ: '+features.conversationStyle:'',
     features.playful?'فضای شوخی/رفاقتی':'',
-    features.stickerCue && features.stickerCue!=='none'?'استیکر مناسب: '+features.stickerCue:''
+    features.stickerCue && features.stickerCue!=='none'?'استیکر مناسب: '+features.stickerCue:'',
+    conversationRoles.currentRole!=='user_message'?'نقش پیام: '+conversationRoles.currentRole:'',
+    conversationRoles.contextRoles.length?'نقش‌های موجود در زمینه: '+conversationRoles.contextRoles.join('، '):''
   ].filter(Boolean).join(' | ');
   return {
     originalText,canonicalText,intent:intentInfo.intent,confidence,
@@ -401,6 +427,7 @@ function understand(input, options={}) {
     hasActionVerb:features.hasActionVerb,exclusion:features.exclusion,
     discourseMarker:features.discourseMarker,colloquialAction:features.colloquialAction,
     directReference:features.directReference,quantityCue:features.quantityCue,tone:features.tone,playful:features.playful,stickerCue:features.stickerCue,
+    conversationRole:conversationRoles.currentRole,contextRoles:conversationRoles.contextRoles,quotedMessage:conversationRoles.quoted,
     correctionTarget:features.correctionTarget,comparisonTarget:features.comparisonTarget,
     needsClarification:ambiguity.isAmbiguous && ambiguity.confidence>=0.68,
     semanticSummary
