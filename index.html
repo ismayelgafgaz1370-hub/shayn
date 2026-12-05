@@ -99,7 +99,8 @@
               <span class="plus-menu__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3z"/></svg></span><span>گفتگوی تصویری</span>
             </button>
           </div>
-          <input type="file" id="imageInput" accept="image/*" hidden />
+          <input type="file" id="imageInput" accept="image/*" multiple hidden />
+          <input type="file" id="videoInput" accept="video/*" multiple hidden />
           <input type="file" id="fileInput" hidden />
           <button type="button" class="send-btn" id="sendBtn" aria-label="ارسال پیام" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7 7-17z"/></svg>
@@ -117,10 +118,19 @@
         <button class="icon-btn" id="attachmentPreviewClose" aria-label="بستن">×</button>
       </div>
       <div class="attachment-preview__body">
+        <div class="attachment-preview__toolbar" id="attachmentImageToolbar" hidden>
+          <button type="button" class="btn" id="attachmentZoomOut">−</button>
+          <button type="button" class="btn" id="attachmentZoomReset">۱۰۰٪</button>
+          <button type="button" class="btn" id="attachmentZoomIn">+</button>
+          <button type="button" class="btn" id="attachmentCropBtn">برش</button>
+          <button type="button" class="btn btn--secondary" id="attachmentCropCancelBtn" hidden>لغو برش</button>
+        </div>
         <div class="attachment-preview__image-wrap" id="attachmentImageWrap" hidden>
           <canvas id="attachmentCanvas"></canvas>
-          <div class="attachment-preview__hint">برای علامت‌گذاری، روی تصویر بکشید.</div>
+          <div class="attachment-preview__crop-box" id="attachmentCropBox" hidden></div>
+          <div class="attachment-preview__hint" id="attachmentPreviewHint">برای علامت‌گذاری، روی تصویر بکشید.</div>
         </div>
+        <div class="attachment-preview__media-list" id="attachmentMediaList"></div>
         <div class="attachment-preview__file" id="attachmentFileCard" hidden>
           <div class="attachment-preview__file-icon">📎</div>
           <div>
