@@ -9,10 +9,13 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
+let memoryManagerReady = import('./memoryManager.js?v=54')
+  .then((module) => module.memoryManager || null)
+  .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=53')
+let shaynCoreReady = import('./shaynCoreServices.js?v=54')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -831,6 +834,44 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
+
+
+  // Memory commands must bypass the LLM completely. This is a safe fallback
+  // so a failed Shayn Core module cannot turn a memory request into a generic answer.
+  const memoryManagerDirect = await memoryManagerReady;
+  const memoryText = String(userInput).trim();
+  const rememberMatch = memoryText.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:：-]?\s*(.+)$/i);
+  if (rememberMatch && memoryManagerDirect) {
+    const fact = rememberMatch[1].trim();
+    const saved = await memoryManagerDirect.saveMemory(
+      'user_note:' + fact.slice(0, 100),
+      fact,
+      'personal_knowledge',
+      'explicit_user_request',
+      5
+    );
+    const reply = saved.success
+      ? 'باشه، این مورد را در حافظه بلندمدتم ذخیره کردم.'
+      : 'ذخیره در حافظه انجام نشد: ' + (saved.error || 'خطای ذخیره‌ساز');
+    renderMessages(reply, 'agent');
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
+  if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(memoryText) && memoryManagerDirect) {
+    const result = await memoryManagerDirect.listMemories('personal_knowledge', 100);
+    const notes = result.memories.slice(0, 30).map(item => {
+      const content = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+      return '• ' + content;
+    });
+    const reply = notes.length
+      ? 'این موارد را در حافظه بلندمدتم دارم:\n' + notes.join('\n')
+      : 'هنوز یادداشت بلندمدت مشخصی درباره‌ات ذخیره نشده است.';
+    renderMessages(reply, 'agent');
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
 
   // تمام درخواست‌های موقعیت فقط از یک مسیر اختصاصی عبور می‌کنند.
   if (/موقعیت|لوکیشن|location/i.test(userInput)) {
