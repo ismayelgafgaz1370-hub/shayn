@@ -9,13 +9,13 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
-let memoryManagerReady = import('./memoryManager.js?v=54')
+let memoryManagerReady = import('./memoryManager.js?v=55')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=54')
+let shaynCoreReady = import('./shaynCoreServices.js?v=55')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -858,7 +858,7 @@ async function handleUserInput(userInput, options = {}) {
     renderAll();
     return;
   }
-  if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(memoryText) && memoryManagerDirect) {
+  if (/^(?:(?:چی|چ[یی])\s*(?:از من\s*)?(?:می[‌ ]دونی|یادت\s*(?:ه|مونده)|یادت\s*ه|یادت\s*مونده)|چه چیزهایی از من یادت(?:ه|مونده)|چی\s*یادت\s*(?:مونده|ه)|یادت\s*چی(?:ه|مونده|یادت\s*ه)|حافظه[‌ ]ات رو نشون بده|حافظه\s*منو\s*(?:نشون بده|بگو)|از من چی یادت مونده)\s*(?:بگو|رو\s*بگو)?\s*[؟?]?$/i.test(memoryText) && memoryManagerDirect) {
     const result = await memoryManagerDirect.listMemories('personal_knowledge', 100);
     const notes = result.memories.slice(0, 30).map(item => {
       const content = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
