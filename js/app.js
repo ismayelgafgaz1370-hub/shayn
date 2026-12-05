@@ -576,6 +576,16 @@ async function handleUserInput(userInput, options = {}) {
     if (needsLiveData) {
       try {
         if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
+        let liveDataText = null;
+        try {
+          if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(userInput);
+        } catch (_) {}
+        if (liveDataText) {
+          renderMessages(normalizeAssistantText(liveDataText), 'agent');
+          if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
+          if (options.speakReply && voiceActive) speakShayn(liveDataText);
+          return;
+        }
         const liveData = await shaynServices.webSearchEngine.search(userInput, { max_results: 7, cacheTtlMs: 0 });
         const liveResults = (liveData.results || []).slice(0, 7);
         const liveLines = liveResults.map((item, index) =>
@@ -588,7 +598,7 @@ async function handleUserInput(userInput, options = {}) {
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
       } catch (liveError) {
-        renderMessages('برای این سؤال به اطلاعات زنده نیاز است، اما جست‌وجوی وب موفق نشد. لطفاً اتصال و اعتبار کلید Tavily را در تنظیمات بررسی کن. جزئیات خطا: ' + (liveError?.message || liveError), 'system_error');
+        renderMessages('برای این سؤال اطلاعات زنده لازم است، اما منبع داده فعلاً در دسترس نبود. دوباره چند لحظه بعد امتحان کن.', 'system_error');
       }
       return;
     }
