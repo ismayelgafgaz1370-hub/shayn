@@ -1,5 +1,5 @@
 let shaynServices = null;
-let shaynCoreReady = import('./lunaServices.js')
+let shaynCoreReady = import('./shaynCoreServices.js')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
