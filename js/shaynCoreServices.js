@@ -138,7 +138,7 @@ async function tavily(query, options={}) {
 }
 async function fetchJson(url, options = {}) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 9000);
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 15000);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal, headers: { Accept: 'application/json', ...(options.headers || {}) } });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -151,7 +151,7 @@ async function fetchJson(url, options = {}) {
 export class LiveDataRouter {
   constructor() {
     this.cache = new Map();
-    this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether', sol: 'solana' };
+    this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether', sol: 'solana', pepe: 'pepe' };
     this.fxCodes = { usd: 'USD', eur: 'EUR', gbp: 'GBP', try: 'TRY', chf: 'CHF', jpy: 'JPY', cad: 'CAD', aud: 'AUD' };
   }
 
@@ -163,10 +163,10 @@ export class LiveDataRouter {
 
   parse(text) {
     const value = this.normalize(text);
-    const crypto = value.match(/(?:بیت ?کوین|btc|اتریوم|eth|تتر|usdt|سولانا|sol)/i);
+    const crypto = value.match(/(?:بیت ?کوین|btc|اتریوم|eth|تتر|usdt|سولانا|sol|پپه|pepe|pepecoin)/i);
     if (crypto) {
-      const key = /اتریوم|eth/i.test(crypto[0]) ? 'eth' : /تتر|usdt/i.test(crypto[0]) ? 'usdt' : /سولانا|sol/i.test(crypto[0]) ? 'sol' : 'btc';
-      return { kind: 'crypto', asset: key, label: key === 'btc' ? 'بیت‌کوین' : key === 'eth' ? 'اتریوم' : key === 'sol' ? 'سولانا' : 'تتر' };
+      const key = /اتریوم|eth/i.test(crypto[0]) ? 'eth' : /تتر|usdt/i.test(crypto[0]) ? 'usdt' : /سولانا|sol/i.test(crypto[0]) ? 'sol' : /پپه|pepe/i.test(crypto[0]) ? 'pepe' : 'btc';
+      return { kind: 'crypto', asset: key, label: key === 'btc' ? 'بیت‌کوین' : key === 'eth' ? 'اتریوم'  : key === 'sol' ? 'سولانا' : key === 'pepe' ? 'پپه (PEPE)' : 'تتر' };
     }
 
     const names = [
