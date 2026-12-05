@@ -1848,14 +1848,16 @@ bind($('#operationsModalBody'), 'click', async (event) => {
 });
 
 bind($('#proxyBtn'), 'click', toggleProxy);
-bind($('#toggleProxySettings'), 'click', toggleProxy);\nbind($('#addProxyPool'), 'click', addProxyPoolEntries);
+bind($('#toggleProxySettings'), 'click', toggleProxy);
+bind($('#addProxyPool'), 'click', addProxyPoolEntries);
 bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('استخر پروکسی بررسی شد.'); }});
 bind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
 bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
-bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });\nbind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });
+bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
