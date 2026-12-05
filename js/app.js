@@ -1,3 +1,5 @@
+import { lunaCapabilityAgent } from './lunaServices.js';
+
 // محتوای اجرایی js/app.js: پیاده‌سازی حلقه کامل Chat -> Router -> Orchestrator -> Result -> renderMessages
 
 // انتخاب عناصر UI
@@ -123,6 +125,15 @@ async function handleUserInput(userInput) {
   renderTitle('در حال پردازش...');
 
   try {
+    // مسیر اصلی: شاین (رابط چت) -> لونا (تشخیص و اجرای قابلیت‌ها) -> ابزار/عامل تخصصی
+    // اگر لونا برای درخواست عامل تخصصی نداشته باشد، پاسخ عادی از Groq گرفته می‌شود.
+    const lunaResult = await lunaCapabilityAgent.execute({ text: userInput });
+    if (lunaResult !== null && lunaResult !== undefined && lunaResult !== false) {
+      const lunaAnswer = typeof lunaResult === 'string' ? lunaResult : JSON.stringify(lunaResult);
+      renderMessages(lunaAnswer, 'agent');
+      return;
+    }
+
     const apiKey = window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key');
     if (!apiKey) {
       renderMessages('برای چت واقعی، ابتدا کلید Groq API را در تنظیمات وارد کنید.', 'system_warning');
