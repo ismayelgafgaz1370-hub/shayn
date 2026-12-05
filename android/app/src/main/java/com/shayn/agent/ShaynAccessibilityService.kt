@@ -1,10 +1,105 @@
 package com.shayn.agent
+
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityEvent
-class ShaynAccessibilityService:AccessibilityService(){
- companion object{ @Volatile var instance:ShaynAccessibilityService?=null }
- override fun onServiceConnected(){super.onServiceConnected();instance=this}
- override fun onAccessibilityEvent(event:AccessibilityEvent?){}
- override fun onInterrupt(){}
- override fun onDestroy(){instance=null;super.onDestroy()}
+import kotlinx.coroutines.*
+import java.util.Locale
+
+class ShaynAccessibilityService: AccessibilityService() {
+    companion object { @Volatile var instance: ShaynAccessibilityService? = null }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+    override fun onInterrupt() {}
+
+    fun findText(text: String): AccessibilityNodeInfo? =
+        rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
+
+    fun clickText(text: String): Boolean {
+        val node = findText(text) ?: return false
+        return clickNode(node)
+    }
+
+    fun clickNode(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        var parent = node.parent
+        while (parent != null) {
+            if (parent.isClickable) return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            parent = parent.parent
+        }
+        return false
+    }
+
+    fun setText(text: String, value: String): Boolean {
+        val node = findText(text) ?: return false
+        return setNodeText(node, value)
+    }
+
+    fun setNodeText(node: AccessibilityNodeInfo?, value: String): Boolean {
+        if (node == null) return false
+        val args = Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun clickAny(labels: List<String>): Boolean {
+        for (label in labels) if (clickText(label)) return true
+        return false
+    }
+
+    fun typeIntoFirstEditable(value: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isEditable || node.className?.toString()?.contains("EditText", true) == true) {
+                if (setNodeText(node, value)) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
+    fun performSwipeUp(): Boolean {
+        val path = Path().apply { moveTo(540f, 1600f); lineTo(540f, 500f) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 450))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun performTap(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y); lineTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 100))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun requestSnappRide(origin: String, destination: String): Boolean {
+        val app = packageManager.getLaunchIntentForPackage("cab.snapp") ?: return false
+        app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(app)
+        scope.launch {
+            delay(1800)
+            typeIntoFirstEditable(origin)
+            delay(600)
+            typeIntoFirstEditable(destination)
+            delay(600)
+            clickAny(listOf("ادامه", "تأیید", "ثبت", "انتخاب مقصد", "مقصد"))
+        }
+        return true
+    }
+
+    override fun onDestroy() { scope.cancel(); instance = null; super.onDestroy() }
 }
