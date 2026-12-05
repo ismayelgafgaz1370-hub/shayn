@@ -856,10 +856,10 @@ ul {
 }
 
 .send-btn:disabled {
-  opacity: 0.5;
+  opacity: 1;
   cursor: not-allowed;
-  background: var(--surface);
-  color: var(--muted);
+  background: var(--accent);
+  color: #fff;
 }
 
 .composer__note {
@@ -1263,5 +1263,5 @@ ul {
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #ec4899;
+  background: #06b6d4;
 }
