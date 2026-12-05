@@ -20,3 +20,7 @@
 /* Keep application windows dark; turquoise applies only to UI boxes/controls */
 .sidebar,.mission-panel,.settings-drawer__panel,.feature-access-modal__panel,.composer-popup,.designer-credit{background:#18181d!important;color:var(--text)!important;border-color:var(--line)!important}
 .sidebar__head{border-bottom-color:var(--line)!important}.history__title,.mission-empty,.welcome__sub{color:var(--muted)!important}.setting{border-bottom-color:var(--line)!important}.feature-row{border-bottom-color:var(--line)!important}.brand__mark{color:var(--accent)!important}.brand__name{color:var(--text)!important}.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button{color:#22c55e!important}
+
+
+/* Simple center chat circle */
+.shayn-simple-orb{width:72px;height:72px;border-radius:50%;background:#14b8a6;box-shadow:0 0 24px #14b8a666;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
