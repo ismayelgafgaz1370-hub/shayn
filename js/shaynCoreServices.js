@@ -320,13 +320,33 @@ export class LiveDataRouter {
         }
         }
       } else {
-        const id = this.cryptoIds[parsed.asset];
-        const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
-        const quote = data?.[id]?.usd;
-        if (!Number.isFinite(Number(quote))) throw new Error('live_crypto_unavailable');
-        const change = Number(data[id].usd_24h_change);
-        result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + Number(quote).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' دلار آمریکا' +
-          (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') + '.\nمنبع داده: CoinGecko\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+        // Browser-safe live crypto quote from NerkhAra; CoinGecko remains fallback.
+        try {
+          let item = null;
+          try {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.asset) + '.json');
+            item = data?.item || null;
+          } catch (_) {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
+            item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.asset) : null;
+          }
+          const quote = Number(item?.price);
+          if (Number.isFinite(quote) && quote > 0) {
+            const change = Number(item?.change_pct);
+            result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + quote.toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' تتر' +
+              (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
+              '\\nمنبع داده: NerkhAra\\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR'));
+          }
+        } catch (_) {}
+        if (!result) {
+          const id = this.cryptoIds[parsed.asset];
+          const data = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(id) + '&vs_currencies=usd&include_24hr_change=true');
+          const quote = data?.[id]?.usd;
+          if (!Number.isFinite(Number(quote))) throw new Error('live_crypto_unavailable');
+          const change = Number(data[id].usd_24h_change);
+          result = 'قیمت لحظه‌ای ' + parsed.label + ': ' + Number(quote).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' دلار آمریکا' +
+            (Number.isFinite(change) ? '؛ تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') + '.\\nمنبع داده: CoinGecko\\nزمان دریافت: ' + new Date().toLocaleString('fa-IR');
+        }
       }
     } else {
       const base = this.fxCodes[parsed.from];
