@@ -21,7 +21,7 @@ export class MemoryManager {
     return [
       /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth(?:orization)?\s*[:=]|bearer\s+[a-z0-9._-]{12,})/i,
       /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase)\s*[:=]/i,
-      /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,})\b/i,
+      /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,}|sk[_-](?:live|test)[_-][a-z0-9]{12,}|ghp_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|xox[baprs]-[a-z0-9-]{12,})\b/i,
       /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
       /\b(?:\d[ -]*?){13,19}\b/,
       /\b09\d{9}\b|\+?98[\s-]?9\d{9}\b/,
@@ -252,7 +252,8 @@ export class MemoryManager {
     const longTerm = await this.searchMemory(query, null, null, maxItems);
     const recent = [...this.memoryStore.values()].filter(item => item.type === 'conversation')
       .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, Math.min(12, maxItems)).reverse();
-    const selected = [...longTerm.results.filter(item => item.type !== 'conversation'), ...recent];
+    const corrections = await this.listMemories('learning_correction', 3);
+    const selected = [...longTerm.results.filter(item => item.type !== 'conversation'), ...corrections.memories, ...recent];
     const unique = [...new Map(selected.map(item => [item.memoryId, item])).values()];
     return unique.map(item => {
       const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
