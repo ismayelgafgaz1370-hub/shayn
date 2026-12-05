@@ -392,7 +392,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
         max_tokens: 500,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\\n\\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\\n' + memoryContext : '') },
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
           { role: 'user', content: userText }
         ]
       })
@@ -628,6 +628,7 @@ export class ShaynCore {
 
   async handleMemoryCommand(text) {
     const value = String(text || '').trim();
+
     if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(value)) {
       const result = await memoryManager.listMemories('personal_knowledge', 100);
       const notes = result.memories.slice(0, 30).map(item => {
@@ -637,10 +638,9 @@ export class ShaynCore {
       return notes.length ? 'این موارد را در حافظه بلندمدتم دارم:\n' + notes.join('\n') : 'هنوز یادداشت بلندمدت مشخصی درباره‌ات ذخیره نشده است.';
     }
 
-    const forgetMatch = value.match(/^(?:این(?:s+را)?s+فراموشs+کن|فراموشs+کن|ازs+حافظهs+پاکs+کن)s*[:：-]?s*(.+)$/i);
+    const forgetMatch = value.match(/^(?:این(?:\s+را)?\s+فراموش\s+کن|فراموش\s+کن|از\s+حافظه\s+پاک\s+کن)\s*[:：-]?\s*(.+)$/i);
     if (forgetMatch) {
       const query = forgetMatch[1].trim();
-      if (!query) return 'بگو دقیقاً کدام یادداشت را فراموش کنم.';
       const result = await memoryManager.listMemories('personal_knowledge', 500);
       const matches = result.memories.filter(item => {
         const body = (String(item.key) + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))).toLocaleLowerCase();
@@ -650,7 +650,7 @@ export class ShaynCore {
       return matches.length ? matches.length + ' یادداشت مرتبط از حافظه بلندمدت حذف شد.' : 'یادداشت مطابق این عبارت پیدا نشد.';
     }
 
-    if (/^(?:همهs+)?(?:حافظه|حافظه[‌ ]ات)(?:s+را|s+رو)?s+(?:کاملs+)?پاکs+کن$/i.test(value)) {
+    if (/^(?:همه\s+)?(?:حافظه|حافظه[‌ ]ات)(?:\s+را|\s+رو)?\s+(?:کامل\s+)?پاک\s+کن$/i.test(value)) {
       return 'برای جلوگیری از حذف تصادفی، اگر مطمئنی تمام حافظه شاین پاک شود، دقیقاً بنویس: «تأیید پاک‌سازی کامل حافظه».';
     }
     if (value === 'تأیید پاک‌سازی کامل حافظه') {
@@ -658,7 +658,7 @@ export class ShaynCore {
       return result.success ? 'تمام حافظه محلی شاین پاک شد.' : 'پاک‌سازی انجام نشد؛ خطای ذخیره‌ساز: ' + result.error;
     }
 
-    const correction = value.match(/^(?:اصلاح|تصحیح|درستشs+این(?:ه| است))s*[:：-]s*(.+)$/i);
+    const correction = value.match(/^(?:اصلاح|تصحیح|درستش\s+این(?:ه| است))\s*[:：-]\s*(.+)$/i);
     if (correction) {
       const history = await memoryManager.listMemories('conversation', 300);
       const lastAssistant = history.memories.find(item => item.value?.role === 'assistant' && item.value?.content);
@@ -666,7 +666,7 @@ export class ShaynCore {
         const learned = await learningEngine.registerCorrection(lastAssistant.value.content, correction[1].trim());
         return learned.success ? null : 'اصلاح ذخیره نشد: ' + (learned.error || 'خطای حافظه');
       }
-      return null;
+      return 'برای ثبت اصلاح، ابتدا باید پاسخی از شاین وجود داشته باشد.';
     }
     return null;
   }
@@ -739,7 +739,12 @@ export class ShaynCore {
     }
 
     // Deterministic live-data requests bypass LLM classification to avoid misrouting and unnecessary API usage.
-    const memoryCommandResult = await this.handleMemoryCommand(userText);\n    if (memoryCommandResult !== null) return memoryCommandResult;\n\n    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.\n    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });\n    const requiresLiveData = isLiveInformationQuestion(userText);
+    const memoryCommandResult = await this.handleMemoryCommand(userText);
+    if (memoryCommandResult !== null) return memoryCommandResult;
+
+    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
+    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });
+    const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
     if (!requiresLiveData) {
       try {
