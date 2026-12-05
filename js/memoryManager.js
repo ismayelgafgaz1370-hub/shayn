@@ -94,23 +94,30 @@ export class MemoryManager {
 
   async _persistAll() {
     if (this.backend === 'indexeddb' && this.db) {
-      await new Promise((resolve, reject) => {
-        const tx = this.db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        store.clear();
-        this.memoryStore.forEach(record => store.put(record));
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error || new Error('IndexedDB sync failed'));
-        tx.onabort = () => reject(tx.error || new Error('IndexedDB sync aborted'));
-      });
-    } else if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.clear();
+          this.memoryStore.forEach(record => store.put(record));
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB sync failed'));
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB sync aborted'));
+        });
+        return;
+      } catch (error) {
+        if (typeof localStorage === 'undefined') throw error;
+        this.backend = 'localstorage';
+      }
+    }
+    if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
     }
   }
 
   async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
     await this.ready;
-    if (this._isSensitive(key) || this._isSensitive(value) || this._isSensitive(metadata)) {
+    if (this._isSensitive(key) || this._isSensitive(value) || this._isSensitive(metadata) || this._isSensitive(source) || this._isSensitive(type)) {
       return { success: false, error: 'sensitive_data_blocked' };
     }
     const safeKey = String(key || '').trim().slice(0, 160);
@@ -140,11 +147,12 @@ export class MemoryManager {
         this.memoryStore.delete(oldest.memoryId);
         pruned = true;
       }
+      await this._persist(record);
       if (pruned) await this._persistAll();
-      else await this._persist(record);
       return { success: true, memory: record, backend: this.backend };
     } catch (error) {
-      this.memoryStore.delete(record.memoryId);
+      if (existing) this.memoryStore.set(existing.memoryId, existing);
+      else this.memoryStore.delete(record.memoryId);
       return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) };
     }
   }
@@ -230,10 +238,14 @@ export class MemoryManager {
 
   async clearMemories(type = null) {
     await this.ready;
+    const previous = new Map(this.memoryStore);
     if (type) [...this.memoryStore.values()].filter(item => item.type === type).forEach(item => this.memoryStore.delete(item.memoryId));
     else this.memoryStore.clear();
     try { await this._persistAll(); return { success: true, remaining: this.memoryStore.size }; }
-    catch (error) { return { success: false, error: 'memory_clear_failed', detail: error?.message || String(error) }; }
+    catch (error) {
+      this.memoryStore = previous;
+      return { success: false, error: 'memory_clear_failed', detail: error?.message || String(error) };
+    }
   }
 
   async compact() {
