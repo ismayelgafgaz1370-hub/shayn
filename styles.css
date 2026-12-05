@@ -2000,3 +2000,8 @@ ul {
 .chat-orb, .orb, .assistant-orb, .welcome-orb, .welcome__orb { --shayn-orb-color:#22C55E !important; }
 .chat-orb::before, .orb::before, .assistant-orb::before, .welcome-orb::before, .welcome__orb::before { border-color:#22C55E !important; box-shadow:0 0 34px rgba(34,197,94,.55) !important; }
 .chat-orb::after, .orb::after, .assistant-orb::after, .welcome-orb::after, .welcome__orb::after { background:#22C55E !important; }
+
+/* v60 test marker */
+.welcome__circle { background:#A855F7 !important; }
+.welcome__circle--second { background:#D8B4FE !important; }
+.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#A855F7 !important; }
