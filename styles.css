@@ -1231,3 +1231,12 @@ ul {
 .sidebar.open {
   transform: translateX(0);
 }
+
+/* دایره بالای ستاره خوش‌آمد */
+.welcome__circle {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  background: #ffffff;
+}
