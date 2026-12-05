@@ -71,6 +71,7 @@ const IDIOMS = [
 ];
 
 const NEGATION = /(?:نمی|نیست|نباشه|نکن|نکنه|نه|بدون|هرگز|هیچ(?:وقت|کس|چیز)?)/i;
+const PRICE_SHORTHAND = /^(?:دلار|یورو|پوند|درهم|لیر|تتر|usdt|بیت\s*کوین|btc|اتریوم|eth|سولانا|sol|پپه|pepe)\s+(?:چی|چنده|قیمت(?:ش|ش\s*)?\s+چنده)\s*[؟?]?$/i;
 const QUESTION_WORDS = /(?:چی|چه|چرا|چطور|چگونه|کجا|کی|کِی|کدوم|چند|آیا|میشه|میتونی|می توانی|منظور)/i;
 const POLITE = /(?:لطفا|لطفاً|میشه|میتونی|اگر میشه|زحمت|خواهشا|خواهش می کنم)/i;
 const URGENT = /(?:فوری|سریع|همین الان|الان انجام بده|عجله|زود)/i;
@@ -228,6 +229,7 @@ function extractKeywords(text) {
 
 function detectIntent(text, contextText='') {
   const canonical = normalizeBasic(text);
+  if (PRICE_SHORTHAND.test(canonical)) return { intent:'live_data', confidence:0.98, candidates:['live_data','question'] };
   const candidates = INTENTS.filter(([,p])=>p.test(canonical)).map(([name])=>name);
   if (candidates.length) {
     const priority = ['memory_save','memory_recall','cancel','clarification','search_or_find','action_request','comparison','live_data','capability_question','explanation','continue_previous'];
