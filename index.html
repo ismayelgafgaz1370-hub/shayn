@@ -84,6 +84,9 @@
       <div class="composer">
         <div class="composer__inner">
           <textarea id="input" class="composer__input" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea>
+          <button type="button" class="camera-btn" id="cameraBtn" aria-label="شروع مکالمه تصویری" title="مکالمه تصویری">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z"/><path d="m17 11 5-3v8l-5-3z"/></svg>
+          </button>
           <button type="button" class="voice-btn" id="voiceBtn" aria-label="شروع مکالمه صوتی" title="مکالمه صوتی">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4M8 22h8"/></svg>
           </button>
@@ -94,6 +97,28 @@
         <p class="composer__note">پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.</p>
       </div>
     </main>
+  </div>
+
+  <div class="vision-drawer" id="visionDrawer" hidden>
+    <div class="vision-drawer__backdrop" id="visionCloseBackdrop"></div>
+    <div class="vision-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="visionTitle">
+      <div class="vision-drawer__head">
+        <h2 id="visionTitle">مکالمه تصویری با شاین</h2>
+        <button class="icon-btn vision-drawer__close" id="visionCloseBtn" aria-label="بستن">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="vision-drawer__body">
+        <video id="visionVideo" class="vision-video" autoplay playsinline muted></video>
+        <canvas id="visionCanvas" hidden></canvas>
+        <div class="vision-status" id="visionStatus">دوربین خاموش است.</div>
+        <div class="vision-actions">
+          <button type="button" class="btn btn--secondary" id="visionAskBtn" disabled>شاین، الان منو ببین</button>
+          <button type="button" class="btn btn--danger" id="visionStopBtn">قطع دوربین</button>
+        </div>
+        <p class="vision-note">وقتی مکالمه تصویری روشن باشد، شاین هر چند ثانیه یک تصویر از دوربین را برای تحلیل می‌فرستد؛ تصویر فقط برای همین تحلیل ارسال می‌شود.</p>
+      </div>
+    </div>
   </div>
 
   <div class="settings-drawer" id="settingsDrawer" hidden>
