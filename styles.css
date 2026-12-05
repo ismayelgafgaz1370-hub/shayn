@@ -1312,3 +1312,55 @@ ul {
   margin-bottom: 0;
   background: #a855f7;
 }
+
+/* مکالمه تصویری زنده */
+.camera-btn {
+  position: absolute;
+  right: 100px;
+  top: 50%;
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.camera-btn:hover { background: var(--surface); color: var(--accent); }
+.camera-btn svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.vision-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: block;
+  pointer-events: none;
+  visibility: hidden;
+}
+.vision-drawer.open { visibility: visible; pointer-events: auto; }
+.vision-drawer__backdrop { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity .2s ease; }
+.vision-drawer.open .vision-drawer__backdrop { opacity:1; }
+.vision-drawer__panel {
+  position:absolute; inset:0; margin:auto; width:min(620px,94vw); height:min(760px,94vh);
+  background:var(--panel); border:1px solid var(--border); border-radius:18px; overflow:hidden;
+  box-shadow:0 24px 80px rgba(0,0,0,.45); transform:scale(.96); opacity:0;
+  transition:transform .2s ease, opacity .2s ease; display:flex; flex-direction:column;
+}
+.vision-drawer.open .vision-drawer__panel { transform:scale(1); opacity:1; }
+.vision-drawer__head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); }
+.vision-drawer__head h2 { color:var(--text); font-size:17px; }
+.vision-drawer__close { width:34px; height:34px; border-radius:9px; background:var(--surface); color:var(--muted); }
+.vision-drawer__body { padding:16px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+.vision-video { width:100%; aspect-ratio:4/3; object-fit:cover; background:#000; border-radius:14px; transform:scaleX(-1); }
+.vision-status { min-height:22px; color:var(--text); font-size:13px; text-align:center; }
+.vision-actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.vision-note { margin:0; color:var(--muted); font-size:11px; line-height:1.7; text-align:center; }
+@media (max-width:520px) {
+  .camera-btn { right: 98px; }
+  .vision-drawer__panel { width:100vw; height:100vh; border-radius:0; }
+}
