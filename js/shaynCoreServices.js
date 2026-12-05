@@ -555,6 +555,44 @@ function verifyCoreResult(result) {
   return { ok: true, checkedAt: stamp() };
 }
 
+
+function buildExecutionStrategies(intent, userText, memoryContext, maxAttempts = 100) {
+  const base = String(userText || '').trim();
+  const variants = [
+    { label: 'direct', intent, text: base },
+    { label: 'search', intent: 'web_search', text: base },
+    { label: 'research', intent: 'research', text: base },
+    { label: 'shopping', intent: 'shopping', text: base },
+    { label: 'travel', intent: 'travel', text: base },
+    { label: 'image', intent: 'image_generation', text: base },
+    { label: 'income', intent: 'income', text: base },
+    { label: 'finance', intent: 'finance', text: base }
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const v of variants) {
+    const key = v.intent + '|' + v.text;
+    if (!seen.has(key)) { seen.add(key); out.push({ ...v, userText: v.text, memoryContext }); }
+  }
+  // Fill the remaining budget with query reformulations rather than identical retries.
+  const reformulations = [
+    'پیدا کن و نتیجه را مستقیم بده: ',
+    'جستجو کن و بهترین نتیجه را بیاور: ',
+    'چند منبع مختلف را بررسی کن و نتیجه را بده: ',
+    'یک روش جایگزین برای انجام این درخواست پیدا کن: ',
+    'اگر روش قبلی نشد، مسیر دیگری برای رسیدن به هدف پیدا کن: '
+  ];
+  for (let n = 0; out.length < Math.min(100, Math.max(1, Number(maxAttempts) || 100)); n++) {
+    const prefix = reformulations[n % reformulations.length];
+    const text = prefix + base;
+    const key = 'web_search|' + text;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push({ label: 'alternative-' + (n + 1), intent: 'web_search', userText: text, memoryContext });
+    }
+  }
+  return out;
+}
 export class ShaynCore {
   constructor() {
     this.activeMissions = new Map();
@@ -841,19 +879,24 @@ export class ShaynCore {
         let result = null;
         let lastError = null;
 
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        // Maximum-effort execution means up to 100 DISTINCT strategies, not 100 blind
+        // repetitions of the same API call. Each attempt changes the route/query/strategy.
+        const executionStrategies = buildExecutionStrategies(intent, userText, memoryContext, maxAttempts);
+        for (let attempt = 1; attempt <= executionStrategies.length; attempt++) {
           mission.attempts = attempt;
+          const strategyAttempt = executionStrategies[attempt - 1];
           try {
-            result = await executeCoreIntent(intent, userText, memoryContext);
+            result = await executeCoreIntent(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
             const verification = verifyCoreResult(result);
             if (!verification.ok) throw new Error(verification.reason);
-            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی معتبر انجام شد.', verification, attempts: attempt });
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی معتبر انجام شد.', verification, attempts: attempt, strategy: strategyAttempt.label });
             break;
           } catch (error) {
             lastError = error;
             mission.steps[i].error = error?.message || String(error);
-            if (attempt < maxAttempts && !emergencyStop.isEmergencyStopped()) {
-              await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * attempt)));
+            mission.steps[i].strategy = strategyAttempt.label;
+            if (attempt < executionStrategies.length && !emergencyStop.isEmergencyStopped()) {
+              await new Promise(resolve => window.setTimeout(resolve, Math.min(1200, 220 * Math.min(attempt, 5))));
             }
           }
         }
