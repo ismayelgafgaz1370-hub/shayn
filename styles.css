@@ -835,6 +835,30 @@ ul {
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
+.voice-btn {
+  position: absolute;
+  right: 56px;
+  top: 50%;
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.voice-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.voice-btn:hover { background: var(--surface); color: var(--accent); }
+.voice-btn[data-active="1"] { color: #ef4444; background: rgba(239, 68, 68, 0.1); animation: voicePulse 1.4s infinite ease-in-out; }
+.voice-btn:active { transform: translateY(-50%) scale(0.94); }
+@keyframes voicePulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,.15); } 50% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } }
+
 .send-btn {
   position: absolute;
   right: 4px;
