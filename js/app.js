@@ -24,7 +24,7 @@ let memoryManagerReady = import('./memoryManager.js?v=80')
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=80')
   .then((module) => {
     shaynServices = module;
@@ -1636,7 +1636,7 @@ function renderLocationAttachment(latitude, longitude) {
   notify('لوکیشن ارسال شد.');
 }
 
-async function handleImageSelection(event) {
+async async function handleImageSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
