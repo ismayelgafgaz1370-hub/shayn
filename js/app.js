@@ -1,9 +1,11 @@
-let llmRouter = null;\nlet shaynProxyPool = null;
+let llmRouter = null;
+let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const llmRouterReady = import('./llmRouter.js')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);\nconst multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
+const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynServices = null;
@@ -1845,11 +1847,15 @@ bind($('#operationsModalBody'), 'click', async (event) => {
   if (event.target.closest('#operationBackBtn')) return backOperationsWindow();
 });
 
-bind($('#proxyBtn'), 'click', toggleProxy);\nbind($('#toggleProxySettings'), 'click', toggleProxy);\nbind($('#addProxyPool'), 'click', addProxyPoolEntries);\nbind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('استخر پروکسی بررسی شد.'); }});\nbind($('#apiKeysBtn'), 'click', openApiKeys);
+bind($('#proxyBtn'), 'click', toggleProxy);
+bind($('#toggleProxySettings'), 'click', toggleProxy);\nbind($('#addProxyPool'), 'click', addProxyPoolEntries);
+bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('استخر پروکسی بررسی شد.'); }});
+bind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
-bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });\nbind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });\nbind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
+bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });\nbind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
