@@ -665,10 +665,49 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
     if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
     return true;
   } catch (locationError) {
-    const errorReply = 'تلاش برای پیدا کردن موقعیت ناموفق بود: ' + (locationError?.message || locationError);
-    renderMessages(errorReply, 'system_error');
-    if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
-    return true;
+    // اگر موتور عامل به هر دلیل بارگذاری نشد، موقعیت دقیق دستگاه را مستقیم از مرورگر می‌گیریم.
+    try {
+      if (!navigator.geolocation) throw new Error('مرورگر قابلیت موقعیت مکانی را ندارد.');
+      renderMessages('در حال دریافت موقعیت دقیق دستگاه...', 'agent');
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 15000
+        });
+      });
+      const latitude = position.coords.latitude;
+      const longitude = position.coords.longitude;
+      let address = '';
+      try {
+        const response = await fetch(
+          'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+          encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude),
+          { headers: { Accept: 'application/json' }, cache: 'no-store' }
+        );
+        if (response.ok) {
+          const data = await response.json();
+          address = data.display_name || data.address?.city || data.address?.town || data.address?.village || '';
+        }
+      } catch (_) {}
+      const reply = [
+        address ? 'آدرس تقریبی: ' + address : 'موقعیت دقیق دستگاه دریافت شد.',
+        'مختصات: ' + latitude.toFixed(6) + '، ' + longitude.toFixed(6),
+        'روش تشخیص: موقعیت دقیق دستگاه',
+        'دقت تقریبی: ' + Math.round(position.coords.accuracy) + ' متر'
+      ].join('\\n');
+      renderMessages(reply, 'agent');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
+      return true;
+    } catch (directLocationError) {
+      const code = directLocationError?.code;
+      const errorReply = code === 1
+        ? 'برای پیدا کردن لوکیشن زنده، اجازه دسترسی Location را برای شاین فعال کن و دوباره درخواست بده.'
+        : 'تلاش برای پیدا کردن موقعیت ناموفق بود: ' + (directLocationError?.message || locationError?.message || locationError);
+      renderMessages(errorReply, 'system_error');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
+      return true;
+    }
   }
 }
 
