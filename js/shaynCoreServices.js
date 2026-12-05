@@ -2,7 +2,15 @@ import { memoryManager } from './memoryManager.js';
 import { learningEngine } from './learningEngine.js';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
-const getKey = (name) => localStorage.getItem(name) || '';
+const getKey = (name) => {
+  try {
+    const direct = localStorage.getItem(name);
+    if (direct && direct.trim()) return direct.trim();
+    const short = name.replace(/^shayn\./, '');
+    const alt = localStorage.getItem('shayn.api_key.' + short);
+    return alt && alt.trim() ? alt.trim() : '';
+  } catch (_) { return ''; }
+};
 const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(name) || 'null') ?? fallback; } catch { return fallback; } };
 const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
 const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
