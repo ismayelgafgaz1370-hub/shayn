@@ -5,7 +5,9 @@ const key = (name) => {
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function bestProxyUrl() {
-  const best = await shaynProxyPool.best();
+  const pool = shaynProxyPool || await proxyPoolReady;
+  if (!pool) return '';
+  const best = await pool.best();
   return best?.url || '';
 }
 
@@ -18,7 +20,7 @@ function proxyUrl() {
 }
 
 function proxyConfigured() {
-  try { return !!proxyUrl() || shaynProxyPool.list().length > 0; } catch (_) { return !!proxyUrl(); }
+  try { return !!proxyUrl() || !!shaynProxyPool?.list?.().length; } catch (_) { return !!proxyUrl(); }
 }
 
 function proxyEnabled() {
@@ -53,8 +55,16 @@ async function waitForProxy() {
 }
 import { shaynOfflineCore } from './offlineCore.js';
 import { shaynCoreManager } from './coreManager.js';
-import { multiAgentOrchestrator } from './multiAgentOrchestrator.js';
-import { shaynProxyPool } from './proxyPool.js';
+
+let multiAgentOrchestrator = null;
+const multiAgentReady = import('./multiAgentOrchestrator.js')
+  .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
+  .catch((error) => { console.warn('Multi-Agent module unavailable; cloud chat remains available:', error); return null; });
+
+let shaynProxyPool = null;
+const proxyPoolReady = import('./proxyPool.js')
+  .then((module) => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; })
+  .catch((error) => { console.warn('Proxy pool unavailable; direct cloud chat remains available:', error); return null; });
 
 async function requestJson(url, init, timeoutMs = 30000) {
   const controller = new AbortController();
@@ -106,7 +116,9 @@ export class LLMRouter {
     }
     let proxy = proxyUrl();
     if (proxyToggleEnabled()) {
-      const best = await shaynProxyPool.waitForBest(proxyToggleEnabled);
+      const pool = shaynProxyPool || await proxyPoolReady;
+      if (!pool) throw new Error('استخر پروکسی بارگذاری نشد.');
+      const best = await pool.waitForBest(proxyToggleEnabled);
       proxy = best?.url || '';
       if (!proxy) throw new Error('پروکسی سالم در استخر پیدا نشد.');
     }
