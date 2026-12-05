@@ -24,3 +24,7 @@
 
 /* Simple center chat circle */
 .shayn-simple-orb{width:72px;height:72px;border-radius:50%;background:#14b8a6;box-shadow:0 0 24px #14b8a666;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+
+
+/* Open application windows above the top navigation controls */
+.sidebar{z-index:110}.mission-panel{z-index:110}.settings-drawer,.feature-access-modal{z-index:110}
