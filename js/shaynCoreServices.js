@@ -1,0 +1,869 @@
+import { memoryManager } from './memoryManager.js';
+import { learningEngine } from './learningEngine.js';
+// Shayn Core capability services for Shayn.
+// Browser-safe implementations; sensitive external actions always require explicit user approval.
+const getKey = (name) => localStorage.getItem(name) || '';
+const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(name) || 'null') ?? fallback; } catch { return fallback; } };
+const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
+const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+const stamp = () => new Date().toISOString();
+
+export class SelfCheckEngine {
+  async run() {
+    const checks = {
+      storage: typeof localStorage !== 'undefined',
+      fetch: typeof fetch === 'function',
+      groq: !!(getKey('shayn.groq_api_key') || window.GROQ_API_KEY),
+      webSearch: !!(getKey('shayn.tavily_api_key') || getKey('shayn.web_search_api_key')),
+      imageGeneration: !!getKey('shayn.replicate_api_key'),
+      speech: 'speechSynthesis' in window,
+      geolocation: !!navigator.geolocation
+    };
+    const required = ['storage', 'fetch'];
+    const optional = Object.keys(checks).filter(key => !required.includes(key));
+    return {
+      ok: required.every(key => checks[key]),
+      ready: required.every(key => checks[key]),
+      checks,
+      missingOptional: optional.filter(key => !checks[key]),
+      checkedAt: stamp()
+    };
+  }
+}
+export const selfCheckEngine = new SelfCheckEngine();
+
+export class SelfRecoveryEngine {
+  async recover(error, context = {}) {
+    const message = error?.message || String(error);
+    const action = /401|403|api.?key/i.test(message) ? 'credentials' : /network|fetch|timeout|429|5\d\d/i.test(message) ? 'retry' : 'fallback';
+    return { recovered: false, action, error: message, context, at: stamp() };
+  }
+}
+export const selfRecoveryEngine = new SelfRecoveryEngine();
+
+export class RetryFallbackEngine {
+  async executeWithRetry(fn, attempts = 3, delayMs = 350) {
+    let last;
+    for (let i = 0; i < Math.max(1, attempts); i++) {
+      try { return await fn(i); } catch (e) { last = e; if (i < attempts - 1) await new Promise(r => setTimeout(r, delayMs * (i + 1))); }
+    }
+    throw last;
+  }
+  async executeFallback(error, capability) {
+    return { success: false, error: error?.message || String(error), capability, fallback: true };
+  }
+}
+export const retryFallbackEngine = new RetryFallbackEngine();
+
+export class PriorityResourceManager {
+  constructor() { this.queue = []; this.active = 0; this.limit = 2; }
+  setPriority(taskId, priority = 1) { const t = this.queue.find(x => x.id === taskId); if (t) t.priority = priority; this.queue.sort((a,b) => b.priority-a.priority); return !!t; }
+  enqueue(task, priority = 1) { const item = { id: task.id || makeId('task'), task, priority, queuedAt: stamp() }; this.queue.push(item); this.queue.sort((a,b)=>b.priority-a.priority); return item.id; }
+  getNextTask() { return this.queue.shift() || null; }
+  acquireResource() { if (this.active >= this.limit) return false; this.active++; return true; }
+  releaseResource() { this.active = Math.max(0, this.active - 1); }
+  getQueueStatus() { return { active:this.active, limit:this.limit, queued:this.queue.length, queue:this.queue.map(x=>({id:x.id,priority:x.priority})) }; }
+}
+export const priorityResourceManager = new PriorityResourceManager();
+
+export class ActivityMonitor {
+  constructor() { this.activities = new Map(); }
+  startActivity(taskId, data = {}) { const a={taskId,...data,status:data.status||'running',startedAt:data.startedAt||stamp(),updatedAt:stamp()}; this.activities.set(taskId,a); return a; }
+  updateActivityStatus(taskId,status,data={}) { const a=this.activities.get(taskId)||{taskId}; Object.assign(a,data,{status,updatedAt:stamp()}); this.activities.set(taskId,a); return a; }
+  getActiveActivities() { return [...this.activities.values()].filter(a=>!['completed','failed','cancelled','stopped','blocked'].includes(a.status)); }
+  getRecentActivities(limit=20) { return [...this.activities.values()].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,limit); }
+  getActivityDetails(taskId) { return this.activities.get(taskId)||null; }
+}
+export const activityMonitor = new ActivityMonitor();
+
+export class AccessManager {
+  constructor() { this.permissions = new Set(read('shayn.permissions', [])); }
+  async checkPermission(required=[]) { const missing=required.filter(p=>!this.permissions.has(p)); return {granted:missing.length===0,missing}; }
+  grantPermission(permission) { this.permissions.add(permission); write('shayn.permissions',[...this.permissions]); return true; }
+  revokePermission(permission) { this.permissions.delete(permission); write('shayn.permissions',[...this.permissions]); return true; }
+  getPermissions() { return [...this.permissions]; }
+}
+export const accessManager = new AccessManager();
+
+export class UserApprovalCenter {
+  constructor() { this.pending = new Map(); }
+  async requestApproval(request={}) {
+    const sensitive=!!request.sensitive || /purchase|payment|delete|transfer|send|financial/i.test(request.operation||'');
+    if (!sensitive) return {granted:true,automatic:true};
+    const approvalId=makeId('approval'); this.pending.set(approvalId,{approvalId,...request,status:'pending',createdAt:stamp()});
+    return {granted:false,pending:true,approvalId,message:'تأیید کاربر برای این عملیات لازم است.'};
+  }
+  approve(id) { const x=this.pending.get(id); if(!x)return false; x.status='approved'; this.pending.delete(id); return true; }
+  reject(id) { const x=this.pending.get(id); if(!x)return false; x.status='rejected'; this.pending.delete(id); return true; }
+  cancel(id) { return this.reject(id); }
+  getPendingApprovals() { return [...this.pending.values()]; }
+  getApprovalDetails(id) { return this.pending.get(id)||null; }
+}
+export const userApprovalCenter = new UserApprovalCenter();
+
+export class EmergencyStop {
+  constructor() { this.active=false; this.reason=null; this.at=null; }
+  activateEmergencyStop(reason='User requested stop') { this.active=true; this.reason=reason; this.at=stamp(); return this.getEmergencyStopStatus(); }
+  releaseEmergencyStop() { this.active=false; this.reason=null; this.at=stamp(); return true; }
+  isEmergencyStopped() { return this.active; }
+  stopActivity(taskId) { return activityMonitor.updateActivityStatus(taskId,'stopped',{reason:this.reason}); }
+  getEmergencyStopStatus() { return {active:this.active,reason:this.reason,at:this.at}; }
+}
+export const emergencyStop = new EmergencyStop();
+
+export class SecurityGuard {
+  constructor(){this.windowStart=Date.now();this.calls=0;this.maxCalls=30;}
+  async checkSecurity(request={}) {
+    if (emergencyStop.isEmergencyStopped()) return {allowed:false,error:'Emergency Stop is active.'};
+    return this.checkRateLimit();
+  }
+  checkRateLimit() { const now=Date.now(); if(now-this.windowStart>60000){this.windowStart=now;this.calls=0;} this.calls++; return this.calls<=this.maxCalls?{allowed:true}:{allowed:false,error:'Rate limit reached. Try again shortly.'}; }
+  checkResourceLimit(){return priorityResourceManager.getQueueStatus();}
+  checkRisk(request={}){return {allowed:!(/password|private key|secret/i.test(request.request||'')),risk:'normal'};}
+  blockOperation(reason){return {allowed:false,error:reason};}
+  getSecurityStatus(){return {rate:this.calls+'/'+this.maxCalls,emergencyStop:emergencyStop.getEmergencyStopStatus()};}
+}
+export const securityGuard = new SecurityGuard();
+
+async function tavily(query, options={}) {
+  const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
+  if(!apiKey) throw new Error('کلید Tavily تنظیم نشده است.');
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||12000);
+  try {
+    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:options.max_results||6,search_depth:options.search_depth||'advanced',include_answer:true})});
+    if(!response.ok) throw new Error('Tavily error '+response.status);
+    return await response.json();
+  } finally { window.clearTimeout(timeout); }
+}
+export class WebSearchEngine {
+  constructor(){this.cache=new Map();}
+  async search(query,options={}){const cached=this.cache.get(query);if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;const data=await tavily(query,options);this.cache.set(query,{data,at:Date.now()});return data;}
+  getSearchResultDetails(query){return this.cache.get(query)||null;}
+  clearSearchCache(){this.cache.clear();}
+  getSearchStatus(){return {ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),cacheSize:this.cache.size};}
+}
+export const webSearchEngine = new WebSearchEngine();
+
+async function groq(prompt) {
+  const apiKey=getKey('shayn.groq_api_key')||window.GROQ_API_KEY;
+  if(!apiKey)return null;
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),15000);
+  try {
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
+    if(!r.ok)throw new Error('Groq error '+r.status);
+    const d=await r.json(); return d.choices?.[0]?.message?.content||null;
+  } finally { window.clearTimeout(timeout); }
+}
+export class ResearchAgent {
+  constructor(){this.jobs=new Map();}
+  async startResearch(query,options={}) {
+    const researchId=makeId('research'),job={researchId,query,status:'running',startedAt:stamp()};this.jobs.set(researchId,job);
+    try {
+      const queries=[query,query+' latest',query+' official'];
+      const groups=await Promise.all(queries.map(q=>webSearchEngine.search(q,{max_results:options.max_results||4})));
+      const seen=new Set();
+      const findings=groups.flatMap(g=>(g.results||[]).map(r=>({title:r.title,url:r.url,content:r.content||''}))).filter(item=>{
+        const key=item.url||item.title;
+        if(!key||seen.has(key))return false;
+        seen.add(key);return true;
+      });
+      job.findings=findings;
+      job.result=await groq('به فارسی یک گزارش دقیق و منظم بساز. پرسش: '+query+(options.memoryContext?'\nزمینه مرتبط از حافظه اختصاصی کاربر (فقط برای شخصی‌سازی مرتبط استفاده کن):\n'+options.memoryContext:'')+'\nمنابع:\n'+findings.map(x=>x.title+' | '+x.url+' | '+x.content).join('\n')) || (groups[0]?.answer||findings.map(x=>x.title+' — '+x.content).join('\n'));
+      job.status='completed';job.completedAt=stamp();return job;
+    } catch(e){job.status='failed';job.error=e.message;return job;}
+  }
+  planResearch(query){return [query,query+' latest',query+' official'];}
+  collectFindings(id){return this.jobs.get(id)?.findings||[];}
+  evaluateFindings(id){return {count:this.collectFindings(id).length};}
+  synthesizeResults(id){return this.jobs.get(id)?.result||null;}
+  getResearchStatus(id){return this.jobs.get(id)||null;}
+  cancelResearch(id){const x=this.jobs.get(id);if(!x)return false;x.status='cancelled';return true;}
+}
+export const researchAgent = new ResearchAgent();
+
+export class WebExtractor {
+  constructor(){this.jobs=new Map();}
+  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
+  extractText(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
+  extractLinks(html){return [...String(html).matchAll(/href=["']([^"']+)["']/gi)].map(x=>x[1]);}
+  extractStructuredData(html){return [...String(html).matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);}
+  extractSection(text,start,end){const a=String(text).indexOf(start);if(a<0)return '';const b=end?String(text).indexOf(end,a+start.length):String(text).length;return String(text).slice(a,b<0?undefined:b);}
+  getExtractionStatus(id){return this.jobs.get(id)||null;}
+  cancelExtraction(id){return this.jobs.delete(id);}
+}
+export const webExtractor = new WebExtractor();
+
+export class LiveMonitor {
+  constructor(){this.sources=new Map();}
+  registerSource(name,source){this.sources.set(name,{name,source,status:'registered',data:null,updatedAt:null,timer:null});return name;}
+  async getLiveData(name){const s=this.sources.get(name);if(!s)throw new Error('Source not found');s.data=typeof s.source==='function'?await s.source():await (await fetch(s.source)).text();s.updatedAt=stamp();return s.data;}
+  startMonitoring(name,interval=60000,callback){const s=this.sources.get(name);if(!s)return false;this.stopMonitoring(name);s.status='monitoring';s.timer=setInterval(async()=>{try{const d=await this.getLiveData(name);callback?.(d,s)}catch(e){s.error=e.message}},interval);return true;}
+  stopMonitoring(name){const s=this.sources.get(name);if(s?.timer)clearInterval(s.timer);if(s)s.status='stopped';}
+  getSourceStatus(name){return this.sources.get(name)||null;}
+  getMonitoringStatus(){return [...this.sources.values()].map(({timer,...x})=>x);}
+  removeSource(name){this.stopMonitoring(name);return this.sources.delete(name);}
+}
+export const liveMonitor = new LiveMonitor();
+
+export class CalendarScheduler {
+  constructor(){this.events=read('shayn.calendar.events',[]);}
+  save(){write('shayn.calendar.events',this.events);}
+  createEvent(event){const e={id:makeId('event'),createdAt:stamp(),...event};this.events.push(e);this.save();return e;}
+  updateEvent(id,patch){const e=this.events.find(x=>x.id===id);if(!e)return null;Object.assign(e,patch);this.save();return e;}
+  deleteEvent(id){this.events=this.events.filter(x=>x.id!==id);this.save();return true;}
+  getEvents(from=null,to=null){return this.events.filter(e=>(!from||new Date(e.start)>=new Date(from))&&(!to||new Date(e.start)<=new Date(to))).sort((a,b)=>new Date(a.start)-new Date(b.start));}
+  setReminder(id,minutes=10){const e=this.events.find(x=>x.id===id);if(!e)return null;e.reminderMinutes=minutes;this.save();return e;}
+  getEventStatus(id){return this.events.find(x=>x.id===id)||null;}
+}
+export const calendarScheduler = new CalendarScheduler();
+
+export class BackgroundAssistant {
+  constructor(){this.tasks=new Map();}
+  registerTask(task){const t={id:makeId('background'),enabled:true,createdAt:stamp(),...task};this.tasks.set(t.id,t);return t;}
+  checkAndExecuteTask(id,handler){const t=this.tasks.get(id);if(!t||!t.enabled)return false;if(t.runAt&&new Date(t.runAt)>new Date())return false;return handler?.(t);}
+  resumeTasks(){return [...this.tasks.values()].filter(t=>t.enabled);}
+  getBackgroundStatus(){return {tasks:[...this.tasks.values()],browserLimitation:true};}
+}
+export const backgroundAssistant = new BackgroundAssistant();
+
+export class CommunicationAgent {
+  getSupportedChannels(){return ['share','email','sms','phone','clipboard'];}
+  getChannelStatus(channel){return {channel,available:channel==='share'?!!navigator.share:true};}
+  async sendMessage(channel,payload={}){if(channel==='share'&&navigator.share)return navigator.share({title:payload.title||'Shayn',text:payload.text||'',url:payload.url});if(channel==='email'){location.href='mailto:'+(payload.to||'')+'?subject='+encodeURIComponent(payload.subject||'')+'&body='+encodeURIComponent(payload.text||'');return true;}if(channel==='sms'){location.href='sms:'+(payload.to||'')+'?body='+encodeURIComponent(payload.text||'');return true;}if(channel==='phone'){location.href='tel:'+(payload.to||'');return true;}if(channel==='clipboard'){await navigator.clipboard.writeText(payload.text||'');return true;}throw new Error('کانال پشتیبانی نمی‌شود.');}
+  cancelSend(){return true;}
+}
+export const communicationAgent = new CommunicationAgent();
+
+export class DeviceControlAgent {
+  async executeAppAction(action,payload={}){if(action==='clipboard'){await navigator.clipboard.writeText(payload.text||'');return true;}if(action==='fullscreen'){await document.documentElement.requestFullscreen?.();return true;}return this.openDeepLink(payload.url||'');}
+  openDeepLink(url){if(!url)throw new Error('URL لازم است');location.href=url;return true;}
+  checkHardwareAccess(){return {geolocation:!!navigator.geolocation,microphone:!!navigator.mediaDevices?.getUserMedia,camera:!!navigator.mediaDevices?.getUserMedia,bluetooth:!!navigator.bluetooth,serial:!!navigator.serial};}
+  getDeviceCapabilities(){return this.checkHardwareAccess();}
+}
+export const deviceControlAgent = new DeviceControlAgent();
+
+export class SensorManager {
+  constructor(){this.sources=new Map();}
+  registerSource(name,type){this.sources.set(name,{name,type,status:'registered',data:null});return name;}
+  async startMonitoring(name,callback){const s=this.sources.get(name);if(!s)throw new Error('Sensor not found');if((name==='motion'||s.type==='motion')&&window.DeviceMotionEvent){window.addEventListener('devicemotion',e=>{s.data={x:e.accelerationIncludingGravity?.x,y:e.accelerationIncludingGravity?.y,z:e.accelerationIncludingGravity?.z,at:stamp()};callback?.(s.data)});s.status='monitoring';return true;}if((name==='orientation'||s.type==='orientation')&&window.DeviceOrientationEvent){window.addEventListener('deviceorientation',e=>{s.data={alpha:e.alpha,beta:e.beta,gamma:e.gamma,at:stamp()};callback?.(s.data)});s.status='monitoring';return true;}throw new Error('Sensor unavailable');}
+  stopMonitoring(name){const s=this.sources.get(name);if(s)s.status='stopped';return true;}
+  getLiveData(name){return this.sources.get(name)?.data||null;}
+  getSourceStatus(name){return this.sources.get(name)||null;}
+  getMonitoringStatus(){return [...this.sources.values()];}
+  removeSource(name){return this.sources.delete(name);}
+}
+export const sensorManager = new SensorManager();
+
+export class ExternalDeviceController {
+  constructor(){this.devices=new Map();}
+  async connectDevice(type='bluetooth'){if(type==='bluetooth'&&navigator.bluetooth){const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true});const i=makeId('device');this.devices.set(i,{id:i,type,device:d,status:'connected'});return this.devices.get(i);}if(type==='serial'&&navigator.serial){const p=await navigator.serial.requestPort();await p.open({baudRate:9600});const i=makeId('device');this.devices.set(i,{id:i,type,port:p,status:'connected'});return this.devices.get(i);}throw new Error('اتصال '+type+' در این مرورگر در دسترس نیست.');}
+  async disconnectDevice(id){const d=this.devices.get(id);if(!d)return false;try{await d.port?.close();d.device?.gatt?.disconnect();}catch{}d.status='disconnected';return true;}
+  async readData(id){return this.devices.get(id)?.lastData||null;}
+  async writeData(id,data){const d=this.devices.get(id);if(!d)throw new Error('Device not found');d.lastData=data;return true;}
+  getSupportedDevices(){return {bluetooth:!!navigator.bluetooth,serial:!!navigator.serial};}
+  getDeviceStatus(id){return this.devices.get(id)||null;}
+}
+export const externalDeviceController = new ExternalDeviceController();
+
+export class PurchaseAgent {
+  constructor(){this.activePurchase=null;}
+  async searchProducts(query,options={}){const preferences=options.memoryContext?'\nUser preferences (apply only when relevant):\n'+options.memoryContext:'';return (await webSearchEngine.search(query+' price buy'+preferences,{max_results:8})).results||[];}
+  compareProducts(options=[]){return [...options].sort((a,b)=>(parseFloat(String(a.price||'').replace(/[^0-9.]/g,''))||Infinity)-(parseFloat(String(b.price||'').replace(/[^0-9.]/g,''))||Infinity));}
+  selectProduct(product){this.activePurchase={product,status:'selected'};return this.activePurchase;}
+  preparePurchase(product=this.activePurchase?.product){if(!product)return null;this.activePurchase={product,status:'ready',preparedAt:stamp()};return this.activePurchase;}
+  async requestPurchaseApproval(){return userApprovalCenter.requestApproval({operation:'purchase',sensitive:true,requestData:this.activePurchase});}
+  executePurchase(){return {success:false,status:'requires_external_checkout',message:'انتخاب و آماده‌سازی انجام شد؛ پرداخت نهایی باید در سایت فروشنده و با تأیید کاربر انجام شود.'};}
+  cancelPurchase(){this.activePurchase=null;return true;}
+  getPurchaseStatus(){return this.activePurchase||{status:'idle'};}
+}
+export const purchaseAgent = new PurchaseAgent();
+
+export class TravelAgent {
+  async search(query,options={}){return researchAgent.startResearch(query,options);}
+  async findTrip(origin,destination,date){return researchAgent.startResearch('پرواز یا سفر '+origin+' به '+destination+' در '+date);}
+  async compare(options=[]){return [...options].sort((a,b)=>(a.price||Infinity)-(b.price||Infinity));}
+}
+export const travelAgent = new TravelAgent();
+
+export class FinancialAgent {
+  constructor(){this.transactions=read('shayn.finance.transactions',[]);}
+  save(){write('shayn.finance.transactions',this.transactions);}
+  addTransaction(t){const x={id:makeId('tx'),date:stamp(),...t};this.transactions.push(x);this.save();return x;}
+  getTransactions(){return this.transactions;}
+  getBalance(){return this.transactions.reduce((s,t)=>s+(t.type==='income'?Number(t.amount):-Number(t.amount)),0);}
+  categorizeTransactions(){return this.transactions.reduce((a,t)=>{const c=t.category||'سایر';(a[c]??=[]).push(t);return a;},{});}
+  calculateBudget(income,p={needs:.5,wants:.3,savings:.2}){return {income,needs:income*p.needs,wants:income*p.wants,savings:income*p.savings};}
+  analyzeExpenses(){return this.transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);}
+  async compareFinancialOptions(query){return researchAgent.startResearch(query);}
+  prepareFinancialAction(action){return {id:makeId('financial'),action,status:'ready'};}
+  async requestFinancialApproval(action){return userApprovalCenter.requestApproval({operation:'financial',sensitive:true,requestData:action});}
+  executeFinancialAction(){return {success:false,message:'عملیات مالی خارجی بدون تأیید صریح و اتصال بانکی اجرا نمی‌شود.'};}
+  cancelFinancialAction(){return true;}
+  getFinancialStatus(){return {balance:this.getBalance(),transactions:this.transactions.length};}
+  analyzeFinances(){return {balance:this.getBalance(),expenses:this.analyzeExpenses(),byCategory:this.categorizeTransactions()};}
+}
+export const financialAgent = new FinancialAgent();
+
+export class IncomeAgent {
+  async findIncomeOpportunities(query='راه‌های درآمدزایی آنلاین',options={}){return researchAgent.startResearch(query,options);}
+  async researchOpportunity(query,options={}){return researchAgent.startResearch(query,options);}
+  evaluateOpportunity(o){return {opportunity:o,score:o?.score??null};}
+  compareOpportunities(list=[]){return [...list].sort((a,b)=>(b.score||0)-(a.score||0));}
+  createIncomePlan(opportunity){return {id:makeId('incomePlan'),opportunity,steps:['تحقیق','ارزیابی','شروع آزمایشی','اندازه‌گیری'],createdAt:stamp()};}
+  prepareIncomeTask(task){return {id:makeId('incomeTask'),task,status:'ready'};}
+  async requestIncomeApproval(task){return userApprovalCenter.requestApproval({operation:'income',sensitive:true,requestData:task});}
+  executeIncomeTask(){return {success:false,message:'اجرای مالی خودکار بدون تأیید کاربر انجام نمی‌شود.'};}
+  trackIncomeTask(task){return {task,status:'tracked'};}
+  cancelIncomeTask(){return true;}
+  getIncomeStatus(){return {ready:true};}
+}
+export const incomeAgent = new IncomeAgent();
+
+export class ImageGenerationAgent {
+  constructor(){this.jobs=new Map();}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
+  getGenerationStatus(id){return this.jobs.get(id)||null;}
+  cancelGeneration(id){return this.jobs.delete(id);}
+  getImageCapabilities(){return {provider:'Replicate',ready:!!getKey('shayn.replicate_api_key')};}
+}
+export const imageGenerationAgent = new ImageGenerationAgent();
+
+export class AutonomousIncomeAgent {
+  async find(query){return incomeAgent.findIncomeOpportunities(query);}
+  createPlan(opportunity){return incomeAgent.createIncomePlan(opportunity);}
+  getStatus(){return {enabled:true,requiresApproval:true};}
+}
+export const autonomousIncomeAgent = new AutonomousIncomeAgent();
+
+export class LongTermMissionEngine {
+  constructor(){this.missions=read('shayn.longMissions',[]);}
+  save(){write('shayn.longMissions',this.missions);}
+  createMission(goal,steps=[]){const m={id:makeId('mission'),goal,steps,status:'created',progress:0,createdAt:stamp()};this.missions.push(m);this.save();return m;}
+  updateMission(id,patch){const m=this.missions.find(x=>x.id===id);if(!m)return null;Object.assign(m,patch);this.save();return m;}
+  startMission(id){return this.updateMission(id,{status:'running'});}
+  pauseMission(id){return this.updateMission(id,{status:'paused'});}
+  resumeMission(id){return this.updateMission(id,{status:'running'});}
+  cancelMission(id){return this.updateMission(id,{status:'cancelled'});}
+  getMission(id){return this.missions.find(x=>x.id===id)||null;}
+  listMissions(){return this.missions;}
+  getMissionStatus(id){return this.getMission(id)?.status||'unknown';}
+  addMissionStep(id,step){const m=this.getMission(id);if(!m)return null;m.steps.push(step);this.save();return m;}
+  updateMissionStep(id,index,patch){const m=this.getMission(id);if(!m?.steps[index])return null;Object.assign(m.steps[index],patch);this.save();return m.steps[index];}
+  executeNextStep(id){const m=this.getMission(id);if(!m)return null;const i=m.steps.findIndex(s=>s.status!=='completed');if(i<0){m.status='completed';m.progress=100;this.save();return m;}m.steps[i].status='ready';m.progress=Math.round(i/m.steps.length*100);this.save();return m.steps[i];}
+  checkMissionProgress(id){const m=this.getMission(id);return m?{progress:m.progress,status:m.status}:null;}
+  retryMissionStep(id,index){return this.updateMissionStep(id,index,{status:'ready',error:null});}
+  getMissionHistory(){return this.missions;}
+}
+export const longTermMissionEngine = new LongTermMissionEngine();
+export class ConditionalMonitor {
+  constructor(){this.conditions=new Map();}
+  createCondition(condition){const x={id:makeId('condition'),enabled:true,createdAt:stamp(),...condition};this.conditions.set(x.id,x);return x;}
+  updateCondition(id,patch){const x=this.conditions.get(id);if(!x)return null;Object.assign(x,patch);return x;}
+  deleteCondition(id){return this.conditions.delete(id);}
+  enableCondition(id){return !!this.updateCondition(id,{enabled:true});}
+  disableCondition(id){return !!this.updateCondition(id,{enabled:false});}
+  getCondition(id){return this.conditions.get(id)||null;}
+  listConditions(){return [...this.conditions.values()];}
+  evaluateCondition(condition,value){if(!condition?.enabled)return false;const op=condition.operator||'==';if(op==='>')return value>condition.value;if(op==='<')return value<condition.value;if(op==='>=')return value>=condition.value;if(op==='<=')return value<=condition.value;if(op==='!=')return value!==condition.value;return value===condition.value;}
+  checkConditions(values={}){return this.listConditions().filter(x=>this.evaluateCondition(x,values[x.key]));}
+  executeConditionAction(id,action){return {conditionId:id,action,executed:false,requiresApproval:true};}
+  getConditionStatus(){return this.listConditions();}
+}
+export const conditionalMonitor = new ConditionalMonitor();
+
+
+async function classifyShaynIntent(userText, memoryContext = '') {
+  const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 9000);
+  let response;
+  try {
+    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      signal: controller.signal,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        temperature: 0.1,
+        max_tokens: 500,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
+          { role: 'user', content: userText }
+        ]
+      })
+    });
+  } finally {
+    window.clearTimeout(timeout);
+  }
+  if (!response.ok) throw new Error('Shayn Core intent API error ' + response.status);
+  const data = await response.json();
+  const raw = data.choices?.[0]?.message?.content || '{}';
+  const parsed = JSON.parse(raw);
+  const allowed = ['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat'];
+  if (!allowed.includes(parsed.intent)) return null;
+  const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
+    title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
+    description: String(step?.description || '').slice(0, 300)
+  })) : [];
+  return {
+    intent: parsed.intent,
+    confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0)),
+    clarification: typeof parsed.clarification === 'string' ? parsed.clarification.trim() : '',
+    goal: typeof parsed.goal === 'string' && parsed.goal.trim() ? parsed.goal.trim() : userText,
+    steps
+  };
+}
+
+export function isLiveInformationQuestion(text) {
+  const value = String(text || '').toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
+  const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کوین|اتریوم)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)/i;
+  const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
+  const weather = /(?:آب[‌ ]?و[‌ ]?هوای|هوای|دما|درجه هوا|بارش|وضعیت هوا).{0,35}(?:امروز|الان|فردا|این هفته|فعلی|چطوره|چگونه است|چند درجه)?|(?:امروز|الان|فردا).{0,25}(?:هوا|باران|برف|دما)/i;
+  const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i;
+  const sports = /(?:نتیجه بازی|نتیجه مسابقه|بازی امروز|بازی امشب|جدول لیگ|جدول رده[‌ ]?بندی|نتیجه زنده|بازی چند چند|چند چند شد)/i;
+  const live = /(?:الان|همین الان|در حال حاضر|لحظه[‌ ]?ای|امروز|امشب|این هفته).{0,30}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|دلار|ارز|طلا|سکه|بیت ?کوین|بورس)|(?:قیمت|نرخ).{0,35}(?:طلا|سکه|بیت ?کوین|اتریوم|بورس|سهام).{0,20}(?:چنده|چقدر|امروز|الان|فعلی)?/i;
+  return currency.test(value) || currentPrice.test(value) || weather.test(value) || news.test(value) || sports.test(value) || live.test(value);
+}
+
+function fallbackShaynIntent(text) {
+  const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
+  const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
+  if (value.length <= 45 && casual.test(value)) return 'chat';
+  if (/توقف اضطراری|همه عملیات را متوقف(?: کن)?|همه کارها را متوقف(?: کن)?/.test(value)) return 'emergency_stop';
+  if (isLiveInformationQuestion(value)) return 'web_search';
+  if (/(جستجو کن|جست‌وجو کن|سرچ کن|در اینترنت (?:پیدا|جستجو|جست‌وجو) کن|در وب (?:پیدا|جستجو|جست‌وجو|بررسی) کن|توی اینترنت بگرد|در اینترنت بگرد|search the web|search online|look up online|قیمت امروز|قیمت روز)\b/.test(value) ||
+      /(چه خبرهای جدیدی درباره|آخرین اخبار (?:درباره|از)|اخبار جدید (?:درباره|از))/.test(value)) return 'web_search';
+  if (/(تحقیق کن|تحقیق جامع|گزارش جامع تهیه کن|بررسی کامل انجام بده|عمیق بررسی کن|research this|do research)/.test(value)) return 'research';
+  if (/(بخر|خریداری کن|پیدا کن و بخر|محصول .* پیدا کن|ارزان‌ترین .* پیدا کن|ارزانترین .* پیدا کن)/.test(value)) return 'shopping';
+  if (/(برنامه سفر|سفر .* برنامه‌ریزی کن|پرواز .* پیدا کن|بلیط .* پیدا کن|بلیت .* پیدا کن|هتل .* پیدا کن)/.test(value)) return 'travel';
+  if (/(برایم درآمد پیدا کن|راه درآمدزایی پیدا کن|فرصت درآمد|کسب درآمد .* شروع|چطور پول دربیاورم)/.test(value)) return 'income';
+  if (/(تحلیل مالی کن|بودجه‌بندی کن|هزینه‌هایم را تحلیل کن|وضعیت مالی‌ام را بررسی کن)/.test(value)) return 'finance';
+  if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
+  if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
+  if (/(عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/.test(value)) return 'image_generation';
+  return 'chat';
+}
+
+function createCorePlan(goal, intent, proposedSteps = []) {
+  const safeSteps = proposedSteps.filter(x => x && x.title).slice(0, 5);
+  const steps = safeSteps.length ? safeSteps : [
+    { title: 'تحلیل هدف', description: 'درخواست و نتیجه مورد انتظار را مشخص کن.' },
+    { title: 'انتخاب روش اجرا', description: 'قابلیت مناسب را انتخاب و محدودیت‌ها را بررسی کن.' },
+    { title: 'اجرای درخواست', description: 'عملیات قابل انجام را اجرا کن.' },
+    { title: 'بررسی نتیجه', description: 'خروجی را از نظر وجود نتیجه و خطا بررسی کن.' }
+  ];
+  return {
+    id: makeId('coremission'),
+    goal,
+    intent,
+    status: 'planned',
+    progress: 0,
+    createdAt: stamp(),
+    updatedAt: stamp(),
+    currentStep: 0,
+    steps: steps.map((step, index) => ({
+      id: makeId('step'),
+      title: step.title,
+      description: step.description || '',
+      status: 'pending',
+      order: index + 1,
+      result: null,
+      error: null
+    })),
+    result: null,
+    attempts: 0
+  };
+}
+
+function setCoreStep(mission, index, status, patch = {}) {
+  const step = mission.steps[index];
+  if (!step) return;
+  Object.assign(step, patch, { status, updatedAt: stamp() });
+  mission.currentStep = index;
+  const completed = mission.steps.filter(x => x.status === 'completed').length;
+  mission.progress = Math.round((completed / Math.max(1, mission.steps.length)) * 100);
+  mission.updatedAt = stamp();
+  try { write('shayn.core.lastMission', mission); } catch (_) {}
+}
+
+function getPersonalMemoryContext(memoryContext = '') {
+  return String(memoryContext).split('\n')
+    .filter(line => line.includes('[personal_knowledge]') || line.includes('[learning_correction]'))
+    .slice(0, 8).join('\n');
+}
+
+async function executeCoreIntent(intent, userText, memoryContext = '') {
+  switch (intent) {
+    case 'web_search': {
+      const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+      const results = (data.results || []).slice(0, 7);
+      const lines = results.map((r, i) =>
+        (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
+        (r.content || '') + '\nمنبع: ' + (r.url || '')
+      ).join('\n\n');
+      return [data.answer || 'نتایج جست‌وجوی وب:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
+    }
+    case 'research': {
+      const job = await researchAgent.startResearch(userText, { memoryContext });
+      if (job.status === 'failed') throw new Error(job.error || 'تحقیق ناموفق بود.');
+      return job.result || 'تحقیق انجام شد، اما گزارش متنی در دسترس نیست.';
+    }
+    case 'shopping': {
+      const products = await purchaseAgent.searchProducts(userText, { memoryContext: getPersonalMemoryContext(memoryContext) });
+      return products.length
+        ? 'گزینه‌های پیدا شده:\n' + products.slice(0, 7).map((p, i) =>
+          (i + 1) + '. ' + (p.title || p.name || 'محصول') + '\n' + (p.url || '') + '\n' + (p.content || '')
+        ).join('\n\n') + '\n\nخرید یا پرداخت انجام نشده؛ برای مرحله نهایی باید خودت انتخاب و تأیید کنی.'
+        : 'برای این درخواست محصولی پیدا نشد.';
+    }
+    case 'travel': {
+      const job = await travelAgent.search(userText, { memoryContext });
+      if (job.status === 'failed') throw new Error(job.error || 'جست‌وجوی سفر ناموفق بود.');
+      return job.result || 'اطلاعات سفر پیدا نشد.';
+    }
+    case 'income': {
+      const job = await incomeAgent.findIncomeOpportunities(userText, { memoryContext });
+      if (job.status === 'failed') throw new Error(job.error || 'تحقیق فرصت‌های درآمدی ناموفق بود.');
+      return job.result || 'فعلاً فرصت قابل اتکایی پیدا نشد.';
+    }
+    case 'finance':
+      return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
+    case 'calendar':
+      return JSON.stringify(calendarScheduler.getEvents(), null, 2);
+    case 'voice':
+      if (!('speechSynthesis' in window)) return 'قابلیت پخش صدا در این مرورگر در دسترس نیست.';
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(userText);
+      utterance.lang = 'fa-IR';
+      speechSynthesis.speak(utterance);
+      return 'پخش صدا شروع شد.';
+    case 'image_generation':
+      return JSON.stringify(await imageGenerationAgent.generateImage(userText, { memoryContext: getPersonalMemoryContext(memoryContext) }));
+    default:
+      return null;
+  }
+}
+
+function verifyCoreResult(result) {
+  if (result === null || result === undefined || result === false) return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
+  if (typeof result === 'string' && !result.trim()) return { ok: false, reason: 'خروجی ابزار خالی است.' };
+  return { ok: true, checkedAt: stamp() };
+}
+
+export class ShaynCore {
+  constructor() {
+    this.activeMissions = new Map();
+    this.lastMission = read('shayn.core.lastMission', null);
+    this.missionHistory = read('shayn.core.missions', []);
+    if (this.lastMission?.id) this.activeMissions.set(this.lastMission.id, this.lastMission);
+    this.maxRetries = 2;
+    this.memory = memoryManager;
+    this.learning = learningEngine;
+    this.memoryReady = memoryManager.ready;
+  }
+
+  async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
+    await this.memoryReady;
+    return memoryManager.saveMemory(key, value, type, source, importance, metadata);
+  }
+
+  async recallMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.readMemory(memoryId);
+  }
+
+  async searchMemory(query = '', options = {}) {
+    await this.memoryReady;
+    return memoryManager.searchMemory(query, options.type || null, options.key || null, options.limit || 100);
+  }
+
+  async updateMemory(memoryId, updates) {
+    await this.memoryReady;
+    return memoryManager.updateMemory(memoryId, updates);
+  }
+
+  async deleteMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.deleteMemory(memoryId);
+  }
+
+  async listMemories(type = null, limit = 500) {
+    await this.memoryReady;
+    return memoryManager.listMemories(type, limit);
+  }
+
+  async clearMemories(type = null) {
+    await this.memoryReady;
+    return memoryManager.clearMemories(type);
+  }
+
+  async getMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    return memoryManager.getContext(query, options);
+  }
+
+  async rememberConversation(role, content, metadata = {}) {
+    const text = String(content || '').trim();
+    if (!text) return { success: false, error: 'empty_conversation_turn' };
+    const saved = await this.saveMemory(
+      'conversation:' + makeId('turn'),
+      { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
+      'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
+    );
+    if (role !== 'assistant' && /(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن|ترجیح می\s*دهم|ترجیح می\s*دم|من دوست دارم)/i.test(text)) {
+      const fact = text.replace(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن)\s*[:،-]?\s*/i, '').trim();
+      if (fact) await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
+    }
+    return saved;
+  }
+
+  async learnFromFeedback(feedback) {
+    await this.memoryReady;
+    return learningEngine.registerFeedback(feedback);
+  }
+
+  async learnFromCorrection(originalText, correctedText) {
+    await this.memoryReady;
+    return learningEngine.registerCorrection(originalText, correctedText);
+  }
+
+  async handleMemoryCommand(text) {
+    const value = String(text || '').trim();
+
+    if (/^(?:وضعیت حافظه|گزارش حافظه|حافظه شاین چطوره)\s*[؟?]?$/i.test(value)) {
+      const summary = await this.getMemorySummary();
+      return 'وضعیت حافظه شاین:\n' +
+        '• ذخیره‌ساز: ' + summary.backend + '\n' +
+        '• ماندگار: ' + (summary.persistent ? 'بله' : 'خیر؛ فقط تا زمان باز بودن صفحه') + '\n' +
+        '• دانسته‌های شخصی: ' + summary.personalKnowledge + '\n' +
+        '• اصلاحات یادگرفته‌شده: ' + summary.learnedCorrections + '\n' +
+        '• بازخوردها: ' + summary.feedbackRecords + '\n' +
+        '• نوبت‌های اخیر گفتگو: ' + summary.conversationTurns;
+    }
+
+    if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(value)) {
+      const result = await memoryManager.listMemories('personal_knowledge', 100);
+      const notes = result.memories.slice(0, 30).map(item => {
+        const content = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+        return '• ' + content.slice(0, 500);
+      });
+      return notes.length ? 'این موارد را در حافظه بلندمدتم دارم:\n' + notes.join('\n') : 'هنوز یادداشت بلندمدت مشخصی درباره‌ات ذخیره نشده است.';
+    }
+
+    const forgetMatch = value.match(/^(?:این(?:\s+را)?\s+فراموش\s+کن|فراموش\s+کن|از\s+حافظه\s+پاک\s+کن)\s*[:：-]?\s*(.+)$/i);
+    if (forgetMatch) {
+      const query = forgetMatch[1].trim();
+      const result = await memoryManager.listMemories(null, 5000);
+      const matches = result.memories.filter(item => {
+        const body = (String(item.key) + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))).toLocaleLowerCase();
+        return body.includes(query.toLocaleLowerCase());
+      });
+      for (const item of matches) await memoryManager.deleteMemory(item.memoryId);
+      return matches.length ? matches.length + ' یادداشت مرتبط از حافظه بلندمدت حذف شد.' : 'یادداشت مطابق این عبارت پیدا نشد.';
+    }
+
+    if (/^(?:همه\s+)?(?:حافظه|حافظه[‌ ]ات)(?:\s+را|\s+رو)?\s+(?:کامل\s+)?پاک\s+کن$/i.test(value)) {
+      return 'برای جلوگیری از حذف تصادفی، اگر مطمئنی تمام حافظه شاین پاک شود، دقیقاً بنویس: «تأیید پاک‌سازی کامل حافظه».';
+    }
+    if (value === 'تأیید پاک‌سازی کامل حافظه') {
+      const result = await memoryManager.clearMemories();
+      return result.success ? 'تمام حافظه محلی شاین پاک شد.' : 'پاک‌سازی انجام نشد؛ خطای ذخیره‌ساز: ' + result.error;
+    }
+
+    const correction = value.match(/^(?:اصلاح|تصحیح|درستش\s+این(?:ه| است))\s*[:：-]\s*(.+)$/i);
+    if (correction) {
+      const history = await memoryManager.listMemories('conversation', 300);
+      const lastAssistant = history.memories.find(item => item.value?.role === 'assistant' && item.value?.content);
+      if (lastAssistant) {
+        const learned = await learningEngine.registerCorrection(lastAssistant.value.content, correction[1].trim());
+        return learned.success ? 'اصلاح تو ذخیره شد و در پاسخ‌های بعدیِ مرتبط از آن استفاده می‌کنم.' : 'اصلاح ذخیره نشد: ' + (learned.error || 'خطای حافظه');
+      }
+      return 'برای ثبت اصلاح، ابتدا باید پاسخی از شاین وجود داشته باشد.';
+    }
+    return null;
+  }
+
+  async getMemorySummary() {
+    await this.memoryReady;
+    const [knowledge, corrections, feedback, conversations] = await Promise.all([
+      memoryManager.listMemories('personal_knowledge', 5000),
+      memoryManager.listMemories('learning_correction', 5000),
+      memoryManager.listMemories('learning_feedback', 5000),
+      memoryManager.listMemories('conversation', 300)
+    ]);
+    return {
+      personalKnowledge: knowledge.memories.length,
+      learnedCorrections: corrections.memories.length,
+      feedbackRecords: feedback.memories.length,
+      conversationTurns: conversations.memories.length,
+      backend: memoryManager.backend,
+      persistent: memoryManager.backend === 'indexeddb' || memoryManager.backend === 'localstorage'
+    };
+  }
+
+  async getMemoryStatus() {
+    await this.memoryReady;
+    const result = await memoryManager.listMemories(null, 1);
+    return { ready: true, backend: memoryManager.backend, count: memoryManager.memoryStore.size, persistent: memoryManager.backend === 'indexeddb' || memoryManager.backend === 'localstorage' };
+  }
+
+  saveMission(mission) {
+    this.lastMission = mission;
+    const index = this.missionHistory.findIndex(item => item.id === mission.id);
+    if (index >= 0) this.missionHistory[index] = mission;
+    else this.missionHistory.push(mission);
+    if (this.missionHistory.length > 50) this.missionHistory = this.missionHistory.slice(-50);
+    try {
+      write('shayn.core.lastMission', mission);
+      write('shayn.core.missions', this.missionHistory);
+    } catch (_) {}
+    return mission;
+  }
+
+  getMissionHistory() {
+    return this.missionHistory.slice().reverse();
+  }
+
+  getStatus() {
+    return {
+      ready: true,
+      activeMissions: [...this.activeMissions.values()].filter(x => ['planned','running','waiting'].includes(x.status)).length,
+      lastMission: this.lastMission,
+      emergencyStop: emergencyStop.getEmergencyStopStatus()
+    };
+  }
+
+  getMission(id) {
+    return this.activeMissions.get(id) || (this.lastMission?.id === id ? this.lastMission : null);
+  }
+
+  async execute(requestData) {
+    const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    if (!userText) return null;
+    const securityCheck = await securityGuard.checkSecurity({ request: userText });
+    if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
+    if (emergencyStop.isEmergencyStopped() && !/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText)) {
+      return 'توقف اضطراری فعال است و شاین هیچ عملیات تازه‌ای را اجرا نمی‌کند. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
+    }
+    if (/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText) && emergencyStop.isEmergencyStopped()) {
+      emergencyStop.releaseEmergencyStop();
+      return 'توقف اضطراری غیرفعال شد. اکنون می‌توانی درخواست تازه‌ای بدهی.';
+    }
+
+    // Deterministic live-data requests bypass LLM classification to avoid misrouting and unnecessary API usage.
+    const memoryCommandResult = await this.handleMemoryCommand(userText);
+    if (memoryCommandResult !== null) return memoryCommandResult;
+
+    // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
+    const memoryContext = await this.getMemoryContext(userText, { maxItems: 12 });
+    const requiresLiveData = isLiveInformationQuestion(userText);
+    let decision = null;
+    if (!requiresLiveData) {
+      try {
+        decision = await classifyShaynIntent(userText, memoryContext);
+      } catch (error) {
+        console.warn('Shayn Core classification fallback:', error?.message || error);
+      }
+    }
+    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat']);
+    let intent = requiresLiveData
+      ? 'web_search'
+      : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
+        ? decision.intent
+        : fallbackShaynIntent(userText);
+
+    if (intent === 'emergency_stop') {
+      emergencyStop.activateEmergencyStop(userText);
+      return 'همه عملیات شاین متوقف شد. برای شروع دوباره، صریحاً بگو «توقف اضطراری را غیرفعال کن».';
+    }
+    if (intent === 'chat') return null;
+    if (decision?.clarification && decision.confidence >= 0.55) return decision.clarification;
+
+    const mission = createCorePlan(decision?.goal || userText, intent, decision?.steps || []);
+    mission.status = 'running';
+    this.activeMissions.set(mission.id, mission);
+    this.saveMission(mission);
+
+    const executionIndex = Math.min(2, mission.steps.length - 1);
+    for (let i = 0; i < mission.steps.length; i++) {
+      if (emergencyStop.isEmergencyStopped()) {
+        mission.status = 'cancelled';
+        setCoreStep(mission, i, 'cancelled', { error: 'توقف اضطراری فعال شد.' });
+        return 'عملیات به‌دلیل توقف اضطراری متوقف شد.';
+      }
+      if (i < executionIndex) {
+        setCoreStep(mission, i, 'completed', { result: 'هدف و روش اجرا مشخص شد.' });
+        continue;
+      }
+      if (i > executionIndex && i < mission.steps.length - 1) {
+        setCoreStep(mission, i, 'completed', { result: 'مرحله آماده‌سازی تکمیل شد.' });
+        continue;
+      }
+      if (i === executionIndex) {
+        setCoreStep(mission, i, 'running');
+        let result = null;
+        let lastError = null;
+        for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
+          mission.attempts = attempt;
+          try {
+            result = await executeCoreIntent(intent, userText, memoryContext);
+            const verification = verifyCoreResult(result);
+            if (!verification.ok) throw new Error(verification.reason);
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با خروجی غیرخالی انجام شد.', verification });
+            break;
+          } catch (error) {
+            lastError = error;
+            mission.steps[i].error = error?.message || String(error);
+            if (attempt < this.maxRetries && !emergencyStop.isEmergencyStopped()) {
+              await new Promise(resolve => window.setTimeout(resolve, 450 * attempt));
+            }
+          }
+        }
+        if (lastError && result === null) {
+          if (intent === 'research') {
+            try {
+              const fallback = await webSearchEngine.search(userText, { max_results: 5, cacheTtlMs: 0 });
+              const entries = (fallback.results || []).slice(0, 5);
+              result = [fallback.answer || 'مسیر جایگزین تحقیق (جست‌وجوی وب):', ...entries.map((x, n) => (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || ''))].join('\n\n');
+              if (!result.trim()) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
+              mission.steps[i].fallbackUsed = true;
+              setCoreStep(mission, i, 'completed', { result: 'با مسیر جایگزین جست‌وجوی وب نتیجه دریافت شد.' });
+            } catch (fallbackError) {
+              setCoreStep(mission, i, 'failed', { error: fallbackError?.message || String(fallbackError) });
+              mission.status = 'failed';
+              throw new Error('روش اصلی و مسیر جایگزین هر دو ناموفق بودند: ' + (fallbackError?.message || fallbackError));
+            }
+          } else {
+            setCoreStep(mission, i, 'failed', { error: lastError?.message || String(lastError) });
+            mission.status = 'failed';
+            throw lastError;
+          }
+        }
+        mission.result = result;
+      }
+      if (i > executionIndex) {
+        setCoreStep(mission, i, 'completed', { result: 'خروجی بررسی شد؛ گزارش آماده است.' });
+      }
+    }
+
+    const verification = verifyCoreResult(mission.result);
+    if (!verification.ok) {
+      mission.status = 'failed';
+      throw new Error(verification.reason);
+    }
+    mission.status = 'completed';
+    mission.progress = 100;
+    mission.completedAt = stamp();
+    mission.updatedAt = stamp();
+    this.saveMission(mission);
+    try { await this.saveMemory('mission:' + mission.id, mission, 'mission', 'shayn_core', 2); } catch (memoryError) { console.warn('Shayn Core mission memory save skipped:', memoryError?.message || memoryError); }
+    return typeof mission.result === 'string' ? mission.result : JSON.stringify(mission.result);
+  }
+}
+
+export const shaynCore = new ShaynCore();
