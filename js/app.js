@@ -25,6 +25,10 @@ let voiceSpeaking = false;
 let liveKitSession = null;
 let liveKitAudioElements = [];
 let visionStream = null;
+let visionAudioTrack = null;
+let visionMicActive = false;
+let shaynVideoStream = null;
+let shaynVideoAnimation = null;
 let visionActive = false;
 let visionBusy = false;
 let visionTimer = null;
@@ -194,42 +198,157 @@ function toggleVoiceConversation() {
   });
 }
 
+function startShaynVideo() {
+  const video = $('#shaynVideo');
+  if (!video || !HTMLCanvasElement.prototype.captureStream) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  const startedAt = performance.now();
+
+  const draw = (now) => {
+    const t = (now - startedAt) / 1000;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const pulse = 1 + Math.sin(t * 2.4) * 0.045;
+    const glow = 115 + Math.sin(t * 2.4) * 15;
+
+    const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 360);
+    bg.addColorStop(0, '#273047');
+    bg.addColorStop(1, '#10131c');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+    const orb = ctx.createRadialGradient(-35, -45, 10, 0, 0, 150);
+    orb.addColorStop(0, '#ffffff');
+    orb.addColorStop(0.18, '#b9f4ff');
+    orb.addColorStop(0.55, '#39c7d9');
+    orb.addColorStop(1, '#176477');
+    ctx.shadowBlur = glow;
+    ctx.shadowColor = '#39c7d9';
+    ctx.fillStyle = orb;
+    ctx.beginPath();
+    ctx.arc(0, 0, 112, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('شاین', 0, 4);
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(255,255,255,.72)';
+    ctx.font = '18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('دستیار هوشمند شاین', cx, 410);
+    shaynVideoAnimation = requestAnimationFrame(draw);
+  };
+
+  shaynVideoStream?.getTracks().forEach((track) => track.stop());
+  shaynVideoStream = canvas.captureStream(24);
+  video.srcObject = shaynVideoStream;
+  video.play?.().catch(() => {});
+  shaynVideoAnimation = requestAnimationFrame(draw);
+}
+
+function stopShaynVideo() {
+  if (shaynVideoAnimation) cancelAnimationFrame(shaynVideoAnimation);
+  shaynVideoAnimation = null;
+  shaynVideoStream?.getTracks().forEach((track) => track.stop());
+  shaynVideoStream = null;
+  const video = $('#shaynVideo');
+  if (video) video.srcObject = null;
+}
+
+function setVisionMic(active) {
+  visionMicActive = !!active;
+  if (visionAudioTrack) visionAudioTrack.enabled = visionMicActive;
+  const button = $('#visionMicBtn');
+  if (button) {
+    button.dataset.active = visionMicActive ? '1' : '0';
+    button.setAttribute('aria-label', visionMicActive ? 'خاموش کردن میکروفون' : 'روشن کردن میکروفون');
+    button.title = visionMicActive ? 'خاموش کردن میکروفون' : 'روشن کردن میکروفون';
+    button.textContent = visionMicActive ? '🎙️ میکروفون روشن' : '🔇 میکروفون خاموش';
+  }
+  $('#visionMicStatus') && ($('#visionMicStatus').textContent = visionMicActive ? 'میکروفون فعال است' : 'میکروفون خاموش است');
+}
+
+function toggleVisionMic() {
+  if (!visionAudioTrack) return;
+  const next = !visionMicActive;
+  setVisionMic(next);
+  const recognition = getSpeechRecognition();
+  if (next && recognition) {
+    voiceActive = true;
+    try { recognition.start(); } catch (_) {}
+  } else if (!next) {
+    voiceActive = false;
+    try { recognition?.stop(); } catch (_) {}
+  }
+}
+
 async function startVisionConversation() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    notify('مرورگر این دستگاه از دوربین پشتیبانی نمی‌کند.', true);
+    notify('مرورگر این دستگاه از دوربین و میکروفون پشتیبانی نمی‌کند.', true);
     return;
   }
   if (visionActive) return;
   try {
-    visionStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    visionStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user' },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
     const video = $('#visionVideo');
     if (!video) throw new Error('نمایشگر دوربین پیدا نشد.');
     video.srcObject = visionStream;
+    visionAudioTrack = visionStream.getAudioTracks()[0] || null;
+    setVisionMic(!!visionAudioTrack);
+    startShaynVideo();
+
     visionActive = true;
     $('#visionDrawer')?.classList.add('open');
     $('#visionDrawer')?.removeAttribute('hidden');
     $('#visionAskBtn')?.removeAttribute('disabled');
-    $('#visionStatus').textContent = 'دوربین روشن است؛ شاین آماده دیدن شماست.';
-    notify('مکالمه تصویری فعال شد؛ اجازه دوربین را بده و روبه‌روی دوربین صحبت کن.');
+    $('#visionStatus').textContent = 'دوربین و میکروفون روشن است؛ مکالمه تصویری آماده است.';
+    notify('مکالمه تصویری فعال شد؛ دوربین و میکروفون هر دو روشن هستند.');
+
+    const recognition = getSpeechRecognition();
+    if (recognition) {
+      voiceActive = true;
+      try { recognition.start(); } catch (_) {}
+    }
+
     captureVisionFrame();
     visionTimer = window.setInterval(captureVisionFrame, 7000);
   } catch (error) {
     stopVisionConversation();
-    notify('دسترسی به دوربین ناموفق بود: ' + (error?.message || error), true);
+    notify('دسترسی به دوربین یا میکروفون ناموفق بود: ' + (error?.message || error), true);
   }
 }
 
 function stopVisionConversation() {
   visionActive = false;
   visionBusy = false;
+  voiceActive = false;
   if (visionTimer) window.clearInterval(visionTimer);
   visionTimer = null;
+  try { voiceRecognition?.stop(); } catch (_) {}
   visionStream?.getTracks().forEach((track) => track.stop());
   visionStream = null;
+  visionAudioTrack = null;
+  visionMicActive = false;
+  stopShaynVideo();
   const video = $('#visionVideo');
   if (video) video.srcObject = null;
   $('#visionAskBtn')?.setAttribute('disabled', '');
-  $('#visionStatus') && ($('#visionStatus').textContent = 'دوربین خاموش است.');
+  $('#visionStatus') && ($('#visionStatus').textContent = 'مکالمه تصویری خاموش است.');
+  setVisionMic(false);
   $('#visionDrawer')?.classList.remove('open');
   window.setTimeout(() => {
     const drawer = $('#visionDrawer');
@@ -1055,6 +1174,7 @@ document.addEventListener('click', (event) => {
 });
 bind($('#voiceBtn'), 'click', toggleVoiceConversation);
 bind($('#cameraBtn'), 'click', startVisionConversation);
+bind($('#visionMicBtn'), 'click', toggleVisionMic);
 bind($('#visionCloseBtn'), 'click', stopVisionConversation);
 bind($('#visionCloseBackdrop'), 'click', stopVisionConversation);
 bind($('#visionStopBtn'), 'click', stopVisionConversation);
