@@ -819,6 +819,13 @@ async function handleUserInput(userInput, options = {}) {
       throw llmError;
     }
     const assistantReply = normalizeAssistantText(llmResult.text || 'پاسخی دریافت نشد.');
+    if (llmResult.problemReport?.hasProblem) {
+      const report = llmResult.problemReport;
+      const details = Array.isArray(report.details) && report.details.length
+        ? '\\nجزئیات: ' + report.details.join(' | ')
+        : '';
+      renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
+    }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
