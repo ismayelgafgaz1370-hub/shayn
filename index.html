@@ -137,6 +137,26 @@
     </div>
   </div>
 
+  <div class="image-viewer" id="imageViewer" hidden>
+    <div class="image-viewer__backdrop" id="imageViewerBackdrop"></div>
+    <div class="image-viewer__panel" role="dialog" aria-modal="true" aria-label="نمایش تصویر">
+      <div class="image-viewer__head">
+        <span>تصویر</span>
+        <button class="icon-btn" id="imageViewerClose" aria-label="بستن">×</button>
+      </div>
+      <div class="image-viewer__body" id="imageViewerBody">
+        <img id="imageViewerImage" alt="تصویر بزرگ‌شده" />
+      </div>
+      <div class="image-viewer__actions">
+        <button type="button" class="btn" id="imageViewerZoomOut">−</button>
+        <button type="button" class="btn" id="imageViewerZoomReset">۱۰۰٪</button>
+        <button type="button" class="btn" id="imageViewerZoomIn">+</button>
+        <button type="button" class="btn" id="imageViewerSave">ذخیره در گالری</button>
+        <button type="button" class="btn" id="imageViewerShare">اشتراک‌گذاری</button>
+      </div>
+    </div>
+  </div>
+
   <div class="vision-drawer" id="visionDrawer" hidden>
     <div class="vision-drawer__backdrop" id="visionCloseBackdrop"></div>
     <div class="vision-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="visionTitle">
