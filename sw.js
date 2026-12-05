@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v67';
+const CACHE_NAME = 'shayn-shell-v68';
 const SHELL = [
   '/',
   '/index.html',
@@ -58,22 +58,15 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) {
-      fetch(request).then(response => {
-        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response));
-      }).catch(() => {});
-      return cached;
-    }
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: 'no-store' });
       if (response.ok) {
         const cache = await caches.open(CACHE_NAME);
         cache.put(request, response.clone()).catch(() => {});
       }
       return response;
     } catch (_) {
-      return Response.error();
+      return (await caches.match(request)) || Response.error();
     }
   })());
 });
