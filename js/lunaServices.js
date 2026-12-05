@@ -162,10 +162,10 @@ export const researchAgent = new ResearchAgent();
 
 export class WebExtractor {
   constructor(){this.jobs=new Map();}
-  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
-  extractText(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();}
+  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
+  extractText(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
   extractLinks(html){return [...String(html).matchAll(/href=["']([^"']+)["']/gi)].map(x=>x[1]);}
-  extractStructuredData(html){return [...String(html).matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);}
+  extractStructuredData(html){return [...String(html).matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);}
   extractSection(text,start,end){const a=String(text).indexOf(start);if(a<0)return '';const b=end?String(text).indexOf(end,a+start.length):String(text).length;return String(text).slice(a,b<0?undefined:b);}
   getExtractionStatus(id){return this.jobs.get(id)||null;}
   cancelExtraction(id){return this.jobs.delete(id);}
