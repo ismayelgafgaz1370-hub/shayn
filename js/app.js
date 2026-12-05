@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=81', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=83', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -1636,7 +1636,7 @@ function renderLocationAttachment(latitude, longitude) {
   notify('لوکیشن ارسال شد.');
 }
 
-async function handleImageSelection(event) {
+async async function handleImageSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
@@ -1646,7 +1646,7 @@ async function handleImageSelection(event) {
   await openAttachmentPreview(valid);
 }
 
-async function handleVideoSelection(event) {
+async async function handleVideoSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
@@ -1656,7 +1656,7 @@ async function handleVideoSelection(event) {
   await openAttachmentPreview(valid);
 }
 
-async function handleFileSelection(event) {
+async async function handleFileSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
   closePlusMenu();
