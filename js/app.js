@@ -496,6 +496,30 @@ function openSidebar() {
   $('#menuBtn')?.setAttribute('aria-expanded', 'true');
 }
 
+function openApiKeys() {
+  closeSidebar();
+  const drawer = $('#apiKeysDrawer');
+  if (!drawer) return;
+  drawer.hidden = false;
+  requestAnimationFrame(() => drawer.classList.add('open'));
+}
+function closeApiKeys() {
+  const drawer = $('#apiKeysDrawer');
+  if (!drawer) return;
+  drawer.classList.remove('open');
+  window.setTimeout(() => { drawer.hidden = true; }, 350);
+}
+function saveApiKey(storageKey, inputId, label, prefix = '') {
+  const input = $('#' + inputId);
+  const key = input?.value.trim() || '';
+  if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
+  if (prefix && !key.startsWith(prefix)) return notify('فرمت کلید ' + label + ' درست نیست.', true);
+  localStorage.setItem(storageKey, key);
+  if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
+  input.value = '';
+  notify('کلید ' + label + ' ذخیره شد.');
+}
+
 function openSettings() {
   closeSidebar();
   const drawer = $('#settingsDrawer');
@@ -1628,6 +1652,19 @@ bind($('#operationsModalBody'), 'click', async (event) => {
   if (item) return navigateOperationsWindow(operationsCurrentView.kind, item.dataset.missionId);
   if (event.target.closest('#operationBackBtn')) return backOperationsWindow();
 });
+
+bind($('#apiKeysBtn'), 'click', openApiKeys);
+bind($('#apiKeysDrawer'), 'click', (event) => {
+  if (event.target.closest('[data-api-close]')) closeApiKeys();
+});
+bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI','sk-'));
+bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub'));
+bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram'));
+bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate','r8_'));
+bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily'));
+bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq','gsk_'));
+bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok'));
+bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ'));
 
 bind($('#newChatBtn'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
