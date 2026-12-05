@@ -1842,12 +1842,12 @@ ul {
 .api-keys-drawer .setting__field .btn{min-width:82px}
 
 
-/* Privacy Proxy pool control v31 */
+/* Button fix v32 + Privacy Proxy pool control */
 .proxy-btn { font-size: 15px; width: 42px; min-width: 42px; }
 .proxy-btn[data-proxy="online"] { color: #16A34A !important; }
 .proxy-btn[data-proxy="offline"] { color: #F59E0B !important; }
 .proxy-btn[data-proxy="on"] { color: #2563EB !important; }
 .proxy-btn[data-proxy="off"] { color: var(--muted) !important; }
 .proxy-settings .api-keys-status { margin-top: 8px; }
-.welcome__circle { background: #F97316 !important; }
-.welcome__circle--second { background: #FDBA74 !important; }
+.welcome__circle { background: #14B8A6 !important; }
+.welcome__circle--second { background: #5EEAD4 !important; }
