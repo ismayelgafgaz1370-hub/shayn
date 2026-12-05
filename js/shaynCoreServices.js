@@ -795,6 +795,19 @@ export class ShaynCore {
   getMission(id) {
     return this.activeMissions.get(id) || (this.lastMission?.id === id ? this.lastMission : null);
   }
+  async deleteMission(id) {
+    const index = this.missionHistory.findIndex(item => item.id === id);
+    if (index < 0) return false;
+    this.missionHistory.splice(index, 1);
+    this.activeMissions.delete(id);
+    if (this.lastMission?.id === id) this.lastMission = this.missionHistory[0] || null;
+    try {
+      write('shayn.core.lastMission', this.lastMission);
+      write('shayn.core.missions', this.missionHistory);
+      await this.deleteMemory('mission:' + id);
+    } catch (_) {}
+    return true;
+  }
 
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
