@@ -2123,3 +2123,7 @@ ul {
 /* v82 button test marker */
 .welcome__circle { background:#84CC16 !important; }
 .welcome__circle--second { background:#BEF264 !important; }
+
+/* v83 button fix marker */
+.welcome__circle { background:#EF4444 !important; }
+.welcome__circle--second { background:#FCA5A5 !important; }
