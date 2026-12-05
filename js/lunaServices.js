@@ -691,10 +691,10 @@ export class ShaynCore {
   async getMemorySummary() {
     await this.memoryReady;
     const [knowledge, corrections, feedback, conversations] = await Promise.all([
-      memoryManager.listMemories('personal_knowledge', 500),
-      memoryManager.listMemories('learning_correction', 500),
-      memoryManager.listMemories('learning_feedback', 500),
-      memoryManager.listMemories('conversation', 500)
+      memoryManager.listMemories('personal_knowledge', 5000),
+      memoryManager.listMemories('learning_correction', 5000),
+      memoryManager.listMemories('learning_feedback', 5000),
+      memoryManager.listMemories('conversation', 300)
     ]);
     return {
       personalKnowledge: knowledge.memories.length,
