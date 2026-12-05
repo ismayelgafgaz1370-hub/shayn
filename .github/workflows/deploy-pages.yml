@@ -36,6 +36,18 @@ jobs:
         with:
           path: .
 
-      - name: Deploy
+      - name: Deploy (attempt 1)
+        id: deployment1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Deploy (attempt 2)
+        id: deployment2
+        if: steps.deployment1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Deploy (final attempt)
         id: deployment
+        if: steps.deployment1.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4
