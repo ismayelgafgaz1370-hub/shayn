@@ -15,3 +15,8 @@
 :root{--turquoise:#14b8a6}
 .chip,.btn,.side-link,.new-chat,.assistant-gender-option,.language-toggle,.api-key-save,.select,.api-key-input,.composer__inner,.composer-popup,.sidebar,.mission-panel,.settings-drawer__panel,.feature-access-modal__panel,.message.assistant,.designer-credit{background:var(--turquoise)!important;color:#071414!important;border-color:transparent!important}
 .sidebar__head{border-bottom-color:transparent!important}.setting{border-bottom-color:#0b8f82!important}.feature-row{border-bottom-color:#0b8f82!important}.composer__input{color:#071414!important}.composer__input::placeholder{color:#164e4a!important}.history__title,.mission-empty,.welcome__sub{color:#164e4a!important}.history-item:hover{background:#10a494!important}.composer-tool-btn{color:#071414!important}.brand__mark,.brand__name{color:#071414!important}.side-link,.new-chat{color:#071414!important}.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button{color:#071414!important}.send-btn,.composer-plus{color:#071414!important}
+
+
+/* Keep application windows dark; turquoise applies only to UI boxes/controls */
+.sidebar,.mission-panel,.settings-drawer__panel,.feature-access-modal__panel,.composer-popup,.designer-credit{background:#18181d!important;color:var(--text)!important;border-color:var(--line)!important}
+.sidebar__head{border-bottom-color:var(--line)!important}.history__title,.mission-empty,.welcome__sub{color:var(--muted)!important}.setting{border-bottom-color:var(--line)!important}.feature-row{border-bottom-color:var(--line)!important}.brand__mark{color:var(--accent)!important}.brand__name{color:var(--text)!important}.close-x,.settings-drawer__close,.feature-access-modal__close,.mission-panel__head button{color:#22c55e!important}
