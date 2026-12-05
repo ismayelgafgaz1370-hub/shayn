@@ -89,3 +89,4 @@
 /* Test-version center chat circle: orange */
 .shayn-simple-orb{background:#f97316!important;box-shadow:0 0 24px #f9731666!important}
 .shayn-center-test-circle{background:#f97316!important;box-shadow:0 0 24px #f9731666!important}
+\n/* Final chat input touch behavior */\n.composer,.composer__inner,.composer__input{touch-action:auto!important}\n.composer__input{cursor:text!important;-webkit-user-select:text!important;user-select:text!important}\n
