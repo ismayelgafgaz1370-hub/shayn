@@ -1016,6 +1016,103 @@ function renderFileAttachment(file, marked = false) {
   if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
+function openStickerPicker() {
+  closePlusMenu();
+  const stickers = ['😀','😂','😍','🥰','😘','😎','🤩','😭','😡','🤯','🤍','❤️','🔥','👏','👍','👎','🙏','🎉','💯','🚀','✨','😂❤️','🥹❤️'];
+  const existing = $('#stickerPicker');
+  if (existing) { existing.remove(); return; }
+  const panel = document.createElement('div');
+  panel.id = 'stickerPicker';
+  panel.className = 'sticker-picker';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label','انتخاب استیکر');
+  const title = document.createElement('div');
+  title.className = 'sticker-picker__title';
+  title.textContent = 'استیکر را انتخاب کن';
+  panel.appendChild(title);
+  const grid = document.createElement('div');
+  grid.className = 'sticker-picker__grid';
+  stickers.forEach((sticker) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sticker-picker__item';
+    button.textContent = sticker;
+    button.addEventListener('click', () => {
+      renderStickerAttachment(sticker);
+      panel.remove();
+    });
+    grid.appendChild(button);
+  });
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'btn btn--secondary sticker-picker__close';
+  close.textContent = 'بستن';
+  close.addEventListener('click', () => panel.remove());
+  panel.appendChild(grid);
+  panel.appendChild(close);
+  document.body.appendChild(panel);
+}
+
+function renderStickerAttachment(sticker) {
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--user';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble msg__bubble--sticker';
+  bubble.textContent = sticker;
+  row.appendChild(bubble);
+  messagesEl?.appendChild(row);
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+  notify('استیکر ارسال شد.');
+}
+
+function sendCurrentLocation() {
+  closePlusMenu();
+  if (!navigator.geolocation) {
+    notify('مرورگر این دستگاه از دریافت لوکیشن پشتیبانی نمی‌کند.', true);
+    return;
+  }
+  notify('در حال دریافت لوکیشن...');
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const latitude = Number(position.coords.latitude).toFixed(6);
+      const longitude = Number(position.coords.longitude).toFixed(6);
+      renderLocationAttachment(latitude, longitude);
+    },
+    (error) => {
+      const messages = {
+        1: 'دسترسی به لوکیشن داده نشد.',
+        2: 'لوکیشن فعلی پیدا نشد.',
+        3: 'دریافت لوکیشن زمان‌بر شد.'
+      };
+      notify(messages[error?.code] || 'دریافت لوکیشن ناموفق بود.', true);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+function renderLocationAttachment(latitude, longitude) {
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--user';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble msg__bubble--location';
+  const title = document.createElement('strong');
+  title.textContent = '📍 لوکیشن من';
+  const coords = document.createElement('span');
+  coords.textContent = latitude + ', ' + longitude;
+  const link = document.createElement('a');
+  link.href = 'https://www.google.com/maps?q=' + latitude + ',' + longitude;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'باز کردن روی نقشه';
+  bubble.append(title, coords, link);
+  row.appendChild(bubble);
+  messagesEl?.appendChild(row);
+  if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+  notify('لوکیشن ارسال شد.');
+}
+
 async function handleImageSelection(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = '';
@@ -1050,6 +1147,8 @@ bind($('#plusBtn'), 'click', togglePlusMenu);
 bind($('#sendImageBtn'), 'click', () => $('#imageInput')?.click());
 bind($('#sendVideoBtn'), 'click', () => $('#videoInput')?.click());
 bind($('#sendFileBtn'), 'click', () => $('#fileInput')?.click());
+bind($('#sendStickerBtn'), 'click', openStickerPicker);
+bind($('#sendLocationBtn'), 'click', sendCurrentLocation);
 bind($('#imageInput'), 'change', handleImageSelection);
 bind($('#videoInput'), 'change', handleVideoSelection);
 bind($('#fileInput'), 'change', handleFileSelection);
