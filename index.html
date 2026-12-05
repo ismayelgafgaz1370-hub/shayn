@@ -157,6 +157,15 @@
             <button class="btn btn--secondary" id="saveGroqKey">ذخیره</button>
           </div>
         </div>
+        <div class="setting setting--stacked">
+          <div class="setting__label"><span>LiveKit — مکالمه زنده صوتی</span><small>صدا و دوربین را به Voice Agent شاین وصل می‌کند. کلید API مخفی LiveKit هرگز داخل این صفحه ذخیره نمی‌شود.</small></div>
+          <div class="setting__field">
+            <input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." />
+            <input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://.../getToken" />
+            <input type="text" id="livekitAgentName" class="input" placeholder="ShaynVoiceAgent" />
+            <button class="btn btn--secondary" id="saveLiveKitConfig">ذخیره LiveKit</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
