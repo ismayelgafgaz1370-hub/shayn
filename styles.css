@@ -2119,3 +2119,7 @@ ul {
 /* v81 button-fix test marker */
 .welcome__circle { background:#F43F5E !important; }
 .welcome__circle--second { background:#FDA4AF !important; }
+
+/* v82 button test marker */
+.welcome__circle { background:#84CC16 !important; }
+.welcome__circle--second { background:#BEF264 !important; }
