@@ -1402,11 +1402,7 @@ function closeOperationsWindow() {
   window.setTimeout(() => { modal.hidden = true; }, 220);
 }
 
-bind($('#showWorkReport'), 'click', () => openOperationsWindow('work'));
-bind($('#showQueueStatus'), 'click', () => openOperationsWindow('queue'));
-bind($('#showActiveMissions'), 'click', () => openOperationsWindow('active'));
-bind($('#showMissionHistory'), 'click', () => openOperationsWindow('history'));
-bind($('#showSystemStatus'), 'click', () => openOperationsWindow('system'));
+bind($('#showOperationsWindow'), 'click', () => openOperationsWindow('work'));
 bind($('#operationsModalClose'), 'click', closeOperationsWindow);
 bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', (event) => {
