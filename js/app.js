@@ -75,6 +75,7 @@ sendBtn.addEventListener('click', () => {
   handleUserInput(text);
   inputEl.value = '';
   sendBtn.disabled = true;
+  inputEl.focus({ preventScroll: true });
 });
 
 // مدیریت Enter برای ارسال (Shift+Enter برای خط جدید)
@@ -86,6 +87,7 @@ inputEl.addEventListener('keydown', (e) => {
     handleUserInput(text);
     inputEl.value = '';
     sendBtn.disabled = true;
+    inputEl.focus({ preventScroll: true });
   }
 });
 
