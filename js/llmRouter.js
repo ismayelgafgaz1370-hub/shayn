@@ -3,6 +3,7 @@ const key = (name) => {
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+import { shaynOfflineCore } from './offlineCore.js';
 
 async function requestJson(url, init, timeoutMs = 30000) {
   const controller = new AbortController();
@@ -72,9 +73,11 @@ export class LLMRouter {
   }
 
   async generate(messages, options = {}) {
+    // Core 1: cloud providers. Core 2: local/offline fallback.
+    const userMessage = messages.find(message => message.role === 'user')?.content || '';
     const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
     if (!configured.length) {
-      throw new Error('هیچ موتور هوش ابری برای پاسخ‌گویی تنظیم نشده است.');
+      return { text: shaynOfflineCore.respond(userMessage), provider: 'offline', model: shaynOfflineCore.version, core: 'offline' };
     }
 
     const errors = [];
@@ -93,9 +96,13 @@ export class LLMRouter {
         }
       }
     }
-    const error = new Error('تمام موتورهای هوش ابری ناموفق بودند.');
-    error.details = errors;
-    throw error;
+    return {
+      text: shaynOfflineCore.respond(userMessage),
+      provider: 'offline',
+      model: shaynOfflineCore.version,
+      core: 'offline',
+      cloudErrors: errors
+    };
   }
 }
 
