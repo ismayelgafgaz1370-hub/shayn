@@ -178,14 +178,25 @@
         </button>
       </div>
       <div class="vision-drawer__body">
-        <video id="visionVideo" class="vision-video" autoplay playsinline muted></video>
-        <canvas id="visionCanvas" hidden></canvas>
-        <div class="vision-status" id="visionStatus">دوربین خاموش است.</div>
-        <div class="vision-actions">
-          <button type="button" class="btn btn--secondary" id="visionAskBtn" disabled>شاین، الان منو ببین</button>
-          <button type="button" class="btn btn--danger" id="visionStopBtn">قطع دوربین</button>
+        <div class="vision-call-stage">
+          <div class="vision-tile vision-tile--shayn">
+            <video id="shaynVideo" class="vision-video vision-video--shayn" autoplay playsinline muted></video>
+            <span class="vision-tile__label">شاین</span>
+          </div>
+          <div class="vision-tile vision-tile--user">
+            <video id="visionVideo" class="vision-video" autoplay playsinline muted></video>
+            <span class="vision-tile__label">شما</span>
+          </div>
         </div>
-        <p class="vision-note">وقتی مکالمه تصویری روشن باشد، شاین هر چند ثانیه یک تصویر از دوربین را برای تحلیل می‌فرستد؛ تصویر فقط برای همین تحلیل ارسال می‌شود.</p>
+        <canvas id="visionCanvas" hidden></canvas>
+        <div class="vision-status" id="visionStatus">دوربین و میکروفون خاموش است.</div>
+        <div class="vision-mic-status" id="visionMicStatus">میکروفون خاموش است</div>
+        <div class="vision-actions">
+          <button type="button" class="btn btn--secondary" id="visionMicBtn" data-active="0">🔇 میکروفون خاموش</button>
+          <button type="button" class="btn btn--secondary" id="visionAskBtn" disabled>شاین، الان منو ببین</button>
+          <button type="button" class="btn btn--danger" id="visionStopBtn">قطع تماس</button>
+        </div>
+        <p class="vision-note">در این تماس، دوربین و میکروفون شما فعال می‌شوند و شاین هم به‌صورت تصویری در پنجره‌ی تماس نمایش داده می‌شود.</p>
       </div>
     </div>
   </div>
