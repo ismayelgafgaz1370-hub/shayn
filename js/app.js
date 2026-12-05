@@ -1306,7 +1306,7 @@ function registerShaynNameClick() {
     shaynNameClickCount = 0;
     const signature = $('#settingsSignature');
     if (signature) signature.hidden = false;
-    notify('تویسنده و طراح: اسماعیل حسین زاده عربلوی یکا');
+    notify('تویسنده و طراح: اسماعیل حسین زاده عربلوی یکان');
   }
 }
 bind($('#settingsTitle'), 'click', registerShaynNameClick);
