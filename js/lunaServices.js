@@ -629,6 +629,17 @@ export class ShaynCore {
   async handleMemoryCommand(text) {
     const value = String(text || '').trim();
 
+    if (/^(?:وضعیت حافظه|گزارش حافظه|حافظه شاین چطوره)\s*[؟?]?$/i.test(value)) {
+      const summary = await this.getMemorySummary();
+      return 'وضعیت حافظه شاین:\n' +
+        '• ذخیره‌ساز: ' + summary.backend + '\n' +
+        '• ماندگار: ' + (summary.persistent ? 'بله' : 'خیر؛ فقط تا زمان باز بودن صفحه') + '\n' +
+        '• دانسته‌های شخصی: ' + summary.personalKnowledge + '\n' +
+        '• اصلاحات یادگرفته‌شده: ' + summary.learnedCorrections + '\n' +
+        '• بازخوردها: ' + summary.feedbackRecords + '\n' +
+        '• نوبت‌های اخیر گفتگو: ' + summary.conversationTurns;
+    }
+
     if (/^(?:چی از من می[‌ ]دونی|چه چیزهایی از من یادت(?:ه| مونده)|حافظه[‌ ]ات رو نشون بده)\s*[؟?]?$/i.test(value)) {
       const result = await memoryManager.listMemories('personal_knowledge', 100);
       const notes = result.memories.slice(0, 30).map(item => {
@@ -664,7 +675,7 @@ export class ShaynCore {
       const lastAssistant = history.memories.find(item => item.value?.role === 'assistant' && item.value?.content);
       if (lastAssistant) {
         const learned = await learningEngine.registerCorrection(lastAssistant.value.content, correction[1].trim());
-        return learned.success ? null : 'اصلاح ذخیره نشد: ' + (learned.error || 'خطای حافظه');
+        return learned.success ? 'اصلاح تو ذخیره شد و در پاسخ‌های بعدیِ مرتبط از آن استفاده می‌کنم.' : 'اصلاح ذخیره نشد: ' + (learned.error || 'خطای حافظه');
       }
       return 'برای ثبت اصلاح، ابتدا باید پاسخی از شاین وجود داشته باشد.';
     }
