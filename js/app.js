@@ -58,7 +58,15 @@ async function refreshProxyState() { if(!isProxyEnabled()){updateProxyButton('of
 async function refreshProxyPoolUI() {
   const pool=await proxyPoolReady; if(!pool) return;
   const list=pool.list(); const healthy=list.filter(x=>x.healthy).length;
-  const box=$('#proxyPoolStatus'); if(box) box.textContent='استخر: '+list.length+' رله از حداکثر ۱۰۰۰ — سالم: '+healthy;
+  const publicList=pool.publicList?.() || [];
+  const box=$('#proxyPoolStatus'); if(box) box.textContent='رله‌های شاین: '+list.length+' از ۱۰۰۰ — سالم: '+healthy+' | پروکسی‌های رایگان دانلودشده: '+publicList.length;
+}
+async function syncPublicProxySources(showNotice=false) {
+  const pool=await proxyPoolReady; if(!pool?.syncSources) return;
+  const result=await pool.syncSources();
+  await refreshProxyPoolUI();
+  if(showNotice) notify('منابع رایگان پروکسی بررسی شدند و '+Math.min(result.total || 0, 1000)+' مورد در مخزن عمومی ثبت شد.');
+  return result;
 }
 async function addProxyPoolEntries() {
   const input=$('#proxyPoolInput'); const value=input?.value.trim()||''; if(!value) return notify('حداقل یک آدرس رله وارد کن.',true);
@@ -71,11 +79,13 @@ async function toggleProxy() {
   setProxyEnabled(true); const ok=await refreshProxyState(); await refreshProxyPoolUI(); notify(ok?'پروکسی وصل شد؛ درخواست‌ها فقط از پروکسی عبور می‌کنند.':'پروکسی روشن است اما فعلاً قطع است؛ درخواست‌ها تا اتصال مجدد متوقف می‌مانند.',!ok);
 }
 setInterval(async()=>{
-  if(!isProxyEnabled()) return;
   const pool=await proxyPoolReady;
-  if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); }
-  await refreshProxyState();
+  if(pool && isProxyEnabled()){ await pool.checkAll(); }
+  await refreshProxyPoolUI();
+  if(isProxyEnabled()) await refreshProxyState();
 },15000);
+setTimeout(() => { syncPublicProxySources(false).catch(() => {}); }, 1500);
+setInterval(() => { syncPublicProxySources(false).catch(() => {}); }, 10 * 60 * 1000);
 
 
 const OFFLINE_QUEUE_KEY = 'shayn.offline_queue.v1';
@@ -1850,7 +1860,7 @@ bind($('#operationsModalBody'), 'click', async (event) => {
 bind($('#proxyBtn'), 'click', toggleProxy);
 bind($('#toggleProxySettings'), 'click', toggleProxy);
 bind($('#addProxyPool'), 'click', addProxyPoolEntries);
-bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await refreshProxyPoolUI(); await refreshProxyState(); notify('استخر پروکسی بررسی شد.'); }});
+bind($('#checkProxyPool'), 'click', async () => { const pool=await proxyPoolReady; if(pool){ await pool.checkAll(); await syncPublicProxySources(true); await refreshProxyState(); notify('استخر و منابع رایگان پروکسی بررسی شدند.'); }});
 bind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
