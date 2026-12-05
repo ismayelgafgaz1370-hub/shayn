@@ -533,15 +533,51 @@ function closeApiKeys() {
   drawer.classList.remove('open');
   window.setTimeout(() => { drawer.hidden = true; }, 350);
 }
-function saveApiKey(storageKey, inputId, label, prefix = '') {
+function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
   const key = input?.value.trim() || '';
   if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
-  if (prefix && !key.startsWith(prefix)) return notify('فرمت کلید ' + label + ' درست نیست.', true);
   localStorage.setItem(storageKey, key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
   input.value = '';
+  setApiKeyStatus(label, true, 'ذخیره شد');
   notify('کلید ' + label + ' ذخیره شد.');
+}
+function setApiKeyStatus(label, ok, detail = '') {
+  const box = $('#apiKeysStatus');
+  if (!box) return;
+  box.textContent = (ok ? '✓ ' : '⚠️ ') + label + (detail ? ' — ' + detail : '');
+  box.dataset.state = ok ? 'success' : 'error';
+}
+async function testApiKey(kind, label) {
+  const keyMap = {
+    openai:'shayn.openai_api_key', github:'shayn.github_api_key', telegram:'shayn.telegram_api_key',
+    replicate:'shayn.replicate_api_key', tavily:'shayn.tavily_api_key', groq:'shayn.groq_api_key',
+    grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key'
+  };
+  const key = localStorage.getItem(keyMap[kind]) || '';
+  if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
+  const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  try {
+    let url = '', init = { method: 'GET', headers };
+    if (kind === 'openai') url = 'https://api.openai.com/v1/models';
+    if (kind === 'grok') url = 'https://api.x.ai/v1/models';
+    if (kind === 'groq') url = 'https://api.groq.com/openai/v1/models';
+    if (kind === 'github') url = 'https://api.github.com/user';
+    if (kind === 'telegram') { url = 'https://api.telegram.org/bot' + key + '/getMe'; init = { method:'GET' }; }
+    if (kind === 'replicate') url = 'https://api.replicate.com/v1/account';
+    if (kind === 'tavily') {
+      url = 'https://api.tavily.com/search';
+      init = { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({api_key:key,query:'Shayn API key test',max_results:1}) };
+    }
+    if (kind === 'hiphap') return setApiKeyStatus(label, true, 'ذخیره شده؛ API رسمی این سرویس در پروژه مشخص نشده است');
+    const response = await fetch(url, init);
+    let data = null; try { data = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message ? ' — ' + (data.message || data.error.message) : ''));
+    setApiKeyStatus(label, true, 'اتصال موفق');
+  } catch (error) {
+    setApiKeyStatus(label, false, 'اتصال ناموفق: ' + (error?.message || 'خطای شبکه'));
+  }
 }
 
 function openSettings() {
@@ -1660,14 +1696,14 @@ bind($('#apiKeysBtn'), 'click', openApiKeys);
 bind($('#apiKeysDrawer'), 'click', (event) => {
   if (event.target.closest('[data-api-close]')) closeApiKeys();
 });
-bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI','sk-'));
-bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub'));
-bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram'));
-bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate','r8_'));
-bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily'));
-bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq','gsk_'));
-bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok'));
-bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ'));
+bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
+bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
+bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
+bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily')); bind($('#testTavilyKey'), 'click', () => testApiKey('tavily','Tavily'));
+bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq')); bind($('#testGroqKey'), 'click', () => testApiKey('groq','Groq'));
+bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok')); bind($('#testGrokKey'), 'click', () => testApiKey('grok','Grok'));
+bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ')); bind($('#testHiphapKey'), 'click', () => testApiKey('hiphap','هیپهاپ'));
 
 bind($('#newChatBtn'), 'click', resetConversation);
 bind($('#clearHistory'), 'click', () => {
