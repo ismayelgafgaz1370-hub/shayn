@@ -591,7 +591,6 @@ export class LiveDataRouter {
           (Number.isFinite(change) ? '\nتغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
           '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
           '\nمنبع داده: ' + sourceName;
-      }
       } else if (target && base === target) {
         result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
       } else {
