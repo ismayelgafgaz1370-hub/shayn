@@ -130,7 +130,7 @@
 
   async function diagnoseNetworkReachability(url, context = {}) {
     const target = String(url || '');
-    if (!target || !/^https?:\\/\\//i.test(target)) return;
+    if (!target || !/^https?:\/\//i.test(target)) return;
     const category = context.category || classify(target, context.operation);
     const started = performance.now();
     const isWorker = /workers\\.dev/i.test(target);
