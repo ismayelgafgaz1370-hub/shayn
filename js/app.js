@@ -466,46 +466,23 @@ function voiceBtnState(active) {
 }
 
 function speakShayn(text) {
-  if (!('speechSynthesis' in window) || !text) return;
+  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance || !text) return;
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
   try { synthesis.resume?.(); } catch (_) {}
-  // Mark speech as active before stopping recognition, so Android does not
-  // immediately restart the microphone and play its start/stop ding.
+
+  // While Shayn is speaking, keep recognition stopped so Android does not
+  // repeatedly start/stop the microphone and produce only the system ding.
   voiceSpeaking = true;
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
   const fullText = String(text)
-    .replace(/[\u0000-\u001f]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[\\u0000-\\u001f]+/g, ' ')
+    .replace(/\\s+/g, ' ')
     .trim();
-  if (!fullText) return;
-
-  // Android Web Speech is much more stable with short, natural sentence chunks.
-  // Keep punctuation attached so Persian pauses sound human rather than robotic.
-  const chunks = [];
-  let remaining = fullText;
-  const maxChunk = 115;
-  while (remaining.length) {
-    if (remaining.length <= maxChunk) {
-      chunks.push(remaining);
-      break;
-    }
-    let cut = -1;
-    const punctuation = /[،؛.!؟…]/g;
-    let match;
-    while ((match = punctuation.exec(remaining.slice(0, maxChunk))) !== null) {
-      cut = match.index + 1;
-    }
-    if (cut < 55) {
-      cut = remaining.lastIndexOf(' ', maxChunk);
-    }
-    if (cut < 30) {
-      cut = remaining.indexOf(' ', maxChunk);
-    }
-    if (cut < 1) cut = maxChunk;
-    chunks.push(remaining.slice(0, cut).trim());
-    remaining = remaining.slice(cut).trim();
+  if (!fullText) {
+    voiceSpeaking = false;
+    return;
   }
 
   const getBestPersianVoice = () => {
@@ -513,32 +490,21 @@ function speakShayn(text) {
     if (!voices.length) return null;
     const exact = voices.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
     const named = voices.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    const preferredNames = /google|گوگل|microsoft.*persian|microsoft.*farsi|persian.*iran|farsi.*iran/i;
-    return [...exact, ...named]
-      .sort((a,b) => {
-        const score = (v) => {
-          const name = String(v?.name || '');
-          const lang = String(v?.lang || '');
-          return (preferredNames.test(name) ? 4 : 0) + (/^fa-IR$/i.test(lang) ? 3 : 0) + (/^fa(-|_|$)/i.test(lang) ? 1 : 0);
-        };
-        return score(b) - score(a);
-      })[0] || null;
+    return [...exact, ...named][0] || null;
   };
 
   let generation = Date.now();
   let activeVoice = getBestPersianVoice();
+  let started = false;
 
-  const speakChunk = (index, attempt = 0, token = generation) => {
-    if (token !== generation) return;
-    if (index >= chunks.length) {
-      voiceSpeaking = false;
-      if (voiceActive) {
-        setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 120);
-      }
-      return;
-    }
+  const start = () => {
+    if (started || generation === 0) return;
+    started = true;
+    activeVoice = getBestPersianVoice() || activeVoice;
 
-    const utterance = new SpeechSynthesisUtterance(chunks[index]);
+    const utterance = new SpeechSynthesisUtterance(fullText);
+    // Prefer a real Persian voice when Android exposes one; otherwise let the
+    // device use its default speech engine instead of failing every chunk.
     utterance.lang = activeVoice?.lang || 'fa-IR';
     utterance.rate = 0.90;
     utterance.pitch = 1.02;
@@ -546,53 +512,33 @@ function speakShayn(text) {
     if (activeVoice) utterance.voice = activeVoice;
 
     let finished = false;
-    const next = () => {
-      if (finished || token !== generation) return;
+    const finish = () => {
+      if (finished || generation === 0) return;
       finished = true;
-      setTimeout(() => speakChunk(index + 1, 0, token), 80);
+      voiceSpeaking = false;
+      if (voiceActive) {
+        setTimeout(() => {
+          try { if (voiceActive && !voiceSpeaking) getSpeechRecognition()?.start(); } catch (_) {}
+        }, 150);
+      }
     };
 
     utterance.onstart = () => { voiceSpeaking = true; };
-    utterance.onend = next;
-    utterance.onerror = () => {
-      if (finished || token !== generation) return;
-      finished = true;
-      if (attempt < 2) {
-        setTimeout(() => speakChunk(index, attempt + 1, token), 180);
-      } else {
-        setTimeout(() => speakChunk(index + 1, 0, token), 100);
-      }
+    utterance.onend = finish;
+    utterance.onerror = (event) => {
+      console.warn('Shayn speech synthesis:', event?.error || 'unknown');
+      finish();
     };
 
     try {
       synthesis.resume?.();
       synthesis.speak(utterance);
-    } catch (_) {
-      if (attempt < 2) setTimeout(() => speakChunk(index, attempt + 1, token), 180);
-      else next();
-      return;
+    } catch (error) {
+      console.warn('Shayn speech synthesis failed:', error);
+      finish();
     }
-
-    // Avoid the old Android watchdog that could trigger a second utterance
-    // while the first one was still initializing and produce only a ding.
-    setTimeout(() => {
-      if (token !== generation || finished) return;
-      if (!synthesis.speaking && !synthesis.pending) {
-        if (attempt < 2) speakChunk(index, attempt + 1, token);
-        else next();
-      }
-    }, 1800);
   };
 
-  let started = false;
-  const start = () => {
-    if (generation === 0 || started) return;
-    started = true;
-    activeVoice = getBestPersianVoice() || activeVoice;
-    speakChunk(0, 0, generation);
-  };
-
-  // Android/Chrome can load voices asynchronously. Start exactly once.
   const voices = synthesis.getVoices?.() || [];
   if (!voices.length) {
     const previous = synthesis.onvoiceschanged;
@@ -602,7 +548,7 @@ function speakShayn(text) {
       activeVoice = getBestPersianVoice();
       start();
     };
-    setTimeout(() => start(), 500);
+    setTimeout(start, 600);
   } else {
     start();
   }
