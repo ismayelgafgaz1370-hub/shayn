@@ -397,7 +397,9 @@ let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
-// Voice mode is intentionally browser-local for now: no LiveKit/Voice Agent connection.\nconst SHAYN_LOCAL_VOICE_ONLY = true;\nlet liveKitSession = null;
+// Voice mode is intentionally browser-local for now: no LiveKit/Voice Agent connection.
+const SHAYN_LOCAL_VOICE_ONLY = true;
+let liveKitSession = null;
 let liveKitAudioElements = [];
 let visionStream = null;
 let visionAudioTrack = null;
