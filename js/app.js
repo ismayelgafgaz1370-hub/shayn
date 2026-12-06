@@ -262,7 +262,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker) {
 
   // Fast-update bootstrap: refresh the shell when Service Worker support exists.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=149', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=150', { updateViaCache: 'none' })
       .then(registration => {
         registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -287,7 +287,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
   .catch((error) => { console.error('Direct memory manager failed to load:', error); reportShaynError(error, { category: 'حافظه', operation: 'بارگذاری Memory Manager' }); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js?v=87').catch((error) => { console.warn('LiveKit transport unavailable:', error); reportShaynError(error, { category: 'مکالمه صوتی', operation: 'بارگذاری LiveKit' }); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=87').catch((error) => { console.warn('Voice Agent unavailable:', error); reportShaynError(error, { category: 'دستیار صوتی', operation: 'بارگذاری Voice Agent' }); return null; });
-let visionAgentReady = import('./visionAgent.js?v=87').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
+let visionAgentReady = import('./visionAgent.js?v=88').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=87')
   .then((module) => {
     shaynServices = module;
