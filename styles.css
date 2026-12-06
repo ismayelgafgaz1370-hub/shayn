@@ -1984,8 +1984,8 @@ ul {
 .welcome__circle--second { background: #FDBA74 !important; }
 
 /* v57 test marker: robust Persian colloquial understanding */
-.welcome__circle { background: #8B5CF6 !important; }
-.welcome__circle--second { background: #C4B5FD !important; }
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
 
 
 /* v58 semantic-understanding test marker */
@@ -2155,6 +2155,6 @@ ul {
 .power-btn .power-icon { width:40px !important; height:40px !important; }
 
 
-/* v103 source-grounded live-news test marker */
+/* v105 fast-refresh test marker */
 .welcome__circle { background:#F59E0B !important; }
 .welcome__circle--second { background:#FCD34D !important; }
