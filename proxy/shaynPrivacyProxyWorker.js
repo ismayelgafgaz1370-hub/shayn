@@ -80,7 +80,7 @@ export default {
       });
     }
 
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)$/);
+    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)(\/.*)?$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
         status: 404,
@@ -91,7 +91,7 @@ export default {
     const target = TARGETS[match[1]];
     const upstreamHeaders = cleanHeaders(request);
     if (match[1] === 'replicate') {
-      const response = await fetch(target + url.search, { method: 'POST', headers: upstreamHeaders, body: await request.arrayBuffer() });
+      const response = await fetch(target + (match[2] || '') + url.search, { method: 'POST', headers: upstreamHeaders, body: await request.arrayBuffer() });
       const responseHeaders = new Headers(response.headers);
       responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
       responseHeaders.set('Vary', 'Origin');
