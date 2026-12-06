@@ -502,16 +502,13 @@ function speakShayn(text) {
     started = true;
     activeVoice = getBestPersianVoice() || activeVoice;
 
-    const utterance = new SpeechSynthesisUtterance(fullText);
-    // Prefer a real Persian voice when Android exposes one; otherwise let the
-    // device use its default speech engine instead of failing every chunk.
-    utterance.lang = activeVoice?.lang || 'fa-IR';
-    utterance.rate = 0.90;
-    utterance.pitch = 1.02;
-    utterance.volume = 1;
-    if (activeVoice) utterance.voice = activeVoice;
-
+    // Android Chrome can silently fail on long Persian utterances. Speak
+    // short chunks sequentially and keep recognition stopped until the whole
+    // reply is finished; this also prevents the repeated system ding.
+    const chunks = fullText.match(/.{1,180}(?:\\s+|$)/g)?.map(s => s.trim()).filter(Boolean) || [fullText];
+    let index = 0;
     let finished = false;
+
     const finish = () => {
       if (finished || generation === 0) return;
       finished = true;
@@ -519,24 +516,36 @@ function speakShayn(text) {
       if (voiceActive) {
         setTimeout(() => {
           try { if (voiceActive && !voiceSpeaking) getSpeechRecognition()?.start(); } catch (_) {}
-        }, 150);
+        }, 200);
       }
     };
 
-    utterance.onstart = () => { voiceSpeaking = true; };
-    utterance.onend = finish;
-    utterance.onerror = (event) => {
-      console.warn('Shayn speech synthesis:', event?.error || 'unknown');
-      finish();
+    const speakNext = () => {
+      if (generation === 0 || index >= chunks.length) { finish(); return; }
+      const utterance = new SpeechSynthesisUtterance(chunks[index++]);
+      utterance.lang = activeVoice?.lang || 'fa-IR';
+      utterance.rate = 0.90;
+      utterance.pitch = 1.02;
+      utterance.volume = 1;
+      if (activeVoice) utterance.voice = activeVoice;
+      utterance.onstart = () => { voiceSpeaking = true; };
+      utterance.onend = () => {
+        window.setTimeout(speakNext, 40);
+      };
+      utterance.onerror = (event) => {
+        console.warn('Shayn speech synthesis:', event?.error || 'unknown');
+        finish();
+      };
+      try {
+        synthesis.resume?.();
+        synthesis.speak(utterance);
+      } catch (error) {
+        console.warn('Shayn speech synthesis failed:', error);
+        finish();
+      }
     };
 
-    try {
-      synthesis.resume?.();
-      synthesis.speak(utterance);
-    } catch (error) {
-      console.warn('Shayn speech synthesis failed:', error);
-      finish();
-    }
+    speakNext();
   };
 
   const voices = synthesis.getVoices?.() || [];
