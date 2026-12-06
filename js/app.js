@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=113', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=114', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -720,7 +720,7 @@ async function testApiKey(kind, label) {
   };
   const key = normalizeApiKey(localStorage.getItem(keyMap[kind]) || '');
   if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
-  if (kind === 'replicate' && !/^r8_[A-Za-z0-9_-]+$/.test(key)) {
+  if (kind === 'replicate' && !key.startsWith('r8_')) {
     return setApiKeyStatus(label, false, 'فرمت کلید نامعتبر است؛ کلید Replicate باید با r8_ شروع شود.');
   }
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
