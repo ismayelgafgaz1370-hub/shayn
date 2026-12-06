@@ -845,6 +845,54 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
   }
 }
 
+async function directLiveMarketAnswer(text) {
+  const value = String(text || '').trim();
+  const names = [
+    ['usd','دلار آمریکا'], ['eur','یورو'], ['gbp','پوند'], ['try','لیر'],
+    ['aed','درهم'], ['chf','فرانک'], ['jpy','ین'], ['cad','دلار کانادا'], ['aud','دلار استرالیا']
+  ];
+  const match = names.find(([id, label]) => {
+    if (id === 'usd') return /دلار(?!\s*(?:کانادا|استرالیا))/i.test(value) || /\busd\b/i.test(value);
+    return new RegExp(label + '|\\b' + id + '\\b', 'i').test(value);
+  });
+  if (!match) return null;
+  const [id, label] = match;
+  const urls = [
+    'https://nerkhara.com/api/v1/latest/' + id + '.json',
+    'https://nerkhara.com/api/v1/latest.json'
+  ];
+  let item = null;
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      item = data?.item || (Array.isArray(data?.items) ? data.items.find(x => x?.id === id) : null);
+      if (item) break;
+    } catch (error) {
+      lastError = error;
+      try {
+        const relay = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
+        const response = await fetch(relay, { cache: 'no-store', headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        item = data?.item || (Array.isArray(data?.items) ? data.items.find(x => x?.id === id) : null);
+        if (item) break;
+      } catch (relayError) {
+        lastError = relayError;
+      }
+    }
+  }
+  const price = Number(item?.price);
+  if (!Number.isFinite(price) || price <= 0) throw lastError || new Error('live_market_unavailable');
+  const change = Number(item?.change_pct);
+  const updated = item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR');
+  return 'الان قیمت ' + (id === 'usd' ? 'دلار' : label) + ' حدود ' + Math.round(price).toLocaleString('fa-IR') + ' تومان است.' +
+    (Number.isFinite(change) ? ' تغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪.' : '') +
+    '\nزمان دریافت: ' + updated + '\nمنبع: NerkhAra (بازار آزاد تهران)';
+}
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -964,6 +1012,13 @@ async function handleUserInput(userInput, options = {}) {
     // Never let ordinary chat invent an answer for a question that requires current information.
     if (needsLiveData) {
       try {
+        const directLiveReply = await directLiveMarketAnswer(routingText);
+        if (directLiveReply) {
+          renderMessages(directLiveReply, 'agent');
+          if (shaynCore) await shaynCore.rememberConversation('assistant', directLiveReply);
+          if (options.speakReply && voiceActive) speakShayn(directLiveReply);
+          return;
+        }
         if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
         let liveDataText = null;
         try {
