@@ -2341,3 +2341,14 @@ ul {
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#2563EB !important; }
 .chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#2563EB !important; box-shadow:0 0 34px rgba(37,99,235,.55) !important; }
 .chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#2563EB !important; }
+
+
+/* Shayn voice orb v160: moved from video call to audio chat. */
+.voice-orb-stage{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2;background:transparent}
+.voice-orb-stage[hidden]{display:none}
+.voice-orb{width:190px;height:190px;border-radius:50%;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 35% 30%,#fff,#c4b5fd 18%,#8B5CF6 52%,#5B21B6 100%);box-shadow:0 0 70px rgba(139,92,246,.55),0 0 18px rgba(139,92,246,.5);animation:shaynVoiceOrbPulse 2.2s ease-in-out infinite}
+.voice-orb:before{content:"";position:absolute;inset:-14px;border:2px solid rgba(167,139,250,.55);border-radius:50%;animation:shaynVoiceOrbRing 2.2s ease-in-out infinite}
+.voice-orb span{color:#fff;font-size:30px;font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+@keyframes shaynVoiceOrbPulse{50%{transform:scale(1.06);box-shadow:0 0 90px rgba(139,92,246,.7),0 0 24px rgba(139,92,246,.55)}}
+@keyframes shaynVoiceOrbRing{50%{transform:scale(1.08);opacity:.45}}
+.vision-tile--shayn .vision-video{background:#0b0d12}
