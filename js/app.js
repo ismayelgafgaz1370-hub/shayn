@@ -1354,6 +1354,34 @@ async function directReplicateImageAnswer(prompt) {
   }
 
   if (!result.response) {
+    if (!proxyEnabled && result.networkError) {
+      const healthStarted = performance.now();
+      const healthUrl = configuredProxyUrl + '/health';
+      addImageDiagnostic(diag, '۴. بررسی سلامت Shayn Worker', 'info', healthUrl);
+      try {
+        const healthResponse = await fetch(healthUrl, { method: 'GET', cache: 'no-store' });
+        let healthData = null;
+        try { healthData = await healthResponse.clone().json(); } catch (_) {}
+        const healthMeta = responseDiagnostic(healthResponse, healthData);
+        healthMeta.elapsedMs = Math.round(performance.now() - healthStarted);
+        if (healthResponse.ok) {
+          addImageDiagnostic(diag, '۴. بررسی سلامت Shayn Worker', 'ok',
+            'Worker پاسخ داد؛ build=' + (healthData?.build || 'نامشخص') + '؛ رله Replicate=' + (healthData?.replicateRelay ? 'فعال' : 'نامشخص') + '.', {
+              statusCode: healthResponse.status, elapsedMs: healthMeta.elapsedMs, requestId: healthMeta.requestId
+            });
+        } else {
+          addImageDiagnostic(diag, '۴. بررسی سلامت Shayn Worker', 'error',
+            'Worker پاسخ HTTP ناموفق داد: ' + (healthMeta.detail || healthMeta.statusText || 'HTTP error'), {
+              statusCode: healthResponse.status, elapsedMs: healthMeta.elapsedMs, requestId: healthMeta.requestId
+            });
+        }
+      } catch (healthError) {
+        addImageDiagnostic(diag, '۴. بررسی سلامت Shayn Worker', 'error',
+          'خود Worker قابل دسترسی نیست؛ قبل از رسیدن درخواست به Replicate متوقف می‌شود. ' + diagnosticErrorDetail(healthError), {
+            elapsedMs: Math.round(performance.now() - healthStarted)
+          });
+      }
+    }
     const error = result.httpError
       ? new Error('HTTP ' + result.httpError.status + (result.httpError.detail ? ' — ' + result.httpError.detail : ''))
       : result.networkError || new Error('Worker/Replicate قابل دسترسی نیست.');
