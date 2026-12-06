@@ -462,30 +462,70 @@ function speakShayn(text) {
   if (!('speechSynthesis' in window) || !text) return;
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
-  // Stop recognition while Shayn is speaking so the microphone does not
-  // immediately feed Shayn's own voice back into the conversation.
   try { getSpeechRecognition()?.stop(); } catch (_) {}
-  const utterance = new SpeechSynthesisUtterance(String(text));
-  utterance.lang = 'fa-IR';
-  utterance.rate = 0.96;
-  utterance.pitch = 1;
-  const voices = synthesis.getVoices?.() || [];
-  const faVoice = voices.find(v => /^fa(-|_)/i.test(v.lang)) || voices.find(v => /persian|farsi|فارسی/i.test(v.name));
-  if (faVoice) utterance.voice = faVoice;
-  utterance.onstart = () => { voiceSpeaking = true; };
-  utterance.onend = () => {
-    voiceSpeaking = false;
-    if (voiceActive) {
-      try { getSpeechRecognition()?.start(); } catch (_) {}
+
+  const fullText = String(text).replace(/\\s+/g, ' ').trim();
+  if (!fullText) return;
+
+  // Android browsers can stop long Persian utterances after a word or two.
+  // Speak short chunks sequentially so the complete answer is heard.
+  const chunks = [];
+  let remaining = fullText;
+  while (remaining.length > 0) {
+    if (remaining.length <= 180) {
+      chunks.push(remaining);
+      break;
     }
-  };
-  utterance.onerror = () => {
-    voiceSpeaking = false;
-    if (voiceActive) {
-      try { getSpeechRecognition()?.start(); } catch (_) {}
+    let cut = remaining.lastIndexOf(' ', 180);
+    if (cut < 70) cut = remaining.indexOf(' ', 180);
+    if (cut < 1) cut = 180;
+    chunks.push(remaining.slice(0, cut).trim());
+    remaining = remaining.slice(cut).trim();
+  }
+
+  const speakChunk = (index) => {
+    if (index >= chunks.length) {
+      voiceSpeaking = false;
+      if (voiceActive) {
+        try { getSpeechRecognition()?.start(); } catch (_) {}
+      }
+      return;
     }
+
+    const utterance = new SpeechSynthesisUtterance(chunks[index]);
+    utterance.lang = 'fa-IR';
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+
+    const voices = synthesis.getVoices?.() || [];
+    const faVoice =
+      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+      voices.find(v => /persian|farsi|فارسی/i.test(v.name));
+    if (faVoice) utterance.voice = faVoice;
+
+    utterance.onstart = () => { voiceSpeaking = true; };
+    utterance.onend = () => speakChunk(index + 1);
+    utterance.onerror = () => {
+      // Retry the current chunk once through the browser's speech engine.
+      if (voiceActive) setTimeout(() => speakChunk(index + 1), 80);
+      else voiceSpeaking = false;
+    };
+
+    synthesis.speak(utterance);
   };
-  synthesis.speak(utterance);
+
+  // Give Android/Chrome a moment to populate its installed voices.
+  if (!synthesis.getVoices?.().length) {
+    synthesis.onvoiceschanged = () => {
+      synthesis.onvoiceschanged = null;
+      speakChunk(0);
+    };
+    setTimeout(() => {
+      if (!voiceSpeaking && !synthesis.speaking) speakChunk(0);
+    }, 250);
+  } else {
+    speakChunk(0);
+  }
 }
 
 async function stopVoiceConversation() {
