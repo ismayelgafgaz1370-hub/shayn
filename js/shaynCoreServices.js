@@ -382,13 +382,29 @@ export class LiveDataRouter {
             '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
             '\nمنبع داده: NerkhAra (بازار آزاد تهران)';
         } catch (_) {
-          const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base);
-          const data = await fetchJson(url);
-          const quoteKey = target || (base === 'USD' ? 'EUR' : 'USD');
-          const rate = Number(data?.rates?.[quoteKey]);
-          if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
-          result = 'نرخ مرجع جهانی ' + (parsed.label || base) + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) +
-            '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter (fallback)';
+          // Browser-safe secondary source for Iranian free-market rates.
+          // Raw GitHub is used as a fallback because it supports CORS and does
+          // not require an API key.
+          try {
+            const response = await fetchLiveJson('https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/popular.json');
+            const item = Array.isArray(response?.data)
+              ? response.data.find(x => x?.symbol === 'USD_IRR_FREE')
+              : null;
+            const price = Number(item?.price);
+            if (!Number.isFinite(price) || price <= 0) throw new Error('iran_market_usd_missing');
+            result = 'قیمت لحظه‌ای دلار آمریکا: ' + Math.round(price).toLocaleString('fa-IR') + ' تومان' +
+              (Number.isFinite(Number(item?.change_pct)) ? '\nتغییر: ' + Number(item.change_pct).toFixed(2) + '٪' : '') +
+              '\nزمان دریافت: ' + (item?.timestamp_tehran || item?.checked_at || new Date().toLocaleString('fa-IR')) +
+              '\nمنبع داده: Iran Market Data';
+          } catch (_) {
+            const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base);
+            const data = await fetchJson(url);
+            const quoteKey = target || (base === 'USD' ? 'EUR' : 'USD');
+            const rate = Number(data?.rates?.[quoteKey]);
+            if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
+            result = 'نرخ مرجع جهانی ' + (parsed.label || base) + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) +
+              '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter (fallback)';
+          }
         }
       } else if (target && base === target) {
         result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
