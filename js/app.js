@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=120')
+let shaynCoreReady = import('./shaynCoreServices.js?v=121')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -968,9 +968,13 @@ async function handleUserInput(userInput, options = {}) {
       try {
         if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
         let liveDataText = null;
+        let liveDataError = null;
         try {
           if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(routingText);
-        } catch (_) {}
+        } catch (error) {
+          liveDataError = error;
+          console.warn('Shayn LiveDataRouter failed:', error?.message || error);
+        }
         if (liveDataText) {
           // Live-data replies should sound like a real Persian chat, not a report.
           const naturalLiveReply = normalizeAssistantText(String(liveDataText)
@@ -984,6 +988,9 @@ async function handleUserInput(userInput, options = {}) {
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
           if (options.speakReply && voiceActive) speakShayn(liveDataText);
           return;
+        }
+        if (liveDataError && /(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe|usd|eur|gbp|try|usdt)/i.test(routingText)) {
+          throw liveDataError;
         }
         const liveData = await shaynServices.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
         const liveResults = (liveData.results || []).slice(0, 7);
