@@ -843,7 +843,7 @@ async function startVisionConversation() {
     }
 
     captureVisionFrame();
-    visionTimer = window.setInterval(captureVisionFrame, 7000);
+    visionTimer = window.setInterval(captureVisionFrame, 10000);
   } catch (error) {
     stopVisionConversation();
     notify('دسترسی به دوربین یا میکروفون ناموفق بود: ' + (error?.message || error), true);
