@@ -262,7 +262,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker) {
 
   // Fast-update bootstrap: refresh the shell when Service Worker support exists.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=150', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=151', { updateViaCache: 'none' })
       .then(registration => {
         registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -460,11 +460,18 @@ function voiceBtnState(active) {
 
 function speakShayn(text) {
   if (!('speechSynthesis' in window) || !text) return;
-  window.speechSynthesis.cancel();
+  const synthesis = window.speechSynthesis;
+  synthesis.cancel();
+  // Stop recognition while Shayn is speaking so the microphone does not
+  // immediately feed Shayn's own voice back into the conversation.
+  try { getSpeechRecognition()?.stop(); } catch (_) {}
   const utterance = new SpeechSynthesisUtterance(String(text));
   utterance.lang = 'fa-IR';
-  utterance.rate = 1;
+  utterance.rate = 0.96;
   utterance.pitch = 1;
+  const voices = synthesis.getVoices?.() || [];
+  const faVoice = voices.find(v => /^fa(-|_)/i.test(v.lang)) || voices.find(v => /persian|farsi|فارسی/i.test(v.name));
+  if (faVoice) utterance.voice = faVoice;
   utterance.onstart = () => { voiceSpeaking = true; };
   utterance.onend = () => {
     voiceSpeaking = false;
@@ -472,7 +479,13 @@ function speakShayn(text) {
       try { getSpeechRecognition()?.start(); } catch (_) {}
     }
   };
-  window.speechSynthesis.speak(utterance);
+  utterance.onerror = () => {
+    voiceSpeaking = false;
+    if (voiceActive) {
+      try { getSpeechRecognition()?.start(); } catch (_) {}
+    }
+  };
+  synthesis.speak(utterance);
 }
 
 async function stopVoiceConversation() {
