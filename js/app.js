@@ -2433,5 +2433,18 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(async (registration) => {
+        try { await registration.unregister(); } catch (_) {}
+      }));
+      const cacheKeys = await caches.keys();
+      await Promise.all(cacheKeys.filter(key => key !== 'shayn-shell-v111').map(key => caches.delete(key)));
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=111', { updateViaCache: 'none' });
+      await registration.update();
+    } catch (_) {}
+  });
+}
 
