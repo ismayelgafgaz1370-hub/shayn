@@ -4,7 +4,7 @@ import { userApprovalCenter } from './userApprovalCenter.js';
 import { emergencyStop } from './emergencyStop.js';
 import { activityMonitor } from './activityMonitor.js';
 import { retryFallbackEngine } from './retryFallbackEngine.js';
-import { shaynCore, webSearchEngine } from './shaynCoreServices.js';
+import { shaynCore, webSearchEngine } from './shaynCoreServices.js?v=86';
 
 export class MultiAgentOrchestrator {
   constructor(){this.agents=new Map();this.executions=new Map();this.isInitialized=false;}
