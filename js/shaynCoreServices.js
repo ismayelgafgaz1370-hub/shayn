@@ -379,16 +379,23 @@ export class LiveDataRouter {
       if (!target && ['usd','eur','gbp','try','chf','jpy','cad','aud'].includes(parsed.from)) {
         try {
           let item = null;
+          // Use the all-rates endpoint first: it is explicitly browser/CORS-safe
+          // and gives us a second parsing path if the single-rate endpoint is unavailable.
           try {
-            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
-            item = data?.item || null;
-            if (!item && parsed.from === 'usd') {
-              const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
-              item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
-            }
-          } catch (_) {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
             item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.from) : null;
+          } catch (_) {}
+          if (!item) {
+            try {
+              const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
+              item = data?.item || null;
+            } catch (_) {}
+          }
+          if (!item && parsed.from === 'usd') {
+            try {
+              const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
+              item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
+            } catch (_) {}
           }
           // The NerkhAra API explicitly supports browser CORS and returns Tehran
           // free-market rates in toman. Keep this as the primary live source;
