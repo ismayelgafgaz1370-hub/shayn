@@ -1075,7 +1075,7 @@ function fallbackShaynIntent(text) {
   if (/(?:صرافی|اکسچنج|exchange|بایننس|binance|coinbase|کوین بیس|okx|bybit|kraken|gate\.io|mexc|bitget|kucoin|htx|upbit|bitstamp|gemini|bitfinex)/i.test(value) && /(?:لیست|فهرست|همه|تمام|چه|کدام|کدوم|چی|معرفی|مقایسه|درباره)/i.test(value)) return 'exchange_directory';
   if (isLiveInformationQuestion(value)) return 'web_search';
   if (/(جستجو کن|جست‌وجو کن|سرچ کن|در اینترنت (?:پیدا|جستجو|جست‌وجو) کن|در وب (?:پیدا|جستجو|جست‌وجو|بررسی) کن|توی اینترنت بگرد|در اینترنت بگرد|search the web|search online|look up online|قیمت امروز|قیمت روز)\b/.test(value) ||
-      /(چه خبرهای جدیدی درباره|آخرین اخبار (?:درباره|از)|اخبار جدید (?:درباره|از))/.test(value)) return 'web_search';
+      /(?:چه خبرهای جدیدی درباره|آخرین اخبار(?:\s+(?:درباره|از))?|اخبار جدید(?:\s+(?:درباره|از))?)\s+.+/i.test(value)) return 'web_search';
   if (/(تحقیق کن|تحقیق جامع|گزارش جامع تهیه کن|بررسی کامل انجام بده|عمیق بررسی کن|research this|do research)/.test(value)) return 'research';
   if (/(?:بلیط|بلیت|پرواز|هواپیما|قطار|کشتی|سفر|هتل|اسنپ|تاکسی|اوبر).*(?:بخر|خریداری کن|رزرو کن|برایم بگیر|برام بگیر|ثبت کن|پرداخت کن)/.test(value) || /(?:اسنپ|تاکسی|اوبر|uber|snapp).*(?:بگیر|رزرو|ثبت)/i.test(value)) return 'travel';
   if (/(بخر|خریداری کن|پیدا کن و بخر|محصول .* پیدا کن|ارزان‌ترین .* پیدا کن|ارزانترین .* پیدا کن)/.test(value)) return 'shopping';
