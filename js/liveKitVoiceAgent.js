@@ -9,8 +9,8 @@ async function getLiveKitModule() {
 
 function readConfig() {
   return {
-    serverUrl: localStorage.getItem('shayn.livekit_server_url') || '',
-    tokenServerId: localStorage.getItem('shayn.livekit_token_server_id') || '',
+    serverUrl: localStorage.getItem('shayn.livekit_server_url') || 'wss://shayn-cq64t65c.livekit.cloud',
+    tokenServerId: localStorage.getItem('shayn.livekit_token_server_id') || 'shayn-1bvhs3',
     agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent'
   };
 }
@@ -23,7 +23,7 @@ export function isConfigured() {
 export async function connectLiveKit(options = {}) {
   const config = { ...readConfig(), ...options };
   if (!config.tokenServerId) {
-    throw new Error('برای مکالمه زنده LiveKit، شناسه Token Server را در تنظیمات وارد کن.');
+    throw new Error('برای مکالمه زنده LiveKit، شناسه Token Server تنظیم نشده است.');
   }
 
   const livekit = await getLiveKitModule();
@@ -48,7 +48,6 @@ export async function connectLiveKit(options = {}) {
   });
   await room.connect(serverUrl, token);
 
-  // Publish both tracks so a remote Voice/Vision Agent can receive the live stream.
   await room.localParticipant.setMicrophoneEnabled(true);
   await room.localParticipant.setCameraEnabled(true);
 
