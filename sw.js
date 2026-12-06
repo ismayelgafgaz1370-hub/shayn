@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v123';
+const CACHE_NAME = 'shayn-shell-v124';
 
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
