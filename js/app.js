@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=111', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=112', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -735,9 +735,16 @@ async function testApiKey(kind, label) {
     }
     if (kind === 'braveSearch') { url = 'https://api.search.brave.com/res/v1/web/search?q=Shayn&count=1'; init = { method:'GET', headers:{Accept:'application/json','X-Subscription-Token':key} }; }
     if (kind === 'hiphap') return setApiKeyStatus(label, true, 'ذخیره شده؛ API رسمی این سرویس در پروژه مشخص نشده است');
-    const response = await fetch(url, init);
+    let response;
+    try {
+      response = await fetch(url, init);
+    } catch (directError) {
+      if (kind !== 'replicate') throw directError;
+      const relayUrl = 'https://corsproxy.io/?url=' + encodeURIComponent(url);
+      response = await fetch(relayUrl, { method: 'GET', headers: { Accept: 'application/json', Authorization: 'Bearer ' + key } });
+    }
     let data = null; try { data = await response.json(); } catch (_) {}
-    if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message ? ' — ' + (data.message || data.error.message) : ''));
+    if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message || data?.detail ? ' — ' + (data.message || data.error.message || data.detail) : ''));
     setApiKeyStatus(label, true, 'اتصال موفق');
   } catch (error) {
     setApiKeyStatus(label, false, 'اتصال ناموفق: ' + (error?.message || 'خطای شبکه'));
@@ -2737,5 +2744,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=111', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=112', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
