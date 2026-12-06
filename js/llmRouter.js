@@ -116,7 +116,7 @@ export class LLMRouter {
     this.providers = [
       { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-sol' },
       { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7' },
-      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' }
+      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://muddy-dust-a7f1.ismayelgafgaz1370.workers.dev/v1/chat', model: 'openai/gpt-oss-20b' }
     ];
   }
 
