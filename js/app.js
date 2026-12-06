@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=114', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=115', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -1430,7 +1430,7 @@ function updatePowerButton() {
   button.setAttribute('aria-label', shaynPoweredOn ? 'خاموش کردن شاین' : 'روشن کردن شاین');
   button.dataset.power = shaynPoweredOn ? 'on' : 'off';
   button.classList.toggle('power-btn--off', !shaynPoweredOn);
-  button.style.setProperty('color', shaynPoweredOn ? '#2563EB' : '#DC2626', 'important');
+  button.style.setProperty('color', '#2563EB', 'important');
   button.style.setProperty('opacity', '1', 'important');
 }
 
