@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=108', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=109', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -956,6 +956,60 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
   return reply;
 }
 
+async function directReplicateImageAnswer(prompt) {
+  const apiKey = normalizeApiKey(
+    localStorage.getItem('shayn.replicate_api_key')
+    || localStorage.getItem('shayn.api_key.replicate_api_key')
+    || ''
+  );
+  if (!apiKey) throw new Error('کلید Replicate تنظیم نشده است.');
+  const response = await fetch('https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input: { prompt: String(prompt || '').trim() } })
+  });
+  if (!response.ok) {
+    let detail = '';
+    try { const data = await response.json(); detail = data?.detail || data?.error || ''; } catch (_) {}
+    throw new Error('خطای ساخت تصویر Replicate: ' + response.status + (detail ? ' — ' + detail : ''));
+  }
+  let prediction = await response.json();
+  for (let attempt = 0; attempt < 30 && !['succeeded','failed','canceled'].includes(prediction.status); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    const poll = await fetch(prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id), {
+      headers: { Authorization: 'Bearer ' + apiKey }
+    });
+    if (!poll.ok) throw new Error('خطای پیگیری ساخت تصویر Replicate: ' + poll.status);
+    prediction = await poll.json();
+  }
+  if (prediction.status !== 'succeeded') {
+    throw new Error('ساخت تصویر کامل نشد: ' + (prediction.error || prediction.status || 'خطای نامشخص'));
+  }
+  const output = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
+  if (!output) throw new Error('Replicate تصویر قابل نمایش برنگرداند.');
+  return String(output);
+}
+
+function renderGeneratedImage(imageUrl, prompt) {
+  if (!messagesEl || !imageUrl) return;
+  $('#welcome')?.remove();
+  const row = document.createElement('div');
+  row.className = 'msg msg--assistant';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  const image = document.createElement('img');
+  image.src = imageUrl;
+  image.alt = prompt || 'تصویر ساخته‌شده با هوش مصنوعی';
+  image.loading = 'lazy';
+  image.style.maxWidth = '100%';
+  image.style.borderRadius = '14px';
+  image.style.display = 'block';
+  bubble.appendChild(image);
+  row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
 async function directOpenAIVisionAnswer(imageData, userQuestion = '') {
   const apiKey = normalizeApiKey(
     localStorage.getItem('shayn.openai_api_key')
@@ -1116,6 +1170,22 @@ async function handleUserInput(userInput, options = {}) {
     return;
   }
 
+  const imageGenerationRequest = /(?:عکس|تصویر|نقاشی|پوستر|تصویرسازی).*(?:بساز|ساخت|ایجاد|تولید|بکش|درست کن)|(?:بساز|ایجاد کن|تولید کن|بکش).*(?:عکس|تصویر|نقاشی|پوستر)/i.test(originalUserInput);
+  if (imageGenerationRequest) {
+    renderTitle('در حال ساخت تصویر...');
+    try {
+      const imageUrl = await directReplicateImageAnswer(originalUserInput);
+      renderGeneratedImage(imageUrl, originalUserInput);
+      const core = await shaynCoreReady;
+      if (core) await core.rememberConversation('assistant', 'تصویر ساخته شد.');
+    } catch (error) {
+      renderMessages('ساخت تصویر انجام نشد: ' + (error?.message || 'خطای نامشخص') + ' اگر کلید Replicate تنظیم نشده، آن را در تنظیمات شاین ذخیره کن.', 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
+    return;
+  }
   const casualReply = getCasualChatReply(originalUserInput);
   if (casualReply) {
     renderMessages(casualReply, 'agent');
@@ -2633,5 +2703,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=108', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=109', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
