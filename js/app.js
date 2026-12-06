@@ -742,6 +742,7 @@ function toggleVoiceConversation() {
       return;
     }
     voiceActive = true;
+    setVoiceOrbVisible(true);
     try {
       recognition.start();
     } catch (error) {
