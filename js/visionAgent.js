@@ -5,6 +5,15 @@ import { emergencyStop } from './emergencyStop.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const VISION_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_PROXY_URL = 'https://muddy-dust-a7f1.ismayelgaf1370.workers.dev';
+
+function getProxyUrl() {
+  try {
+    return String(localStorage.getItem('shayn.proxy_url') || DEFAULT_PROXY_URL).trim().replace(/\/$/, '');
+  } catch (_) {
+    return DEFAULT_PROXY_URL;
+  }
+}
 
 function getApiKey() {
   return String(
@@ -38,19 +47,41 @@ export class VisionAgent {
       const instruction = userQuestion.trim()
         ? shaynPersona + ' به سؤال کاربر درباره این تصویر پاسخ بده: ' + userQuestion.trim()
         : shaynPersona + ' این تصویر دوربین کاربر است. آنچه در تصویر دیده می‌شود، مثل اشیا، محیط و جزئیات مرتبط را دقیق و کوتاه توصیف کن. اگر کاربر بخواهد نظر بدهی، فقط بر اساس چیزهای واضح در تصویر نظر بده. درباره هویت، ویژگی‌های حساس یا چیزهایی که واضح نیستند حدس نزن.';
-      const response = await fetch(GROQ_URL, {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: VISION_MODEL,
-          messages: [{ role: 'user', content: [
-            { type: 'text', text: instruction },
-            { type: 'image_url', image_url: { url: imageData } }
-          ] }],
-          temperature: 0.25,
-          max_completion_tokens: 350
-        })
+      const requestBody = JSON.stringify({
+        model: VISION_MODEL,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: instruction },
+          { type: 'image_url', image_url: { url: imageData } }
+        ] }],
+        temperature: 0.25,
+        max_completion_tokens: 350
       });
+      const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
+      const proxyUrl = getProxyUrl();
+      let response;
+      let proxyError = null;
+      try {
+        response = await fetch(proxyUrl + '/v1/groq', {
+          method: 'POST',
+          headers,
+          body: requestBody,
+          cache: 'no-store'
+        });
+      } catch (error) {
+        proxyError = error;
+      }
+      if (!response) {
+        try {
+          response = await fetch(GROQ_URL, {
+            method: 'POST',
+            headers,
+            body: requestBody,
+            cache: 'no-store'
+          });
+        } catch (error) {
+          throw new Error('اتصال به Groq از مسیر Worker شاین و مسیر مستقیم برقرار نشد.' + (proxyError?.message ? ' ' + proxyError.message : ''));
+        }
+      }
       if (!response.ok) {
         let detail = '';
         try { const errorData = await response.json(); detail = errorData?.error?.message || ''; } catch (_) {}
