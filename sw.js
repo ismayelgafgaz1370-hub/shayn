@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v134';
+const CACHE_NAME = 'shayn-shell-v135';
 const SHELL = [
   '/',
   '/index.html?v=134',
@@ -12,7 +12,7 @@ const SHELL = [
   '/js/offlineCore.js?v=134',
   '/js/coreManager.js?v=134',
   '/js/llmRouter.js?v=134',
-  '/js/intentRouter.js?v=134',
+  '/js/intentRouter.js?v=135',
   '/js/proxyPool.js?v=134',
   '/proxy/shaynPrivacyProxyWorker.js?v=134',
   '/js/hybridBridge.js?v=134',
