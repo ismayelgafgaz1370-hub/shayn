@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=98', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=99', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -905,6 +905,30 @@ async function handleUserInput(userInput, options = {}) {
 
 
   const originalUserInput = String(userInput).trim();
+
+  // If the user refers to the most recently sent image, send that actual image
+  // back to the Vision Agent instead of asking the normal text model to guess.
+  const asksAboutLastImage = !!lastImageContext && /(?:تحلیل|بررسی|توضیح|توصیف|ببین|بگو.*عکس|عکس.*چی|این عکس|همین عکس|تصویر|عکسش)/i.test(originalUserInput);
+  if (asksAboutLastImage) {
+    renderTitle('در حال تحلیل تصویر...');
+    try {
+      const module = await visionAgentReady;
+      visionAgent = module?.visionAgent || visionAgent;
+      if (!visionAgent) throw new Error('موتور تحلیل تصویر شاین بارگذاری نشد.');
+      const reply = await visionAgent.analyzeImage(lastImageContext.dataUrl, originalUserInput);
+      if (!reply) throw new Error('برای تصویر پاسخ قابل استفاده‌ای دریافت نشد.');
+      renderMessages(reply, 'agent');
+      const core = await shaynCoreReady;
+      if (core) await core.rememberConversation('assistant', reply);
+      if (options.speakReply && voiceActive) speakShayn(reply);
+    } catch (error) {
+      renderMessages('تصویر رو دارم، ولی تحلیلش الان انجام نشد: ' + (error?.message || 'خطای نامشخص') + ' اگر کلید Groq تنظیم نشده، اول کلید Groq را در تنظیمات شاین ذخیره کن.', 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
+    return;
+  }
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
@@ -1225,6 +1249,7 @@ function togglePlusMenu() {
 
 
 let pendingAttachments = [];
+let lastImageContext = null;
 let activeAttachmentIndex = 0;
 let annotationState = null;
 let attachmentPreviewZoom = 1;
@@ -1510,16 +1535,27 @@ async function sendPendingAttachment() {
 
   for (const attachment of attachments) {
     if (attachment.isImage) {
+      lastImageContext = {
+        dataUrl: attachment.dataUrl,
+        name: attachment.file?.name || 'تصویر ارسال‌شده',
+        createdAt: Date.now()
+      };
       renderImageAttachment(attachment.file, attachment.dataUrl, attachment.marked);
       const module = await visionAgentReady;
       visionAgent = module?.visionAgent || visionAgent;
-      if (visionAgent) {
-        try {
-          const reply = await visionAgent.analyzeImage(attachment.dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
-          if (reply) renderMessages(reply, 'agent');
-        } catch (error) {
-          notify('عکس ارسال شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
+      if (!visionAgent) {
+        notify('عکس ارسال شد، ولی موتور تحلیل تصویر شاین بارگذاری نشد.', true);
+        continue;
+      }
+      try {
+        const reply = await visionAgent.analyzeImage(attachment.dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
+        if (reply) {
+          renderMessages(reply, 'agent');
+          const core = await shaynCoreReady;
+          if (core) await core.rememberConversation('assistant', reply);
         }
+      } catch (error) {
+        notify('عکس ارسال شد؛ تحلیل خودکار انجام نشد. حالا می‌توانی بگویی «تحلیلش کن» تا دوباره همین عکس را بررسی کنم. ' + (error?.message || ''), true);
       }
     } else if (attachment.isVideo) {
       renderVideoAttachment(attachment.file, URL.createObjectURL(attachment.file), attachment.marked);
@@ -2476,5 +2512,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=98', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=99', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
