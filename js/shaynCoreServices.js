@@ -377,62 +377,79 @@ export class LiveDataRouter {
       // Tehran free-market quote in toman. Global FX rates are only a fallback
       // because they do not represent Iran's free-market price.
       if (!target && ['usd','eur','gbp','try','chf','jpy','cad','aud'].includes(parsed.from)) {
-        try {
-          let item = null;
-          // Use the all-rates endpoint first: it is explicitly browser/CORS-safe
-          // and gives us a second parsing path if the single-rate endpoint is unavailable.
+        let item = null;
+        let sourceName = '';
+        let lastLiveError = null;
+
+        // USD: use the stable public Iran Market JSON first.
+        if (parsed.from === 'usd') {
+          try {
+            const response = await fetchLiveJson('https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/popular.json');
+            const marketItem = Array.isArray(response?.data)
+              ? response.data.find(x => x?.symbol === 'USD_IRR_FREE')
+              : null;
+            if (marketItem) {
+              item = {
+                id: 'usd',
+                name: { fa: marketItem.name_fa || 'دلار آمریکا (بازار آزاد)' },
+                price: marketItem.price,
+                change_pct: marketItem.change_pct,
+                updated_utc: marketItem.timestamp || marketItem.checked_at
+              };
+              sourceName = 'Iran Market Data';
+            }
+          } catch (error) {
+            lastLiveError = error;
+            console.warn('Iran Market USD source failed:', error?.message || error);
+          }
+        }
+
+        // NerkhAra remains the primary independent fallback.
+        if (!item) {
+          try {
+            const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
+            item = data?.item || null;
+            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+          } catch (error) {
+            lastLiveError = error;
+            console.warn('NerkhAra single-rate source failed:', error?.message || error);
+          }
+        }
+
+        if (!item) {
           try {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
             item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.from) : null;
-          } catch (_) {}
-          if (!item) {
-            try {
-              const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
-              item = data?.item || null;
-            } catch (_) {}
-          }
-          if (!item && parsed.from === 'usd') {
-            try {
-              const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
-              item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
-            } catch (_) {}
-          }
-          // The NerkhAra API explicitly supports browser CORS and returns Tehran
-          // free-market rates in toman. Keep this as the primary live source;
-          // only use the other sources when it is genuinely unavailable.
-          const price = Number(item?.price);
-          if (!Number.isFinite(price) || price <= 0) throw new Error('nerkhara_price_missing');
-          const label = item?.name?.fa || parsed.label || base;
-          const change = Number(item?.change_pct);
-          result = 'قیمت لحظه‌ای ' + label + ': ' + Math.round(price).toLocaleString('fa-IR') + ' تومان' +
-            (Number.isFinite(change) ? '\nتغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
-            '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
-            '\nمنبع داده: NerkhAra (بازار آزاد تهران)';
-        } catch (_) {
-          // Browser-safe secondary source for Iranian free-market rates.
-          // Raw GitHub is used as a fallback because it supports CORS and does
-          // not require an API key.
-          try {
-            const response = await fetchLiveJson('https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/popular.json');
-            const item = Array.isArray(response?.data)
-              ? response.data.find(x => x?.symbol === 'USD_IRR_FREE')
-              : null;
-            const price = Number(item?.price);
-            if (!Number.isFinite(price) || price <= 0) throw new Error('iran_market_usd_missing');
-            result = 'قیمت لحظه‌ای دلار آمریکا: ' + Math.round(price).toLocaleString('fa-IR') + ' تومان' +
-              (Number.isFinite(Number(item?.change_pct)) ? '\nتغییر: ' + Number(item.change_pct).toFixed(2) + '٪' : '') +
-              '\nزمان دریافت: ' + (item?.timestamp_tehran || item?.checked_at || new Date().toLocaleString('fa-IR')) +
-              '\nمنبع داده: Iran Market Data';
-          } catch (_) {
-            const url = 'https://api.frankfurter.dev/v2/rates?base=' + encodeURIComponent(base);
-            const data = await fetchJson(url);
-            const quoteKey = target || (base === 'USD' ? 'EUR' : 'USD');
-            const rate = Number(data?.rates?.[quoteKey]);
-            if (!Number.isFinite(rate)) throw new Error('live_fx_unavailable');
-            result = 'نرخ مرجع جهانی ' + (parsed.label || base) + ': ' + Number(rate).toLocaleString('en-US', { maximumFractionDigits: 6 }) +
-              '\nتاریخ داده: ' + (data.date || 'نامشخص') + '\nمنبع داده: Frankfurter (fallback)';
+            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+          } catch (error) {
+            lastLiveError = error;
+            console.warn('NerkhAra latest source failed:', error?.message || error);
           }
         }
+
+        if (!item && parsed.from === 'usd') {
+          try {
+            const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
+            item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
+            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+          } catch (error) {
+            lastLiveError = error;
+            console.warn('NerkhAra rates source failed:', error?.message || error);
+          }
+        }
+
+        const price = Number(item?.price);
+        if (!Number.isFinite(price) || price <= 0) {
+          throw lastLiveError || new Error('live_price_missing');
+        }
+
+        const label = item?.name?.fa || parsed.label || base;
+        const change = Number(item?.change_pct);
+        result = 'قیمت لحظه‌ای ' + label + ': ' + Math.round(price).toLocaleString('fa-IR') + ' تومان' +
+          (Number.isFinite(change) ? '\nتغییر ۲۴ ساعت: ' + change.toFixed(2) + '٪' : '') +
+          '\nزمان دریافت: ' + (item?.updated_utc ? new Date(item.updated_utc).toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR')) +
+          '\nمنبع داده: ' + sourceName;
+      }
       } else if (target && base === target) {
         result = parsed.amount + ' ' + base + ' = ' + parsed.amount + ' ' + target;
       } else {
