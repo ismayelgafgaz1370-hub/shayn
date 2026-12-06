@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=125', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=126', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -1014,12 +1014,9 @@ async function directReplicateImageAnswer(prompt) {
   } else {
     result = await requestRelay(directTarget, 'direct');
     if (!result.response) {
-      result = await requestRelay(
-        'https://corsproxy.io/?url=' + encodeURIComponent(directTarget),
-        'cors'
-      );
-    }
-    if (!result.response) {
+      // The public CORS proxy requires its own account/key for browser POSTs.
+      // Use Shayn's own Worker relay instead so the Replicate token stays
+      // on the user's existing request path and proxy OFF still starts direct.
       result = await requestRelay(
         configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions',
         'shayn'
