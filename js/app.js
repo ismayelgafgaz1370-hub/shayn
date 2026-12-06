@@ -1,6 +1,6 @@
 
 /* ========================= Shayn Global Diagnostic System v160 ========================= */
-const SHAYN_APP_BUILD = '160';
+const SHAYN_APP_BUILD = '161';
 (() => {
   const KEY = 'shayn.global_diagnostics.v1';
   const MAX = 120;
@@ -286,8 +286,8 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=85').t
 let memoryManagerReady = import('./memoryManager.js?v=85')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); reportShaynError(error, { category: 'حافظه', operation: 'بارگذاری Memory Manager' }); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=87').catch((error) => { console.warn('LiveKit transport unavailable:', error); reportShaynError(error, { category: 'مکالمه صوتی', operation: 'بارگذاری LiveKit' }); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=87').catch((error) => { console.warn('Voice Agent unavailable:', error); reportShaynError(error, { category: 'دستیار صوتی', operation: 'بارگذاری Voice Agent' }); return null; });
+let liveKitReady = Promise.resolve(null);
+let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=89').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=87')
   .then((module) => {
@@ -397,7 +397,7 @@ let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
 let voiceActive = false;
 let voiceSpeaking = false;
-let liveKitSession = null;
+// Voice mode is intentionally browser-local for now: no LiveKit/Voice Agent connection.\nconst SHAYN_LOCAL_VOICE_ONLY = true;\nlet liveKitSession = null;
 let liveKitAudioElements = [];
 let visionStream = null;
 let visionAudioTrack = null;
@@ -696,7 +696,7 @@ async function startLocalVoiceFallback(reason = '') {
   voiceBtnState(true);
   setVoiceOrbVisible(true);
   if (reason) console.warn('Shayn voice fallback:', reason);
-  notify('LiveKit صدا نداد؛ شاین خودکار به صدای جایگزین رفت.');
+  notify('صدای داخلی خود شاین فعال شد؛ بدون اتصال به Voice Agent.');
   try {
     recognition.start();
   } catch (_) {
@@ -707,8 +707,7 @@ async function startLocalVoiceFallback(reason = '') {
 }
 
 async function startLiveKitVoiceConversation() {
-  // Primary voice path: Shayn's own browser microphone + speech synthesis.
-  // LiveKit/Voice Agent is intentionally not used as the first path.
+  // Local browser voice only. LiveKit and Voice Agent are intentionally disabled for now.
   const recognition = getSpeechRecognition();
   if (!recognition) {
     notify('میکروفون و صدای داخلی شاین در این مرورگر در دسترس نیست.', true);
@@ -753,11 +752,9 @@ function toggleVoiceConversation() {
     stopVoiceConversation();
     return;
   }
-  // The browser's own Shayn voice is the only first path.
-  // Do not start OpenAI Realtime or LiveKit before the internal voice.
-  startLiveKitVoiceConversation().then((started) => {
-    if (!started) startLocalVoiceFallback('صدای داخلی شاین در این مرورگر در دسترس نبود.');
-  });
+  // Shayn speaks and listens locally through the browser only.
+  // No OpenAI Realtime, LiveKit, or Voice Agent connection is started.
+  startLocalVoiceFallback();
 }
 
 function startShaynVideo() {
@@ -1244,7 +1241,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
         const reply = parts.join('\\n');
         renderMessages(reply || String(locationResult.response), 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
-        if (options.speakReply && voiceActive) speakShayn(reply || String(locationResult.response));
+        if (voiceActive) speakShayn(reply || String(locationResult.response));
         return true;
       } catch (_) {
         const reply = String(locationResult.response || 'موقعیت دریافت شد.');
@@ -1950,7 +1947,7 @@ async function handleUserInput(userInput, options = {}) {
     renderMessages(casualReply, 'agent');
     const shaynCoreForChat = await shaynCoreReady;
     if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
-    if (options.speakReply && voiceActive) speakShayn(casualReply);
+    if (voiceActive) speakShayn(casualReply);
     renderTitle('گفتگوی جدید');
     renderAll();
     return;
@@ -1972,7 +1969,7 @@ async function handleUserInput(userInput, options = {}) {
         const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
-        if (options.speakReply && voiceActive) speakShayn(coreReply);
+        if (voiceActive) speakShayn(coreReply);
         return;
       }
     }
@@ -1984,7 +1981,7 @@ async function handleUserInput(userInput, options = {}) {
         if (directLiveReply) {
           renderMessages(directLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', directLiveReply);
-          if (options.speakReply && voiceActive) speakShayn(directLiveReply);
+          if (voiceActive) speakShayn(directLiveReply);
           return;
         }
         if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
@@ -2003,7 +2000,7 @@ async function handleUserInput(userInput, options = {}) {
             .trim());
           renderMessages(naturalLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
-          if (options.speakReply && voiceActive) speakShayn(liveDataText);
+          if (voiceActive) speakShayn(liveDataText);
           return;
         }
         const liveData = await shaynServices.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
@@ -2016,7 +2013,7 @@ async function handleUserInput(userInput, options = {}) {
         const liveReply = normalizeAssistantText(liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
-        if (options.speakReply && voiceActive) speakShayn(liveReply);
+        if (voiceActive) speakShayn(liveReply);
       } catch (liveError) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
         renderMessages('یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.', 'system_error');
@@ -2095,7 +2092,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (options.speakReply && voiceActive) speakShayn(assistantReply);
+    if (voiceActive) speakShayn(assistantReply);
   } catch (error) {
     reportShaynError(error, { category: 'چت / ارسال پیام', operation: 'ارسال پیام کاربر' });
     renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
