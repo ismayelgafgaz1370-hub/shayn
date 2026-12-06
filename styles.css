@@ -2270,3 +2270,11 @@ ul {
 /* Shayn v127 test marker */
 .welcome__circle { background: #3B82F6 !important; }
 .welcome__circle--second { background: #93C5FD !important; }
+
+/* Shayn v128 global diagnostics */
+.shayn-diagnostic { border: 1px solid rgba(59,130,246,.35); background: rgba(59,130,246,.07); }
+.shayn-diagnostic__summary { margin-top: 6px; line-height: 1.8; word-break: break-word; }
+.shayn-diagnostic details { margin-top: 8px; }
+.shayn-diagnostic pre { max-height: 420px; overflow: auto; direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-word; }
+.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle--second { background: #C4B5FD !important; }
