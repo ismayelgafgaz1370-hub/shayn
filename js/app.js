@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=122')
+let shaynCoreReady = import('./shaynCoreServices.js?v=123')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -966,7 +966,6 @@ async function handleUserInput(userInput, options = {}) {
     // Never let ordinary chat invent an answer for a question that requires current information.
     if (needsLiveData) {
       try {
-        if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
         let liveDataText = null;
         let liveDataError = null;
         try {
