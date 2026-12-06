@@ -1,7 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 96 * 1024;
 const DEFAULT_TIMEOUT_MS = 25000;
-const SHAYN_WORKER_BUILD = '130';
+const SHAYN_WORKER_BUILD = '131';
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
@@ -227,6 +227,38 @@ export default {
       } catch (error) {
         return json({ error: "groq_upstream_failed", stage: "groq-fetch", requestId, detail: String(error?.message || error).slice(0, 300) }, 502, headers);
       } finally { clearTimeout(timer); }
+    }
+
+    // OpenAI Realtime client-secret relay. The browser may provide a standard API key
+    // for this short test, but the key is used only server-side to mint a short-lived
+    // client secret and is never embedded in the realtime session itself.
+    if (request.method === "POST" && url.pathname === "/v1/realtime/client_secrets") {
+      const requestId = crypto.randomUUID();
+      if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed", stage: "origin-check", requestId }, 403, headers);
+      if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded", stage: "rate-limit", requestId }, 429, headers);
+      const supplied = request.headers.get("Authorization") || "";
+      const envKey = env.OPENAI_API_KEY || "";
+      const auth = envKey ? "Bearer " + envKey : supplied;
+      if (!auth || !/^Bearer\\s+sk-[A-Za-z0-9_-]+$/i.test(auth)) return json({ error: "openai_api_key_missing", requestId }, 503, headers);
+      let input = {};
+      try { input = await request.json(); } catch (_) {}
+      const session = {
+        type: "realtime",
+        model: String(input.model || env.OPENAI_REALTIME_MODEL || "gpt-realtime-2.1"),
+        instructions: String(input.instructions || "تو شاین هستی؛ یک دستیار فارسی صمیمی و طبیعی. کوتاه و مستقیم جواب بده. وسط مکالمه کاربر را قطع نکن مگر لازم باشد. با لحن طبیعی و دوستانه صحبت کن."),
+        audio: { output: { voice: String(input.voice || env.OPENAI_REALTIME_VOICE || "alloy") } }
+      };
+      try {
+        const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+          method: "POST",
+          headers: { "Authorization": auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 600 }, session })
+        });
+        const body = await upstream.text();
+        return new Response(body, { status: upstream.status, statusText: upstream.statusText, headers: { ...headers, "content-type": upstream.headers.get("content-type") || "application/json", "x-shayn-request-id": requestId, "x-shayn-stage": "openai-realtime-client-secret" } });
+      } catch (error) {
+        return json({ error: "openai_realtime_upstream_failed", stage: "openai-fetch", requestId, detail: String(error?.message || error).slice(0, 300) }, 502, headers);
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/v1/chat") {
