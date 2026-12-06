@@ -731,7 +731,7 @@ async function testApiKey(kind, label) {
     if (kind === 'groq') url = 'https://api.groq.com/openai/v1/models';
     if (kind === 'github') url = 'https://api.github.com/user';
     if (kind === 'telegram') { url = 'https://api.telegram.org/bot' + key + '/getMe'; init = { method:'GET' }; }
-    if (kind === 'replicate') url = 'https://api.replicate.com/v1/account';
+    if (kind === 'replicate') url = getProxyUrl() ? (getProxyUrl() + '/v1/replicate/account') : 'https://api.replicate.com/v1/account';
     if (kind === 'tavily') {
       url = 'https://api.tavily.com/search';
       init = { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({api_key:key,query:'Shayn API key test',max_results:1}) };
