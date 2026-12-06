@@ -18,7 +18,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=135').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=136').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=85').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=85')
@@ -27,7 +27,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=132')
+let shaynCoreReady = import('./shaynCoreServices.js?v=136')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -955,10 +955,7 @@ async function handleUserInput(userInput, options = {}) {
         const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services || !services.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
         const data = await services.webSearchEngine.search(originalUserInput, {max_results:100,deepSearch:true,cacheTtlMs:0});
-        const lines=(data.results||[]).slice(0,7).map((item,i)=>(i+1)+'. '+(item.title||'بدون عنوان')+'\n'+(item.content||'')+'\nمنبع: '+(item.url||'')).join('\n\n');
-        const checked=Number(data.sourceCount != null ? data.sourceCount : (data.sourcesChecked != null ? data.sourcesChecked : (data.results||[]).length));
-        const sourceLine=checked>0 ? '\n\n🔍 منابع بررسی‌شده: '+checked+' منبع' : '';
-        const reply=normalizeAssistantText([(data.answer||'نتایج جست‌وجوی اینترنت:'),lines].filter(Boolean).join('\n\n')+sourceLine);
+        const reply=normalizeAssistantText(data.answer||'چیزی قابل استفاده پیدا نکردم.');
         renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
       } catch (error) {
@@ -1021,7 +1018,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=132');
+            services = await import('./shaynCoreServices.js?v=136');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
