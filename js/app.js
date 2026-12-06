@@ -289,7 +289,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=89').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=87')
+let shaynCoreReady = import('./shaynCoreServices.js?v=88')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
