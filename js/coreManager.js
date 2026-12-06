@@ -33,18 +33,25 @@ export class ShaynCoreManager {
     return this.types.map(item => ({ ...item }));
   }
 
+  wantsMoreEffort(text) {
+    const value = normalize(text);
+    return /(?:بیشتر تلاش کن|بیشتر تلاش کن|تلاش بیشتر|دوباره تلاش کن|هرطور شده|تا آخر تلاش کن|جدی(?:تر)? تلاش کن|عمیق(?:تر)? بررسی کن|دقیق(?:تر)? بررسی کن|موشکاف(?:ی)? کن|حرفه(?:ای)? بررسی کن|از ایجنت|با ایجنت|ایجنت(?:ها)? رو|چند ایجنت|چند عامل|خودت برو دنبال|خودت پیگیری کن|ولش نکن|تسلیم نشو|راه دیگه(?:ای)? پیدا کن)/.test(value);
+  }
+
   choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
     const value = normalize(text);
     const specialized = /(?:عکس|تصویر|دوربین|بینایی|صدا|صوت|میکروفون|لوکیشن|موقعیت|مکان|جستجو|وب)/.test(value);
-    const agent = /(?:انجام بده|خودت انجام|بخر|رزرو|سفارش|پرداخت|ارسال کن|باز کن|اجرا کن|روشن کن|خاموش کن|مرحله به مرحله)/.test(value);
+    const explicitAgent = this.wantsMoreEffort(value);
     const complex = value.length > 180 || /(?:تحلیل|بررسی|مقایسه|چرا|چگونه|از صفر|سپس|بعدش|همزمان)/.test(value);
 
-    if (specialized) return { primary: CORE_TYPES.SPECIALIZED, reason: 'درخواست موتور تخصصی را می‌طلبد.' };
-    if (agent) return { primary: CORE_TYPES.AGENT, reason: 'درخواست ماهیت اجرایی و عامل‌محور دارد.' };
-    if (cloudAvailable && cloudCount > 1) return { primary: CORE_TYPES.MULTI_MODEL, reason: 'چند موتور ابری در دسترس است.' };
-    if (cloudAvailable && complex) return { primary: CORE_TYPES.HYBRID, reason: 'تحلیل محلی و پردازش ابری برای درخواست پیچیده مناسب است.' };
-    if (cloudAvailable) return { primary: CORE_TYPES.CLOUD, reason: 'پردازش ابری برای این درخواست در دسترس است.' };
-    return { primary: CORE_TYPES.LOCAL, reason: 'موتور ابری در دسترس نیست؛ مسیر محلی انتخاب شد.' };
+    // Shayn itself is always the first executor. Agents are an escalation layer,
+    // never the default path merely because a request is complex or actionable.
+    if (explicitAgent) return { primary: CORE_TYPES.AGENT, reason: 'کاربر صریحاً تلاش بیشتر/ایجنت را درخواست کرده است.', escalated: true };
+    if (specialized) return { primary: CORE_TYPES.SPECIALIZED, reason: 'ابتدا موتور تخصصی خود شاین استفاده می‌شود.', escalated: false };
+    if (cloudAvailable && cloudCount > 1) return { primary: CORE_TYPES.MULTI_MODEL, reason: 'شاین خودش بین مدل‌های در دسترس انتخاب می‌کند.', escalated: false };
+    if (cloudAvailable && complex) return { primary: CORE_TYPES.HYBRID, reason: 'شاین ابتدا خودش درخواست پیچیده را پردازش می‌کند.', escalated: false };
+    if (cloudAvailable) return { primary: CORE_TYPES.CLOUD, reason: 'پردازش اصلی توسط خود شاین انجام می‌شود.', escalated: false };
+    return { primary: CORE_TYPES.LOCAL, reason: 'پردازش اصلی توسط هسته محلی خود شاین انجام می‌شود.', escalated: false };
   }
 
   status() {
