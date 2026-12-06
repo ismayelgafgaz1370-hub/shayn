@@ -524,8 +524,8 @@ function speakShayn(text) {
 
     const utterance = new SpeechSynthesisUtterance(chunks[index]);
     utterance.lang = activeVoice?.lang || 'fa-IR';
-    utterance.rate = 0.88;
-    utterance.pitch = 1.02;
+    utterance.rate = 0.94;
+    utterance.pitch = 1.0;
     utterance.volume = 1;
     if (activeVoice) utterance.voice = activeVoice;
 
@@ -637,6 +637,7 @@ async function startLocalVoiceFallback(reason = '') {
   primeSpeechSynthesis();
   voiceActive = true;
   voiceBtnState(true);
+  setVoiceOrbVisible(true);
   if (reason) console.warn('Shayn voice fallback:', reason);
   notify('LiveKit صدا نداد؛ شاین خودکار به صدای جایگزین رفت.');
   try {
@@ -664,21 +665,36 @@ async function startLiveKitVoiceConversation() {
   try {
     liveKitSession = await voiceAgent.start({
       roomName: 'shayn-personal',
-      participantName: 'shayn-user'
+      participantName: 'shayn-user',
+      video: false
     });
     const { room, livekit } = liveKitSession;
+    try { await room.startAudio(); } catch (_) {}
     const markAudio = (track) => {
       if (track.kind !== livekit.Track.Kind.Audio) return;
       audioReceived = true;
       if (fallbackTimer) clearTimeout(fallbackTimer);
-      const element = track.attach();
-      element.autoplay = true;
-      element.setAttribute('playsinline', '');
-      element.setAttribute('aria-label', 'صدای پاسخ شاین');
-      document.body.appendChild(element);
-      liveKitAudioElements.push(element);
+      const elements = track.attach();
+      const list = Array.isArray(elements) ? elements : [elements];
+      list.forEach((element) => {
+        element.autoplay = true;
+        element.setAttribute('playsinline', '');
+        element.setAttribute('aria-label', 'صدای پاسخ شاین');
+        element.volume = 1;
+        document.body.appendChild(element);
+        const play = () => element.play?.().catch(() => {});
+        play();
+        setTimeout(play, 250);
+        liveKitAudioElements.push(element);
+      });
     };
     room.on(livekit.RoomEvent.TrackSubscribed, markAudio);
+    room.on(livekit.RoomEvent.AudioPlaybackStatusChanged, () => { if (!room.canPlaybackAudio) room.startAudio().catch(() => {}); });
+    room.remoteParticipants.forEach((participant) => {
+      participant.trackPublications.forEach((publication) => {
+        if (publication.isSubscribed && publication.audioTrack) markAudio(publication.audioTrack);
+      });
+    });
     room.on(livekit.RoomEvent.Disconnected, () => {
       if (voiceActive && liveKitSession) {
         startLocalVoiceFallback('LiveKit اتصال را از دست داد.').catch(() => {});
@@ -686,6 +702,7 @@ async function startLiveKitVoiceConversation() {
     });
     voiceActive = true;
     voiceBtnState(true);
+    setVoiceOrbVisible(true);
     fallbackTimer = setTimeout(() => {
       if (!audioReceived && voiceActive && liveKitSession) {
         startLocalVoiceFallback('LiveKit تا زمان تعیین‌شده هیچ صدای خروجی نداد.').catch(() => {});
