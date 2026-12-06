@@ -697,9 +697,12 @@ export class WebSearchEngine {
           }
         }
         if(results.length){
-          const dataOut={answer:results[0].content,results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
-          this.cache.set(query,{data:dataOut,at:Date.now()});
-          return dataOut;
+          if(!deep && target < 100){
+            const dataOut={answer:results[0].content,results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
+            this.cache.set(query,{data:dataOut,at:Date.now()});
+            return dataOut;
+          }
+          add({_provider:'DuckDuckGo',results});
         }
       } catch(error) {
         console.warn('DuckDuckGo no-key fallback failed:',error?.message||error);
@@ -746,12 +749,14 @@ export class WebSearchEngine {
         if(keylessMerged.length>=Math.min(100,target)) break;
       }
       if(keylessMerged.length){
+        const finalResults=keylessMerged.slice(0,Math.min(100,target));
         const dataOut={
           answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
-          results:keylessMerged.slice(0,Math.min(100,target)),
+          results:finalResults,
           providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
-          sourceCount:keylessMerged.length,
-          deepSearch:false,target,summaryOnly:true
+          sourceCount:finalResults.length,
+          sourcesChecked:finalResults.length,
+          deepSearch:true,target,summaryOnly:true
         };
         this.cache.set(query,{data:dataOut,at:Date.now()});
         return dataOut;
