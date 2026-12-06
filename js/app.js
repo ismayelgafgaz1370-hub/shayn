@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=105', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=106', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -30,7 +30,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=105').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=106').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=85')
   .then((module) => {
     shaynServices = module;
@@ -943,12 +943,13 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
 
 async function directOpenAIVisionAnswer(imageData, userQuestion = '') {
   const apiKey = normalizeApiKey(
-    window.OPENAI_API_KEY
-    || localStorage.getItem('shayn.openai_api_key')
+    localStorage.getItem('shayn.openai_api_key')
     || localStorage.getItem('shayn.api_key.openai_api_key')
     || ''
   );
-  if (!apiKey) throw new Error('کلید API OpenAI تنظیم نشده است.');
+  if (!apiKey || !/^sk-[A-Za-z0-9_-]+$/.test(apiKey)) {
+    throw new Error('کلید معتبر OpenAI تنظیم نشده است. کلید OpenAI باید با sk- شروع شود.');
+  }
   const instruction = String(userQuestion || '').trim()
     ? 'به سؤال کاربر درباره این تصویر پاسخ بده: ' + String(userQuestion).trim()
     : 'این تصویر را دقیق و کوتاه به فارسی توصیف کن و فقط چیزهایی را بگو که واضحاً در تصویر دیده می‌شوند.';
@@ -2306,7 +2307,17 @@ bind($('#apiKeysDrawer'), 'click', (event) => {
 });
 bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
 bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });
-bind($('#saveOpenaiKey'), 'click', () => { saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI'); const key = normalizeApiKey(localStorage.getItem('shayn.openai_api_key') || ''); if (key) window.OPENAI_API_KEY = key; }); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#saveOpenaiKey'), 'click', () => {
+    const input = $('#openaiApiKey');
+    const key = normalizeApiKey(input?.value);
+    if (!key) return notify('کلید OpenAI را وارد کن.', true);
+    if (!/^sk-[A-Za-z0-9_-]+$/.test(key)) return notify('فرمت کلید OpenAI نامعتبر است؛ کلید باید با sk- شروع شود.', true);
+    localStorage.setItem('shayn.openai_api_key', key);
+    localStorage.setItem('shayn.api_key.openai_api_key', key);
+    input.value = '';
+    setApiKeyStatus('OpenAI', true, 'ذخیره شد');
+    notify('کلید OpenAI ذخیره شد.');
+  }); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
@@ -2607,5 +2618,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=105', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=106', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
