@@ -144,30 +144,56 @@ export default {
     // the same protected Worker can forward the request to Replicate.
     const replicateMatch = url.pathname.match(/^\/v1\/replicate(\/.*)?$/);
     if (replicateMatch && (request.method === "GET" || request.method === "POST")) {
-      if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, headers);
-      if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded" }, 429, headers);
+      const requestId = crypto.randomUUID();
+      const relayHeaders = new Headers(headers);
+      relayHeaders.set("x-shayn-request-id", requestId);
+      relayHeaders.set("x-shayn-stage", "replicate-relay");
+
+      if (!isAllowedOrigin(request, env)) {
+        relayHeaders.set("x-shayn-failure-stage", "origin-check");
+        return json({ error: "origin_not_allowed", stage: "origin-check", requestId }, 403, relayHeaders);
+      }
+      if (!(await enforceRateLimit(request, env))) {
+        relayHeaders.set("x-shayn-failure-stage", "rate-limit");
+        return json({ error: "rate_limit_exceeded", stage: "rate-limit", requestId }, 429, relayHeaders);
+      }
+
       const upstreamPath = replicateMatch[1] || "";
       const upstreamUrl = "https://api.replicate.com" + upstreamPath + url.search;
+      relayHeaders.set("x-shayn-upstream-url", "https://api.replicate.com" + upstreamPath);
+
       const upstreamHeaders = new Headers();
       for (const [name, value] of request.headers) {
         const lower = name.toLowerCase();
-        if (lower === "authorization" || lower === "content-type" || lower === "prefer") {
+        if (lower === "authorization" || lower === "content-type" || lower === "prefer" || lower === "cancel-after") {
           upstreamHeaders.set(name, value);
         }
       }
+
       const init = { method: request.method, headers: upstreamHeaders };
       if (request.method === "POST") init.body = await request.arrayBuffer();
+
       try {
         const upstream = await fetch(upstreamUrl, init);
-        const responseHeaders = new Headers(headers);
+        relayHeaders.set("x-shayn-upstream-status", String(upstream.status));
+        relayHeaders.set("x-shayn-upstream-ok", upstream.ok ? "1" : "0");
+        const responseHeaders = new Headers(relayHeaders);
         responseHeaders.set("content-type", upstream.headers.get("content-type") || "application/json");
+        const upstreamRequestId = upstream.headers.get("x-request-id");
+        if (upstreamRequestId) responseHeaders.set("x-shayn-upstream-request-id", upstreamRequestId);
         return new Response(upstream.body, {
           status: upstream.status,
           statusText: upstream.statusText,
           headers: responseHeaders
         });
       } catch (error) {
-        return json({ error: "replicate_upstream_failed", detail: String(error?.message || error).slice(0, 300) }, 502, headers);
+        relayHeaders.set("x-shayn-failure-stage", "replicate-fetch");
+        return json({
+          error: "replicate_upstream_failed",
+          stage: "replicate-fetch",
+          requestId,
+          detail: String(error?.message || error).slice(0, 300)
+        }, 502, relayHeaders);
       }
     }
 
