@@ -974,7 +974,8 @@ async function directReplicateImageAnswer(prompt) {
   );
   if (!apiKey) throw new Error('کلید Replicate تنظیم نشده است.');
 
-  const target = 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
+  const proxyUrl = getProxyUrl();
+  const target = proxyUrl ? (proxyUrl + '/v1/replicate') : 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
   const headers = {
     Authorization: 'Bearer ' + apiKey,
     'Content-Type': 'application/json',
