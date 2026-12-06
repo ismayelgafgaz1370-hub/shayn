@@ -703,7 +703,7 @@ async function testApiKey(kind, label) {
     googlemaps:'shayn.google_maps_api_key', twilio:'shayn.twilio_api_key', discord:'shayn.discord_api_key',
     slack:'shayn.slack_api_key'
   };
-  const key = localStorage.getItem(keyMap[kind]) || '';
+  const key = normalizeApiKey(localStorage.getItem(keyMap[kind]) || '');
   if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
   try {
@@ -921,7 +921,7 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+      model: 'qwen/qwen3.8-27b',
       messages: [{ role: 'user', content: [
         { type: 'text', text: instruction },
         { type: 'image_url', image_url: { url: imageData } }
@@ -930,7 +930,11 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
       max_completion_tokens: 350
     })
   });
-  if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
+  if (!response.ok) {
+    let detail = '';
+    try { const errorData = await response.json(); detail = errorData?.error?.message || ''; } catch (_) {}
+    throw new Error('خطای بینایی Groq: ' + response.status + (detail ? ' — ' + detail : ''));
+  }
   const data = await response.json();
   const reply = data.choices?.[0]?.message?.content?.trim();
   if (!reply) throw new Error('Groq برای تصویر پاسخ قابل استفاده‌ای برنگرداند.');
@@ -1227,7 +1231,7 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
 function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
-  if (groqKey) window.GROQ_API_KEY = groqKey;
+  if (groqKey) window.GROQ_API_KEY = normalizeApiKey(groqKey);
   const groqInput = $('#groqApiKey');
   if (groqInput) groqInput.value = '';
   const tavilyInput = $('#tavilyApiKey');
