@@ -774,7 +774,7 @@ function setVoiceOrbVisible(visible) {
 }
 
 function toggleVoiceConversation() {
-  if (openaiRealtimeActive || liveKitSession || voiceActive) {
+  if (openaiRealtimeActive || voiceActive) {
     stopVoiceConversation();
     return;
   }
