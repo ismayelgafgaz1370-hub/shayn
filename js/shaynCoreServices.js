@@ -158,7 +158,9 @@ async function tavily(query, options={}) {
   const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
   try {
     const headers={'Content-Type':'application/json'};
-    const body={query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'basic',include_answer:true,include_raw_content:false};
+    const liveNews=/(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|latest news|today's news)/i.test(String(query||''));
+    const body={query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'advanced',include_answer:true,include_raw_content:false};
+    if(liveNews){body.topic='news';body.time_range='week';}
     if(apiKey) body.api_key=apiKey;
     else headers['X-Tavily-Access-Mode']='keyless';
     const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers,body:JSON.stringify(body)});
@@ -533,17 +535,11 @@ export class WebSearchEngine {
     // Search broadly, but never dump the raw result list to the user.
     // First collect evidence, then synthesize a short answer from the strongest sources.
     let synthesized=answers[0]||'';
-    try {
-      const evidence=results.slice(0,120).map((r,i)=>[
-        '['+(i+1)+']',
-        r.title||'',
-        r.url||'',
-        String(r.content||'').slice(0,900)
-      ].join(' | ')).join('\n');
-      const prompt='تو موتور جمع‌بندی شاین هستی. سؤال کاربر: '+query+
-        '\nاز شواهد زیر استفاده کن. تناقض‌ها را مقایسه کن، ادعاهای ضعیف را کنار بگذار و فقط نتیجه‌ای را بگو که بیشترین پشتوانه را دارد. پاسخ را به فارسی، خیلی کوتاه و مستقیم، حداکثر 5 جمله بده. اگر موضوع عدد/قیمت/خبر است، عدد یا نتیجه نهایی و زمان/وضعیت را واضح بگو. اگر منابع با هم اختلاف دارند، فقط اختلاف مهم را در یک جمله بگو. هیچ فهرست طولانی از لینک‌ها یا منابع خام نده.\n\nشواهد:\n'+evidence;
-      synthesized=await groq(prompt) || synthesized;
-    } catch (_) {}
+    // For live-news queries, never ask the language model to invent or rewrite the facts.
+    // Return the search provider's own answer and evidence instead.
+    if(liveNews && !synthesized && results.length){
+      synthesized='نتیجه زنده وب از منابع پیدا شده دریافت شد.';
+    }
     const data={answer:synthesized||'نتیجه قابل اتکایی از منابع پیدا نشد.',results,providers:[...providerNames],sourceCount:results.length,deepSearch:deep,target,summaryOnly:true};
 
     this.cache.set(query,{data,at:Date.now()});
