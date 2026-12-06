@@ -1739,12 +1739,15 @@ export class ShaynCore {
     }
 
     let agentCouncil = null;
-    const councilEligible = ['finance', 'shopping', 'travel', 'income', 'web_search', 'research', 'exchange_directory'].includes(intent) ||
-      /(?:بخر|خرید|رزرو|تهیه|بگیر|پرداخت|ثبت|انجام بده)/i.test(userText);
+    // Self-first policy: the core executes/answers on its own first. The agent
+    // council is an escalation layer and is opened only when the user explicitly
+    // asks for more effort, another route, agents, or persistent follow-up.
+    const explicitAgentEscalation = /(?:بیشتر تلاش کن|تلاش بیشتر|دوباره تلاش کن|هرطور شده|تا آخر تلاش کن|جدی(?:تر)? تلاش کن|عمیق(?:تر)? بررسی کن|دقیق(?:تر)? بررسی کن|موشکاف(?:ی)? کن|حرفه(?:ای)? بررسی کن|از ایجنت|با ایجنت|چند ایجنت|چند عامل|خودت برو دنبال|خودت پیگیری کن|ولش نکن|تسلیم نشو|راه دیگه(?:ای)? پیدا کن)/i.test(userText);
+    const councilEligible = explicitAgentEscalation;
     if (councilEligible) {
       agentCouncil = await consultAgentCouncil(userText, intent, memoryContext);
       if (agentCouncil?.best_route) {
-        memoryContext = memoryContext + '\nشورای ۱۰۰۰ ایجنت:\n' + JSON.stringify(agentCouncil);
+        memoryContext = memoryContext + '\nشورای ایجنت‌ها (پس از درخواست تلاش بیشتر):\n' + JSON.stringify(agentCouncil);
       }
     }
     const brainRoute = shaynMultiBrain.route(intent, userText);
