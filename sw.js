@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v130';
+const CACHE_NAME = 'shayn-shell-v131';
 self.addEventListener('message', event => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 const SHELL = ['/', '/index.html?v=130', '/styles.css?v=130', '/js/app.js?v=130', '/js/colloquialUnderstanding.js?v=85', '/js/shaynCoreServices.js?v=85', '/js/memoryManager.js?v=85', '/js/learningEngine.js?v=85', '/js/localIntelligenceCore.js?v=85', '/js/offlineCore.js?v=85', '/js/coreManager.js?v=85', '/js/llmRouter.js?v=85', '/js/proxyPool.js?v=85', '/proxy/shaynPrivacyProxyWorker.js?v=130', '/js/hybridBridge.js?v=130', '/js/voiceAgent.js?v=130', '/js/visionAgent.js?v=130', '/js/liveKitVoiceAgent.js?v=130'];
 self.addEventListener('install', event => { self.skipWaiting(); event.waitUntil((async()=>{const c=await caches.open(CACHE_NAME); await Promise.all(SHELL.map(u=>c.add(u).catch(()=>null))); await self.skipWaiting();})()); });
