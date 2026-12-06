@@ -611,7 +611,7 @@ function primeSpeechSynthesis() {
   } catch (_) {}
 }
 
- {
+async function stopVoiceConversation() {
   setVoiceOrbVisible(false);
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
