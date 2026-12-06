@@ -548,7 +548,9 @@ ul {
   padding: 10px 14px;
   border-radius: 16px;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-wrap: break-word;
   overflow-wrap: break-word;
   max-width: 100%;
