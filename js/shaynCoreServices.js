@@ -1682,7 +1682,10 @@ export class ShaynCore {
         return 'متوجه شدم می‌خواهی ' + command.assetLabel + ' بخری. فقط مقدار را بگو؛ مثلاً «۱۰۰ ' + command.assetLabel + '».';
       }
       let council = null;
-      try { council = await consultAgentCouncil(userText, 'finance', JSON.stringify(command)); } catch (_) {}
+      const wantsFinancialAgent = /(?:بیشتر تلاش کن|تلاش بیشتر|دوباره تلاش کن|هرطور شده|تا آخر تلاش کن|عمیق(?:تر)? بررسی کن|دقیق(?:تر)? بررسی کن|موشکاف(?:ی)? کن|حرفه(?:ای)? بررسی کن|از ایجنت|با ایجنت|چند ایجنت|چند عامل|خودت برو دنبال|خودت پیگیری کن|ولش نکن|راه دیگه(?:ای)? پیدا کن)/i.test(userText);
+      if (wantsFinancialAgent) {
+        try { council = await consultAgentCouncil(userText, 'finance', JSON.stringify(command)); } catch (_) {}
+      }
       const route = council?.best_route ? '\nمسیر پیشنهادی شورا: ' + council.best_route : '';
       return {
         action: 'currency_purchase',
