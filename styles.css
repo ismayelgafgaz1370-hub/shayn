@@ -2208,3 +2208,29 @@ ul {
 /* Shayn v116 test marker */
 .welcome__circle { background: #A855F7 !important; }
 .welcome__circle--second { background: #D8B4FE !important; }
+
+/* v117: lock power button size against all responsive/legacy rules */
+#powerBtn,
+#powerBtn:hover,
+#powerBtn:focus,
+#powerBtn:active,
+#powerBtn.power-btn--off {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  flex: 0 0 36px !important;
+}
+#powerBtn svg {
+  width: 20px !important;
+  height: 20px !important;
+  max-width: 20px !important;
+  max-height: 20px !important;
+}
+.welcome__circle { background: #EF4444 !important; }
+.welcome__circle--second { background: #FCA5A5 !important; }
