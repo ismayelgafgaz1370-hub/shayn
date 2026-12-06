@@ -62,7 +62,7 @@ const welcomeMarkup = $('#welcome')?.outerHTML || '';
 // --- Privacy Proxy control ---
 const PROXY_URL_KEY = 'shayn.proxy_url';
 const PROXY_ENABLED_KEY = 'shayn.proxy_enabled';
-function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY) || '').trim().replace(/\/$/, ''); } catch (_) { return ''; } }
+function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY) || 'https://yellow-dream-d9d2.ismayelgafgaz1370.workers.dev').trim().replace(/\/$/, ''); } catch (_) { return 'https://yellow-dream-d9d2.ismayelgafgaz1370.workers.dev'; } }
 function isProxyEnabled() { try { return localStorage.getItem(PROXY_ENABLED_KEY) === '1'; } catch (_) { return false; } }
 function setProxyEnabled(enabled) { localStorage.setItem(PROXY_ENABLED_KEY, enabled ? '1' : '0'); }
 async function checkProxyHealth() { const pool=await proxyPoolReady; if(pool){ const list=pool.list(); if(list.length) return !!(await pool.best()); } const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
@@ -991,6 +991,9 @@ async function directReplicateImageAnswer(prompt) {
   try {
     response = await request(target);
   } catch (directError) {
+    if (proxyUrl) {
+      throw new Error('ارتباط با پروکسی شاین برقرار نشد. وضعیت Worker و آدرس پروکسی را بررسی کن.');
+    }
     try {
       const relay = 'https://corsproxy.io/?url=' + encodeURIComponent(target);
       response = await request(relay);
@@ -1011,12 +1014,16 @@ async function directReplicateImageAnswer(prompt) {
     for (let attempt = 0; attempt < 30; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1200));
       let poll;
+      const pollUrl = prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id);
+      const pollTarget = proxyUrl
+        ? proxyUrl + '/v1/replicate' + new URL(pollUrl).pathname + new URL(pollUrl).search
+        : pollUrl;
       try {
-        poll = await fetch(prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id), {
+        poll = await fetch(pollTarget, {
           headers: { Authorization: 'Bearer ' + apiKey }
         });
       } catch (_) {
-        const pollUrl = prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id);
+        if (proxyUrl) throw new Error('ارتباط با پروکسی شاین هنگام پیگیری ساخت تصویر قطع شد.');
         poll = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(pollUrl), {
           headers: { Authorization: 'Bearer ' + apiKey }
         });
