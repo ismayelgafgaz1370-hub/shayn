@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=119')
+let shaynCoreReady = import('./shaynCoreServices.js?v=120')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1000,7 +1000,25 @@ async function handleUserInput(userInput, options = {}) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
         const diagnostic = [coreExecutionError, liveError]
           .find(error => /گزارش عیب‌یابی شاین:/.test(String(error?.message || error || '')));
-        const failureText = diagnostic?.message || ('یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.');
+        let failureText = diagnostic?.message || '';
+        if (!failureText) {
+          const diagnostics = shaynServices?.liveDataRouter?.lastDiagnostics || [];
+          if (diagnostics.length) {
+            failureText = [
+              'گزارش عیب‌یابی شاین:',
+              'درخواست: ' + originalUserInput,
+              'مسیر اصلی: LiveDataRouter',
+              'تعداد تلاش‌ها: ' + diagnostics.length,
+              'مراحل منبع زنده:',
+              ...diagnostics.map(d => '• ' + d.source + ': ' + (d.status === 'success' ? 'موفق' : 'ناموفق' + (d.error ? ' (' + d.error + ')' : ''))),
+              'مشکل نهایی: ' + (liveError?.message || 'قیمت معتبر دریافت نشد.'),
+              'فایل محتمل برای اصلاح: js/shaynCoreServices.js',
+              'بخش‌های مرتبط: LiveDataRouter / fetchLiveJson'
+            ].join('\\n');
+          } else {
+            failureText = 'یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.';
+          }
+        }
         renderMessages(failureText, 'system_error');
       }
       return;
