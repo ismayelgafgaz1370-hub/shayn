@@ -274,7 +274,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const llmRouterReady = import('./llmRouter.js')
+const llmRouterReady = import('./llmRouter.js?v=86')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); reportShaynError(error, { category: 'LLM Router', operation: 'بارگذاری مسیریاب مدل' }); return null; });
 const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
