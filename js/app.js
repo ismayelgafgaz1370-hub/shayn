@@ -62,7 +62,7 @@ const welcomeMarkup = $('#welcome')?.outerHTML || '';
 // --- Privacy Proxy control ---
 const PROXY_URL_KEY = 'shayn.proxy_url';
 const PROXY_ENABLED_KEY = 'shayn.proxy_enabled';
-function getProxyUrl() { try { return String(localStorage.getItem(PROXY_URL_KEY) || 'https://yellow-dream-d9d2.ismayelgafgaz1370.workers.dev').trim().replace(/\/$/, ''); } catch (_) { return 'https://yellow-dream-d9d2.ismayelgafgaz1370.workers.dev'; } }
+function getProxyUrl() { try { const saved = String(localStorage.getItem(PROXY_URL_KEY) || '').trim().replace(/\/$/, ''); if (/^https:\/\/yellow-dream-d9d2\.ismayelgafgaz1370\.workers\.dev$/i.test(saved)) { localStorage.removeItem(PROXY_URL_KEY); return ''; } return saved; } catch (_) { return ''; } }
 function isProxyEnabled() { try { return localStorage.getItem(PROXY_ENABLED_KEY) === '1'; } catch (_) { return false; } }
 function setProxyEnabled(enabled) { localStorage.setItem(PROXY_ENABLED_KEY, enabled ? '1' : '0'); }
 async function checkProxyHealth() { const pool=await proxyPoolReady; if(pool){ const list=pool.list(); if(list.length) return !!(await pool.best()); } const url=getProxyUrl(); if(!url) return false; try { const r=await fetch(url+'/health',{method:'GET',cache:'no-store'}); return r.ok; } catch (_) { return false; } }
