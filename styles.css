@@ -2283,3 +2283,10 @@ ul {
 /* Shayn v136 test marker */
 .welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #DDD6FE !important; }
+
+/* Shayn v137 test marker: orange circle to distinguish this cache build. */
+.welcome__circle { background:#F97316 !important; }
+.welcome__circle--second { background:#FDBA74 !important; }
+.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#F97316 !important; }
+.chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#F97316 !important; box-shadow:0 0 34px rgba(249,115,22,.55) !important; }
+.chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#F97316 !important; }
