@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=123', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=125', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -974,17 +974,12 @@ async function directReplicateImageAnswer(prompt) {
   );
   if (!apiKey) throw new Error('کلید Replicate تنظیم نشده است.');
 
-  // وقتی پروکسی خاموش است، ابتدا مستقیماً به Replicate وصل می‌شویم.
-  // اگر مرورگر اتصال مستقیم را به‌دلیل CORS/شبکه رد کرد، برای خودِ ساخت تصویر
-  // یک مسیر کمکی استفاده می‌کنیم تا خطای «پروکسی خاموش» به کاربر نمایش داده نشود.
+  // پروکسی خاموش = اول اتصال مستقیم. فقط اگر مرورگر/شبکه آن را رد کرد،
+  // مسیرهای کمکی امتحان می‌شوند. پاسخ HTTP ناموفق از یک رله هم نباید
+  // زنجیره fallback را متوقف کند.
   const proxyEnabled = isProxyEnabled();
   const configuredProxyUrl = getProxyUrl() || 'https://muddy-dust-a7f1.ismayelgafgaz1370.workers.dev';
-  // خاموش بودن کلید پروکسی نباید ساخت تصویر را از کار بیندازد؛ این Worker فقط به‌عنوان fallback شبکه‌ای برای مسیر Replicate استفاده می‌شود.
-  let transportProxyUrl = proxyEnabled ? configuredProxyUrl : '';
   const directTarget = 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
-  const target = transportProxyUrl
-    ? transportProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions'
-    : directTarget;
   const headers = {
     Authorization: 'Bearer ' + apiKey,
     'Content-Type': 'application/json',
@@ -996,72 +991,92 @@ async function directReplicateImageAnswer(prompt) {
     return fetch(url, { method: 'POST', headers, body });
   }
 
-  let response;
-  let relayMode = transportProxyUrl ? 'shayn' : 'direct';
-  try {
-    response = await request(target);
-  } catch (_) {
-    if (transportProxyUrl) {
-      throw new Error('اتصال به سرویس ساخت تصویر برقرار نشد.');
-    }
-
+  async function requestRelay(url, mode) {
     try {
-      const corsRelay = 'https://corsproxy.io/?url=' + encodeURIComponent(directTarget);
-      response = await request(corsRelay);
-      relayMode = 'cors';
+      const response = await request(url);
+      if (response.ok) return { response, mode };
+      let detail = '';
+      try { const data = await response.clone().json(); detail = data?.detail || data?.error || data?.message || ''; } catch (_) {}
+      return { response: null, mode, httpError: { status: response.status, detail } };
     } catch (_) {
-      try {
-        transportProxyUrl = configuredProxyUrl;
-        if (!transportProxyUrl) throw new Error('no-relay');
-        const relayTarget = transportProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions';
-        response = await request(relayTarget);
-        relayMode = 'shayn';
-      } catch (_) {
-        throw new Error('اتصال به سرویس ساخت تصویر برقرار نشد. اینترنت یا کلید Replicate را بررسی کن.');
-      }
+      return { response: null, mode };
     }
   }
 
-  if (!response.ok) {
-    let detail = '';
-    try { const data = await response.json(); detail = data?.detail || data?.error || ''; } catch (_) {}
-    throw new Error('خطای ساخت تصویر Replicate: ' + response.status + (detail ? ' — ' + detail : ''));
+  let result;
+  let relayMode = 'direct';
+  if (proxyEnabled) {
+    result = await requestRelay(
+      configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions',
+      'shayn'
+    );
+    relayMode = 'shayn';
+  } else {
+    result = await requestRelay(directTarget, 'direct');
+    if (!result.response) {
+      result = await requestRelay(
+        'https://corsproxy.io/?url=' + encodeURIComponent(directTarget),
+        'cors'
+      );
+    }
+    if (!result.response) {
+      result = await requestRelay(
+        configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions',
+        'shayn'
+      );
+      relayMode = 'shayn';
+    }
   }
 
-  let prediction = await response.json();
+  if (!result.response) {
+    const httpError = result.httpError;
+    if (httpError) {
+      throw new Error('خطای ساخت تصویر Replicate: ' + httpError.status + (httpError.detail ? ' — ' + httpError.detail : ''));
+    }
+    throw new Error('اتصال به سرویس ساخت تصویر برقرار نشد. اینترنت یا کلید Replicate را بررسی کن.');
+  }
+
+  let prediction = await result.response.json();
 
   if (!['succeeded','failed','canceled'].includes(prediction.status)) {
     for (let attempt = 0; attempt < 30; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1200));
       const pollUrl = prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id);
-      const pollTarget = relayMode === 'shayn'
-        ? transportProxyUrl + '/v1/replicate' + new URL(pollUrl).pathname + new URL(pollUrl).search
-        : relayMode === 'cors'
-          ? 'https://corsproxy.io/?url=' + encodeURIComponent(pollUrl)
-          : pollUrl;
-      let poll;
-      try {
-        poll = await fetch(pollTarget, { headers: { Authorization: 'Bearer ' + apiKey } });
-      } catch (_) {
-        if (relayMode === 'direct') {
-          try {
-            poll = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(pollUrl), {
-              headers: { Authorization: 'Bearer ' + apiKey }
-            });
-            relayMode = 'cors';
-          } catch (_) {
-            transportProxyUrl = configuredProxyUrl;
-            if (!transportProxyUrl) throw new Error('اتصال به سرویس ساخت تصویر برقرار نشد.');
-            poll = await fetch(transportProxyUrl + '/v1/replicate' + new URL(pollUrl).pathname + new URL(pollUrl).search, {
-              headers: { Authorization: 'Bearer ' + apiKey }
-            });
-            relayMode = 'shayn';
-          }
-        } else {
-          throw new Error('اتصال به سرویس ساخت تصویر قطع شد.');
+      const directPoll = pollUrl;
+      const corsPoll = 'https://corsproxy.io/?url=' + encodeURIComponent(pollUrl);
+      const shaynPoll = configuredProxyUrl + '/v1/replicate' + new URL(pollUrl).pathname + new URL(pollUrl).search;
+      let poll = null;
+
+      const pollRequest = async (url) => {
+        try {
+          const response = await fetch(url, { headers: { Authorization: 'Bearer ' + apiKey } });
+          return response.ok ? response : null;
+        } catch (_) {
+          return null;
+        }
+      };
+
+      if (relayMode === 'shayn') {
+        poll = await pollRequest(shaynPoll);
+      } else if (relayMode === 'cors') {
+        poll = await pollRequest(corsPoll);
+        if (!poll) {
+          poll = await pollRequest(shaynPoll);
+          if (poll) relayMode = 'shayn';
+        }
+      } else {
+        poll = await pollRequest(directPoll);
+        if (!poll) {
+          poll = await pollRequest(corsPoll);
+          if (poll) relayMode = 'cors';
+        }
+        if (!poll) {
+          poll = await pollRequest(shaynPoll);
+          if (poll) relayMode = 'shayn';
         }
       }
-      if (!poll.ok) throw new Error('خطای پیگیری ساخت تصویر Replicate: ' + poll.status);
+
+      if (!poll) throw new Error('اتصال به سرویس ساخت تصویر قطع شد.');
       prediction = await poll.json();
       if (['succeeded','failed','canceled'].includes(prediction.status)) break;
     }
