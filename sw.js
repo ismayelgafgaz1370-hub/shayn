@@ -1,4 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v97';
+const CACHE_NAME = 'shayn-shell-v98';
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
 const SHELL = [
   '/',
   '/index.html?v=97',
