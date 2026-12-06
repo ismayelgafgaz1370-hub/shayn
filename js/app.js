@@ -470,6 +470,9 @@ function speakShayn(text) {
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
   try { synthesis.resume?.(); } catch (_) {}
+  // Mark speech as active before stopping recognition, so Android does not
+  // immediately restart the microphone and play its start/stop ding.
+  voiceSpeaking = true;
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
   const fullText = String(text)
