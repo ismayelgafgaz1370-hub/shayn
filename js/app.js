@@ -464,67 +464,123 @@ function speakShayn(text) {
   synthesis.cancel();
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
-  const fullText = String(text).replace(/\\s+/g, ' ').trim();
+  const fullText = String(text)
+    .replace(/[\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!fullText) return;
 
-  // Android browsers can stop long Persian utterances after a word or two.
-  // Speak short chunks sequentially so the complete answer is heard.
+  // Android Web Speech is much more stable with short, natural sentence chunks.
+  // Keep punctuation attached so Persian pauses sound human rather than robotic.
   const chunks = [];
   let remaining = fullText;
-  while (remaining.length > 0) {
-    if (remaining.length <= 180) {
+  const maxChunk = 115;
+  while (remaining.length) {
+    if (remaining.length <= maxChunk) {
       chunks.push(remaining);
       break;
     }
-    let cut = remaining.lastIndexOf(' ', 180);
-    if (cut < 70) cut = remaining.indexOf(' ', 180);
-    if (cut < 1) cut = 180;
+    let cut = -1;
+    const punctuation = /[،؛.!؟…]/g;
+    let match;
+    while ((match = punctuation.exec(remaining.slice(0, maxChunk))) !== null) {
+      cut = match.index + 1;
+    }
+    if (cut < 55) {
+      cut = remaining.lastIndexOf(' ', maxChunk);
+    }
+    if (cut < 30) {
+      cut = remaining.indexOf(' ', maxChunk);
+    }
+    if (cut < 1) cut = maxChunk;
     chunks.push(remaining.slice(0, cut).trim());
     remaining = remaining.slice(cut).trim();
   }
 
-  const speakChunk = (index) => {
+  const getBestPersianVoice = () => {
+    const voices = synthesis.getVoices?.() || [];
+    if (!voices.length) return null;
+    const exact = voices.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
+    const named = voices.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
+    const preferredNames = /google.*persian|microsoft.*persian|microsoft.*farsi|persian.*iran|farsi.*iran/i;
+    return [...exact, ...named]
+      .sort((a,b) => Number(preferredNames.test(b.name)) - Number(preferredNames.test(a.name)))[0] || null;
+  };
+
+  let generation = Date.now();
+  let activeVoice = getBestPersianVoice();
+
+  const speakChunk = (index, attempt = 0, token = generation) => {
+    if (token !== generation) return;
     if (index >= chunks.length) {
       voiceSpeaking = false;
       if (voiceActive) {
-        try { getSpeechRecognition()?.start(); } catch (_) {}
+        setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 120);
       }
       return;
     }
 
     const utterance = new SpeechSynthesisUtterance(chunks[index]);
-    utterance.lang = 'fa-IR';
-    utterance.rate = 0.9;
-    utterance.pitch = 1;
+    utterance.lang = activeVoice?.lang || 'fa-IR';
+    utterance.rate = 0.88;
+    utterance.pitch = 1.02;
+    utterance.volume = 1;
+    if (activeVoice) utterance.voice = activeVoice;
 
-    const voices = synthesis.getVoices?.() || [];
-    const faVoice =
-      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-      voices.find(v => /persian|farsi|فارسی/i.test(v.name));
-    if (faVoice) utterance.voice = faVoice;
+    let finished = false;
+    const next = () => {
+      if (finished || token !== generation) return;
+      finished = true;
+      setTimeout(() => speakChunk(index + 1, 0, token), 55);
+    };
 
     utterance.onstart = () => { voiceSpeaking = true; };
-    utterance.onend = () => speakChunk(index + 1);
+    utterance.onend = next;
     utterance.onerror = () => {
-      // Retry the current chunk once through the browser's speech engine.
-      if (voiceActive) setTimeout(() => speakChunk(index + 1), 80);
-      else voiceSpeaking = false;
+      if (finished || token !== generation) return;
+      finished = true;
+      // A transient Android synthesis failure should not lose the rest of the answer.
+      if (attempt < 2) {
+        setTimeout(() => speakChunk(index, attempt + 1, token), 140);
+      } else {
+        setTimeout(() => speakChunk(index + 1, 0, token), 80);
+      }
     };
 
     synthesis.speak(utterance);
+
+    // Some Android WebViews silently stall an utterance. Nudge the engine without
+    // cancelling it; this keeps the answer flowing instead of stopping after one word.
+    if (typeof synthesis.resume === 'function') {
+      setTimeout(() => {
+        if (token === generation && synthesis.speaking && !synthesis.paused) {
+          try { synthesis.resume(); } catch (_) {}
+        }
+      }, 700);
+    }
   };
 
-  // Give Android/Chrome a moment to populate its installed voices.
-  if (!synthesis.getVoices?.().length) {
+  const start = () => {
+    if (generation === 0) return;
+    activeVoice = getBestPersianVoice() || activeVoice;
+    speakChunk(0, 0, generation);
+  };
+
+  // Android/Chrome may populate voices asynchronously.
+  const voices = synthesis.getVoices?.() || [];
+  if (!voices.length) {
+    const previous = synthesis.onvoiceschanged;
     synthesis.onvoiceschanged = () => {
+      try { previous?.(); } catch (_) {}
       synthesis.onvoiceschanged = null;
-      speakChunk(0);
+      activeVoice = getBestPersianVoice();
+      start();
     };
     setTimeout(() => {
-      if (!voiceSpeaking && !synthesis.speaking) speakChunk(0);
-    }, 250);
+      if (!voiceSpeaking && !synthesis.speaking) start();
+    }, 350);
   } else {
-    speakChunk(0);
+    start();
   }
 }
 
