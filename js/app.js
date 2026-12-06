@@ -1841,24 +1841,31 @@ async function handleUserInput(userInput, options = {}) {
   if (asksAboutLastImage) {
     renderTitle('در حال تحلیل تصویر...');
     try {
-      const module = await visionAgentReady;
-      visionAgent = module?.visionAgent || visionAgent;
       let reply = null;
-      if (visionAgent) {
-        try {
-          reply = await visionAgent.analyzeImage(lastImageContext.dataUrl, originalUserInput);
-        } catch (visionError) {
-          console.warn('Vision Agent primary path failed; using direct Groq Vision fallback:', visionError);
-        }
-      }
-      if (!reply) {
+      const wantsDeepVisionAgent = /(?:بیشتر|دقیق(?:تر)?|عمیق(?:تر)?|جزئی(?:ات)?|موشکاف(?:ی)?|تخصصی|حرفه(?:ای)?|کامل(?:تر)?|ادامه\s*(?:بررسی|تحلیل)|تحلیل\s*(?:بیشتر|دقیق|عمیق)|بررسی\s*(?:بیشتر|دقیق|عمیق)|با\s*ایجنت|از\s*ایجنت)/i.test(originalUserInput);
+
+      // Normal image questions stay on Shayn's direct Vision path first.
+      // An Agent is promoted only when the user explicitly asks for deeper analysis.
+      if (!wantsDeepVisionAgent) {
         try {
           reply = await directGroqVisionAnswer(lastImageContext.dataUrl, originalUserInput);
         } catch (groqError) {
-          console.warn('Groq Vision failed; using OpenAI Vision fallback:', groqError);
-          reply = await directOpenAIVisionAnswer(lastImageContext.dataUrl, originalUserInput);
+          console.warn('Direct Shayn Vision failed; using OpenAI Vision fallback:', groqError);
+          try {
+            reply = await directOpenAIVisionAnswer(lastImageContext.dataUrl, originalUserInput);
+          } catch (openaiError) {
+            console.warn('Direct Vision fallback failed; trying Vision Agent:', openaiError);
+          }
         }
       }
+
+      if (!reply) {
+        const module = await visionAgentReady;
+        visionAgent = module?.visionAgent || visionAgent;
+        if (visionAgent) reply = await visionAgent.analyzeImage(lastImageContext.dataUrl, originalUserInput);
+      }
+
+      if (!reply) throw new Error('هیچ مسیر بینایی در دسترس نبود.');
       renderMessages(reply, 'agent');
       const core = await shaynCoreReady;
       if (core) await core.rememberConversation('assistant', reply);
