@@ -415,6 +415,12 @@ let openaiRealtimeLocalStream = null;
 let openaiRealtimeAudioElement = null;
 let openaiRealtimeActive = false;
 
+function voiceDiagnostic(stage, detail = '', status = 'OK') {
+  const message = '🎙️ صوت | ' + stage + ' | ' + status + (detail ? ' | ' + detail : '');
+  console.info('[Shayn Voice Diagnostic]', message);
+  try { notify(message, status === 'ERROR'); } catch (_) {}
+}
+
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) return null;
@@ -426,6 +432,7 @@ function getSpeechRecognition() {
   voiceRecognition.maxAlternatives = 1;
 
   voiceRecognition.onstart = () => {
+    voiceDiagnostic('۲/۸ میکروفون', 'SpeechRecognition شروع شد');
     voiceActive = true;
     voiceBtnState(true);
     setVoiceOrbVisible(true);
@@ -436,12 +443,16 @@ function getSpeechRecognition() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
-    if (finalText.trim() && !sending) sendMessage(finalText.trim(), { speakReply: true });
+    if (finalText.trim() && !sending) {
+      voiceDiagnostic('۳/۸ تبدیل صدا به متن', finalText.trim());
+      sendMessage(finalText.trim(), { speakReply: true });
+    }
   };
   voiceRecognition.onerror = (event) => {
     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
       voiceActive = false;
       voiceBtnState(false);
+      voiceDiagnostic('۲/۸ میکروفون', 'دسترسی میکروفون رد شد', 'ERROR');
       notify('دسترسی میکروفون داده نشد.', true);
       return;
     }
@@ -466,7 +477,11 @@ function voiceBtnState(active) {
 }
 
 function speakShayn(text) {
-  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance || !text) return;
+  voiceDiagnostic('۷/۸ شروع صدای شاین', String(text).slice(0, 100));
+  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance || !text) {
+    voiceDiagnostic('۷/۸ صدای شاین', 'SpeechSynthesis در مرورگر موجود نیست', 'ERROR');
+    return;
+  }
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
   try { synthesis.resume?.(); } catch (_) {}
@@ -513,6 +528,7 @@ function speakShayn(text) {
       if (finished || generation === 0) return;
       finished = true;
       voiceSpeaking = false;
+      voiceDiagnostic('۸/۸ پایان صدای شاین', 'پاسخ کامل پخش شد');
       if (voiceActive) {
         setTimeout(() => {
           try { if (voiceActive && !voiceSpeaking) getSpeechRecognition()?.start(); } catch (_) {}
@@ -696,6 +712,7 @@ async function startLocalVoiceFallback(reason = '') {
   voiceBtnState(true);
   setVoiceOrbVisible(true);
   if (reason) console.warn('Shayn voice fallback:', reason);
+  voiceDiagnostic('۱/۸ فعال‌سازی صوت', 'صدای داخلی شاین؛ بدون Voice Agent');
   notify('صدای داخلی خود شاین فعال شد؛ بدون اتصال به Voice Agent.');
   try {
     recognition.start();
@@ -2083,6 +2100,7 @@ async function handleUserInput(userInput, options = {}) {
       throw llmError;
     }
     const assistantReply = normalizeAssistantText(llmResult.text || 'پاسخی دریافت نشد.');
+    if (voiceActive) voiceDiagnostic('۶/۸ پاسخ هسته شاین', assistantReply.slice(0, 120));
     if (llmResult.problemReport?.hasProblem) {
       const report = llmResult.problemReport;
       const details = Array.isArray(report.details) && report.details.length
@@ -2105,6 +2123,7 @@ async function handleUserInput(userInput, options = {}) {
 async function sendMessage(text = inputEl?.value || '', options = {}) {
   const message = String(text).trim();
   if (!shaynPoweredOn || !message || sending) return;
+  if (voiceActive) voiceDiagnostic('۴/۸ ارسال به هسته شاین', message);
   sending = true;
   if (inputEl) inputEl.value = '';
   if (sendBtn) sendBtn.disabled = true;
