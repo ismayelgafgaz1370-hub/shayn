@@ -604,16 +604,11 @@ function primeSpeechSynthesis() {
   if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
   try {
     const synthesis = window.speechSynthesis;
+    // Do not play a hidden warm-up utterance: on some Android devices it
+    // produces only the system "ding" and can interfere with the real reply.
+    synthesis.cancel();
     synthesis.resume?.();
-    const voices = synthesis.getVoices?.() || [];
-    const voice = voices.find(v => /^fa(-|_|$)/i.test(String(v.lang || ''))) || null;
-    const warmup = new SpeechSynthesisUtterance('باشه');
-    warmup.lang = voice?.lang || 'fa-IR';
-    warmup.volume = 0;
-    warmup.rate = 1;
-    if (voice) warmup.voice = voice;
-    synthesis.speak(warmup);
-    setTimeout(() => { try { synthesis.cancel(); synthesis.resume?.(); } catch (_) {} }, 120);
+    synthesis.getVoices?.();
   } catch (_) {}
 }
 
