@@ -483,6 +483,8 @@ function speakShayn(text) {
     return;
   }
   const synthesis = window.speechSynthesis;
+  const offlineNow = navigator.onLine === false;
+  voiceDiagnostic('۷/۸ شروع صدای شاین', offlineNow ? 'TTS محلی؛ اینترنت قطع است' : 'TTS محلی آماده است');
   synthesis.cancel();
   try { synthesis.resume?.(); } catch (_) {}
 
@@ -503,9 +505,14 @@ function speakShayn(text) {
   const getBestPersianVoice = () => {
     const voices = synthesis.getVoices?.() || [];
     if (!voices.length) return null;
+    // Prefer a device-local Persian voice so Shayn's speech output does not
+    // depend on an online TTS service when the phone is offline.
+    const local = voices.filter(v => v.localService === true);
+    const exactLocal = local.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
+    const namedLocal = local.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
     const exact = voices.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
     const named = voices.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    return [...exact, ...named][0] || null;
+    return [...exactLocal, ...namedLocal, ...exact, ...named][0] || null;
   };
 
   let generation = Date.now();
