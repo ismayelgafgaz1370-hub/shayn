@@ -1,7 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 96 * 1024;
 const DEFAULT_TIMEOUT_MS = 25000;
-const SHAYN_WORKER_BUILD = '131';
+const SHAYN_WORKER_BUILD = '132';
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
@@ -107,7 +107,7 @@ async function handleChat(request, env) {
   let primary = providerConfig(env, route);
   // Groq retired/removed some legacy models. Keep Shayn on a current Groq model
   // when an old llama model is still present in Worker environment variables.
-  if (primary && route === "fast" && /api\\.groq\\.com$/i.test(primary.base) && /llama-3\\.1-8b-instant/i.test(primary.model)) {
+  if (primary && route === "fast" && /api\.groq\.com$/i.test(primary.base) && /llama-3\.1-8b-instant/i.test(primary.model)) {
     primary = { ...primary, model: env.GROQ_MODEL || "openai/gpt-oss-20b" };
   }
   if (!primary) return json({ error: "provider_not_configured", route }, 503, corsHeaders(request, env));
