@@ -1,5 +1,6 @@
 
-/* ========================= Shayn Global Diagnostic System v130 ========================= */
+/* ========================= Shayn Global Diagnostic System v160 ========================= */
+const SHAYN_APP_BUILD = '160';
 (() => {
   const KEY = 'shayn.global_diagnostics.v1';
   const MAX = 120;
