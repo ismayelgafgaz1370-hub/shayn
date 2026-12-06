@@ -478,116 +478,97 @@ function voiceBtnState(active) {
   button.title = active ? 'توقف مکالمه صوتی' : 'مکالمه صوتی';
 }
 
-function speakShayn(text) {
-  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance || !text) {
-    voiceDiagnostic('۷/۸ صدای شاین', 'SpeechSynthesis در مرورگر موجود نیست', 'ERROR');
-    return;
-  }
-  const synthesis = window.speechSynthesis;
-  const offlineNow = navigator.onLine === false;
-  voiceDiagnostic('۷/۸ شروع صدای شاین', offlineNow ? 'TTS محلی؛ اینترنت قطع است' : String(text).slice(0, 100));
-  synthesis.cancel();
-  try { synthesis.resume?.(); } catch (_) {}
+async function speakShayn(text) {
+  if (!text) return;
+  const fullText = String(text).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!fullText) return;
 
-  // While Shayn is speaking, keep recognition stopped so Android does not
-  // repeatedly start/stop the microphone and produce only the system ding.
   voiceSpeaking = true;
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
-  const fullText = String(text)
-    .replace(/[\u0000-\u001f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!fullText) {
+  // Online-first human voice: use OpenAI TTS when an OpenAI key exists.
+  // Browser SpeechSynthesis remains the offline fallback.
+  const apiKey = (localStorage.getItem('shayn.openai_api_key') || '').trim();
+  const canUseOnlineTts = navigator.onLine !== false && apiKey && !apiKey.startsWith('gsk_');
+
+  if (canUseOnlineTts) {
+    try {
+      voiceDiagnostic('۷/۸ شروع صدای شاین', 'OpenAI TTS؛ صدای انسانی آنلاین');
+      const response = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini-tts',
+          voice: 'alloy',
+          input: fullText,
+          response_format: 'mp3',
+          instructions: 'Speak naturally in Persian (Farsi), warm, friendly, conversational, clear and not robotic.'
+        }),
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.volume = 1;
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        voiceSpeaking = false;
+        voiceDiagnostic('۸/۸ پایان صدای شاین', 'پاسخ کامل با صدای انسانی پخش شد');
+        if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 200);
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        voiceSpeaking = false;
+        voiceDiagnostic('۷/۸ صدای شاین', 'پخش فایل صوتی ناموفق بود', 'ERROR');
+      };
+      await audio.play();
+      return;
+    } catch (error) {
+      console.warn('Shayn online TTS failed; using browser voice:', error);
+      voiceDiagnostic('۷/۸ صدای شاین', 'TTS آنلاین ناموفق؛ رفتن به صدای دستگاه', 'ERROR');
+    }
+  }
+
+  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) {
     voiceSpeaking = false;
+    voiceDiagnostic('۷/۸ صدای شاین', 'هیچ موتور صدایی در دسترس نیست', 'ERROR');
     return;
   }
 
-  const getBestPersianVoice = () => {
-    const voices = synthesis.getVoices?.() || [];
-    if (!voices.length) return null;
-    // Online is preferred while connected; the device-local Persian voice is
-    // the automatic fallback when the internet is unavailable.
-    const offlineNow = navigator.onLine === false;
-    const local = voices.filter(v => v.localService === true);
-    const online = voices.filter(v => v.localService === false);
-    const exact = list => list.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
-    const named = list => list.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    const preferred = offlineNow
-      ? [...exact(local), ...named(local)]
-      : [...exact(online), ...named(online), ...exact(local), ...named(local)];
-    return preferred[0] || [...exact(voices), ...named(voices)][0] || voices[0] || null;
-  };
-
-  let generation = Date.now();
-  let activeVoice = getBestPersianVoice();
-  let started = false;
-
-  const start = () => {
-    if (started || generation === 0) return;
-    started = true;
-    activeVoice = getBestPersianVoice() || activeVoice;
-
-    // Android Chrome can silently fail on long Persian utterances. Speak
-    // short chunks sequentially and keep recognition stopped until the whole
-    // reply is finished; this also prevents the repeated system ding.
-    const chunks = fullText.match(/.{1,180}(?:\s+|$)/g)?.map(s => s.trim()).filter(Boolean) || [fullText];
-    let index = 0;
-    let finished = false;
-
-    const finish = () => {
-      if (finished || generation === 0) return;
-      finished = true;
-      voiceSpeaking = false;
-      voiceDiagnostic('۸/۸ پایان صدای شاین', 'پاسخ کامل پخش شد');
-      if (voiceActive) {
-        setTimeout(() => {
-          try { if (voiceActive && !voiceSpeaking) getSpeechRecognition()?.start(); } catch (_) {}
-        }, 200);
-      }
-    };
-
-    const speakNext = () => {
-      if (generation === 0 || index >= chunks.length) { finish(); return; }
-      const utterance = new SpeechSynthesisUtterance(chunks[index++]);
-      utterance.lang = activeVoice?.lang || 'fa-IR';
-      utterance.rate = 0.90;
-      utterance.pitch = 1.02;
-      utterance.volume = 1;
-      if (activeVoice) utterance.voice = activeVoice;
-      utterance.onstart = () => { voiceSpeaking = true; };
-      utterance.onend = () => {
-        window.setTimeout(speakNext, 40);
-      };
-      utterance.onerror = (event) => {
-        console.warn('Shayn speech synthesis:', event?.error || 'unknown');
-        finish();
-      };
-      try {
-        synthesis.resume?.();
-        synthesis.speak(utterance);
-      } catch (error) {
-        console.warn('Shayn speech synthesis failed:', error);
-        finish();
-      }
-    };
-
-    speakNext();
-  };
-
+  const synthesis = window.speechSynthesis;
+  synthesis.cancel();
+  try { synthesis.resume?.(); } catch (_) {}
   const voices = synthesis.getVoices?.() || [];
-  if (!voices.length) {
-    const previous = synthesis.onvoiceschanged;
-    synthesis.onvoiceschanged = () => {
-      try { previous?.(); } catch (_) {}
-      synthesis.onvoiceschanged = null;
-      activeVoice = getBestPersianVoice();
-      start();
+  const offlineVoice = voices.find(v => /^fa(-|_|$)/i.test(String(v.lang || '')) && v.localService === true)
+    || voices.find(v => /^fa(-|_|$)/i.test(String(v.lang || '')))
+    || voices[0];
+
+  const chunks = fullText.match(/.{1,180}(?:\s+|$)/g)?.map(s => s.trim()).filter(Boolean) || [fullText];
+  let index = 0;
+  const speakNext = () => {
+    if (index >= chunks.length) {
+      voiceSpeaking = false;
+      voiceDiagnostic('۸/۸ پایان صدای شاین', 'پاسخ با صدای دستگاه پخش شد');
+      if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 200);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(chunks[index++]);
+    utterance.lang = offlineVoice?.lang || 'fa-IR';
+    utterance.rate = 0.9;
+    utterance.volume = 1;
+    if (offlineVoice) utterance.voice = offlineVoice;
+    utterance.onend = () => setTimeout(speakNext, 40);
+    utterance.onerror = (event) => {
+      voiceSpeaking = false;
+      voiceDiagnostic('۷/۸ صدای شاین', 'صدای دستگاه خطا داد: ' + (event?.error || 'unknown'), 'ERROR');
     };
-    setTimeout(start, 600);
-  } else {
-    start();
-  }
+    try { synthesis.speak(utterance); } catch (error) {
+      voiceSpeaking = false;
+      voiceDiagnostic('۷/۸ صدای شاین', 'خطای پخش: ' + (error?.message || error), 'ERROR');
+    }
+  };
+  speakNext();
 }
 
 /* Shayn TTS reliability fix v160 */
