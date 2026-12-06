@@ -204,25 +204,36 @@ async function fetchJson(url, options = {}) {
 }
 
 async function fetchLiveJson(url, options = {}) {
+  // Live market feeds must be read-only and resilient to GitHub Pages/browser CORS
+  // restrictions. Try the source directly first, then several independent relays.
+  // No Shayn API keys are ever sent to these relays.
+  const sourceUrl = String(url).replace(/([?&])_shayn_ts=\\d+/g, '$1');
+  const cacheBuster = (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
+  const target = sourceUrl + cacheBuster;
+  let lastError = null;
   try {
-    return await fetchJson(url, { ...options, timeoutMs: options.timeoutMs || 10000 });
-  } catch (directError) {
-    // Public market feeds can reject browser-origin requests. For read-only live
-    // prices, retry through CORS relays; no Shayn API keys are sent to these relays.
-    const relays = [
-      'https://api.allorigins.win/raw?url=',
-      'https://api.codetabs.com/v1/proxy?quest='
-    ];
-    let lastError = directError;
-    for (const relay of relays) {
-      try {
-        return await fetchJson(relay + encodeURIComponent(url), { method: 'GET', timeoutMs: 10000 });
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    throw lastError;
+    return await fetchJson(target, { ...options, cache: 'no-store', timeoutMs: options.timeoutMs || 9000 });
+  } catch (error) {
+    lastError = error;
   }
+
+  const relays = [
+    'https://api.allorigins.win/raw?url=',
+    'https://api.codetabs.com/v1/proxy?quest=',
+    'https://corsproxy.io/?url='
+  ];
+  for (const relay of relays) {
+    try {
+      return await fetchJson(relay + encodeURIComponent(target), {
+        method: 'GET',
+        cache: 'no-store',
+        timeoutMs: 9000
+      });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('live_source_unavailable');
 }
 
 export class LiveDataRouter {
