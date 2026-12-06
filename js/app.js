@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=121')
+let shaynCoreReady = import('./shaynCoreServices.js?v=122')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1023,7 +1023,20 @@ async function handleUserInput(userInput, options = {}) {
               'بخش‌های مرتبط: LiveDataRouter / fetchLiveJson'
             ].join('\\n');
           } else {
-            failureText = 'یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.';
+            const diagnostics = shaynServices?.liveDataRouter?.lastDiagnostics || [];
+            failureText = [
+              'گزارش عیب‌یابی شاین:',
+              'درخواست: ' + originalUserInput,
+              'مسیر اصلی: LiveDataRouter',
+              'تعداد تلاش‌ها: ' + diagnostics.length,
+              'مراحل منبع زنده:',
+              ...(diagnostics.length
+                ? diagnostics.map(d => '• ' + d.source + ': ' + (d.status === 'success' ? 'موفق' : 'ناموفق' + (d.error ? ' (' + d.error + ')' : '')))
+                : ['• LiveDataRouter: هیچ گزارش منبعی ثبت نشده است']),
+              'مشکل نهایی: ' + (liveError?.message || 'قیمت معتبر دریافت نشد.'),
+              'فایل محتمل برای اصلاح: js/shaynCoreServices.js',
+              'بخش‌های مرتبط: LiveDataRouter / fetchLiveJson'
+            ].join('\\n');
           }
         }
         renderMessages(failureText, 'system_error');
