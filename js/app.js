@@ -408,6 +408,11 @@ let visionBusy = false;
 let visionTimer = null;
 let visionAgent = null;
 let voiceAgent = null;
+let openaiRealtimePc = null;
+let openaiRealtimeDc = null;
+let openaiRealtimeLocalStream = null;
+let openaiRealtimeAudioElement = null;
+let openaiRealtimeActive = false;
 
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -613,7 +618,9 @@ function primeSpeechSynthesis() {
 
 async function stopVoiceConversation() {
   setVoiceOrbVisible(false);
-  if (voiceAgent) {
+  if (openaiRealtimeActive) {
+    await stopOpenAIRealtimeConversation();
+  } else if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
   } else if (liveKitSession) {
     await stopLiveKitVoiceConversation();
@@ -624,6 +631,96 @@ async function stopVoiceConversation() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
+}
+
+async function startOpenAIRealtimeConversation() {
+  const apiKey = (localStorage.getItem('shayn.openai_api_key') || '').trim();
+  if (!apiKey) {
+    notify('اول کلید OpenAI را در تنظیمات شاین ذخیره کن.', true);
+    return false;
+  }
+  try {
+    const workerUrl = getProxyUrl();
+    const tokenResponse = await fetch(workerUrl + '/v1/realtime/client_secrets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey, 'X-Shayn-Client': 'shayn-web' },
+      body: JSON.stringify({ model: 'gpt-realtime-2.1', voice: 'alloy', instructions: 'تو شاین هستی؛ یک دستیار فارسی صمیمی، طبیعی و سریع. کوتاه و مستقیم جواب بده. لحن محاوره‌ای و دوستانه داشته باش. وقتی کاربر وسط حرفت می‌زند، پاسخ را متوقف کن و گوش بده.' })
+    });
+    if (!tokenResponse.ok) throw new Error('Realtime token HTTP ' + tokenResponse.status);
+    const tokenData = await tokenResponse.json();
+    const ephemeralKey = tokenData?.value;
+    if (!ephemeralKey) throw new Error('Realtime client secret دریافت نشد');
+
+    const pc = new RTCPeerConnection();
+    const dc = pc.createDataChannel('oai-events');
+    const audio = document.createElement('audio');
+    audio.autoplay = true;
+    audio.playsInline = true;
+    audio.setAttribute('aria-label', 'صدای پاسخ شاین');
+    audio.volume = 1;
+    document.body.appendChild(audio);
+    openaiRealtimePc = pc;
+    openaiRealtimeDc = dc;
+    openaiRealtimeAudioElement = audio;
+
+    pc.ontrack = (event) => {
+      const stream = event.streams?.[0] || new MediaStream([event.track]);
+      audio.srcObject = stream;
+      audio.play?.().catch(() => {});
+    };
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState) && openaiRealtimeActive) {
+        stopOpenAIRealtimeConversation().catch(() => {});
+      }
+    };
+    dc.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data || '{}');
+        if (data.type === 'response.output_audio_transcript.done' && data.transcript) {
+          renderMessage(data.transcript, 'assistant');
+        } else if (data.type === 'conversation.item.input_audio_transcription.completed' && data.transcript) {
+          renderMessage(data.transcript, 'user');
+        }
+      } catch (_) {}
+    };
+
+    openaiRealtimeLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    openaiRealtimeLocalStream.getTracks().forEach(track => pc.addTrack(track, openaiRealtimeLocalStream));
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const answerResponse = await fetch('https://api.openai.com/v1/realtime/calls', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + ephemeralKey, 'Content-Type': 'application/sdp' },
+      body: offer.sdp
+    });
+    if (!answerResponse.ok) throw new Error('Realtime WebRTC HTTP ' + answerResponse.status);
+    const answerSdp = await answerResponse.text();
+    await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+    openaiRealtimeActive = true;
+    voiceActive = true;
+    voiceBtnState(true);
+    setVoiceOrbVisible(true);
+    notify('مکالمه صوتی شاین با OpenAI Realtime وصل شد؛ صحبت کن.');
+    return true;
+  } catch (error) {
+    console.warn('OpenAI Realtime failed:', error);
+    await stopOpenAIRealtimeConversation();
+    notify('اتصال OpenAI Realtime برقرار نشد: ' + (error?.message || error), true);
+    return false;
+  }
+}
+
+async function stopOpenAIRealtimeConversation() {
+  openaiRealtimeActive = false;
+  try { openaiRealtimeDc?.close(); } catch (_) {}
+  try { openaiRealtimePc?.close(); } catch (_) {}
+  openaiRealtimeLocalStream?.getTracks().forEach(track => { try { track.stop(); } catch (_) {} });
+  try { openaiRealtimeAudioElement?.pause(); } catch (_) {}
+  try { openaiRealtimeAudioElement?.remove(); } catch (_) {}
+  openaiRealtimeDc = null;
+  openaiRealtimePc = null;
+  openaiRealtimeLocalStream = null;
+  openaiRealtimeAudioElement = null;
 }
 
 async function startLocalVoiceFallback(reason = '') {
@@ -739,34 +836,18 @@ function setVoiceOrbVisible(visible) {
 }
 
 function toggleVoiceConversation() {
-  if (liveKitSession) {
+  if (openaiRealtimeActive || liveKitSession || voiceActive) {
     stopVoiceConversation();
     return;
   }
-  const liveKit = liveKitReady;
-  liveKit.then(async (module) => {
-    if (module?.isConfigured?.()) {
+  startOpenAIRealtimeConversation().then(async (connected) => {
+    if (connected) return;
+    const liveKit = await liveKitReady;
+    if (liveKit?.isConfigured?.()) {
       await startLiveKitVoiceConversation();
       return;
     }
-    const recognition = getSpeechRecognition();
-    if (!recognition) {
-      notify('LiveKit هنوز تنظیم نشده و مرورگر هم از تشخیص گفتار پشتیبانی نمی‌کند.', true);
-      return;
-    }
-    if (voiceActive) {
-      stopVoiceConversation();
-      return;
-    }
-    voiceActive = true;
-    setVoiceOrbVisible(true);
-    try {
-      recognition.start();
-    } catch (error) {
-      voiceActive = false;
-      voiceBtnState(false);
-      notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
-    }
+    await startLocalVoiceFallback('OpenAI Realtime و LiveKit در دسترس نبودند.');
   });
 }
 
