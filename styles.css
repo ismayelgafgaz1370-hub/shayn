@@ -2352,3 +2352,8 @@ ul {
 @keyframes shaynVoiceOrbPulse{50%{transform:scale(1.06);box-shadow:0 0 90px rgba(139,92,246,.7),0 0 24px rgba(139,92,246,.55)}}
 @keyframes shaynVoiceOrbRing{50%{transform:scale(1.08);opacity:.45}}
 .vision-tile--shayn .vision-video{background:#0b0d12}
+
+
+/* Voice orb test v163 */
+.voice-orb { background:#F59E0B !important; }
+.voice-orb::after { border-color:rgba(245,158,11,.42) !important; }
