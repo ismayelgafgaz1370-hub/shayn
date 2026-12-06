@@ -725,6 +725,27 @@ async function startLocalVoiceFallback(reason = '') {
   if (reason) console.warn('Shayn voice fallback:', reason);
   voiceDiagnostic('۱/۸ فعال‌سازی صوت', 'صدای داخلی شاین؛ بدون Voice Agent');
   notify('صدای داخلی خود شاین فعال شد؛ بدون اتصال به Voice Agent.');
+  // Start one short utterance directly from the user click so Android keeps
+  // speech synthesis unlocked for the later AI replies.
+  try {
+    const synthesis = window.speechSynthesis;
+    if (synthesis && window.SpeechSynthesisUtterance) {
+      synthesis.cancel();
+      synthesis.resume?.();
+      const voices = synthesis.getVoices?.() || [];
+      const testVoice = voices.find(v => /^fa(-|_|$)/i.test(String(v.lang || ''))) || voices[0];
+      const test = new SpeechSynthesisUtterance('صدای شاین فعال شد.');
+      test.lang = testVoice?.lang || 'fa-IR';
+      test.rate = 0.9;
+      test.volume = 1;
+      if (testVoice) test.voice = testVoice;
+      test.onstart = () => voiceDiagnostic('۷/۸ شروع صدای شاین', 'تست اولیه پخش شد');
+      test.onerror = (event) => voiceDiagnostic('۷/۸ صدای شاین', 'پخش تست ناموفق: ' + (event?.error || 'unknown'), 'ERROR');
+      synthesis.speak(test);
+    }
+  } catch (error) {
+    voiceDiagnostic('۷/۸ صدای شاین', 'خطای شروع پخش: ' + (error?.message || error), 'ERROR');
+  }
   try {
     recognition.start();
   } catch (_) {
