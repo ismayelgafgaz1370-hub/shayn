@@ -197,7 +197,28 @@ export default {
       }
     }
 
-    if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
-    return json({ error: "not_found" }, 404, headers);
+    if (request.method === "POST" && url.pathname === "/v1/chat") {
+      const requestId = crypto.randomUUID();
+      try {
+        const response = await handleChat(request, env);
+        const diagnosticHeaders = new Headers(response.headers);
+        diagnosticHeaders.set("x-shayn-request-id", requestId);
+        diagnosticHeaders.set("x-shayn-stage", "chat-gateway");
+        if (!response.ok) diagnosticHeaders.set("x-shayn-failure-stage", "provider");
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers: diagnosticHeaders });
+      } catch (error) {
+        const diagnosticHeaders = new Headers(headers);
+        diagnosticHeaders.set("x-shayn-request-id", requestId);
+        diagnosticHeaders.set("x-shayn-stage", "chat-gateway");
+        diagnosticHeaders.set("x-shayn-failure-stage", "worker-exception");
+        return json({
+          error: "worker_exception",
+          stage: "worker-exception",
+          requestId,
+          detail: String(error?.message || error).slice(0, 500)
+        }, 500, diagnosticHeaders);
+      }
+    }
+    return json({ error: "not_found", stage: "router", path: url.pathname }, 404, headers);
   }
 };
