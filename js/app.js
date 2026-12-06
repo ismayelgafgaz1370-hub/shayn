@@ -2893,7 +2893,15 @@ setupAttachmentDrawing();
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
 });
-bind($('#voiceBtn'), 'click', toggleVoiceConversation);
+const shaynVoiceButton = $('#voiceBtn');
+if (shaynVoiceButton) {
+  shaynVoiceButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    voiceDiagnostic('۱/۸ دکمه صوتی', 'کلیک دریافت شد');
+    toggleVoiceConversation();
+  });
+}
 bind($('#cameraBtn'), 'click', startVisionConversation);
 bind($('#visionMicBtn'), 'click', toggleVisionMic);
 bind($('#visionCloseBtn'), 'click', stopVisionConversation);
