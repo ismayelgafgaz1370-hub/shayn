@@ -151,11 +151,14 @@ export const securityGuard = new SecurityGuard();
 
 async function tavily(query, options={}) {
   const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
-  if(!apiKey) throw new Error('Tavily key unavailable');
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
   try {
-    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'advanced',include_answer:true,include_raw_content:false})});
+    const headers={'Content-Type':'application/json'};
+    const body={query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'basic',include_answer:true,include_raw_content:false};
+    if(apiKey) body.api_key=apiKey;
+    else headers['X-Tavily-Access-Mode']='keyless';
+    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers,body:JSON.stringify(body)});
     if(!response.ok) throw new Error('Tavily error '+response.status);
     const data=await response.json();
     return {...data, _provider:'Tavily'};
