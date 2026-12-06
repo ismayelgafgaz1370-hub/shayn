@@ -98,7 +98,12 @@ async function handleChat(request, env) {
   const messages = input.messages.filter(m => m && ["system", "user", "assistant"].includes(m.role) && (typeof m.content === "string" || Array.isArray(m.content)));
   if (!messages.length || messages.length !== input.messages.length) return json({ error: "invalid_message_shape" }, 400, corsHeaders(request, env));
   const route = classifyTask(messages);
-  const primary = providerConfig(env, route);
+  let primary = providerConfig(env, route);
+  // Groq retired/removed some legacy models. Keep Shayn on a current Groq model
+  // when an old llama model is still present in Worker environment variables.
+  if (primary && route === "fast" && /api\\.groq\\.com$/i.test(primary.base) && /llama-3\\.1-8b-instant/i.test(primary.model)) {
+    primary = { ...primary, model: env.GROQ_MODEL || "openai/gpt-oss-20b" };
+  }
   if (!primary) return json({ error: "provider_not_configured", route }, 503, corsHeaders(request, env));
   const fallback = fallbackConfig(env, primary);
   const payload = {
