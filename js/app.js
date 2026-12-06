@@ -413,6 +413,7 @@ function getSpeechRecognition() {
 
   voiceRecognition.onstart = () => {
     voiceActive = true;
+    setShaynAvatarSpeaking(false);
     voiceBtnState(true);
     notify('مکالمه صوتی فعال شد؛ صحبت کن.');
   };
@@ -475,6 +476,7 @@ async function stopVoiceConversation() {
   }
   voiceActive = false;
   voiceSpeaking = false;
+  setShaynAvatarSpeaking(false);
   try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   voiceBtnState(false);
@@ -498,6 +500,11 @@ async function startLiveKitVoiceConversation() {
       participantName: 'shayn-user'
     });
     const { room, livekit } = liveKitSession;
+    room.on(livekit.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+      const remoteSpeaking = Array.isArray(speakers) && speakers.some((participant) => !participant?.isLocal);
+      setShaynAvatarSpeaking(remoteSpeaking);
+    });
+    room.on(livekit.RoomEvent.Disconnected, () => setShaynAvatarSpeaking(false));
     room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
       if (track.kind === livekit.Track.Kind.Audio) {
         const element = track.attach();
