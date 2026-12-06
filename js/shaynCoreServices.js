@@ -204,8 +204,11 @@ async function fetchJson(url, options = {}) {
 }
 
 async function fetchLiveJson(url, options = {}) {
+  // Market feeds can be slow; do not abort a healthy connection after only 10s.
+  // A timeout is a real timeout, not proof that Shayn/Worker is offline.
+  const timeoutMs = Math.max(30000, Number(options.timeoutMs) || 30000);
   try {
-    return await fetchJson(url, { ...options, timeoutMs: options.timeoutMs || 10000 });
+    return await fetchJson(url, { ...options, timeoutMs });
   } catch (directError) {
     // Public market feeds can reject browser-origin requests. For read-only live
     // prices, retry through CORS relays; no Shayn API keys are sent to these relays.
@@ -216,7 +219,7 @@ async function fetchLiveJson(url, options = {}) {
     let lastError = directError;
     for (const relay of relays) {
       try {
-        return await fetchJson(relay + encodeURIComponent(url), { method: 'GET', timeoutMs: 10000 });
+        return await fetchJson(relay + encodeURIComponent(url), { method: 'GET', timeoutMs });
       } catch (error) {
         lastError = error;
       }
