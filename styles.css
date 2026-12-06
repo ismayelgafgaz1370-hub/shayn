@@ -1327,7 +1327,7 @@ ul {
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #FDBA74;
+  background: #F9A8D4;
 }
 
 /* مکالمه تصویری زنده */
@@ -1976,12 +1976,12 @@ ul {
 }
 
 /* Self-diagnostic update marker v50 */
-.welcome__circle { background: #F97316 !important; }
-.welcome__circle--second { background: #FDBA74 !important; }
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
 
 /* v55 test marker: option 2 memory phrase matching fix */
-.welcome__circle { background: #F97316 !important; }
-.welcome__circle--second { background: #FDBA74 !important; }
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
 
 /* v57 test marker: robust Persian colloquial understanding */
 .welcome__circle { background: #8B5CF6 !important; }
@@ -2002,7 +2002,7 @@ ul {
 .chat-orb::after, .orb::after, .assistant-orb::after, .welcome-orb::after, .welcome__orb::after { background:#22C55E !important; }
 
 /* v60 test marker */
-.welcome__circle { background:#F97316 !important; }
+.welcome__circle { background:#EC4899 !important; }
 .welcome__circle--second { background:#D8B4FE !important; }
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#A855F7 !important; }
 
@@ -2082,8 +2082,8 @@ ul {
 .welcome__circle--second { background:#A5F3FC !important; }
 
 /* v75 maximum conversation-role understanding marker */
-.welcome__circle { background:#F97316 !important; }
-.welcome__circle--second { background:#FDBA74 !important; }
+.welcome__circle { background:#EC4899 !important; }
+.welcome__circle--second { background:#F9A8D4 !important; }
 
 
 /* v76 live price routing fix */
@@ -2142,8 +2142,8 @@ ul {
 .welcome__circle--second { background:#99F6E4 !important; }
 
 /* v94 color test marker */
-.welcome__circle { background: #F97316 !important; }
-.welcome__circle--second { background: #FDBA74 !important; }
+.welcome__circle { background: #EC4899 !important; }
+.welcome__circle--second { background: #F9A8D4 !important; }
 
 /* v96 color test marker */
 .welcome__circle { background: #16A34A !important; }
