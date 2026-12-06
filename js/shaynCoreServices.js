@@ -438,7 +438,38 @@ export class LiveDataRouter {
           }
         }
 
-        const price = Number(item?.price);
+        // Extra keyless USD fallbacks. These are static/public JSON feeds and are
+  // only used when the primary Iranian market feeds are unreachable.
+  if (!item && parsed.from === 'usd') {
+    const usdFallbacks = [
+      ['Iran Market Data CDN','https://cdn.jsdelivr.net/gh/iran-market/iran-market.github.io@main/data/popular.json'],
+      ['Tabloo CDN','https://cdn.jsdelivr.net/gh/hidevs/tabloo@main/data/popular.json']
+    ];
+    for (const [name,url] of usdFallbacks) {
+      try {
+        const data = await fetchLiveJson(url);
+        const marketItem = Array.isArray(data?.data)
+          ? data.data.find(x=>x?.symbol==='USD_IRR_FREE')
+          : null;
+        if (marketItem) {
+          item = {
+            id:'usd',
+            name:{fa:marketItem.name_fa||'دلار آمریکا (بازار آزاد)'},
+            price:marketItem.price,
+            change_pct:marketItem.change_pct,
+            updated_utc:marketItem.timestamp||marketItem.checked_at
+          };
+          sourceName = name;
+          break;
+        }
+      } catch (error) {
+        lastLiveError = error;
+        console.warn(name+' USD source failed:',error?.message||error);
+      }
+    }
+  }
+
+  const price = Number(item?.price);
         if (!Number.isFinite(price) || price <= 0) {
           throw lastLiveError || new Error('live_price_missing');
         }
