@@ -563,30 +563,45 @@ export class WebSearchEngine {
         console.warn('DuckDuckGo no-key fallback failed:',error?.message||error);
       }
 
-      // Keyless fallback: fetch a public search page through Jina Reader.
-      // This gives the browser a real web-search path when Tavily/Brave are not configured.
-      try {
-        const searchUrl='https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent(query);
-        const jina=await fetchJson(searchUrl,{method:'GET',cache:'no-store',timeoutMs:12000});
-        const content=String(jina?.data?.content||jina?.content||'');
-        const matches=[...content.matchAll(/\[([^\]]+)\]\((https?:\\/\\/[^)]+)\\)/g)];
-        const results=[];
-        const seenUrls=new Set();
+      // Keyless multi-agent web fallback: no API key or account required.
+      // Try several independent public search routes in parallel and use the first
+      // route that returns real result links.
+      const keylessSearches = [
+        {name:'Jina + Google', url:q=>'https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent(q)},
+        {name:'Jina + Bing', url:q=>'https://r.jina.ai/http://www.bing.com/search?q='+encodeURIComponent(q)},
+        {name:'Jina + Yahoo', url:q=>'https://r.jina.ai/https://search.yahoo.com/search?p='+encodeURIComponent(q)},
+        {name:'Jina + DuckDuckGo', url:q=>'https://r.jina.ai/https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)}
+      ];
+      const parseJina = (name,payload) => {
+        const content=String(payload?.data?.content||payload?.content||payload?.data||'');
+        const matches=[...content.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)];
+        const results=[]; const seenUrls=new Set();
         for(const match of matches){
           const title=String(match[1]||'').trim();
           const url=String(match[2]||'').trim();
-          if(!title||!url||seenUrls.has(url)||/google\\.(com|co\\.)/i.test(url)) continue;
+          if(!title||!url||seenUrls.has(url)||/google\.(com|co\.)|bing\.com\/search|yahoo\.com\/search|duckduckgo\.com\/html/i.test(url)) continue;
           seenUrls.add(url);
           results.push({title,url,content:title});
           if(results.length>=Math.min(20,target)) break;
         }
-        if(results.length){
-          const dataOut={answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',results,providers:['Jina Reader + Google'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
+        return results.length ? {results,provider:name} : null;
+      };
+      const attempts=await Promise.allSettled(keylessSearches.map(async s=>{
+        const payload=await fetchJson(s.url(query),{method:'GET',cache:'no-store',timeoutMs:9000});
+        return parseJina(s.name,payload);
+      }));
+      for(const attempt of attempts){
+        if(attempt.status==='fulfilled' && attempt.value?.results?.length){
+          const dataOut={
+            answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
+            results:attempt.value.results,
+            providers:[attempt.value.provider],
+            sourceCount:attempt.value.results.length,
+            deepSearch:false,target,summaryOnly:true
+          };
           this.cache.set(query,{data:dataOut,at:Date.now()});
           return dataOut;
         }
-      } catch(error) {
-        console.warn('Jina web fallback failed:',error?.message||error);
       }
 
       throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ اتصال Tavily یا Brave را تنظیم کن.');
