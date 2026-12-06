@@ -756,7 +756,7 @@ async function analyzeVisionFrame(imageData) {
     if (reply && visionActive) {
       renderMessages(reply, 'agent');
       if (shaynServices?.shaynCore) await shaynServices.shaynCore.rememberConversation('assistant', reply);
-      if (voiceActive && !liveKitSession) speakShayn(reply);
+      if (voiceActive) speakShayn(reply);
       if (status) status.textContent = 'Vision Agent تصویر را تحلیل کرد و آماده نگاه بعدی است.';
     }
   } catch (error) {
@@ -1675,7 +1675,7 @@ async function handleUserInput(userInput, options = {}) {
       renderMessages(reply, 'agent');
       const core = await shaynCoreReady;
       if (core) await core.rememberConversation('assistant', reply);
-      if (options.speakReply && voiceActive) speakShayn(reply);
+      if (voiceActive) speakShayn(reply);
     } catch (error) {
       reportShaynError(error, { category: 'تحلیل تصویر', operation: 'تحلیل تصویر ورودی' });
       renderMessages('تصویر رو دارم، ولی تحلیلش الان انجام نشد: ' + (error?.message || 'خطای نامشخص') + ' اگر کلید Groq تنظیم نشده، اول کلید Groq را در تنظیمات شاین ذخیره کن.', 'system_error');
@@ -2328,6 +2328,7 @@ async function sendPendingAttachment() {
         const reply = await visionAgent.analyzeImage(attachment.dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
         if (reply) {
           renderMessages(reply, 'agent');
+          if (voiceActive) speakShayn(reply);
           const core = await shaynCoreReady;
           if (core) await core.rememberConversation('assistant', reply);
         }
