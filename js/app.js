@@ -1,5 +1,5 @@
 
-/* ========================= Shayn Global Diagnostic System v128 ========================= */
+/* ========================= Shayn Global Diagnostic System v130 ========================= */
 (() => {
   const KEY = 'shayn.global_diagnostics.v1';
   const MAX = 120;
@@ -128,8 +128,57 @@
     });
   };
 
+  async function diagnoseNetworkReachability(url, context = {}) {
+    const target = String(url || '');
+    if (!target || !/^https?:\\/\\//i.test(target)) return;
+    const category = context.category || classify(target, context.operation);
+    const started = performance.now();
+    const isWorker = /workers\\.dev/i.test(target);
+    let probeUrl = target;
+    try {
+      const parsed = new URL(target);
+      if (isWorker) probeUrl = parsed.origin + '/health';
+      else probeUrl = parsed.origin + '/';
+    } catch (_) {}
+
+    try {
+      const probe = await nativeFetch(probeUrl, {
+        method: 'GET',
+        mode: 'no-cors',
+        cache: 'no-store'
+      });
+      const elapsedMs = Math.round(performance.now() - started);
+      const opaque = probe.type === 'opaque';
+      window.shaynDiagnostics.report({
+        kind: 'network-diagnosis',
+        category,
+        operation: 'تشخیص دسترسی شبکه',
+        message: opaque
+          ? (isWorker
+              ? 'Worker از نظر شبکه قابل دسترسی است؛ مشکل اصلی احتمالاً CORS، مسیر API یا پاسخ خود Worker است.'
+              : 'سرویس از نظر شبکه قابل دسترسی است؛ مشکل احتمالاً CORS، احراز هویت، مسیر API یا پاسخ سرویس است.')
+          : 'سرویس پاسخ شبکه‌ای داد؛ مشکل در لایه بالاتر از اتصال خام شبکه است.',
+        url: probeUrl,
+        status: opaque ? 'REACHABLE' : String(probe.status || 'REACHABLE'),
+        stack: 'Network probe: ' + elapsedMs + 'ms'
+      });
+    } catch (probeError) {
+      window.shaynDiagnostics.report({
+        kind: 'network-diagnosis',
+        category,
+        operation: 'تشخیص دسترسی شبکه',
+        message: isWorker
+          ? 'خود Worker قابل دسترسی نیست؛ مشکل قبل از رسیدن درخواست به Worker رخ داده است: ' + (probeError?.message || 'خطای شبکه')
+          : 'سرویس از نظر شبکه قابل دسترسی نیست؛ مشکل احتمالاً اینترنت، DNS، مسیریابی یا مسدودشدن اتصال است: ' + (probeError?.message || 'خطای شبکه'),
+        url: probeUrl,
+        status: 'UNREACHABLE',
+        stack: probeError?.stack || ''
+      });
+    }
+  }
+
   window.reportShaynNetworkError = function(url, context = {}) {
-    return window.shaynDiagnostics.report({
+    const id = window.shaynDiagnostics.report({
       kind: 'network',
       category: context.category || classify(url, context.operation),
       operation: context.operation || '',
@@ -138,6 +187,10 @@
       status: context.status || '',
       stack: context.stack || ''
     });
+    if (context.status === 'NETWORK' || context.status === 'UNREACHABLE') {
+      diagnoseNetworkReachability(url, context).catch(() => {});
+    }
+    return id;
   };
 
   window.addEventListener('error', event => {
@@ -204,7 +257,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=127', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=130', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
