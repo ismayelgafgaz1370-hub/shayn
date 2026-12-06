@@ -138,6 +138,39 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
     }
+
+    // Replicate relay for Shayn image generation. The browser may be unable
+    // to call Replicate directly because of CORS/network restrictions, so
+    // the same protected Worker can forward the request to Replicate.
+    const replicateMatch = url.pathname.match(/^\/v1\/replicate(\/.*)?$/);
+    if (replicateMatch && (request.method === "GET" || request.method === "POST")) {
+      if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, headers);
+      if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded" }, 429, headers);
+      const upstreamPath = replicateMatch[1] || "";
+      const upstreamUrl = "https://api.replicate.com" + upstreamPath + url.search;
+      const upstreamHeaders = new Headers();
+      for (const [name, value] of request.headers) {
+        const lower = name.toLowerCase();
+        if (lower === "authorization" || lower === "content-type" || lower === "prefer") {
+          upstreamHeaders.set(name, value);
+        }
+      }
+      const init = { method: request.method, headers: upstreamHeaders };
+      if (request.method === "POST") init.body = await request.arrayBuffer();
+      try {
+        const upstream = await fetch(upstreamUrl, init);
+        const responseHeaders = new Headers(headers);
+        responseHeaders.set("content-type", upstream.headers.get("content-type") || "application/json");
+        return new Response(upstream.body, {
+          status: upstream.status,
+          statusText: upstream.statusText,
+          headers: responseHeaders
+        });
+      } catch (error) {
+        return json({ error: "replicate_upstream_failed", detail: String(error?.message || error).slice(0, 300) }, 502, headers);
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
     return json({ error: "not_found" }, 404, headers);
   }
