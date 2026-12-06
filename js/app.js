@@ -495,8 +495,8 @@ function speakShayn(text) {
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
   const fullText = String(text)
-    .replace(/[\\u0000-\\u001f]+/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   if (!fullText) {
     voiceSpeaking = false;
@@ -516,7 +516,7 @@ function speakShayn(text) {
     const preferred = offlineNow
       ? [...exact(local), ...named(local)]
       : [...exact(online), ...named(online), ...exact(local), ...named(local)];
-    return preferred[0] || [...exact(voices), ...named(voices)][0] || null;
+    return preferred[0] || [...exact(voices), ...named(voices)][0] || voices[0] || null;
   };
 
   let generation = Date.now();
@@ -531,7 +531,7 @@ function speakShayn(text) {
     // Android Chrome can silently fail on long Persian utterances. Speak
     // short chunks sequentially and keep recognition stopped until the whole
     // reply is finished; this also prevents the repeated system ding.
-    const chunks = fullText.match(/.{1,180}(?:\\s+|$)/g)?.map(s => s.trim()).filter(Boolean) || [fullText];
+    const chunks = fullText.match(/.{1,180}(?:\s+|$)/g)?.map(s => s.trim()).filter(Boolean) || [fullText];
     let index = 0;
     let finished = false;
 
