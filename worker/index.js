@@ -1,6 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 96 * 1024;
 const DEFAULT_TIMEOUT_MS = 25000;
+const SHAYN_WORKER_BUILD = '129';
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
@@ -136,7 +137,7 @@ export default {
     }
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
+      return json({ service: "shayn-ai-gateway", status: "online", build: SHAYN_WORKER_BUILD, providersConfigured: !!providerConfig(env, "fast"), replicateRelay: true, timestamp: new Date().toISOString() }, 200, { ...headers, "x-shayn-stage": "health", "x-shayn-build": SHAYN_WORKER_BUILD });
     }
 
     // Replicate relay for Shayn image generation. The browser may be unable
