@@ -4,7 +4,7 @@ import { securityGuard } from './securityGuard.js';
 import { emergencyStop } from './emergencyStop.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const VISION_MODEL = 'qwen/qwen3.8-27b';
 
 function getApiKey() {
   return String(
@@ -50,7 +50,11 @@ export class VisionAgent {
           max_completion_tokens: 350
         })
       });
-      if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
+      if (!response.ok) {
+        let detail = '';
+        try { const errorData = await response.json(); detail = errorData?.error?.message || ''; } catch (_) {}
+        throw new Error('خطای بینایی Groq: ' + response.status + (detail ? ' — ' + detail : ''));
+      }
       const data = await response.json();
       const reply = data.choices?.[0]?.message?.content?.trim();
       if (!reply) throw new Error('Groq برای تصویر پاسخ قابل استفاده‌ای برنگرداند.');
