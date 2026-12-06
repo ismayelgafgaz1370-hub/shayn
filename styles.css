@@ -2209,7 +2209,7 @@ ul {
 .welcome__circle { background: #A855F7 !important; }
 .welcome__circle--second { background: #D8B4FE !important; }
 
-/* v117: lock power button size against all responsive/legacy rules */
+/* v118: lock power button size against all responsive/legacy rules */
 #powerBtn,
 #powerBtn:hover,
 #powerBtn:focus,
@@ -2234,3 +2234,7 @@ ul {
 }
 .welcome__circle { background: #EF4444 !important; }
 .welcome__circle--second { background: #FCA5A5 !important; }
+
+/* v118 test marker */
+.welcome__circle { background: #14B8A6 !important; }
+.welcome__circle--second { background: #5EEAD4 !important; }
