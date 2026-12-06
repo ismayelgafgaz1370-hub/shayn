@@ -241,6 +241,7 @@ async function fetchLiveJson(url, options = {}) {
 export class LiveDataRouter {
   constructor() {
     this.cache = new Map();
+    this.lastDiagnostics = [];
     this.cryptoIds = { btc: 'bitcoin', eth: 'ethereum', usdt: 'tether', sol: 'solana', pepe: 'pepe' };
     this.fxCodes = { usd: 'USD', eur: 'EUR', gbp: 'GBP', try: 'TRY', chf: 'CHF', jpy: 'JPY', cad: 'CAD', aud: 'AUD' };
   }
@@ -273,6 +274,7 @@ export class LiveDataRouter {
   }
 
   async answer(text) {
+    this.lastDiagnostics = [];
     const parsed = this.parse(text);
     if (!parsed) return null;
     const cacheKey = JSON.stringify(parsed);
@@ -397,6 +399,7 @@ export class LiveDataRouter {
                 updated_utc: marketItem.timestamp || marketItem.checked_at
               };
               sourceName = 'Iran Market Data';
+          this.lastDiagnostics.push({source:'Iran Market Data',status:'success'});
             }
           } catch (error) {
             lastLiveError = error;
@@ -409,10 +412,10 @@ export class LiveDataRouter {
           try {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
             item = data?.item || null;
-            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+            if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra single-rate',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            console.warn('NerkhAra single-rate source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra single-rate',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra single-rate source failed:', error?.message || error);
           }
         }
 
@@ -420,10 +423,10 @@ export class LiveDataRouter {
           try {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
             item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.from) : null;
-            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+            if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra latest',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            console.warn('NerkhAra latest source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra latest',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra latest source failed:', error?.message || error);
           }
         }
 
@@ -431,10 +434,10 @@ export class LiveDataRouter {
           try {
             const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
             item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
-            if (item) sourceName = 'NerkhAra (بازار آزاد تهران)';
+            if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra rates',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            console.warn('NerkhAra rates source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra rates',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra rates source failed:', error?.message || error);
           }
         }
 
@@ -464,7 +467,7 @@ export class LiveDataRouter {
         }
       } catch (error) {
         lastLiveError = error;
-        console.warn(name+' USD source failed:',error?.message||error);
+        this.lastDiagnostics.push({source:name,status:'failed',error:error?.message||String(error)});\n        console.warn(name+' USD source failed:',error?.message||error);
       }
     }
   }
@@ -1035,6 +1038,33 @@ function understandExecutionCommand(text = '') {
     isFinancialAction,
     needsAmount: isFinancialAction && !amount
   };
+}
+
+function buildFailureDiagnostics(intent, userText, error, mission) {
+  const attempts = (mission?.attemptLog || []).slice(-8);
+  const lines = [
+    'گزارش عیب‌یابی شاین:',
+    'درخواست: ' + String(userText || ''),
+    'مسیر اصلی: ' + String(intent || 'نامشخص'),
+    'تعداد تلاش‌ها: ' + String(mission?.attempts || attempts.length || 0)
+  ];
+  if (intent === 'web_search' && typeof liveDataRouter !== 'undefined' && liveDataRouter.lastDiagnostics?.length) {
+    lines.push('مراحل منبع زنده:');
+    for (const d of liveDataRouter.lastDiagnostics) {
+      lines.push('• ' + d.source + ': ' + (d.status === 'success' ? 'موفق' : 'ناموفق' + (d.error ? ' (' + d.error + ')' : '')));
+    }
+  }
+  if (attempts.length) {
+    lines.push('تلاش‌های اجرایی:');
+    attempts.forEach((a,n)=>{
+      lines.push('• تلاش ' + (a.number || n+1) + ': ' + (a.strategy || 'بدون نام') + ' → ' + (a.success ? 'موفق' : 'ناموفق') + (a.error ? ' — ' + a.error : ''));
+      if (a.sources?.length) lines.push('  منابع: ' + a.sources.map(s=>s.title || s.url).join(' | '));
+    });
+  }
+  lines.push('مشکل نهایی: ' + String(error?.message || error || 'نامشخص'));
+  lines.push('فایل محتمل برای اصلاح: js/shaynCoreServices.js');
+  lines.push('بخش‌های مرتبط: LiveDataRouter / fetchLiveJson / WebSearchEngine');
+  return lines.join('\n');
 }
 
 function fallbackShaynIntent(text) {
@@ -2128,7 +2158,7 @@ export class ShaynCore {
           errorCategory: String(finalError.message || finalError).slice(0, 80)
         });
       } catch (_) {}
-      throw finalError;
+      throw new Error(buildFailureDiagnostics(intent, userText, finalError, mission));
     }
 
     const verification = shaynMultiBrain.verify(mission.result, intent);
