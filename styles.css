@@ -2145,3 +2145,30 @@ ul {
 /* v96 color test marker */
 .welcome__circle { background: #16A34A !important; }
 .welcome__circle--second { background: #93C5FD !important; }
+
+
+/* v106 body/chat viewport fix: keep Shayn anchored to the top without page scrolling */
+.app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+.chat {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  padding-right: 0;
+  overflow: hidden;
+}
+.messages {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.composer {
+  flex-shrink: 0;
+}
