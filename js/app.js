@@ -978,7 +978,8 @@ async function directReplicateImageAnswer(prompt) {
   // اگر مرورگر اتصال مستقیم را به‌دلیل CORS/شبکه رد کرد، برای خودِ ساخت تصویر
   // یک مسیر کمکی استفاده می‌کنیم تا خطای «پروکسی خاموش» به کاربر نمایش داده نشود.
   const proxyEnabled = isProxyEnabled();
-  const configuredProxyUrl = getProxyUrl();
+  const configuredProxyUrl = getProxyUrl() || 'https://muddy-dust-a7f1.ismayelgafgaz1370.workers.dev';
+  // خاموش بودن کلید پروکسی نباید ساخت تصویر را از کار بیندازد؛ این Worker فقط به‌عنوان fallback شبکه‌ای برای مسیر Replicate استفاده می‌شود.
   let transportProxyUrl = proxyEnabled ? configuredProxyUrl : '';
   const directTarget = 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
   const target = transportProxyUrl
