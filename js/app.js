@@ -248,17 +248,21 @@
 })();
 
 
-navigator.serviceWorker.addEventListener('controllerchange', () => {
-  if (window.__shaynControllerReloaded) return;
-  window.__shaynControllerReloaded = true;
-  window.location.reload();
-});
+// Service Worker is optional: never let an unavailable WebView/browser SW API stop the app UI.
+if ('serviceWorker' in navigator && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (window.__shaynControllerReloaded) return;
+    window.__shaynControllerReloaded = true;
+    window.location.reload();
+  });
 
-// Shayn fast-update bootstrap: always check for a newer service worker immediately.
-if ('serviceWorker' in navigator) {
+  // Fast-update bootstrap: refresh the shell when Service Worker support exists.
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/shayn/sw.js?v=137', { updateViaCache: 'none' })
-      .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
+      .then(registration => {
+        registration.update().catch(() => {});
+        if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      })
       .catch(() => {});
   });
 }
