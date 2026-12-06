@@ -441,6 +441,43 @@ export class LiveDataRouter {
           }
         }
 
+        // Browser-safe no-key fallback through Jina Reader. This reads the public
+        // market page when direct API/JSON endpoints are blocked by CORS or GitHub Pages.
+        if (!item && parsed.from === 'usd') {
+          const pageSources = [
+            ['NerkhZan page via Jina', 'https://r.jina.ai/https://nerkhzan.ir/symbol/usd-irt'],
+            ['TGJU page via Jina', 'https://r.jina.ai/https://www.tgju.org/currency']
+          ];
+          for (const [name, url] of pageSources) {
+            try {
+              const payload = await fetchJson(url, { method: 'GET', cache: 'no-store', timeoutMs: 12000 });
+              const text = String(payload?.data?.content || payload?.content || payload?.data || '');
+              const matches = text.match(/(?:دلار آزاد|دلار)[^\d]{0,80}([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})/i) ||
+                text.match(/([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})\s*تومان[^\n]{0,40}دلار/i);
+              if (matches) {
+                const normalized = String(matches[1]).replace(/[٬,،]/g, '');
+                const parsedPrice = Number(normalized);
+                if (Number.isFinite(parsedPrice) && parsedPrice > 10000) {
+                  item = {
+                    id: 'usd',
+                    name: { fa: 'دلار آمریکا (بازار آزاد)' },
+                    price: parsedPrice,
+                    change_pct: null,
+                    updated_utc: new Date().toISOString()
+                  };
+                  sourceName = name;
+                  this.lastDiagnostics.push({source:name,status:'success'});
+                  break;
+                }
+              }
+              this.lastDiagnostics.push({source:name,status:'failed',error:'price_not_found'});
+            } catch (error) {
+              lastLiveError = error;
+              this.lastDiagnostics.push({source:name,status:'failed',error:error?.message || String(error)});
+            }
+          }
+        }
+
         // Extra keyless USD fallbacks. These are static/public JSON feeds and are
   // only used when the primary Iranian market feeds are unreachable.
   if (!item && parsed.from === 'usd') {
