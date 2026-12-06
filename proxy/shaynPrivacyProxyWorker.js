@@ -14,14 +14,15 @@
 const TARGETS = {
   openai: 'https://api.openai.com/v1/responses',
   groq: 'https://api.groq.com/openai/v1/chat/completions',
-  grok: 'https://api.x.ai/v1/chat/completions'
+  grok: 'https://api.x.ai/v1/chat/completions',
+  replicate: 'https://api.replicate.com'
 };
 
 function cors(origin) {
   return {
     'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Vary': 'Origin'
   };
 }
@@ -63,6 +64,15 @@ export default {
       });
     }
 
+    if (request.method === 'GET' && url.pathname === '/v1/replicate/account') {
+      const upstreamHeaders = cleanHeaders(request);
+      const response = await fetch('https://api.replicate.com/v1/account', { method: 'GET', headers: upstreamHeaders });
+      const responseHeaders = new Headers(response.headers);
+      responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
+      responseHeaders.set('Vary', 'Origin');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
+    }
+
     if (request.method !== 'POST') {
       return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
         status: 405,
@@ -70,7 +80,7 @@ export default {
       });
     }
 
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok)$/);
+    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
         status: 404,
@@ -80,6 +90,14 @@ export default {
 
     const target = TARGETS[match[1]];
     const upstreamHeaders = cleanHeaders(request);
+    if (match[1] === 'replicate') {
+      const response = await fetch(target + url.search, { method: 'POST', headers: upstreamHeaders, body: await request.arrayBuffer() });
+      const responseHeaders = new Headers(response.headers);
+      responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
+      responseHeaders.set('Vary', 'Origin');
+      responseHeaders.delete('set-cookie');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
+    }
     const body = await request.arrayBuffer();
 
     const response = await fetch(target, {
