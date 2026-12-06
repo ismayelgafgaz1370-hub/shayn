@@ -208,8 +208,10 @@ async function fetchLiveJson(url, options = {}) {
   // restrictions. Try the source directly first, then several independent relays.
   // No Shayn API keys are ever sent to these relays.
   const sourceUrl = String(url).replace(/([?&])_shayn_ts=\d+/g, '$1');
-  const cacheBuster = (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
-  const target = sourceUrl + cacheBuster;
+  // NerkhAra explicitly supports browser CORS. Keep its URL exact instead of
+  // appending a query parameter that can cause some CDN/browser paths to fail.
+  const isNerkhAra = /^https:\/\/nerkhara\.com\//i.test(sourceUrl);
+  const target = isNerkhAra ? sourceUrl : sourceUrl + (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
   let lastError = null;
   try {
     return await fetchJson(target, { ...options, cache: 'no-store', timeoutMs: options.timeoutMs || 9000 });
@@ -380,6 +382,10 @@ export class LiveDataRouter {
           try {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest/' + encodeURIComponent(parsed.from) + '.json');
             item = data?.item || null;
+            if (!item && parsed.from === 'usd') {
+              const rates = await fetchLiveJson('https://nerkhara.com/rates.json');
+              item = rates?.items?.find(x => x?.id === 'usd') || rates?.usd || null;
+            }
           } catch (_) {
             const data = await fetchLiveJson('https://nerkhara.com/api/v1/latest.json');
             item = Array.isArray(data?.items) ? data.items.find(x => x?.id === parsed.from) : null;
