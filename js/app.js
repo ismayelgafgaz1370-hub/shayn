@@ -1928,11 +1928,43 @@ async function handleUserInput(userInput, options = {}) {
     return;
   }
 
-  // تمام درخواست‌های موقعیت فقط از یک مسیر اختصاصی عبور می‌کنند.
+  // Location is self-first too. Use the device/browser directly; do not wake
+  // an Agent unless the user explicitly asks for more effort.
   if (/موقعیت|لوکیشن|location/i.test(routingText)) {
-    const shaynCoreForLocation = await shaynCoreReady;
+    const wantsLocationAgent = /(?:بیشتر تلاش کن|تلاش بیشتر|دقیق(?:تر)?|عمیق(?:تر)?|از ایجنت|با ایجنت|چند ایجنت|خودت پیگیری کن)/i.test(originalUserInput);
     renderTitle('در حال پیدا کردن موقعیت...');
-    return handleLocationRequest(userInput, options, shaynCoreForLocation);
+    if (wantsLocationAgent) {
+      const shaynCoreForLocation = await shaynCoreReady;
+      return handleLocationRequest(userInput, options, shaynCoreForLocation);
+    }
+    try {
+      if (!navigator.geolocation) throw new Error('موقعیت‌یابی دستگاه در این مرورگر در دسترس نیست.');
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+      });
+      const { latitude, longitude, accuracy } = position.coords;
+      let address = '';
+      try {
+        const response = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (response.ok) {
+          const data = await response.json();
+          address = data.display_name || [data.address?.city, data.address?.state, data.address?.country].filter(Boolean).join('، ');
+        }
+      } catch (_) {}
+      const reply = address
+        ? 'موقعیت فعلی‌ات: ' + address + (accuracy ? '\nدقت تقریبی: ' + Math.round(accuracy) + ' متر' : '')
+        : 'مختصات فعلی: ' + latitude.toFixed(6) + '، ' + longitude.toFixed(6);
+      renderMessages(reply, 'agent');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
+      if (voiceActive) speakShayn(reply);
+    } catch (error) {
+      reportShaynError(error, { category: 'موقعیت دستگاه', operation: 'موقعیت‌یابی مستقیم بدون Agent' });
+      renderMessages('موقعیت دستگاه را نتوانستم مستقیم دریافت کنم. اگر می‌خواهی مسیرهای بیشتری را امتحان کنم، بگو «بیشتر تلاش کن».', 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
+    return;
   }
 
   // Execution routing belongs to Shayn Core. Do not hard-code one financial
