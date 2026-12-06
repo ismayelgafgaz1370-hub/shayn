@@ -635,7 +635,7 @@ async function stopVoiceConversation() {
 
 async function startOpenAIRealtimeConversation() {
   const apiKey = (localStorage.getItem('shayn.openai_api_key') || '').trim();
-  if (!apiKey) {
+  if (!apiKey || apiKey.startsWith('gsk_')) {
     notify('اول کلید OpenAI را در تنظیمات شاین ذخیره کن.', true);
     return false;
   }
@@ -1231,6 +1231,7 @@ async function testApiKey(kind, label) {
   };
   const key = normalizeApiKey(localStorage.getItem(keyMap[kind]) || '');
   if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
+  if (kind === 'openai' && (!/^sk-[A-Za-z0-9_-]+$/.test(key) || key.startsWith('gsk_'))) return setApiKeyStatus(label, false, 'این کلید OpenAI نیست؛ کلید باید با sk- شروع شود.');
   if (kind === 'replicate' && !key.startsWith('r8_')) {
     return setApiKeyStatus(label, false, 'فرمت کلید نامعتبر است؛ کلید Replicate باید با r8_ شروع شود.');
   }
@@ -3247,7 +3248,7 @@ bind($('#saveOpenaiKey'), 'click', () => {
     const input = $('#openaiApiKey');
     const key = normalizeApiKey(input?.value);
     if (!key) return notify('کلید OpenAI را وارد کن.', true);
-    if (!/^sk-[A-Za-z0-9_-]+$/.test(key)) return notify('فرمت کلید OpenAI نامعتبر است؛ کلید باید با sk- شروع شود.', true);
+    if (!/^sk-[A-Za-z0-9_-]+$/.test(key) || key.startsWith('gsk_')) return notify('این کلید OpenAI نیست. کلید OpenAI باید با sk- شروع شود و کلید Groq با gsk- را اینجا وارد نکن.', true);
     localStorage.setItem('shayn.openai_api_key', key);
     localStorage.setItem('shayn.api_key.openai_api_key', key);
     input.value = '';
