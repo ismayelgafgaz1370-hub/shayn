@@ -130,15 +130,20 @@ export class LLMRouter {
     if (proxyToggleEnabled() && !proxyConfigured()) {
       throw new Error('پروکسی روشن است اما آدرس پروکسی تنظیم نشده است.');
     }
-    let proxy = proxyUrl();
-    if (proxyToggleEnabled()) {
-      const pool = shaynProxyPool || await proxyPoolReady;
-      if (!pool) throw new Error('استخر پروکسی بارگذاری نشد.');
-      const best = await pool.waitForBest(proxyToggleEnabled);
-      proxy = best?.url || '';
-      if (!proxy) throw new Error('پروکسی سالم در استخر پیدا نشد.');
+    // Direct internet is always tried first. A broken/disabled proxy must
+    // never block Shayn from reaching the cloud provider directly.
+    const proxyRequested = proxyToggleEnabled();
+    let proxy = '';
+    if (proxyRequested) {
+      try {
+        const pool = shaynProxyPool || await proxyPoolReady;
+        const best = pool ? await pool.best() : null;
+        proxy = best?.url || '';
+      } catch (_) {
+        proxy = '';
+      }
     }
-    const targetUrl = proxyToggleEnabled() ? proxy + '/v1/' + provider.id : provider.url;
+    const targetUrl = proxy || provider.url;
     const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
 
     if (provider.id === 'openai') {
