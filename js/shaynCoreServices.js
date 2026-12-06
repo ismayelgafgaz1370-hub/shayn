@@ -207,7 +207,7 @@ async function fetchLiveJson(url, options = {}) {
   // Live market feeds must be read-only and resilient to GitHub Pages/browser CORS
   // restrictions. Try the source directly first, then several independent relays.
   // No Shayn API keys are ever sent to these relays.
-  const sourceUrl = String(url).replace(/([?&])_shayn_ts=\\d+/g, '$1');
+  const sourceUrl = String(url).replace(/([?&])_shayn_ts=\d+/g, '$1');
   const cacheBuster = (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
   const target = sourceUrl + cacheBuster;
   let lastError = null;
