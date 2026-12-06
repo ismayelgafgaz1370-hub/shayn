@@ -428,7 +428,8 @@ export class LiveDataRouter {
             if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra single-rate',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            this.lastDiagnostics.push({source:'NerkhAra single-rate',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra single-rate source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra single-rate',status:'failed',error:error?.message||String(error)});
+            console.warn('NerkhAra single-rate source failed:', error?.message || error);
           }
         }
 
@@ -439,7 +440,8 @@ export class LiveDataRouter {
             if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra latest',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            this.lastDiagnostics.push({source:'NerkhAra latest',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra latest source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra latest',status:'failed',error:error?.message||String(error)});
+            console.warn('NerkhAra latest source failed:', error?.message || error);
           }
         }
 
@@ -450,7 +452,8 @@ export class LiveDataRouter {
             if (item) { sourceName = 'NerkhAra (بازار آزاد تهران)'; this.lastDiagnostics.push({source:'NerkhAra rates',status:'success'}); }
           } catch (error) {
             lastLiveError = error;
-            this.lastDiagnostics.push({source:'NerkhAra rates',status:'failed',error:error?.message||String(error)});\n      console.warn('NerkhAra rates source failed:', error?.message || error);
+            this.lastDiagnostics.push({source:'NerkhAra rates',status:'failed',error:error?.message||String(error)});
+            console.warn('NerkhAra rates source failed:', error?.message || error);
           }
         }
 
@@ -516,7 +519,8 @@ export class LiveDataRouter {
         }
       } catch (error) {
         lastLiveError = error;
-        this.lastDiagnostics.push({source:name,status:'failed',error:error?.message||String(error)});\n        console.warn(name+' USD source failed:',error?.message||error);
+        this.lastDiagnostics.push({source:name,status:'failed',error:error?.message||String(error)});
+        console.warn(name+' USD source failed:',error?.message||error);
       }
     }
   }
