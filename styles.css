@@ -2261,3 +2261,7 @@ ul {
 /* Shayn v125 test marker */
 .welcome__circle { background: #22C55E !important; }
 .welcome__circle--second { background: #86EFAC !important; }
+
+/* Shayn v126 test marker */
+.welcome__circle { background: #F97316 !important; }
+.welcome__circle--second { background: #FDBA74 !important; }
