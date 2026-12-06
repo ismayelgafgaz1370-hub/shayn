@@ -14,7 +14,7 @@ if (typeof window !== 'undefined' && !window.__shaynHybridBridgeInstalled) {
     }
 
     try {
-      const payload = JSON.parse(init.body);
+      const payload = JSON.parse(init.body);\n      if (/api\\.groq\\.com\\/openai\\/v1\\/chat\\/completions/i.test(url) && /llama-3\\.1-8b-instant/i.test(String(payload.model || ''))) { payload.model = 'openai/gpt-oss-20b'; }
       const messages = Array.isArray(payload.messages) ? payload.messages : [];
       const lastUser = [...messages].reverse().find(message => message?.role === 'user');
       const userText = typeof lastUser?.content === 'string' ? lastUser.content : '';
