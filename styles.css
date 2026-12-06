@@ -1315,19 +1315,12 @@ ul {
 }
 
 /* دایره بالای ستاره خوش‌آمد */
-.welcome__circle {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+.welcome__change-number {
   margin: 0 auto 10px;
-  background: #22C55E;
-}
-
-/* دایره دوم کمی پایین‌تر از دایره اول */
-.welcome__circle--second {
-  margin-top: 2px;
-  margin-bottom: 0;
-  background: #86EFAC;
+  font-size: 18px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 /* مکالمه تصویری زنده */
