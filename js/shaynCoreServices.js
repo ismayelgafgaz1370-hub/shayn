@@ -4,6 +4,9 @@ import { learningEngine } from './learningEngine.js';
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 const getKey = (name) => {
   try {
+    const secretName = String(name).replace(/^shayn\./, '').replace(/_api_key$/, '').toUpperCase() + '_API_KEY';
+    const configured = window.SHAYN_SECRETS?.[secretName];
+    if (typeof configured === 'string' && configured.trim()) return configured.trim();
     const direct = localStorage.getItem(name);
     if (direct && direct.trim()) return direct.trim();
     const short = name.replace(/^shayn\./, '');
