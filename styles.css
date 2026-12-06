@@ -2058,8 +2058,8 @@ ul {
 
 
 /* v69 fast-update test marker */
-.welcome__circle { background:#F59E0B !important; }
-.welcome__circle--second { background:#FCD34D !important; }
+.welcome__circle { background:#10B981 !important; }
+.welcome__circle--second { background:#6EE7B7 !important; }
 
 /* v70 test marker */
 .welcome__circle { background:#8B5CF6 !important; }
@@ -2155,6 +2155,6 @@ ul {
 .power-btn .power-icon { width:40px !important; height:40px !important; }
 
 
-/* v100 button-fix test marker */
+/* v101 live-web test marker */
 .welcome__circle { background:#F59E0B !important; }
 .welcome__circle--second { background:#FCD34D !important; }
