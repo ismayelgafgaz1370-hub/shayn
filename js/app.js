@@ -1,4 +1,200 @@
 
+/* ========================= Shayn Global Diagnostic System v128 ========================= */
+(() => {
+  const KEY = 'shayn.global_diagnostics.v1';
+  const MAX = 120;
+  const seen = new Map();
+
+  function clean(value, max = 1200) {
+    if (value === undefined || value === null) return '';
+    return String(value)
+      .replace(/Bearer\s+r8_[A-Za-z0-9_-]+/gi, 'Bearer r8_***')
+      .replace(/r8_[A-Za-z0-9_-]{8,}/g, 'r8_***')
+      .replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-***')
+      .slice(0, max);
+  }
+
+  function stackLocation(stack) {
+    const lines = String(stack || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const useful = lines.find(x => !/globalDiagnostic|reportShaynError|reportShaynNetworkError|app\.js:/.test(x)) || lines[1] || '';
+    const match = useful.match(/(https?:\/\/[^\s)]+):(\d+):(\d+)/);
+    return match ? { url: match[1], line: Number(match[2]), column: Number(match[3]) } : { raw: clean(useful, 500) };
+  }
+
+  function classify(url = '', operation = '') {
+    const u = String(url || '');
+    if (/replicate\.com|\/v1\/replicate/i.test(u)) return 'ساخت تصویر / Replicate';
+    if (/openai\.com/i.test(u)) return 'OpenAI';
+    if (/groq\.com/i.test(u)) return 'Groq';
+    if (/googleapis\.com|generativelanguage/i.test(u)) return 'Google/Gemini';
+    if (/api\.x\.com|x\.com/i.test(u)) return 'X';
+    if (/workers\.dev|\/v1\/chat|\/v1\//i.test(u)) return 'Shayn Worker / API';
+    if (/tavily|brave/i.test(u)) return 'جست‌وجوی وب';
+    if (/livekit/i.test(u)) return 'مکالمه صوتی';
+    return operation || 'ارتباط شبکه';
+  }
+
+  function readHistory() {
+    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; }
+  }
+
+  function save(item) {
+    try {
+      const history = readHistory();
+      history.push(item);
+      localStorage.setItem(KEY, JSON.stringify(history.slice(-MAX)));
+    } catch (_) {}
+  }
+
+  function duplicateKey(item) {
+    return [item.kind, item.category, item.message, item.url, item.status].join('|');
+  }
+
+  function render(item) {
+    const messages = document.querySelector('#messages');
+    if (!messages) return;
+    document.querySelector('#welcome')?.remove();
+    const row = document.createElement('div');
+    row.className = 'msg msg--assistant';
+    row.dataset.shaynDiagnostic = 'true';
+    const bubble = document.createElement('div');
+    bubble.className = 'msg__bubble shayn-diagnostic';
+    const title = document.createElement('strong');
+    title.textContent = '🩺 گزارش مشکل شاین';
+    const summary = document.createElement('div');
+    summary.className = 'shayn-diagnostic__summary';
+    summary.textContent = 'مرحله: ' + item.category + ' — ' + item.message;
+    const details = document.createElement('details');
+    const summaryEl = document.createElement('summary');
+    summaryEl.textContent = 'جزئیات دقیق';
+    const pre = document.createElement('pre');
+    pre.textContent = [
+      'شناسه خطا: ' + item.id,
+      'زمان: ' + item.time,
+      'بخش: ' + item.category,
+      item.operation ? 'عملیات: ' + item.operation : '',
+      item.status ? 'HTTP: ' + item.status : '',
+      item.url ? 'آدرس: ' + item.url : '',
+      item.location?.url ? 'محل کد: ' + item.location.url + ':' + item.location.line + ':' + item.location.column : '',
+      item.location?.raw ? 'محل کد: ' + item.location.raw : '',
+      'پیام: ' + item.message,
+      item.stack ? 'Stack:\n' + item.stack : ''
+    ].filter(Boolean).join('\n');
+    details.append(summaryEl, pre);
+    bubble.append(title, summary, details);
+    row.appendChild(bubble);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  window.shaynDiagnostics = {
+    report(item) {
+      const normalized = {
+        id: 'diag_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+        time: new Date().toLocaleString('fa-IR'),
+        kind: item.kind || 'error',
+        category: clean(item.category || 'بخش نامشخص', 120),
+        operation: clean(item.operation || '', 240),
+        message: clean(item.message || 'خطای نامشخص'),
+        status: item.status ?? '',
+        url: clean(item.url || '', 500).replace(/([?&]key=)[^&]+/gi, '$1***'),
+        location: item.location || {},
+        stack: clean(item.stack || '', 2500)
+      };
+      const key = duplicateKey(normalized);
+      const now = Date.now();
+      if (seen.has(key) && now - seen.get(key) < 5000) return normalized.id;
+      seen.set(key, now);
+      save(normalized);
+      try { console.error('[Shayn Diagnostic]', normalized); } catch (_) {}
+      render(normalized);
+      return normalized.id;
+    },
+    history() { return readHistory(); },
+    clear() { try { localStorage.removeItem(KEY); } catch (_) {} },
+    last() { const h = readHistory(); return h[h.length - 1] || null; }
+  };
+
+  window.reportShaynError = function(error, context = {}) {
+    const err = error instanceof Error ? error : new Error(clean(error));
+    return window.shaynDiagnostics.report({
+      kind: 'error',
+      category: context.category || 'خطای داخلی',
+      operation: context.operation || '',
+      message: err.message || String(error),
+      url: context.url || '',
+      status: context.status || '',
+      stack: err.stack || ''
+    });
+  };
+
+  window.reportShaynNetworkError = function(url, context = {}) {
+    return window.shaynDiagnostics.report({
+      kind: 'network',
+      category: context.category || classify(url, context.operation),
+      operation: context.operation || '',
+      message: context.message || ('درخواست شبکه با HTTP ' + (context.status || 'نامشخص') + ' شکست خورد.'),
+      url,
+      status: context.status || '',
+      stack: context.stack || ''
+    });
+  };
+
+  window.addEventListener('error', event => {
+    window.reportShaynError(event.error || new Error(event.message || 'خطای JavaScript'), {
+      category: 'JavaScript / رابط کاربری',
+      operation: event.filename ? 'اجرای فایل' : 'اجرای رابط',
+      url: event.filename || ''
+    });
+  });
+
+  window.addEventListener('unhandledrejection', event => {
+    window.reportShaynError(event.reason instanceof Error ? event.reason : new Error(String(event.reason || 'Promise rejection')), {
+      category: 'Promise / عملیات غیرهمگام',
+      operation: 'Unhandled Promise'
+    });
+  });
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    const operation = init?.shaynOperation || '';
+    try {
+      const response = await nativeFetch(input, init);
+      if (!response.ok && /\/v1\/|api\.|workers\.dev|replicate\.com|openai\.com|groq\.com|googleapis\.com|tavily|brave/i.test(String(url))) {
+        let detail = '';
+        try {
+          const clone = response.clone();
+          const data = await clone.json();
+          detail = data?.detail || data?.error?.message || data?.error || data?.message || '';
+        } catch (_) {}
+        window.reportShaynNetworkError(url, {
+          category: classify(url, operation),
+          operation,
+          status: response.status,
+          message: clean(detail || response.statusText || 'پاسخ ناموفق از سرویس دریافت شد.')
+        });
+      }
+      return response;
+    } catch (error) {
+      window.reportShaynNetworkError(url, {
+        category: classify(url, operation),
+        operation,
+        status: 'NETWORK',
+        message: error?.message || 'اتصال شبکه برقرار نشد.',
+        stack: error?.stack || ''
+      });
+      throw error;
+    }
+  };
+
+  window.getShaynDiagnosticReport = () => {
+    const h = readHistory();
+    return h.map((x, i) => (i + 1) + '. [' + x.time + '] ' + x.category + ' — ' + x.message + (x.status ? ' | HTTP ' + x.status : '') + (x.url ? ' | ' + x.url : '')).join('\n');
+  };
+})();
+
+
 navigator.serviceWorker.addEventListener('controllerchange', () => {
   if (window.__shaynControllerReloaded) return;
   window.__shaynControllerReloaded = true;
@@ -18,26 +214,26 @@ let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const llmRouterReady = import('./llmRouter.js')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
-  .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
+  .catch((error) => { console.error('LLM Router failed to load:', error); reportShaynError(error, { category: 'LLM Router', operation: 'بارگذاری مسیریاب مدل' }); return null; });
 const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
 const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
-  .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
+  .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); reportShaynError(error, { category: 'Multi-Agent', operation: 'بارگذاری هماهنگ‌کننده چندعاملی' }); return null; });
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=85').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=85')
   .then((module) => module.memoryManager || null)
-  .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=106').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+  .catch((error) => { console.error('Direct memory manager failed to load:', error); reportShaynError(error, { category: 'حافظه', operation: 'بارگذاری Memory Manager' }); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); reportShaynError(error, { category: 'مکالمه صوتی', operation: 'بارگذاری LiveKit' }); return null; });
+let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); reportShaynError(error, { category: 'دستیار صوتی', operation: 'بارگذاری Voice Agent' }); return null; });
+let visionAgentReady = import('./visionAgent.js?v=106').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=85')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
   })
   .catch((error) => {
-    console.error('Shayn Core failed to load; keeping interface controls active:', error);
+    console.error('Shayn Core failed to load; keeping interface controls active:', error); reportShaynError(error, { category: 'هسته شاین', operation: 'بارگذاری Shayn Core' });
     return null;
   });
 
@@ -1392,6 +1588,7 @@ async function handleUserInput(userInput, options = {}) {
       if (core) await core.rememberConversation('assistant', reply);
       if (options.speakReply && voiceActive) speakShayn(reply);
     } catch (error) {
+      reportShaynError(error, { category: 'تحلیل تصویر', operation: 'تحلیل تصویر ورودی' });
       renderMessages('تصویر رو دارم، ولی تحلیلش الان انجام نشد: ' + (error?.message || 'خطای نامشخص') + ' اگر کلید Groq تنظیم نشده، اول کلید Groq را در تنظیمات شاین ذخیره کن.', 'system_error');
     } finally {
       renderTitle('گفتگوی جدید');
@@ -1469,6 +1666,7 @@ async function handleUserInput(userInput, options = {}) {
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
+      reportShaynError(error, { category: 'جست‌وجوی وب', operation: 'جست‌وجوی اینترنت' });
       renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست. اگر Tavily یا Brave را وصل کنی، جست‌وجوی کامل وب فعال می‌شود.', 'system_error');
     } finally {
       renderTitle('گفتگوی جدید');
@@ -1486,6 +1684,7 @@ async function handleUserInput(userInput, options = {}) {
       const core = await shaynCoreReady;
       if (core) await core.rememberConversation('assistant', 'تصویر ساخته شد.');
     } catch (error) {
+      reportShaynError(error, { category: 'ساخت تصویر', operation: 'تولید تصویر با Replicate' });
       renderMessages('ساخت تصویر انجام نشد: ' + (error?.message || 'خطای نامشخص') + ' اگر کلید Replicate تنظیم نشده، آن را در تنظیمات شاین ذخیره کن.', 'system_error');
     } finally {
       renderTitle('گفتگوی جدید');
@@ -1645,6 +1844,7 @@ async function handleUserInput(userInput, options = {}) {
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
   } catch (error) {
+    reportShaynError(error, { category: 'چت / ارسال پیام', operation: 'ارسال پیام کاربر' });
     renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
   } finally {
     renderTitle('گفتگوی جدید');
