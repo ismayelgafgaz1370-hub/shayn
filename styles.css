@@ -2027,8 +2027,8 @@ ul {
 .welcome__circle--second { background:#FDE047 !important; }
 
 /* v64 test marker */
-.welcome__circle { background:#3B82F6 !important; }
-.welcome__circle--second { background:#93C5FD !important; }
+.welcome__circle { background:#8B5CF6 !important; }
+.welcome__circle--second { background:#C4B5FD !important; }
 
 /* v65 test marker: maximum natural Persian conversational style */
 .welcome__circle { background:#3B82F6 !important; }
@@ -2155,6 +2155,6 @@ ul {
 .power-btn .power-icon { width:40px !important; height:40px !important; }
 
 
-/* v102 local-secrets live-web test marker */
+/* v103 source-grounded live-news test marker */
 .welcome__circle { background:#F59E0B !important; }
 .welcome__circle--second { background:#FCD34D !important; }
