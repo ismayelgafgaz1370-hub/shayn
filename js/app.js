@@ -899,6 +899,35 @@ async function directLiveMarketAnswer(text) {
     '\nزمان دریافت: ' + updated + '\nمنبع: NerkhAra (بازار آزاد تهران)';
 }
 
+async function directGroqVisionAnswer(imageData, userQuestion = '') {
+  const apiKey = window.GROQ_API_KEY
+    || localStorage.getItem('shayn.groq_api_key')
+    || localStorage.getItem('shayn.api_key.groq_api_key')
+    || '';
+  if (!apiKey) throw new Error('کلید API Groq تنظیم نشده است.');
+  const instruction = String(userQuestion || '').trim()
+    ? 'به سؤال کاربر درباره این تصویر پاسخ بده: ' + String(userQuestion).trim()
+    : 'این تصویر را دقیق و کوتاه به فارسی توصیف کن و فقط چیزهایی را بگو که واضحاً در تصویر دیده می‌شوند.';
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: instruction },
+        { type: 'image_url', image_url: { url: imageData } }
+      ] }],
+      temperature: 0.25,
+      max_completion_tokens: 350
+    })
+  });
+  if (!response.ok) throw new Error('خطای بینایی Groq: ' + response.status);
+  const data = await response.json();
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error('Groq برای تصویر پاسخ قابل استفاده‌ای برنگرداند.');
+  return reply;
+}
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -914,9 +943,15 @@ async function handleUserInput(userInput, options = {}) {
     try {
       const module = await visionAgentReady;
       visionAgent = module?.visionAgent || visionAgent;
-      if (!visionAgent) throw new Error('موتور تحلیل تصویر شاین بارگذاری نشد.');
-      const reply = await visionAgent.analyzeImage(lastImageContext.dataUrl, originalUserInput);
-      if (!reply) throw new Error('برای تصویر پاسخ قابل استفاده‌ای دریافت نشد.');
+      let reply = null;
+      if (visionAgent) {
+        try {
+          reply = await visionAgent.analyzeImage(lastImageContext.dataUrl, originalUserInput);
+        } catch (visionError) {
+          console.warn('Vision Agent primary path failed; using direct Groq Vision fallback:', visionError);
+        }
+      }
+      if (!reply) reply = await directGroqVisionAnswer(lastImageContext.dataUrl, originalUserInput);
       renderMessages(reply, 'agent');
       const core = await shaynCoreReady;
       if (core) await core.rememberConversation('assistant', reply);
