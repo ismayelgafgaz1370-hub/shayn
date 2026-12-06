@@ -2362,3 +2362,19 @@ ul {
 /* Shayn test circle: black */
 .welcome__circle { background:#000000 !important; }
 .welcome__circle--second { background:#000000 !important; }
+
+
+/* Shayn: replace welcome circles with number 1 */
+.welcome__circle,
+.welcome__circle--second {
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  margin: 0 auto !important;
+  background: transparent !important;
+  color: var(--text) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
