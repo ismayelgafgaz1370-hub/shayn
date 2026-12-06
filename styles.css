@@ -2288,3 +2288,8 @@ ul {
 /* Shayn v133 live-avatar test marker */
 .welcome__circle { background: #A855F7 !important; }
 .welcome__circle--second { background: #E9D5FF !important; }
+
+
+/* Shayn v134 test marker */
+.welcome__circle { background: #F59E0B !important; }
+.welcome__circle--second { background: #FDE68A !important; }
