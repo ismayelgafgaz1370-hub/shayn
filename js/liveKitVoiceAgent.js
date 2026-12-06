@@ -44,17 +44,18 @@ export async function connectLiveKit(options = {}) {
 
   const room = new livekit.Room({
     adaptiveStream: true,
-    dynacast: true
+    dynacast: true,
+    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
   });
   await room.connect(serverUrl, token);
 
-  await room.localParticipant.setMicrophoneEnabled(true);
-  await room.localParticipant.setCameraEnabled(true);
+  await room.localParticipant.setMicrophoneEnabled(options.video === true ? true : true);
+  if (options.video === true) await room.localParticipant.setCameraEnabled(true);
 
   return { room, livekit, serverUrl, token };
 }
 
 export async function disconnectLiveKit(session) {
   if (!session?.room) return;
-  await session.room.disconnect();
+  await session.room.disconnect(true);
 }
