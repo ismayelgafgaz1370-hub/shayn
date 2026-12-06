@@ -17,6 +17,8 @@ const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool 
 const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
+let semanticIntentRouter = null;
+const semanticIntentRouterReady = import('./intentRouter.js?v=134').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=85').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=85')
@@ -945,6 +947,28 @@ async function handleUserInput(userInput, options = {}) {
   try {
     const shaynCore = await shaynCoreReady;
     if (shaynCore) await shaynCore.rememberConversation('user', originalUserInput);
+    const semanticRouter = semanticIntentRouter || await semanticIntentRouterReady;
+    const semanticRoute = semanticRouter ? await semanticRouter.classify(originalUserInput, understood) : null;
+    if (semanticRoute && semanticRoute.route === 'web_search') {
+      renderTitle('در حال جست‌وجو در اینترنت...');
+      try {
+        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+        if (!services || !services.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
+        const data = await services.webSearchEngine.search(originalUserInput, {max_results:100,deepSearch:true,cacheTtlMs:0});
+        const lines=(data.results||[]).slice(0,7).map((item,i)=>(i+1)+'. '+(item.title||'بدون عنوان')+'\n'+(item.content||'')+'\nمنبع: '+(item.url||'')).join('\n\n');
+        const checked=Number(data.sourceCount != null ? data.sourceCount : (data.sourcesChecked != null ? data.sourcesChecked : (data.results||[]).length));
+        const sourceLine=checked>0 ? '\n\n🔍 منابع بررسی‌شده: '+checked+' منبع' : '';
+        const reply=normalizeAssistantText([(data.answer||'نتایج جست‌وجوی اینترنت:'),lines].filter(Boolean).join('\n\n')+sourceLine);
+        renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
+        if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
+      } catch (error) {
+        renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست.','system_error');
+      } finally {
+        renderTitle('گفتگوی جدید');
+        renderAll();
+      }
+      return;
+    }
     const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند(?:ه| است)?|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(routingText) === true;
     let coreResult = null;
     let coreExecutionError = null;
