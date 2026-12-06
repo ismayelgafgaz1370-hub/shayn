@@ -1327,7 +1327,7 @@ ul {
 .welcome__circle--second {
   margin-top: 2px;
   margin-bottom: 0;
-  background: #D8B4FE;
+  background: #FDBA74;
 }
 
 /* مکالمه تصویری زنده */
@@ -2002,7 +2002,7 @@ ul {
 .chat-orb::after, .orb::after, .assistant-orb::after, .welcome-orb::after, .welcome__orb::after { background:#22C55E !important; }
 
 /* v60 test marker */
-.welcome__circle { background:#A855F7 !important; }
+.welcome__circle { background:#F97316 !important; }
 .welcome__circle--second { background:#D8B4FE !important; }
 .chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#A855F7 !important; }
 
