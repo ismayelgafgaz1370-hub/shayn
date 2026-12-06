@@ -2172,3 +2172,7 @@ ul {
 /* v107 color test marker */
 .welcome__circle { background: #6366F1 !important; }
 .welcome__circle--second { background: #A5B4FC !important; }
+
+/* v108 color test marker */
+.welcome__circle { background: #10B981 !important; }
+.welcome__circle--second { background: #6EE7B7 !important; }
