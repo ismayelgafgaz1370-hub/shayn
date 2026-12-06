@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v117';
+const CACHE_NAME = 'shayn-shell-v118';
 
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
@@ -50,7 +50,7 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(new Request(request, { cache: 'no-store' }));
         const cache = await caches.open(CACHE_NAME);
         cache.put('/index.html?v=117', response.clone()).catch(() => {});
         return response;
