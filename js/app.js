@@ -262,7 +262,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker) {
 
   // Fast-update bootstrap: refresh the shell when Service Worker support exists.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=151', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=152', { updateViaCache: 'none' })
       .then(registration => {
         registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
