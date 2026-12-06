@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=118')
+let shaynCoreReady = import('./shaynCoreServices.js?v=119')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -945,10 +945,12 @@ async function handleUserInput(userInput, options = {}) {
     if (shaynCore) await shaynCore.rememberConversation('user', originalUserInput);
     const needsLiveData = /(?:قیمت|نرخ)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?)/i.test(userInput) || shaynServices?.isLiveInformationQuestion?.(routingText) === true;
     let coreResult = null;
+    let coreExecutionError = null;
     if (shaynCore) {
       try {
         coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
       } catch (coreError) {
+        coreExecutionError = coreError;
         if (!needsLiveData) throw coreError;
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
@@ -996,7 +998,10 @@ async function handleUserInput(userInput, options = {}) {
         if (options.speakReply && voiceActive) speakShayn(liveReply);
       } catch (liveError) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
-        renderMessages('یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.', 'system_error');
+        const diagnostic = [coreExecutionError, liveError]
+          .find(error => /گزارش عیب‌یابی شاین:/.test(String(error?.message || error || '')));
+        const failureText = diagnostic?.message || ('یه لحظه، منبع زنده قیمت ' + requestedAsset + ' جواب نداد 😅 الان نتونستم قیمت دقیق ' + requestedAsset + ' رو بگیرم. دوباره چکش می‌کنم.');
+        renderMessages(failureText, 'system_error');
       }
       return;
     }
