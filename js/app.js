@@ -743,73 +743,26 @@ async function startLocalVoiceFallback(reason = '') {
 }
 
 async function startLiveKitVoiceConversation() {
-  const module = await voiceAgentReady;
-  if (!module?.voiceAgent) return startLocalVoiceFallback('Voice Agent بارگذاری نشد.');
-  voiceAgent = module.voiceAgent;
-  voiceAgent.configure({
-    agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent',
-    onStatus: (status) => {
-      if (status === 'active') notify('Voice Agent شاین از طریق LiveKit فعال شد؛ صحبت کن.');
-      if (status === 'stopped' && voiceActive && !liveKitSession) voiceBtnState(false);
-    }
-  });
-  let audioReceived = false;
-  let fallbackTimer = null;
-  try {
-    liveKitSession = await voiceAgent.start({
-      roomName: 'shayn-personal',
-      participantName: 'shayn-user',
-      video: false
-    });
-    const { room, livekit } = liveKitSession;
-    try { await room.startAudio(); } catch (_) {}
-    const markAudio = (track) => {
-      if (track.kind !== livekit.Track.Kind.Audio) return;
-      audioReceived = true;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      const elements = track.attach();
-      const list = Array.isArray(elements) ? elements : [elements];
-      list.forEach((element) => {
-        element.autoplay = true;
-        element.setAttribute('playsinline', '');
-        element.setAttribute('aria-label', 'صدای پاسخ شاین');
-        element.volume = 1;
-        document.body.appendChild(element);
-        const play = () => element.play?.().catch(() => {});
-        play();
-        setTimeout(play, 250);
-        liveKitAudioElements.push(element);
-      });
-    };
-    room.on(livekit.RoomEvent.TrackSubscribed, markAudio);
-    room.on(livekit.RoomEvent.AudioPlaybackStatusChanged, () => { if (!room.canPlaybackAudio) room.startAudio().catch(() => {}); });
-    room.remoteParticipants.forEach((participant) => {
-      participant.trackPublications.forEach((publication) => {
-        if (publication.isSubscribed && publication.audioTrack) markAudio(publication.audioTrack);
-      });
-    });
-    room.on(livekit.RoomEvent.Disconnected, () => {
-      if (voiceActive && liveKitSession) {
-        startLocalVoiceFallback('LiveKit اتصال را از دست داد.').catch(() => {});
-      }
-    });
-    voiceActive = true;
-    voiceBtnState(true);
-    setVoiceOrbVisible(true);
-    fallbackTimer = setTimeout(() => {
-      if (!audioReceived && voiceActive && liveKitSession) {
-        startLocalVoiceFallback('LiveKit تا زمان تعیین‌شده هیچ صدای خروجی نداد.').catch(() => {});
-      }
-    }, 8000);
-    return true;
-  } catch (error) {
-    if (fallbackTimer) clearTimeout(fallbackTimer);
-    try { await voiceAgent.stop(); } catch (_) {}
-    liveKitSession = null;
-    return startLocalVoiceFallback(error?.message || 'اتصال LiveKit ناموفق بود.');
+  // Primary voice path: Shayn's own browser microphone + speech synthesis.
+  // LiveKit/Voice Agent is intentionally not used as the first path.
+  const recognition = getSpeechRecognition();
+  if (!recognition) {
+    notify('میکروفون و صدای داخلی شاین در این مرورگر در دسترس نیست.', true);
+    return false;
   }
+  primeSpeechSynthesis();
+  voiceActive = true;
+  voiceBtnState(true);
+  setVoiceOrbVisible(true);
+  notify('مکالمه صوتی خود شاین فعال شد؛ صحبت کن.');
+  try {
+    recognition.start();
+  } catch (_) {
+    try { recognition.stop(); } catch (_) {}
+    setTimeout(() => { try { if (voiceActive) recognition.start(); } catch (_) {} }, 250);
+  }
+  return true;
 }
-
 async function stopLiveKitVoiceConversation() {
   if (liveKitSession) {
     try {
