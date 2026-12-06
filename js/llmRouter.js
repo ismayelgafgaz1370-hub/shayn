@@ -154,6 +154,33 @@ export class LLMRouter {
       });
     }
 
+    if (provider.id === 'groq' && !proxyToggleEnabled()) {
+      try {
+        return await requestJson(targetUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ model: provider.model, messages, temperature: 0.7, max_tokens: 1200 })
+        });
+      } catch (chatError) {
+        // Groq also exposes an OpenAI-compatible Responses API. If the Chat
+        // endpoint is unavailable from the browser, retry the same request
+        // through /responses before falling back to the local engine.
+        const responsesData = await requestJson('https://api.groq.com/openai/v1/responses', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: provider.model,
+            input: messages.map(message => ({
+              role: message.role,
+              content: [{ type: 'input_text', text: String(message.content || '') }]
+            })),
+            max_output_tokens: 1200
+          })
+        });
+        return { choices: [{ message: { content: String(responsesData?.output_text || '') } }] };
+      }
+    }
+
     return requestJson(targetUrl, {
       method: 'POST',
       headers,
