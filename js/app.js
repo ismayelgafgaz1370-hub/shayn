@@ -665,7 +665,14 @@ function backFromApiKeys() {
   }, 350);
 }
 function normalizeApiKey(value) {
-  return String(value || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
+  // API keys are ASCII; remove invisible/Unicode characters that would make
+  // fetch() reject the Authorization header before the request is sent.
+  return String(value || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[^\x20-\x7E]/g, '')
+    .trim()
+    .replace(/^['"`]+|['"`]+$/g, '')
+    .trim();
 }
 function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
@@ -900,10 +907,12 @@ async function directLiveMarketAnswer(text) {
 }
 
 async function directGroqVisionAnswer(imageData, userQuestion = '') {
-  const apiKey = window.GROQ_API_KEY
+  const apiKey = normalizeApiKey(
+    window.GROQ_API_KEY
     || localStorage.getItem('shayn.groq_api_key')
     || localStorage.getItem('shayn.api_key.groq_api_key')
-    || '';
+    || ''
+  );
   if (!apiKey) throw new Error('کلید API Groq تنظیم نشده است.');
   const instruction = String(userQuestion || '').trim()
     ? 'به سؤال کاربر درباره این تصویر پاسخ بده: ' + String(userQuestion).trim()
