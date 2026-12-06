@@ -7,7 +7,9 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
 
 function getApiKey() {
-  return window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key') || '';
+  return String(
+    window.GROQ_API_KEY || localStorage.getItem('shayn.groq_api_key') || ''
+  ).replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/[^\x20-\x7E]/g, '').trim();
 }
 
 export class VisionAgent {
