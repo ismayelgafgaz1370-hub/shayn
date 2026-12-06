@@ -1036,11 +1036,53 @@ function getPersonalMemoryContext(memoryContext = '') {
     .slice(0, 8).join('\n');
 }
 
+async function askCoreBrainFirst(userText, memoryContext = '') {
+  const apiKey = getKey('shayn.groq_api_key') || window.GROQ_API_KEY || '';
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const prompt = 'تو مغز داخلی شاین هستی. قبل از استفاده از هر جست‌وجوگر یا ایجنت بیرونی، نهایت تلاش خودت را با دانش داخلی و حافظه مرتبط انجام بده. ' +
+      'اگر پاسخ را با اطمینان می‌دانی و به اطلاعات لحظه‌ای، وب، منبع خارجی یا ابزار بیرونی نیاز ندارد، فقط پاسخ نهایی فارسی را بده. ' +
+      'اگر سؤال به اطلاعات به‌روز/لحظه‌ای، قیمت، خبر، وضعیت فعلی، یا بررسی منابع خارجی نیاز دارد، یا اگر برای پاسخ مطمئن نیستی، فقط دقیقاً بنویس CORE_NEEDS_EXTERNAL. ' +
+      'هیچ اطلاعاتی را حدس نزن و پاسخ ساختگی نده.\n\nحافظه مرتبط:\n' + String(memoryContext || 'ندارد') +
+      '\n\nدرخواست کاربر:\n' + String(userText || '');
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      signal: controller.signal,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        temperature: 0.2,
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    if (!response.ok) throw new Error('Core brain error ' + response.status);
+    const data = await response.json();
+    const answer = String(data.choices?.[0]?.message?.content || '').trim();
+    if (!answer || /CORE_NEEDS_EXTERNAL/i.test(answer)) return null;
+    return answer;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
     case 'exchange_directory':
       return exchangeDirectory.answer(userText);
     case 'web_search': {
+      // Brain-first policy: use Shayn's own reasoning and relevant memory before any external agent.
+      // Time-sensitive/external-data questions skip the internal answer and go straight to live sources.
+      if (!isLiveInformationQuestion(userText)) {
+        try {
+          const coreAnswer = await askCoreBrainFirst(userText, memoryContext);
+          if (coreAnswer) return coreAnswer;
+        } catch (coreError) {
+          console.warn('Core brain answer failed; falling back to external agents:', coreError?.message || coreError);
+        }
+      }
       if (isLiveInformationQuestion(userText)) {
         try {
           const live = await liveDataRouter.answer(userText);
