@@ -2357,3 +2357,8 @@ ul {
 /* Voice orb test v163 */
 .voice-orb { background:#F59E0B !important; }
 .voice-orb::after { border-color:rgba(245,158,11,.42) !important; }
+
+
+/* Shayn test circle: black */
+.welcome__circle { background:#000000 !important; }
+.welcome__circle--second { background:#000000 !important; }
