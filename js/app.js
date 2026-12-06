@@ -463,6 +463,7 @@ function speakShayn(text) {
   if (!('speechSynthesis' in window) || !text) return;
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
+  try { synthesis.resume?.(); } catch (_) {}
   try { getSpeechRecognition()?.stop(); } catch (_) {}
 
   const fullText = String(text)
@@ -548,7 +549,14 @@ function speakShayn(text) {
       }
     };
 
+    try { synthesis.resume?.(); } catch (_) {}
     synthesis.speak(utterance);
+    setTimeout(() => {
+      if (token !== generation || finished) return;
+      if (!synthesis.speaking && !synthesis.pending && attempt < 2) {
+        speakChunk(index, attempt + 1, token);
+      }
+    }, 1200);
 
     // Some Android WebViews silently stall an utterance. Nudge the engine without
     // cancelling it; this keeps the answer flowing instead of stopping after one word.
@@ -585,7 +593,25 @@ function speakShayn(text) {
   }
 }
 
-async function stopVoiceConversation() {
+/* Shayn TTS reliability fix v160 */
+function primeSpeechSynthesis() {
+  if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
+  try {
+    const synthesis = window.speechSynthesis;
+    synthesis.resume?.();
+    const voices = synthesis.getVoices?.() || [];
+    const voice = voices.find(v => /^fa(-|_|$)/i.test(String(v.lang || ''))) || null;
+    const warmup = new SpeechSynthesisUtterance('باشه');
+    warmup.lang = voice?.lang || 'fa-IR';
+    warmup.volume = 0;
+    warmup.rate = 1;
+    if (voice) warmup.voice = voice;
+    synthesis.speak(warmup);
+    setTimeout(() => { try { synthesis.cancel(); synthesis.resume?.(); } catch (_) {} }, 120);
+  } catch (_) {}
+}
+
+ {
   setVoiceOrbVisible(false);
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
@@ -608,6 +634,7 @@ async function startLocalVoiceFallback(reason = '') {
   }
   try { await stopLiveKitVoiceConversation(); } catch (_) {}
   liveKitSession = null;
+  primeSpeechSynthesis();
   voiceActive = true;
   voiceBtnState(true);
   if (reason) console.warn('Shayn voice fallback:', reason);
@@ -801,6 +828,7 @@ async function startVisionConversation() {
   }
   if (visionActive) return;
   try {
+    primeSpeechSynthesis();
     visionStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user' },
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
