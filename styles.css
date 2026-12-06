@@ -181,8 +181,8 @@ ul {
 
 /* دکمه Power — مینیمال و مدرن */
  .power-btn {
-  width: 150px;
-  height: 150px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
@@ -196,8 +196,8 @@ ul {
 }
 
 .power-btn svg {
-  width: 86px;
-  height: 86px;
+  width: 20px;
+  height: 20px;
 }
 
 .power-btn[data-power="on"] {
@@ -2204,3 +2204,7 @@ ul {
 /* Shayn v115 test marker */
 .welcome__circle { background: #0EA5E9 !important; }
 .welcome__circle--second { background: #7DD3FC !important; }
+
+/* Shayn v116 test marker */
+.welcome__circle { background: #A855F7 !important; }
+.welcome__circle--second { background: #D8B4FE !important; }
