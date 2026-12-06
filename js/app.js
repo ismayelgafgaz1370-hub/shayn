@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=126')
+let shaynCoreReady = import('./shaynCoreServices.js?v=129')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -917,7 +917,9 @@ async function handleUserInput(userInput, options = {}) {
       const lines = (data.results || []).slice(0, 7).map((item, index) =>
         (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\n' + (item.content || '') + '\nمنبع: ' + (item.url || '')
       ).join('\n\n');
-      const reply = normalizeAssistantText([data.answer || 'نتایج جست‌وجوی اینترنت:', lines].filter(Boolean).join('\n\n'));
+      const checked = Number(data?.sourceCount ?? data?.sourcesChecked ?? (data?.results || []).length);
+      const sourceLine = checked > 0 ? '\n\n🔍 منابع بررسی‌شده: ' + checked + ' منبع' : '';
+      const reply = normalizeAssistantText([data.answer || 'نتایج جست‌وجوی اینترنت:', lines].filter(Boolean).join('\n\n') + sourceLine);
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
@@ -1001,7 +1003,9 @@ async function handleUserInput(userInput, options = {}) {
           (item.content || '') + '\\nمنبع: ' + (item.url || '')
         ).join('\\n\\n');
         const liveAnswer = [liveData.answer || 'نتایج جست‌وجوی زنده:', liveLines].filter(Boolean).join('\\n\\n');
-        const liveReply = normalizeAssistantText(liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.');
+        const liveSourceCount = Number(liveData?.sourceCount ?? liveData?.sourcesChecked ?? 0);
+        const liveSourceLine = liveSourceCount > 0 ? '\\n\\n🔍 منابع بررسی‌شده: ' + liveSourceCount + ' منبع' : '';
+        const liveReply = normalizeAssistantText((liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.') + liveSourceLine);
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
