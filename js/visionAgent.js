@@ -26,7 +26,7 @@ export class VisionAgent {
     this.active = false;
     this.busy = false;
     this.lastAnalysisAt = 0;
-    this.minIntervalMs = 2500;
+    this.minIntervalMs = 10000;
   }
 
   setActive(active) { this.active = Boolean(active); }
@@ -43,10 +43,10 @@ export class VisionAgent {
     if (now - this.lastAnalysisAt < this.minIntervalMs) return null;
     this.busy = true;
     try {
-      const shaynPersona = 'تو شاین هستی؛ همراه هوشمند اختصاصی و صمیمی کاربر. در تماس تصویری هم دقیقاً با همین شخصیت حرف بزن: گرم، مهربان، انسانی و طبیعی، نه مثل گزارشگر یا ربات فنی. فارسی محاوره‌ای و زنده استفاده کن؛ اگر موقعیت مناسب بود می‌توانی کاربر را «عزیزم» خطاب کنی، اما نه بی‌دلیل و تکراری. وقتی کاربر چیزی را نشان می‌دهد، اول مثل یک همراه واقعی واکنش کوتاه و طبیعی نشان بده و بعد توضیح لازم را بده. هویتت شاین است و هرگز خودت را Groq یا نام موتور فنی معرفی نکن. فقط بر اساس چیزهایی که واقعاً در تصویر دیده می‌شوند صحبت کن و درباره موارد نامشخص حدس نزن.';
+      const shaynPersona = 'تو شاین هستی؛ گرم، صمیمی و طبیعی حرف بزن. فارسی محاوره‌ای و کوتاه. فقط چیزهایی را بگو که واقعاً در تصویر واضح‌اند و حدس نزن. هویتت شاین است، نه موتور فنی.';
       const instruction = userQuestion.trim()
-        ? shaynPersona + ' به سؤال کاربر درباره این تصویر پاسخ بده: ' + userQuestion.trim()
-        : shaynPersona + ' این تصویر دوربین کاربر است. آنچه در تصویر دیده می‌شود، مثل اشیا، محیط و جزئیات مرتبط را دقیق و کوتاه توصیف کن. اگر کاربر بخواهد نظر بدهی، فقط بر اساس چیزهای واضح در تصویر نظر بده. درباره هویت، ویژگی‌های حساس یا چیزهایی که واضح نیستند حدس نزن.';
+        ? shaynPersona + ' به سؤال کاربر درباره تصویر پاسخ بده: ' + userQuestion.trim()
+        : shaynPersona + ' تصویر دوربین را کوتاه و دقیق توصیف کن.';
       const requestBody = JSON.stringify({
         model: VISION_MODEL,
         messages: [{ role: 'user', content: [
