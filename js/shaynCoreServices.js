@@ -1340,7 +1340,21 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
         : 'برای این درخواست محصولی پیدا نشد.';
     }
     case 'travel': {
-      if (travelAgent.isBookingRequest(userText)) {\n        const ride = travelAgent.isRideRequest(userText);\n        if (ride && typeof window !== 'undefined' && window.shaynAndroid?.startSnappRide) {\n          const parsed = String(userText).match(/(?:از|مبدا)\\s+(.+?)\\s+(?:به|تا|مقصد)\\s+(.+)/i);\n          const origin = parsed?.[1]?.trim() || '';\n          const destination = parsed?.[2]?.trim() || '';\n          if (window.shaynAndroid.isAccessibilityEnabled?.()) {\n            const started = window.shaynAndroid.startSnappRide(origin + '|||' + destination);\n            return started ? 'درخواست اسنپ برای اجرای مسیر ارسال شد. شاین در حال وارد کردن مبدا و مقصد است.' : 'نتوانستم اجرای اسنپ را شروع کنم.';\n          }\n          window.shaynAndroid.startSnappRide('|||');\n          return 'اسنپ باز شد؛ برای وارد کردن خودکار مبدا و مقصد، دسترسی Accessibility شاین را در تنظیمات اندروید فعال کن.';\n        }\n        return JSON.stringify(await travelAgent.executeBookingRequest(userText, { memoryContext }));\n      }
+      if (travelAgent.isBookingRequest(userText)) {
+        const ride = travelAgent.isRideRequest(userText);
+        if (ride && typeof window !== 'undefined' && window.shaynAndroid?.startSnappRide) {
+          const parsed = String(userText).match(/(?:از|مبدا)\s+(.+?)\s+(?:به|تا|مقصد)\s+(.+)/i);
+          const origin = parsed?.[1]?.trim() || '';
+          const destination = parsed?.[2]?.trim() || '';
+          if (window.shaynAndroid.isAccessibilityEnabled?.()) {
+            const started = window.shaynAndroid.startSnappRide(origin + '|||' + destination);
+            return started ? 'درخواست اسنپ برای اجرای مسیر ارسال شد. شاین در حال وارد کردن مبدا و مقصد است.' : 'نتوانستم اجرای اسنپ را شروع کنم.';
+          }
+          window.shaynAndroid.startSnappRide('|||');
+          return 'اسنپ باز شد؛ برای وارد کردن خودکار مبدا و مقصد، دسترسی Accessibility شاین را در تنظیمات اندروید فعال کن.';
+        }
+        return JSON.stringify(await travelAgent.executeBookingRequest(userText, { memoryContext }));
+      }
       const job = await travelAgent.search(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'جست‌وجوی سفر ناموفق بود.');
       return job.result || 'اطلاعات سفر پیدا نشد.';
