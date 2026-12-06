@@ -1778,8 +1778,8 @@ ul {
   cursor: pointer;
 }
 .operation-run-toggle.is-on {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background: #8B5CF6;
+  border-color: #8B5CF6;
 }
 
 
@@ -1854,7 +1854,7 @@ ul {
 #proxySettingsToggle:checked + .switch__track { background: #10B981; }
 
 .proxy-switch{min-width:120px;font-weight:700}.proxy-switch[data-proxy="on"]{color:#16A34A!important}.proxy-switch[data-proxy="off"]{color:var(--muted)!important}
-.welcome__circle { background: #3B82F6 !important; }
+.welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #F9A8D4 !important; }
 
 .proxy-pool-input{min-height:90px}.proxy-settings .setting__field{gap:8px}.proxy-settings .setting__field .input{flex:1;min-width:180px}
@@ -2031,11 +2031,11 @@ ul {
 .welcome__circle--second { background:#6EE7B7 !important; }
 
 /* v65 test marker: maximum natural Persian conversational style */
-.welcome__circle { background:#3B82F6 !important; }
+.welcome__circle { background:#8B5CF6 !important; }
 .welcome__circle--second { background:#86EFAC !important; }
-.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#3B82F6 !important; }
-.chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#3B82F6 !important; box-shadow:0 0 34px rgba(59,130,246,.55) !important; }
-.chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#3B82F6 !important; }
+.chat-orb,.orb,.assistant-orb,.welcome-orb,.welcome__orb { --shayn-orb-color:#8B5CF6 !important; }
+.chat-orb::before,.orb::before,.assistant-orb::before,.welcome-orb::before,.welcome__orb::before { border-color:#8B5CF6 !important; box-shadow:0 0 34px rgba(59,130,246,.55) !important; }
+.chat-orb::after,.orb::after,.assistant-orb::after,.welcome-orb::after,.welcome__orb::after { background:#8B5CF6 !important; }
 
 /* v66 test marker: conversational level 100 */
 .welcome__circle { background:#7C3AED !important; }
@@ -2146,7 +2146,7 @@ ul {
 .welcome__circle--second { background: #F9A8D4 !important; }
 
 /* v101 color test marker */
-.welcome__circle { background: #3B82F6 !important; }
+.welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #93C5FD !important; }
 
 /* v102 color test marker */
@@ -2268,7 +2268,7 @@ ul {
 
 
 /* Shayn v127 test marker */
-.welcome__circle { background: #3B82F6 !important; }
+.welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #93C5FD !important; }
 
 /* Shayn v128 global diagnostics */
@@ -2281,5 +2281,5 @@ ul {
 
 
 /* Shayn v136 test marker */
-.welcome__circle { background: #3B82F6 !important; }
-.welcome__circle--second { background: #BFDBFE !important; }
+.welcome__circle { background: #8B5CF6 !important; }
+.welcome__circle--second { background: #DDD6FE !important; }
