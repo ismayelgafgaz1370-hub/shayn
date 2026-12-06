@@ -2202,3 +2202,12 @@ body {
   overflow-y: visible;
   min-height: 0;
 }
+
+
+/* v108: move Shayn welcome content to the very top of the body */
+.messages {
+  padding-top: 0;
+}
+.welcome {
+  padding-top: 0;
+}
