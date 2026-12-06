@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=104', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=105', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -30,7 +30,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=104').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=105').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=85')
   .then((module) => {
     shaynServices = module;
@@ -941,6 +941,44 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
   return reply;
 }
 
+async function directOpenAIVisionAnswer(imageData, userQuestion = '') {
+  const apiKey = normalizeApiKey(
+    window.OPENAI_API_KEY
+    || localStorage.getItem('shayn.openai_api_key')
+    || localStorage.getItem('shayn.api_key.openai_api_key')
+    || ''
+  );
+  if (!apiKey) throw new Error('کلید API OpenAI تنظیم نشده است.');
+  const instruction = String(userQuestion || '').trim()
+    ? 'به سؤال کاربر درباره این تصویر پاسخ بده: ' + String(userQuestion).trim()
+    : 'این تصویر را دقیق و کوتاه به فارسی توصیف کن و فقط چیزهایی را بگو که واضحاً در تصویر دیده می‌شوند.';
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'gpt-4.1-mini',
+      input: [{
+        role: 'user',
+        content: [
+          { type: 'input_text', text: instruction },
+          { type: 'input_image', image_url: imageData }
+        ]
+      }],
+      max_output_tokens: 350
+    })
+  });
+  if (!response.ok) {
+    let detail = '';
+    try { const errorData = await response.json(); detail = errorData?.error?.message || ''; } catch (_) {}
+    throw new Error('خطای بینایی OpenAI: ' + response.status + (detail ? ' — ' + detail : ''));
+  }
+  const data = await response.json();
+  const reply = data.output_text?.trim()
+    || data.output?.flatMap(item => item.content || []).find(item => item.type === 'output_text')?.text?.trim();
+  if (!reply) throw new Error('OpenAI برای تصویر پاسخ قابل استفاده‌ای برنگرداند.');
+  return reply;
+}
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -964,7 +1002,14 @@ async function handleUserInput(userInput, options = {}) {
           console.warn('Vision Agent primary path failed; using direct Groq Vision fallback:', visionError);
         }
       }
-      if (!reply) reply = await directGroqVisionAnswer(lastImageContext.dataUrl, originalUserInput);
+      if (!reply) {
+        try {
+          reply = await directGroqVisionAnswer(lastImageContext.dataUrl, originalUserInput);
+        } catch (groqError) {
+          console.warn('Groq Vision failed; using OpenAI Vision fallback:', groqError);
+          reply = await directOpenAIVisionAnswer(lastImageContext.dataUrl, originalUserInput);
+        }
+      }
       renderMessages(reply, 'agent');
       const core = await shaynCoreReady;
       if (core) await core.rememberConversation('assistant', reply);
@@ -1232,6 +1277,8 @@ function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
   if (groqKey) window.GROQ_API_KEY = normalizeApiKey(groqKey);
+  const openaiKey = localStorage.getItem('shayn.openai_api_key');
+  if (openaiKey) window.OPENAI_API_KEY = normalizeApiKey(openaiKey);
   const groqInput = $('#groqApiKey');
   if (groqInput) groqInput.value = '';
   const tavilyInput = $('#tavilyApiKey');
@@ -2259,7 +2306,7 @@ bind($('#apiKeysDrawer'), 'click', (event) => {
 });
 bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
 bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });
-bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
+bind($('#saveOpenaiKey'), 'click', () => { saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI'); const key = normalizeApiKey(localStorage.getItem('shayn.openai_api_key') || ''); if (key) window.OPENAI_API_KEY = key; }); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
@@ -2560,5 +2607,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=104', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=105', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
