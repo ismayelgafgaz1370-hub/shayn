@@ -73,14 +73,32 @@ export default {
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
     }
 
+    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)(\/.*)?$/);
+
+    if (request.method === 'GET' && match && match[1] === 'replicate') {
+      const upstreamHeaders = cleanHeaders(request);
+      const response = await fetch(TARGETS.replicate + (match[2] || '') + url.search, {
+        method: 'GET',
+        headers: upstreamHeaders
+      });
+      const responseHeaders = new Headers(response.headers);
+      responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
+      responseHeaders.set('Vary', 'Origin');
+      responseHeaders.delete('set-cookie');
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: responseHeaders
+      });
+    }
+
     if (request.method !== 'POST') {
-      return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
+      return new Response(JSON.stringify({ error: { message: 'Only POST is allowed for this route.' } }), {
         status: 405,
         headers: { ...headers, 'Content-Type': 'application/json' }
       });
     }
 
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)(\/.*)?$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
         status: 404,
