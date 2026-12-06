@@ -656,6 +656,12 @@ export class ExchangeDirectory {
 export const exchangeDirectory = new ExchangeDirectory();
 
 
+function isNewsSearchQuery(query=''){ return /(?:آخرین|جدیدترین|اخبار|خبرهای|خبر|چه خبر|latest|breaking|news|technology news|tech news|today)/i.test(String(query||'')); }
+function unwrapSearchUrl(url=''){ let value=String(url||'').trim(); try { const u=new URL(value); const encoded=u.searchParams.get('u'); if(encoded){ let raw=encoded; if(/^a1/i.test(raw)) raw=raw.slice(2); try { const decoded=atob(raw.replace(/-/g,'+').replace(/_/g,'/')); if(/^https?:\/\//i.test(decoded)) return decoded; } catch(_) {} try { const decoded=decodeURIComponent(raw); if(/^https?:\/\//i.test(decoded)) return decoded; } catch(_) {} } } catch(_) {} return value; }
+function newsScore(row,query=''){ const text=(String(row?.title||'')+' '+String(row?.content||'')+' '+unwrapSearchUrl(row?.url||'')).toLowerCase(); let score=0; const q=String(query||'').toLowerCase(); for(const t of q.split(/\s+/).filter(x=>x.length>2)) if(text.includes(t)) score+=2; if(/news|reuters|apnews|bbc|theguardian|techcrunch|theverge|wired|arstechnica|axios|bloomberg|cnbc|engadget|tomshardware|venturebeat|openai\.com|blog\.google/i.test(text)) score+=4; if(/pokemon|fandom|bulbapedia|knuckle/i.test(text)) score-=12; if(/bing\.com\/ck\/a|search\?/i.test(String(row?.url||''))) score-=3; return score; }
+function rankNews(results,query=''){ const out=[]; const seen=new Set(); for(const row of [...(results||[])].map(x=>({...x,url:unwrapSearchUrl(x.url||''),_score:newsScore(x,query)})).filter(x=>x._score>0).sort((a,b)=>b._score-a._score)){ const key=(String(row.url||'')+'|'+String(row.title||'')).toLowerCase().replace(/\W+/g,' '); if(seen.has(key)) continue; if(out.some(x=>String(x.title||'').toLowerCase()===String(row.title||'').toLowerCase())) continue; seen.add(key); out.push(row); if(out.length>=8) break; } return out; }
+function fallbackNewsSummary(results){ const rows=(results||[]).slice(0,6).map((r,i)=>{ const title=String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim(); const body=String(r.content||'').replace(/\s+/g,' ').trim(); return (i+1)+'. '+title+'\n'+(body||'خلاصه‌ای در نتیجه جست‌وجو موجود نبود.').slice(0,420); }); return rows.length?'📰 مهم‌ترین اخبار:\n\n'+rows.join('\n\n')+'\n\nجمع‌بندی: خبرهای مرتبط‌تر و تکراری‌زدایی‌شده انتخاب شدند.':'خبر مرتبط و قابل اتکایی پیدا نکردم.'; }
+async function summarizeNews(query,results){ if(!results.length) return 'خبر مرتبط و قابل اتکایی پیدا نکردم.'; try { const evidence=results.map((r,i)=>'['+(i+1)+'] '+(r.title||'')+'\n'+String(r.content||'').slice(0,1200)).join('\n\n'); const prompt='تو سردبیر اخبار شاین هستی. درخواست: '+query+'\nاز شواهد زیر مهم‌ترین خبرها را استخراج و خلاصه کن. خبرهای تکراری را ادغام کن و موارد نامرتبط را حذف کن. فارسی روان بنویس. برای هر خبر عنوان و 1 تا 3 جمله توضیح بده و در پایان «جمع‌بندی» بنویس. هیچ URL، لینک، نام منبع یا عبارت منبع ننویس.\n\n'+evidence; const result=await groq(prompt); return result||fallbackNewsSummary(results); } catch(_) { return fallbackNewsSummary(results); } }
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
   async search(query,options={}){
@@ -748,9 +754,9 @@ export class WebSearchEngine {
         if(keylessMerged.length>=Math.min(100,target)) break;
       }
       if(keylessMerged.length){
-        const finalResults=keylessMerged.slice(0,Math.min(100,target));
+        const finalResults=isNewsSearchQuery(query) ? rankNews(keylessMerged,query) : keylessMerged.slice(0,Math.min(100,target));
         const dataOut={
-          answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
+          answer:isNewsSearchQuery(query) ? await summarizeNews(query,finalResults) : 'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
           results:finalResults,
           providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
           sourceCount:finalResults.length,
