@@ -502,41 +502,76 @@ async function stopVoiceConversation() {
   notify('مکالمه صوتی متوقف شد.');
 }
 
+async function startLocalVoiceFallback(reason = '') {
+  const recognition = getSpeechRecognition();
+  if (!recognition) {
+    notify('صدای LiveKit در دسترس نبود و مرورگر هم مسیر جایگزین صدا را ندارد.', true);
+    return false;
+  }
+  try { await stopLiveKitVoiceConversation(); } catch (_) {}
+  liveKitSession = null;
+  voiceActive = true;
+  voiceBtnState(true);
+  if (reason) console.warn('Shayn voice fallback:', reason);
+  notify('LiveKit صدا نداد؛ شاین خودکار به صدای جایگزین رفت.');
+  try {
+    recognition.start();
+  } catch (_) {
+    try { recognition.stop(); } catch (_) {}
+    setTimeout(() => { try { if (voiceActive) recognition.start(); } catch (_) {} }, 250);
+  }
+  return true;
+}
+
 async function startLiveKitVoiceConversation() {
   const module = await voiceAgentReady;
-  if (!module?.voiceAgent) return false;
+  if (!module?.voiceAgent) return startLocalVoiceFallback('Voice Agent بارگذاری نشد.');
   voiceAgent = module.voiceAgent;
   voiceAgent.configure({
     agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent',
     onStatus: (status) => {
       if (status === 'active') notify('Voice Agent شاین از طریق LiveKit فعال شد؛ صحبت کن.');
-      if (status === 'stopped') voiceBtnState(false);
+      if (status === 'stopped' && voiceActive && !liveKitSession) voiceBtnState(false);
     }
   });
+  let audioReceived = false;
+  let fallbackTimer = null;
   try {
     liveKitSession = await voiceAgent.start({
       roomName: 'shayn-personal',
       participantName: 'shayn-user'
     });
     const { room, livekit } = liveKitSession;
-    room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === livekit.Track.Kind.Audio) {
-        const element = track.attach();
-        element.autoplay = true;
-        element.setAttribute('playsinline', '');
-        element.setAttribute('aria-label', 'صدای پاسخ شاین');
-        document.body.appendChild(element);
-        liveKitAudioElements.push(element);
+    const markAudio = (track) => {
+      if (track.kind !== livekit.Track.Kind.Audio) return;
+      audioReceived = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      const element = track.attach();
+      element.autoplay = true;
+      element.setAttribute('playsinline', '');
+      element.setAttribute('aria-label', 'صدای پاسخ شاین');
+      document.body.appendChild(element);
+      liveKitAudioElements.push(element);
+    };
+    room.on(livekit.RoomEvent.TrackSubscribed, markAudio);
+    room.on(livekit.RoomEvent.Disconnected, () => {
+      if (voiceActive && liveKitSession) {
+        startLocalVoiceFallback('LiveKit اتصال را از دست داد.').catch(() => {});
       }
     });
     voiceActive = true;
     voiceBtnState(true);
+    fallbackTimer = setTimeout(() => {
+      if (!audioReceived && voiceActive && liveKitSession) {
+        startLocalVoiceFallback('LiveKit تا زمان تعیین‌شده هیچ صدای خروجی نداد.').catch(() => {});
+      }
+    }, 8000);
     return true;
   } catch (error) {
+    if (fallbackTimer) clearTimeout(fallbackTimer);
     try { await voiceAgent.stop(); } catch (_) {}
     liveKitSession = null;
-    notify('اتصال Voice Agent/LiveKit ناموفق بود: ' + (error?.message || error), true);
-    return false;
+    return startLocalVoiceFallback(error?.message || 'اتصال LiveKit ناموفق بود.');
   }
 }
 
