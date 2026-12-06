@@ -2204,10 +2204,6 @@ body {
 }
 
 
-/* v108: move Shayn welcome content to the very top of the body */
-.messages {
-  padding-top: 0;
-}
-.welcome {
-  padding-top: 0;
-}
+
+/* v108: keep the test environment at the top of the page */
+body { scroll-behavior: auto; }
