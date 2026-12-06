@@ -277,7 +277,7 @@ const llmRouterReady = import('./llmRouter.js')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); reportShaynError(error, { category: 'LLM Router', operation: 'بارگذاری مسیریاب مدل' }); return null; });
 const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=86')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); reportShaynError(error, { category: 'Multi-Agent', operation: 'بارگذاری هماهنگ‌کننده چندعاملی' }); return null; });
 let shaynServices = null;
@@ -288,7 +288,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); reportShaynError(error, { category: 'مکالمه صوتی', operation: 'بارگذاری LiveKit' }); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); reportShaynError(error, { category: 'دستیار صوتی', operation: 'بارگذاری Voice Agent' }); return null; });
 let visionAgentReady = import('./visionAgent.js?v=106').catch((error) => { console.warn('Vision Agent unavailable:', error); reportShaynError(error, { category: 'بینایی', operation: 'بارگذاری Vision Agent' }); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=85')
+let shaynCoreReady = import('./shaynCoreServices.js?v=86')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
