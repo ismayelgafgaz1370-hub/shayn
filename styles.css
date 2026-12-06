@@ -2278,3 +2278,8 @@ ul {
 .shayn-diagnostic pre { max-height: 420px; overflow: auto; direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-word; }
 .welcome__circle { background: #8B5CF6 !important; }
 .welcome__circle--second { background: #C4B5FD !important; }
+
+
+/* Shayn v131 live-avatar test marker */
+.welcome__circle { background: #06B6D4 !important; }
+.welcome__circle--second { background: #A5F3FC !important; }
