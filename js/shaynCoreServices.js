@@ -203,6 +203,18 @@ async function fetchJson(url, options = {}) {
   }
 }
 
+async function fetchLiveText(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 15000);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return await response.text();
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 async function fetchLiveJson(url, options = {}) {
   // Live market feeds must be read-only and resilient to GitHub Pages/browser CORS
   // restrictions. Try the source directly first, then several independent relays.
@@ -450,8 +462,7 @@ export class LiveDataRouter {
           ];
           for (const [name, url] of pageSources) {
             try {
-              const payload = await fetchJson(url, { method: 'GET', cache: 'no-store', timeoutMs: 12000 });
-              const text = String(payload?.data?.content || payload?.content || payload?.data || '');
+              const text = await fetchLiveText(url, { method: 'GET', cache: 'no-store', timeoutMs: 12000 });
               const matches = text.match(/(?:دلار آزاد|دلار)[^\d]{0,80}([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})/i) ||
                 text.match(/([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})\s*تومان[^\n]{0,40}دلار/i);
               if (matches) {
