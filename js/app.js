@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=110', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=111', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -963,25 +963,59 @@ async function directReplicateImageAnswer(prompt) {
     || ''
   );
   if (!apiKey) throw new Error('کلید Replicate تنظیم نشده است.');
-  const response = await fetch('https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input: { prompt: String(prompt || '').trim() } })
-  });
+
+  const target = 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
+  const headers = {
+    Authorization: 'Bearer ' + apiKey,
+    'Content-Type': 'application/json',
+    Prefer: 'wait=60'
+  };
+  const body = JSON.stringify({ input: { prompt: String(prompt || '').trim() } });
+
+  async function request(url) {
+    return fetch(url, { method: 'POST', headers, body });
+  }
+
+  let response;
+  try {
+    response = await request(target);
+  } catch (directError) {
+    try {
+      const relay = 'https://corsproxy.io/?url=' + encodeURIComponent(target);
+      response = await request(relay);
+    } catch (relayError) {
+      throw new Error('ارتباط با Replicate برقرار نشد. اینترنت یا دسترسی به سرویس ساخت تصویر را بررسی کن.');
+    }
+  }
+
   if (!response.ok) {
     let detail = '';
     try { const data = await response.json(); detail = data?.detail || data?.error || ''; } catch (_) {}
     throw new Error('خطای ساخت تصویر Replicate: ' + response.status + (detail ? ' — ' + detail : ''));
   }
+
   let prediction = await response.json();
-  for (let attempt = 0; attempt < 30 && !['succeeded','failed','canceled'].includes(prediction.status); attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    const poll = await fetch(prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id), {
-      headers: { Authorization: 'Bearer ' + apiKey }
-    });
-    if (!poll.ok) throw new Error('خطای پیگیری ساخت تصویر Replicate: ' + poll.status);
-    prediction = await poll.json();
+
+  if (!['succeeded','failed','canceled'].includes(prediction.status)) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      let poll;
+      try {
+        poll = await fetch(prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id), {
+          headers: { Authorization: 'Bearer ' + apiKey }
+        });
+      } catch (_) {
+        const pollUrl = prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id);
+        poll = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(pollUrl), {
+          headers: { Authorization: 'Bearer ' + apiKey }
+        });
+      }
+      if (!poll.ok) throw new Error('خطای پیگیری ساخت تصویر Replicate: ' + poll.status);
+      prediction = await poll.json();
+      if (['succeeded','failed','canceled'].includes(prediction.status)) break;
+    }
   }
+
   if (prediction.status !== 'succeeded') {
     throw new Error('ساخت تصویر کامل نشد: ' + (prediction.error || prediction.status || 'خطای نامشخص'));
   }
@@ -2703,5 +2737,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=110', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=111', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
