@@ -513,9 +513,16 @@ function speakShayn(text) {
     if (!voices.length) return null;
     const exact = voices.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
     const named = voices.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    const preferredNames = /google.*persian|microsoft.*persian|microsoft.*farsi|persian.*iran|farsi.*iran/i;
+    const preferredNames = /google|گوگل|microsoft.*persian|microsoft.*farsi|persian.*iran|farsi.*iran/i;
     return [...exact, ...named]
-      .sort((a,b) => Number(preferredNames.test(b.name)) - Number(preferredNames.test(a.name)))[0] || null;
+      .sort((a,b) => {
+        const score = (v) => {
+          const name = String(v?.name || '');
+          const lang = String(v?.lang || '');
+          return (preferredNames.test(name) ? 4 : 0) + (/^fa-IR$/i.test(lang) ? 3 : 0) + (/^fa(-|_|$)/i.test(lang) ? 1 : 0);
+        };
+        return score(b) - score(a);
+      })[0] || null;
   };
 
   let generation = Date.now();
@@ -533,8 +540,8 @@ function speakShayn(text) {
 
     const utterance = new SpeechSynthesisUtterance(chunks[index]);
     utterance.lang = activeVoice?.lang || 'fa-IR';
-    utterance.rate = 0.94;
-    utterance.pitch = 1.0;
+    utterance.rate = 0.90;
+    utterance.pitch = 1.02;
     utterance.volume = 1;
     if (activeVoice) utterance.voice = activeVoice;
 
