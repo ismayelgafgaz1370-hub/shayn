@@ -477,14 +477,13 @@ function voiceBtnState(active) {
 }
 
 function speakShayn(text) {
-  voiceDiagnostic('۷/۸ شروع صدای شاین', String(text).slice(0, 100));
   if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance || !text) {
     voiceDiagnostic('۷/۸ صدای شاین', 'SpeechSynthesis در مرورگر موجود نیست', 'ERROR');
     return;
   }
   const synthesis = window.speechSynthesis;
   const offlineNow = navigator.onLine === false;
-  voiceDiagnostic('۷/۸ شروع صدای شاین', offlineNow ? 'TTS محلی؛ اینترنت قطع است' : 'TTS محلی آماده است');
+  voiceDiagnostic('۷/۸ شروع صدای شاین', offlineNow ? 'TTS محلی؛ اینترنت قطع است' : String(text).slice(0, 100));
   synthesis.cancel();
   try { synthesis.resume?.(); } catch (_) {}
 
