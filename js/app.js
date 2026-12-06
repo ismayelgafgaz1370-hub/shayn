@@ -8,7 +8,7 @@ if ('serviceWorker' in navigator) {
     window.location.reload();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=110', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=111', { updateViaCache: 'none' })
       .then(registration => {
         registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
