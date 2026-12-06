@@ -415,6 +415,7 @@ export class LiveDataRouter {
             }
           } catch (error) {
             lastLiveError = error;
+            this.lastDiagnostics.push({source:'Iran Market Data',status:'failed',error:error?.message||String(error)});
             console.warn('Iran Market USD source failed:', error?.message || error);
           }
         }
