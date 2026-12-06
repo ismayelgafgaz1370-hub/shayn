@@ -8,7 +8,7 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=126', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=127', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -966,125 +966,324 @@ async function directGroqVisionAnswer(imageData, userQuestion = '') {
   return reply;
 }
 
+function createImageDiagnostic(prompt) {
+  const startedAt = performance.now();
+  return {
+    id: 'imgdiag_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+    prompt: String(prompt || '').slice(0, 500),
+    startedAt,
+    events: [],
+    lastStage: 'شروع',
+    finished: false
+  };
+}
+
+function redactDiagnosticValue(value) {
+  if (value === undefined || value === null) return '';
+  const text = String(value);
+  return text
+    .replace(/Bearer\s+r8_[A-Za-z0-9_-]+/gi, 'Bearer r8_***')
+    .replace(/r8_[A-Za-z0-9_-]{8,}/g, 'r8_***')
+    .slice(0, 800);
+}
+
+function addImageDiagnostic(diag, stage, status, detail = '', extra = {}) {
+  if (!diag) return;
+  const event = {
+    atMs: Math.round(performance.now() - diag.startedAt),
+    stage: String(stage),
+    status: String(status),
+    detail: redactDiagnosticValue(detail),
+    ...extra
+  };
+  diag.lastStage = event.stage;
+  diag.events.push(event);
+  if (diag.events.length > 80) diag.events.shift();
+  try { console.debug('[Shayn Image Diagnostic]', event); } catch (_) {}
+}
+
+function diagnosticErrorDetail(error) {
+  if (!error) return 'خطای نامشخص';
+  const parts = [error.name, error.message].filter(Boolean);
+  return redactDiagnosticValue(parts.join(': '));
+}
+
+function responseDiagnostic(response, data = null) {
+  const detail = data?.detail || data?.error?.message || data?.error || data?.message || data?.error?.detail || '';
+  return {
+    status: response?.status ?? null,
+    statusText: response?.statusText || '',
+    detail: redactDiagnosticValue(detail),
+    requestId: response?.headers?.get?.('x-shayn-request-id') || '',
+    stage: response?.headers?.get?.('x-shayn-stage') || '',
+    upstreamStatus: response?.headers?.get?.('x-shayn-upstream-status') || ''
+  };
+}
+
+function formatImageDiagnostic(diag, finalError = null) {
+  const totalMs = Math.round(performance.now() - diag.startedAt);
+  const lines = [
+    'شناسه تشخیص: ' + diag.id,
+    'زمان کل: ' + totalMs + 'ms',
+    'آخرین مرحله: ' + diag.lastStage,
+    'کلید Replicate: ' + (diag.keyPresent ? 'خوانده شد (مخفی)' : 'خوانده نشد'),
+    'مسیر: ' + (diag.route || 'نامشخص')
+  ];
+  if (diag.predictionId) lines.push('Prediction ID: ' + diag.predictionId);
+  if (diag.finalStatus) lines.push('وضعیت نهایی Prediction: ' + diag.finalStatus);
+  if (finalError) lines.push('خطای نهایی: ' + diagnosticErrorDetail(finalError));
+  lines.push('');
+  lines.push('گزارش مرحله‌به‌مرحله:');
+  diag.events.forEach((event, index) => {
+    const icon = event.status === 'ok' ? '✅' : event.status === 'error' ? '❌' : event.status === 'warn' ? '⚠️' : '🔵';
+    let line = (index + 1) + '. ' + icon + ' [' + event.atMs + 'ms] ' + event.stage + ' — ' + event.status;
+    if (event.detail) line += ' — ' + event.detail;
+    if (event.statusCode) line += ' | HTTP ' + event.statusCode;
+    if (event.requestId) line += ' | RID ' + event.requestId;
+    if (event.predictionStatus) line += ' | Prediction=' + event.predictionStatus;
+    lines.push(line);
+  });
+  return lines.join('\n');
+}
+
+function showImageDiagnostic(diag, finalError = null) {
+  const report = formatImageDiagnostic(diag, finalError);
+  const safe = report.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  $('#welcome')?.remove();
+  if (!messagesEl) return;
+  const row = document.createElement('div');
+  row.className = 'msg msg--assistant';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg__bubble';
+  bubble.innerHTML =
+    '<strong>🔎 گزارش عیب‌یابی ساخت تصویر</strong>' +
+    '<details style="margin-top:8px">' +
+      '<summary style="cursor:pointer">نمایش گزارش کامل</summary>' +
+      '<pre style="white-space:pre-wrap;direction:rtl;text-align:right;font:12px/1.7 monospace;margin:10px 0 0">' + safe + '</pre>' +
+    '</details>';
+  row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  try {
+    localStorage.setItem('shayn.last_image_diagnostic', JSON.stringify({
+      ...diag,
+      finishedAt: new Date().toISOString(),
+      totalMs: Math.round(performance.now() - diag.startedAt),
+      finalError: finalError ? diagnosticErrorDetail(finalError) : null
+    }));
+  } catch (_) {}
+}
+
 async function directReplicateImageAnswer(prompt) {
+  const diag = createImageDiagnostic(prompt);
+  window.__shaynLastImageDiagnostic = diag;
+
   const apiKey = normalizeApiKey(
     localStorage.getItem('shayn.replicate_api_key')
     || localStorage.getItem('shayn.api_key.replicate_api_key')
     || ''
   );
-  if (!apiKey) throw new Error('کلید Replicate تنظیم نشده است.');
+  diag.keyPresent = !!apiKey;
+  addImageDiagnostic(diag, '۱. خواندن کلید Replicate', apiKey ? 'ok' : 'error',
+    apiKey ? 'کلید خوانده شد؛ مقدار کلید در گزارش نمایش داده نمی‌شود.' : 'کلید Replicate در localStorage پیدا نشد.');
+  if (!apiKey) {
+    const error = new Error('کلید Replicate تنظیم نشده است.');
+    showImageDiagnostic(diag, error);
+    throw error;
+  }
+  if (!apiKey.startsWith('r8_')) {
+    const error = new Error('فرمت کلید Replicate نامعتبر است؛ کلید باید با r8_ شروع شود.');
+    showImageDiagnostic(diag, error);
+    throw error;
+  }
 
-  // پروکسی خاموش = اول اتصال مستقیم. فقط اگر مرورگر/شبکه آن را رد کرد،
-  // مسیرهای کمکی امتحان می‌شوند. پاسخ HTTP ناموفق از یک رله هم نباید
-  // زنجیره fallback را متوقف کند.
   const proxyEnabled = isProxyEnabled();
   const configuredProxyUrl = getProxyUrl() || 'https://muddy-dust-a7f1.ismayelgafgaz1370.workers.dev';
   const directTarget = 'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions';
+  const relayTarget = configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions';
   const headers = {
     Authorization: 'Bearer ' + apiKey,
     'Content-Type': 'application/json',
-    Prefer: 'wait=60'
+    Prefer: 'wait=60',
+    'Cancel-After': '90s'
   };
   const body = JSON.stringify({ input: { prompt: String(prompt || '').trim() } });
 
-  async function request(url) {
-    return fetch(url, { method: 'POST', headers, body });
-  }
+  diag.route = proxyEnabled ? 'Shayn Worker (Proxy روشن)' : 'Direct → Shayn Worker fallback';
+  addImageDiagnostic(diag, '۲. آماده‌سازی درخواست', 'ok',
+    'مدل black-forest-labs/flux-schnell آماده شد؛ Prefer=wait=60؛ توکن هرگز در گزارش ذخیره نمی‌شود.');
 
-  async function requestRelay(url, mode) {
+  async function request(url, mode) {
+    const requestStarted = performance.now();
+    addImageDiagnostic(diag, '۳. ارسال درخواست ' + mode, 'info', url.replace(apiKey, '***'));
     try {
-      const response = await request(url);
-      if (response.ok) return { response, mode };
-      let detail = '';
-      try { const data = await response.clone().json(); detail = data?.detail || data?.error || data?.message || ''; } catch (_) {}
-      return { response: null, mode, httpError: { status: response.status, detail } };
-    } catch (_) {
-      return { response: null, mode };
+      const response = await fetch(url, { method: 'POST', headers, body, cache: 'no-store' });
+      let data = null;
+      try { data = await response.clone().json(); } catch (_) {}
+      const meta = responseDiagnostic(response, data);
+      meta.elapsedMs = Math.round(performance.now() - requestStarted);
+      if (response.ok) {
+        addImageDiagnostic(diag, '۳. پاسخ درخواست ' + mode, 'ok',
+          'Prediction ایجاد شد یا در حال شروع است.', {
+            statusCode: response.status,
+            requestId: meta.requestId,
+            predictionStatus: data?.status || '',
+            elapsedMs: meta.elapsedMs
+          });
+        return { response, data, mode, meta };
+      }
+      addImageDiagnostic(diag, '۳. پاسخ درخواست ' + mode, 'error',
+        meta.detail || meta.statusText || 'HTTP error', {
+          statusCode: response.status,
+          requestId: meta.requestId,
+          elapsedMs: meta.elapsedMs
+        });
+      return { response: null, data, mode, meta, httpError: meta };
+    } catch (error) {
+      addImageDiagnostic(diag, '۳. خطای شبکه ' + mode, 'error', diagnosticErrorDetail(error));
+      return { response: null, mode, networkError: error };
     }
   }
 
   let result;
-  let relayMode = 'direct';
   if (proxyEnabled) {
-    result = await requestRelay(
-      configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions',
-      'shayn'
-    );
-    relayMode = 'shayn';
+    result = await request(relayTarget, 'Shayn Worker');
   } else {
-    result = await requestRelay(directTarget, 'direct');
+    result = await request(directTarget, 'Direct Replicate');
     if (!result.response) {
-      // The public CORS proxy requires its own account/key for browser POSTs.
-      // Use Shayn's own Worker relay instead so the Replicate token stays
-      // on the user's existing request path and proxy OFF still starts direct.
-      result = await requestRelay(
-        configuredProxyUrl + '/v1/replicate/v1/models/black-forest-labs/flux-schnell/predictions',
-        'shayn'
-      );
-      relayMode = 'shayn';
+      addImageDiagnostic(diag, '۴. تغییر مسیر خودکار', 'warn',
+        'اتصال مستقیم ناموفق بود؛ شاین مسیر خودش را از طریق Worker امتحان می‌کند.');
+      result = await request(relayTarget, 'Shayn Worker fallback');
     }
   }
 
   if (!result.response) {
-    const httpError = result.httpError;
-    if (httpError) {
-      throw new Error('خطای ساخت تصویر Replicate: ' + httpError.status + (httpError.detail ? ' — ' + httpError.detail : ''));
-    }
-    throw new Error('اتصال به سرویس ساخت تصویر برقرار نشد. اینترنت یا کلید Replicate را بررسی کن.');
+    const error = result.httpError
+      ? new Error('HTTP ' + result.httpError.status + (result.httpError.detail ? ' — ' + result.httpError.detail : ''))
+      : result.networkError || new Error('Worker/Replicate قابل دسترسی نیست.');
+    addImageDiagnostic(diag, '۵. توقف قبل از Prediction', 'error', diagnosticErrorDetail(error));
+    showImageDiagnostic(diag, error);
+    throw error;
   }
 
-  let prediction = await result.response.json();
+  let prediction = result.data;
+  if (!prediction) {
+    try { prediction = await result.response.json(); }
+    catch (error) {
+      addImageDiagnostic(diag, '۵. خواندن پاسخ Prediction', 'error', diagnosticErrorDetail(error));
+      showImageDiagnostic(diag, error);
+      throw error;
+    }
+  }
+
+  diag.predictionId = prediction?.id || '';
+  diag.finalStatus = prediction?.status || '';
+  addImageDiagnostic(diag, '۵. دریافت Prediction', prediction?.id ? 'ok' : 'error',
+    prediction?.id ? 'Prediction ID دریافت شد.' : 'پاسخ Replicate/Worker فاقد Prediction ID است.', {
+      predictionStatus: prediction?.status || 'unknown'
+    });
+
+  if (!prediction?.id) {
+    const detail = prediction?.detail || prediction?.error?.message || prediction?.error || 'Prediction ID دریافت نشد.';
+    const error = new Error(redactDiagnosticValue(detail));
+    showImageDiagnostic(diag, error);
+    throw error;
+  }
 
   if (!['succeeded','failed','canceled'].includes(prediction.status)) {
+    addImageDiagnostic(diag, '۶. انتظار برای تکمیل Prediction', 'info',
+      'شاین وضعیت Prediction را تا ۳۰ بار بررسی می‌کند؛ هر بررسی حدود ۱.۲ ثانیه فاصله دارد.');
     for (let attempt = 0; attempt < 30; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1200));
       const pollUrl = prediction.urls?.get || ('https://api.replicate.com/v1/predictions/' + prediction.id);
       const directPoll = pollUrl;
-      const corsPoll = 'https://corsproxy.io/?url=' + encodeURIComponent(pollUrl);
       const shaynPoll = configuredProxyUrl + '/v1/replicate' + new URL(pollUrl).pathname + new URL(pollUrl).search;
       let poll = null;
+      let pollMode = relayModeForPrediction(result.mode);
 
-      const pollRequest = async (url) => {
+      const pollRequest = async (url, mode) => {
+        const pollStarted = performance.now();
         try {
-          const response = await fetch(url, { headers: { Authorization: 'Bearer ' + apiKey } });
-          return response.ok ? response : null;
-        } catch (_) {
-          return null;
+          const response = await fetch(url, {
+            method: 'GET',
+            headers: { Authorization: 'Bearer ' + apiKey },
+            cache: 'no-store'
+          });
+          let data = null;
+          try { data = await response.clone().json(); } catch (_) {}
+          const meta = responseDiagnostic(response, data);
+          meta.elapsedMs = Math.round(performance.now() - pollStarted);
+          if (!response.ok) {
+            addImageDiagnostic(diag, '۶. بررسی Prediction #' + (attempt + 1) + ' — ' + mode, 'error',
+              meta.detail || meta.statusText || 'HTTP error', {
+                statusCode: response.status, requestId: meta.requestId, elapsedMs: meta.elapsedMs
+              });
+            return { response: null, data, meta, error: new Error('HTTP ' + response.status + (meta.detail ? ' — ' + meta.detail : '')) };
+          }
+          addImageDiagnostic(diag, '۶. بررسی Prediction #' + (attempt + 1) + ' — ' + mode, 'ok',
+            'وضعیت: ' + (data?.status || 'unknown'), {
+              statusCode: response.status, requestId: meta.requestId, predictionStatus: data?.status || '', elapsedMs: meta.elapsedMs
+            });
+          return { response, data, meta };
+        } catch (error) {
+          addImageDiagnostic(diag, '۶. خطای شبکه Prediction #' + (attempt + 1) + ' — ' + mode, 'error', diagnosticErrorDetail(error));
+          return { response: null, error };
         }
       };
 
-      if (relayMode === 'shayn') {
-        poll = await pollRequest(shaynPoll);
-      } else if (relayMode === 'cors') {
-        poll = await pollRequest(corsPoll);
-        if (!poll) {
-          poll = await pollRequest(shaynPoll);
-          if (poll) relayMode = 'shayn';
-        }
+      if (result.mode === 'Shayn Worker' || result.mode === 'Shayn Worker fallback') {
+        poll = await pollRequest(shaynPoll, 'Shayn Worker');
       } else {
-        poll = await pollRequest(directPoll);
-        if (!poll) {
-          poll = await pollRequest(corsPoll);
-          if (poll) relayMode = 'cors';
-        }
-        if (!poll) {
-          poll = await pollRequest(shaynPoll);
-          if (poll) relayMode = 'shayn';
+        poll = await pollRequest(directPoll, 'Direct Replicate');
+        if (!poll.response) {
+          poll = await pollRequest(shaynPoll, 'Shayn Worker fallback');
         }
       }
 
-      if (!poll) throw new Error('اتصال به سرویس ساخت تصویر قطع شد.');
-      prediction = await poll.json();
-      if (['succeeded','failed','canceled'].includes(prediction.status)) break;
+      if (!poll?.response) {
+        const error = poll?.error || new Error('اتصال برای بررسی وضعیت Prediction قطع شد.');
+        addImageDiagnostic(diag, '۶. توقف Polling', 'error', diagnosticErrorDetail(error));
+        showImageDiagnostic(diag, error);
+        throw error;
+      }
+
+      prediction = poll.data;
+      diag.finalStatus = prediction?.status || '';
+      if (['succeeded','failed','canceled'].includes(prediction?.status)) break;
     }
   }
 
   if (prediction.status !== 'succeeded') {
-    throw new Error('ساخت تصویر کامل نشد: ' + (prediction.error || prediction.status || 'خطای نامشخص'));
+    const detail = prediction?.error?.message || prediction?.error || prediction?.detail || prediction?.status || 'خطای نامشخص';
+    const error = new Error('Prediction موفق نشد: ' + redactDiagnosticValue(detail));
+    addImageDiagnostic(diag, '۷. نتیجه Prediction', 'error', diagnosticErrorDetail(error), {
+      predictionStatus: prediction?.status || ''
+    });
+    showImageDiagnostic(diag, error);
+    throw error;
   }
+
   const output = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
-  if (!output) throw new Error('Replicate تصویر قابل نمایش برنگرداند.');
-  return String(output);
+  if (!output) {
+    const error = new Error('Prediction موفق شد اما خروجی تصویر ندارد.');
+    addImageDiagnostic(diag, '۸. دریافت خروجی تصویر', 'error', diagnosticErrorDetail(error));
+    showImageDiagnostic(diag, error);
+    throw error;
+  }
+
+  const outputUrl = String(output);
+  let outputHost = '';
+  try { outputHost = new URL(outputUrl).hostname; } catch (_) {}
+  addImageDiagnostic(diag, '۸. دریافت خروجی تصویر', 'ok',
+    'آدرس خروجی دریافت شد؛ دامنه: ' + (outputHost || 'نامشخص'));
+  diag.finished = true;
+  diag.finalStatus = 'succeeded';
+  addImageDiagnostic(diag, '۹. تحویل تصویر به رابط شاین', 'ok', 'تصویر برای نمایش به رابط کاربری تحویل داده شد.');
+  return outputUrl;
+}
+
+function relayModeForPrediction(mode) {
+  return mode;
 }
 
 function renderGeneratedImage(imageUrl, prompt) {
@@ -1101,6 +1300,17 @@ function renderGeneratedImage(imageUrl, prompt) {
   image.style.maxWidth = '100%';
   image.style.borderRadius = '14px';
   image.style.display = 'block';
+  image.onload = () => {
+    const diag = window.__shaynLastImageDiagnostic;
+    if (diag) addImageDiagnostic(diag, '۹. نمایش تصویر در رابط', 'ok', 'مرورگر تصویر خروجی را با موفقیت بارگذاری کرد.');
+  };
+  image.onerror = () => {
+    const diag = window.__shaynLastImageDiagnostic;
+    if (diag) {
+      addImageDiagnostic(diag, '۹. نمایش تصویر در رابط', 'error', 'Prediction موفق بود اما مرورگر نتوانست فایل تصویر را نمایش دهد. دامنه خروجی: ' + (() => { try { return new URL(imageUrl).hostname; } catch (_) { return 'نامشخص'; } })());
+      showImageDiagnostic(diag, new Error('فایل خروجی ساخته شد اما نمایش تصویر در مرورگر شکست خورد.'));
+    }
+  };
   bubble.appendChild(image);
   row.appendChild(bubble);
   messagesEl.appendChild(row);
