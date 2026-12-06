@@ -2378,3 +2378,8 @@ ul {
   line-height: 1 !important;
   box-shadow: none !important;
 }
+
+
+/* Shayn test marker 2: voice playback fix */
+.welcome__circle,
+.welcome__circle--second { color: var(--text) !important; }
