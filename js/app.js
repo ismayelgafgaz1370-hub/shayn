@@ -969,7 +969,8 @@ async function handleUserInput(userInput, options = {}) {
         let liveDataText = null;
         let liveDataError = null;
         try {
-          if (shaynServices?.liveDataRouter) liveDataText = await shaynServices.liveDataRouter.answer(routingText);
+          const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+          if (services?.liveDataRouter) liveDataText = await services.liveDataRouter.answer(routingText);
         } catch (error) {
           liveDataError = error;
           console.warn('Shayn LiveDataRouter failed:', error?.message || error);
@@ -991,7 +992,9 @@ async function handleUserInput(userInput, options = {}) {
         if (liveDataError && /(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe|usd|eur|gbp|try|usdt)/i.test(routingText)) {
           throw liveDataError;
         }
-        const liveData = await shaynServices.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
+        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+        if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است.');
+        const liveData = await services.webSearchEngine.search(routingText, { max_results: 100, deepSearch: true, cacheTtlMs: 0 });
         const liveResults = (liveData.results || []).slice(0, 7);
         const liveLines = liveResults.map((item, index) =>
           (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\\n' +
