@@ -124,7 +124,8 @@
       message: err.message || String(error),
       url: context.url || '',
       status: context.status || '',
-      stack: err.stack || ''
+      stack: err.stack || '',
+      location: context.location || (context.filename ? { url: context.filename, line: Number(context.line || 0), column: Number(context.column || 0) } : {})
     });
   };
 
@@ -197,7 +198,10 @@
     window.reportShaynError(event.error || new Error(event.message || 'خطای JavaScript'), {
       category: 'JavaScript / رابط کاربری',
       operation: event.filename ? 'اجرای فایل' : 'اجرای رابط',
-      url: event.filename || ''
+      url: event.filename || '',
+      filename: event.filename || '',
+      line: event.lineno || 0,
+      column: event.colno || 0
     });
   });
 
