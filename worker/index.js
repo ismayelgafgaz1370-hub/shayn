@@ -6,9 +6,16 @@ const SHAYN_WORKER_BUILD = '131';
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
 }
+function allowedOrigins(env) {
+  const configured = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  return [...new Set([
+    "https://ismayelgafgaz1370-hub.github.io",
+    ...configured
+  ])];
+}
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  const allowed = allowedOrigins(env);
   const headers = { "Vary": "Origin", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shayn-Client", "Access-Control-Max-Age": "86400" };
   if (allowed.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
@@ -16,8 +23,7 @@ function corsHeaders(request, env) {
 function isAllowedOrigin(request, env) {
   const origin = request.headers.get("Origin");
   if (!origin) return true;
-  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  return allowed.includes(origin);
+  return allowedOrigins(env).includes(origin);
 }
 function classifyTask(messages) {
   const text = messages.map(m => typeof m.content === "string" ? m.content : "").join("\n").toLowerCase();
