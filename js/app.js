@@ -1,9 +1,27 @@
 
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
+  let shaynSwReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (shaynSwReloading) return;
+    shaynSwReloading = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=105', { updateViaCache: 'none' })
-      .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
+    navigator.serviceWorker.register('/shayn/sw.js?v=106', { updateViaCache: 'none' })
+      .then(registration => {
+        registration.update().catch(() => {});
+        if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        registration.addEventListener('updatefound', () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              worker.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      })
       .catch(() => {});
   });
 }
