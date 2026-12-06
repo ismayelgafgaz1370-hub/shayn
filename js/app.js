@@ -539,7 +539,7 @@ function speakShayn(text) {
     const next = () => {
       if (finished || token !== generation) return;
       finished = true;
-      setTimeout(() => speakChunk(index + 1, 0, token), 55);
+      setTimeout(() => speakChunk(index + 1, 0, token), 80);
     };
 
     utterance.onstart = () => { voiceSpeaking = true; };
@@ -547,41 +547,42 @@ function speakShayn(text) {
     utterance.onerror = () => {
       if (finished || token !== generation) return;
       finished = true;
-      // A transient Android synthesis failure should not lose the rest of the answer.
       if (attempt < 2) {
-        setTimeout(() => speakChunk(index, attempt + 1, token), 140);
+        setTimeout(() => speakChunk(index, attempt + 1, token), 180);
       } else {
-        setTimeout(() => speakChunk(index + 1, 0, token), 80);
+        setTimeout(() => speakChunk(index + 1, 0, token), 100);
       }
     };
 
-    try { synthesis.resume?.(); } catch (_) {}
-    synthesis.speak(utterance);
+    try {
+      synthesis.resume?.();
+      synthesis.speak(utterance);
+    } catch (_) {
+      if (attempt < 2) setTimeout(() => speakChunk(index, attempt + 1, token), 180);
+      else next();
+      return;
+    }
+
+    // Avoid the old Android watchdog that could trigger a second utterance
+    // while the first one was still initializing and produce only a ding.
     setTimeout(() => {
       if (token !== generation || finished) return;
-      if (!synthesis.speaking && !synthesis.pending && attempt < 2) {
-        speakChunk(index, attempt + 1, token);
+      if (!synthesis.speaking && !synthesis.pending) {
+        if (attempt < 2) speakChunk(index, attempt + 1, token);
+        else next();
       }
-    }, 1200);
-
-    // Some Android WebViews silently stall an utterance. Nudge the engine without
-    // cancelling it; this keeps the answer flowing instead of stopping after one word.
-    if (typeof synthesis.resume === 'function') {
-      setTimeout(() => {
-        if (token === generation && synthesis.speaking && !synthesis.paused) {
-          try { synthesis.resume(); } catch (_) {}
-        }
-      }, 700);
-    }
+    }, 1800);
   };
 
+  let started = false;
   const start = () => {
-    if (generation === 0) return;
+    if (generation === 0 || started) return;
+    started = true;
     activeVoice = getBestPersianVoice() || activeVoice;
     speakChunk(0, 0, generation);
   };
 
-  // Android/Chrome may populate voices asynchronously.
+  // Android/Chrome can load voices asynchronously. Start exactly once.
   const voices = synthesis.getVoices?.() || [];
   if (!voices.length) {
     const previous = synthesis.onvoiceschanged;
@@ -591,9 +592,7 @@ function speakShayn(text) {
       activeVoice = getBestPersianVoice();
       start();
     };
-    setTimeout(() => {
-      if (!voiceSpeaking && !synthesis.speaking) start();
-    }, 350);
+    setTimeout(() => start(), 500);
   } else {
     start();
   }
@@ -789,14 +788,10 @@ function toggleVoiceConversation() {
     stopVoiceConversation();
     return;
   }
-  startOpenAIRealtimeConversation().then(async (connected) => {
-    if (connected) return;
-    const liveKit = await liveKitReady;
-    if (liveKit?.isConfigured?.()) {
-      await startLiveKitVoiceConversation();
-      return;
-    }
-    await startLocalVoiceFallback('OpenAI Realtime و LiveKit در دسترس نبودند.');
+  // The browser's own Shayn voice is the only first path.
+  // Do not start OpenAI Realtime or LiveKit before the internal voice.
+  startLiveKitVoiceConversation().then((started) => {
+    if (!started) startLocalVoiceFallback('صدای داخلی شاین در این مرورگر در دسترس نبود.');
   });
 }
 
