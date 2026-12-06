@@ -521,6 +521,61 @@ export class LiveDataRouter {
     }
   }
 
+        // Last-resort live search: after direct feeds fail, search up to 100 public web sources
+        // before declaring the dollar price unavailable. Do not stop after the first failed source.
+        if (!item && parsed.from === 'usd') {
+          try {
+            const webData = await webSearchEngine.search('قیمت لحظه‌ای دلار بازار آزاد ایران امروز', {
+              max_results: 100,
+              deepSearch: true,
+              cacheTtlMs: 0
+            });
+            const candidates = Array.isArray(webData?.results) ? webData.results : [];
+            const priceCandidates = [];
+            for (const row of candidates) {
+              const haystack = String((row?.title || '') + ' ' + (row?.content || ''));
+              const matches = haystack.match(/(?:دلار(?:s+آزاد)?|USD)[^0-9]{0,100}([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})/i);
+              if (!matches) continue;
+              const n = Number(String(matches[1]).replace(/[٬,،]/g, ''));
+              if (Number.isFinite(n) && n >= 100000 && n <= 1000000) {
+                priceCandidates.push({ price: n, row });
+              }
+            }
+            if (priceCandidates.length) {
+              const medianValues = priceCandidates.map(x => x.price).sort((a,b) => a-b);
+              const median = medianValues[Math.floor(medianValues.length / 2)];
+              item = {
+                id: 'usd',
+                name: { fa: 'دلار آمریکا (بازار آزاد)' },
+                price: median,
+                change_pct: null,
+                updated_utc: new Date().toISOString()
+              };
+              sourceName = 'جست‌وجوی وب (' + candidates.length + ' منبع بررسی شد)';
+              this.lastDiagnostics.push({
+                source: 'جست‌وجوی وب تا ۱۰۰ منبع',
+                status: 'success',
+                sourcesChecked: candidates.length,
+                usableQuotes: priceCandidates.length
+              });
+            } else {
+              this.lastDiagnostics.push({
+                source: 'جست‌وجوی وب تا ۱۰۰ منبع',
+                status: 'failed',
+                sourcesChecked: candidates.length,
+                error: 'قیمت معتبر در نتایج پیدا نشد'
+              });
+            }
+          } catch (error) {
+            lastLiveError = error;
+            this.lastDiagnostics.push({
+              source: 'جست‌وجوی وب تا ۱۰۰ منبع',
+              status: 'failed',
+              error: error?.message || String(error)
+            });
+          }
+        }
+
   const price = Number(item?.price);
         if (!Number.isFinite(price) || price <= 0) {
           throw lastLiveError || new Error('live_price_missing');
@@ -665,7 +720,7 @@ export class WebSearchEngine {
           if(!title||!url||seenUrls.has(url)||/google\.(com|co\.)|bing\.com\/search|yahoo\.com\/search|duckduckgo\.com\/html/i.test(url)) continue;
           seenUrls.add(url);
           results.push({title,url,content:title});
-          if(results.length>=Math.min(20,target)) break;
+          if(results.length>=Math.min(25,target)) break;
         }
         return results.length ? {results,provider:name} : null;
       };
@@ -673,21 +728,32 @@ export class WebSearchEngine {
         const payload=await fetchJson(s.url(query),{method:'GET',cache:'no-store',timeoutMs:9000});
         return parseJina(s.name,payload);
       }));
+      const keylessMerged=[];
+      const keylessSeen=new Set();
       for(const attempt of attempts){
-        if(attempt.status==='fulfilled' && attempt.value?.results?.length){
-          const dataOut={
-            answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
-            results:attempt.value.results,
-            providers:[attempt.value.provider],
-            sourceCount:attempt.value.results.length,
-            deepSearch:false,target,summaryOnly:true
-          };
-          this.cache.set(query,{data:dataOut,at:Date.now()});
-          return dataOut;
+        if(attempt.status!=='fulfilled' || !attempt.value?.results?.length) continue;
+        for(const row of attempt.value.results){
+          const key=String(row.url||row.title||'').trim().toLowerCase();
+          if(!key || keylessSeen.has(key)) continue;
+          keylessSeen.add(key);
+          keylessMerged.push(row);
+          if(keylessMerged.length>=Math.min(100,target)) break;
         }
+        if(keylessMerged.length>=Math.min(100,target)) break;
+      }
+      if(keylessMerged.length){
+        const dataOut={
+          answer:'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
+          results:keylessMerged.slice(0,Math.min(100,target)),
+          providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
+          sourceCount:keylessMerged.length,
+          deepSearch:false,target,summaryOnly:true
+        };
+        this.cache.set(query,{data:dataOut,at:Date.now()});
+        return dataOut;
       }
 
-      throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ اتصال Tavily یا Brave را تنظیم کن.');
+      throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ تمام مسیرهای عمومی جست‌وجو بررسی شدند.');
     }
     if(braveReady){
       const qs=deep?buildDeepSearchQueries(query,target):[query];
