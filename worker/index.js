@@ -1,7 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 96 * 1024;
 const DEFAULT_TIMEOUT_MS = 25000;
-const SHAYN_WORKER_BUILD = '129';
+const SHAYN_WORKER_BUILD = '130';
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
@@ -196,6 +196,37 @@ export default {
           detail: String(error?.message || error).slice(0, 300)
         }, 502, relayHeaders);
       }
+    }
+
+    // Vision relay: keep Groq off the browser path and return proper CORS diagnostics.
+    if (request.method === "POST" && url.pathname === "/v1/groq") {
+      const requestId = crypto.randomUUID();
+      if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed", stage: "origin-check", requestId }, 403, headers);
+      if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded", stage: "rate-limit", requestId }, 429, headers);
+      const raw = await request.text();
+      if (raw.length > MAX_BODY_BYTES) return json({ error: "request_too_large", requestId }, 413, headers);
+      let input;
+      try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json", requestId }, 400, headers); }
+      if (!Array.isArray(input.messages) || !input.messages.length) return json({ error: "invalid_messages", requestId }, 400, headers);
+      const envKey = env.VISION_API_KEY || env.GROQ_API_KEY || env.PRIMARY_API_KEY;
+      const supplied = request.headers.get("Authorization") || "";
+      const auth = envKey ? "Bearer " + envKey : supplied;
+      if (!auth || !/^Bearer\\s+\\S+$/i.test(auth)) return json({ error: "vision_api_key_missing", requestId }, 503, headers);
+      const model = String(input.model || env.VISION_MODEL || "qwen/qwen3.8-27b");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort("vision_timeout"), 30000);
+      try {
+        const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST", signal: controller.signal,
+          headers: { "Authorization": auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...input, model })
+        });
+        const body = await upstream.text();
+        const out = new Response(body, { status: upstream.status, statusText: upstream.statusText, headers: { ...headers, "content-type": upstream.headers.get("content-type") || "application/json", "x-shayn-request-id": requestId, "x-shayn-stage": "groq-vision-relay" } });
+        return out;
+      } catch (error) {
+        return json({ error: "groq_upstream_failed", stage: "groq-fetch", requestId, detail: String(error?.message || error).slice(0, 300) }, 502, headers);
+      } finally { clearTimeout(timer); }
     }
 
     if (request.method === "POST" && url.pathname === "/v1/chat") {
