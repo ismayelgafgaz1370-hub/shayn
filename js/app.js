@@ -25,7 +25,7 @@ let memoryManagerReady = import('./memoryManager.js?v=85')
 let liveKitReady = import('./liveKitVoiceAgent.js').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=85').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=124')
+let shaynCoreReady = import('./shaynCoreServices.js?v=125')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -829,7 +829,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
         'مختصات: ' + latitude.toFixed(6) + '، ' + longitude.toFixed(6),
         'روش تشخیص: موقعیت دقیق دستگاه',
         'دقت تقریبی: ' + Math.round(position.coords.accuracy) + ' متر'
-      ].join('\\n');
+      ].join('\n');
       renderMessages(reply, 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
       return true;
