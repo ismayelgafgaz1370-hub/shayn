@@ -504,14 +504,17 @@ function speakShayn(text) {
   const getBestPersianVoice = () => {
     const voices = synthesis.getVoices?.() || [];
     if (!voices.length) return null;
-    // Prefer a device-local Persian voice so Shayn's speech output does not
-    // depend on an online TTS service when the phone is offline.
+    // Online is preferred while connected; the device-local Persian voice is
+    // the automatic fallback when the internet is unavailable.
+    const offlineNow = navigator.onLine === false;
     const local = voices.filter(v => v.localService === true);
-    const exactLocal = local.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
-    const namedLocal = local.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    const exact = voices.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
-    const named = voices.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
-    return [...exactLocal, ...namedLocal, ...exact, ...named][0] || null;
+    const online = voices.filter(v => v.localService === false);
+    const exact = list => list.filter(v => /^fa(-|_|$)/i.test(String(v.lang || '')));
+    const named = list => list.filter(v => /persian|farsi|فارسی|parsi/i.test(String(v.name || '')));
+    const preferred = offlineNow
+      ? [...exact(local), ...named(local)]
+      : [...exact(online), ...named(online), ...exact(local), ...named(local)];
+    return preferred[0] || [...exact(voices), ...named(voices)][0] || null;
   };
 
   let generation = Date.now();
