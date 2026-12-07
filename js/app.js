@@ -2134,10 +2134,11 @@ function openOperationsWindow(kind = 'menu', missionId = null) {
     } else {
       const list = kind === 'queue' ? s.queued : kind === 'active' ? s.active : s.history;
       const intro = kind === 'work'
-        ? '<p class="operation-text">هر دستور در این فهرست قابل باز کردن است. داخل جزئیات، تعداد تلاش‌ها، مسیرهای امتحان‌شده، مراحل اجرا و منابع بررسی‌شده نمایش داده می‌شود.</p>'
+        ? '<div class="operation-bulk-actions"><label class="operation-select-all"><input type="checkbox" id="selectAllMissions"> <span>انتخاب همه</span></label><button type="button" class="operation-bulk-delete" id="deleteSelectedMissions" disabled>پاک کردن همه</button></div><p class="operation-text">برای حذف چند گزارش، تیک آن‌ها را بزن و سپس «پاک کردن همه» را انتخاب کن.</p>'
         : '<p class="operation-text">برای دیدن گزارش کامل هر دستور، روی همان مورد بزن.</p>';
       body.innerHTML = intro + (list.length ? '<div class="operation-list">' + list.map(m =>
         '<div class="operation-list__item" data-mission-id="' + escapeOperationText(m.id) + '">' +
+        (kind === 'work' ? '<label class="operation-select"><input type="checkbox" data-mission-select="' + escapeOperationText(m.id) + '" aria-label="انتخاب گزارش"></label>' : '') +
         '<button type="button" class="operation-list__open" data-mission-id="' + escapeOperationText(m.id) + '"><span><strong>' + escapeOperationText(m.goal || m.id) + '</strong><small>' + escapeOperationText(operationStatusLabel(m.status)) + ' — ' + Number(m.attempts || 0) + ' تلاش</small></span><b>›</b></button>' +
         '<button type="button" class="operation-list__delete" data-delete-mission-id="' + escapeOperationText(m.id) + '" aria-label="حذف گزارش">حذف</button></div>'
       ).join('') + '</div>' : '<div class="operation-empty">موردی برای نمایش وجود ندارد.</div>');
@@ -2183,6 +2184,40 @@ bind($('#operationsModalBackdrop'), 'click', closeOperationsWindow);
 bind($('#operationsModalBody'), 'click', async (event) => {
   const menuItem = event.target.closest('[data-operation-kind]');
   if (menuItem) return navigateOperationsWindow(menuItem.dataset.operationKind);
+  const selectAll = event.target.closest('#selectAllMissions');
+  if (selectAll) {
+    event.stopPropagation();
+    document.querySelectorAll('[data-mission-select]').forEach((box) => { box.checked = selectAll.checked; });
+    const bulkBtn = $('#deleteSelectedMissions');
+    if (bulkBtn) bulkBtn.disabled = !selectAll.checked;
+    return;
+  }
+  const missionSelect = event.target.closest('[data-mission-select]');
+  if (missionSelect) {
+    event.stopPropagation();
+    const boxes = [...document.querySelectorAll('[data-mission-select]')];
+    const checked = boxes.filter((box) => box.checked);
+    const all = $('#selectAllMissions');
+    if (all) all.checked = boxes.length > 0 && checked.length === boxes.length;
+    const bulkBtn = $('#deleteSelectedMissions');
+    if (bulkBtn) bulkBtn.disabled = checked.length === 0;
+    return;
+  }
+  const bulkDelete = event.target.closest('#deleteSelectedMissions');
+  if (bulkDelete) {
+    event.stopPropagation();
+    const ids = [...document.querySelectorAll('[data-mission-select]:checked')].map((box) => box.dataset.missionSelect).filter(Boolean);
+    if (!ids.length) return notify('اول گزارش‌ها را انتخاب کن.', true);
+    if (!window.confirm('گزارش‌های انتخاب‌شده حذف شوند؟ این حذف قابل بازگشت نیست.')) return;
+    const core = shaynServices?.shaynCore;
+    if (!core?.deleteMission) return notify('امکان حذف گزارش فعلاً در دسترس نیست.', true);
+    let deleted = 0;
+    for (const id of ids) {
+      if (await core.deleteMission(id)) deleted++;
+    }
+    notify(deleted + ' گزارش کار حذف شد.');
+    return openOperationsWindow('work');
+  }
   const deleteButton = event.target.closest('[data-delete-mission-id]');
   if (deleteButton) {
     event.stopPropagation();
