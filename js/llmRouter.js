@@ -9,6 +9,10 @@ const key = (name) => {
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const providerCooldowns = new Map();
+function providerCooldownUntil(id) { return Number(providerCooldowns.get(id) || 0); }
+function setProviderCooldown(id, ms) { providerCooldowns.set(id, Date.now() + ms); }
+function clearProviderCooldown(id) { providerCooldowns.delete(id); }
 
 function proxyUrl() {
   try { return String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, ''); } catch (_) { return ''; }
@@ -230,8 +234,12 @@ export class LLMRouter {
     }
 
     const preferred = options.preferredProvider;
-    const ordered = [...this.providers.filter(p => available.includes(p.id))]
-      .sort((a, b) => a.id === preferred ? -1 : b.id === preferred ? 1 : 0);
+    // همیشه همه موتورهای آنلاینِ تنظیم‌شده در صف هستند؛ موتور محلی تا پایان این صف مجاز نیست.
+    const now = Date.now();
+    const active = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) <= now);
+    const cooling = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) > now);
+    const ordered = [...active, ...cooling]
+      .sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
     const errors = [];
 
     for (const provider of ordered) {
@@ -244,6 +252,7 @@ export class LLMRouter {
         let text = extractText(provider.id, data);
         if (!text) throw new Error('پاسخ خالی دریافت شد.');
         if (isWeakChatReply(text, userMessage)) throw new Error('پاسخ موتور نامرتبط یا تکراری بود.');
+        clearProviderCooldown(provider.id);
         return {
           text,
           provider: provider.id,
@@ -254,6 +263,10 @@ export class LLMRouter {
         };
       } catch (error) {
         errors.push(safeErrorDetails(provider, error));
+        const status = Number(error?.status || 0);
+        // سهمیه/Rate limit یعنی این موتور فعلاً تمام شده؛ بلافاصله سراغ موتور بعدی برو.
+        if (status === 429) setProviderCooldown(provider.id, 15 * 60 * 1000);
+        else if ([408, 409, 425, 500, 502, 503, 504].includes(status) || error?.code === 'timeout') setProviderCooldown(provider.id, 60 * 1000);
         // Retry only transient failures. Do not duplicate requests for bad keys/quota/model errors.
         const transient = [408, 409, 425, 429, 500, 502, 503, 504].includes(Number(error?.status)) || error?.code === 'timeout';
         if (transient) {
