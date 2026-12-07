@@ -78,6 +78,7 @@ export class MemoryManager {
           }
         }
         this.backend = 'indexeddb';
+        try { await this._backfillStableMemories(); } catch (error) { console.warn('Shayn memory backfill skipped:', error?.message || error); }
         return { success: true, backend: this.backend, count: this.memoryStore.size };
       } catch (error) {
         console.warn('Shayn Core memory: IndexedDB unavailable, using local fallback.', error?.message || error);
@@ -92,11 +93,46 @@ export class MemoryManager {
     } catch (_) {
       this.backend = 'memory';
     }
+    try { await this._backfillStableMemories(); } catch (error) { console.warn('Shayn memory backfill skipped:', error?.message || error); }
     return { success: true, backend: this.backend, count: this.memoryStore.size };
   }
 
   _generateId() {
     return 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  async _backfillStableMemories() {
+    const conversations = [...this.memoryStore.values()]
+      .filter(item => item.type === 'conversation' && item.value?.role === 'user' && typeof item.value?.content === 'string')
+      .sort((a,b) => a.updatedAt.localeCompare(b.updatedAt))
+      .slice(-300);
+    const known = new Set([...this.memoryStore.values()].filter(item => ['personal_knowledge','project_context'].includes(item.type)).map(item => item.key));
+    let added = 0;
+    for (const item of conversations) {
+      const text = String(item.value.content || '').trim();
+      if (!text || this._isSensitive(text)) continue;
+      const explicit = text.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:،-]?\s*(.+)$/i);
+      const stableSignal = /(?:ترجیح\s*می\s*(?:دهم|دم)|دوست\s*دارم|علاقه\s*دارم|هدفم|از\s*این\s*به\s*بعد|همیشه|من\s+.{2,90}(?:هستم|بلدم|کار\s*می\s*کنم|فعالیت\s*می\s*کنم)|مهارتم|شغلم|برای\s*پروژه|پروژه\s*شاین|شاین\s*باید)/i.test(text);
+      if (!explicit && !stableSignal) continue;
+      const isProjectContext = /(?:پروژه\s*شاین|شاین\s*باید|برای\s*شاین|در\s*شاین|اپلیکیشن\s*شاین)/i.test(text);
+      const candidate = String(explicit?.[1] || text).trim().slice(0, 3000);
+      if (!candidate) continue;
+      const type = isProjectContext ? 'project_context' : 'personal_knowledge';
+      const key = (isProjectContext ? 'project_context:' : 'auto_profile:') + candidate.normalize('NFKC').replace(/\s+/g, ' ').slice(0, 110);
+      if (known.has(key)) continue;
+      const now = new Date().toISOString();
+      const record = {
+        memoryId: this._generateId(), key, value: candidate, type,
+        source: explicit ? 'explicit_user_request' : 'conversation_backfill',
+        importance: explicit ? 5 : 4, metadata: { extractedAt: now, sourceConversationId: item.memoryId },
+        createdAt: now, updatedAt: now, accessCount: 0
+      };
+      this.memoryStore.set(record.memoryId, record);
+      known.add(key);
+      added++;
+    }
+    if (added) await this._persistAll();
+    return added;
   }
 
   async _persist(record) {
