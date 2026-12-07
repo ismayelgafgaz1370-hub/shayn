@@ -73,7 +73,7 @@ class MainActivity: AppCompatActivity() {
   }, 900)
  }
 
- override fun onNewIntent(newIntent: Intent?) {
+ override fun onNewIntent(newIntent: Intent) {
   super.onNewIntent(newIntent)
   if (newIntent != null) {
    setIntent(newIntent)
@@ -81,8 +81,6 @@ class MainActivity: AppCompatActivity() {
     window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
     window.decorView.postDelayed({ deliverWakeCommand() }, 500)
-   }
-  }
  }
 
  override fun onResume() {
