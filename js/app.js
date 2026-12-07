@@ -411,6 +411,13 @@ async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
 
+  if (window.ShaynAndroid && typeof window.ShaynAndroid.speak === 'function') {
+    try {
+      const nativeOk = window.ShaynAndroid.speak(chunks.join(' '));
+      if (nativeOk) return true;
+    } catch (error) { console.warn('Native Android TTS failed:', error); }
+  }
+
   // اولویت: TTS واقعی از OpenAI با کلیدی که خود کاربر در شاین ذخیره کرده است.
   const openaiKey = String(localStorage.getItem('shayn.openai_api_key') || '').trim();
   if (openaiKey) {
