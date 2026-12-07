@@ -72,7 +72,7 @@ async function runSandboxAttack() {
       const rate = Math.round(((i + 1) / Math.max(ms / 1000, 0.001)));
       meter.style.width = '100%';
       status.textContent = 'رمز آزمایشی پیدا شد — فقط داخل Sandbox.';
-      write('[FOUND] guess = ' + guess);
+      write('[FOUND] کد پیدا شد: ' + guess);
       write('[STATS] attempts = ' + (i + 1) + ', time = ' + Math.round(ms) + ' ms, rate ≈ ' + rate + '/s');
       break;
     }
