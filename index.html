@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="189" />
+  <meta name="shayn-build" content="190" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=189" />
+  <link rel="stylesheet" href="styles.css?v=190" />
 </head>
 <body>
   <div class="app" id="app">
@@ -85,7 +85,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="تغییر شماره: 189">189</div>
+          <div class="welcome__change-number" aria-label="تغییر شماره: 190">190</div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -260,6 +260,20 @@
       <div class="settings-drawer__body api-keys-drawer__body">
         <div id="apiKeysStatus" class="api-keys-status" aria-live="polite"></div>
         <p class="api-keys-note">کلیدها روی همین دستگاه ذخیره می‌شوند. فقط سرویس‌هایی را فعال کن که واقعاً لازم داری.</p>
+        <section class="drawer-section" id="liveKitKeysSection">
+          <div class="drawer-section__head"><div><strong>کلید و اتصال مکالمه زنده</strong><small>درخواست و تنظیم اطلاعات اتصال LiveKit از بخش کلیدها و سرویس‌ها</small></div><span class="drawer-badge">صدا</span></div>
+          <button class="menu-action" id="openLiveKitKeys" type="button" aria-expanded="true" aria-controls="liveKitKeysMenu"><span class="menu-action__icon">🎙️</span><span><b>باز کردن کلیدهای مکالمه زنده</b><small>اطلاعات سرور، Token Endpoint و Agent</small></span><i>⌃</i></button>
+          <div id="liveKitKeysMenu">
+        <section class="drawer-section">
+          <div class="drawer-section__head"><div><strong>مکالمه زنده</strong><small>تنظیم اتصال LiveKit برای مکالمه صوتی زنده</small></div><span class="drawer-badge">صدا</span></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit Server URL</span><small>آدرس سرور LiveKit</small></div><div class="setting__field"><input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." autocomplete="off"/></div></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>Token Endpoint</span><small>مسیر دریافت توکن</small></div><div class="setting__field"><input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://..." autocomplete="off"/></div></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>Agent Name</span><small>نام عامل صوتی</small></div><div class="setting__field"><input type="text" id="livekitAgentName" class="input" placeholder="ShaynVoiceAgent" autocomplete="off"/></div></div>
+          <button class="menu-action" id="saveLiveKitConfig" type="button"><span class="menu-action__icon">🎙️</span><span><b>ذخیره تنظیمات مکالمه زنده</b><small>اتصال LiveKit را روی همین دستگاه ذخیره می‌کند</small></span><i>←</i></button>
+        </section>
+          </div>
+        </section>
+
         <section class="drawer-section proxy-card">
           <div class="drawer-section__head"><div><strong>Privacy Proxy</strong><small>مسیر امن درخواست‌های شاین</small></div><span class="drawer-badge">شبکه</span></div>
           <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>Privacy Proxy</span><small>استخر رله‌های مورداعتماد، انتخاب خودکار سریع‌ترین و حذف خودکار رله‌های خراب</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button><button class="btn btn--secondary proxy-switch" id="proxySwitch" type="button" aria-pressed="false">پروکسی خاموش</button></div><div class="setting__field"><input type="url" id="manualProxyInput" class="input" placeholder="مثلاً https://proxy.example.com" autocomplete="off"/><button class="btn btn--secondary" id="addManualProxy">افزودن پروکسی من</button></div><div class="setting__field"><textarea id="proxyPoolInput" class="input proxy-pool-input" rows="4" placeholder="یا چند رله مورداعتماد، هر خط یک آدرس؛ حداکثر ۱۰۰۰ رله"></textarea><button class="btn btn--secondary" id="addProxyPool">افزودن به استخر</button><button class="btn btn--secondary" id="checkProxyPool">بررسی استخر</button></div><div id="proxyPoolStatus" class="api-keys-status" aria-live="polite">استخر: ۰ رله از حداکثر ۱۰۰۰</div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div>
@@ -363,13 +377,6 @@
           <div class="setting"><div class="setting__label"><span>اندازه متن</span><small>اندازه نوشته‌های گفتگو</small></div><select id="fontSelect" class="select"><option value="md">استاندارد</option><option value="lg">بزرگ</option><option value="sm">کوچک</option></select></div>
         </section>
         <section class="drawer-section">
-          <div class="drawer-section__head"><div><strong>مکالمه زنده</strong><small>تنظیم اتصال LiveKit برای مکالمه صوتی زنده</small></div><span class="drawer-badge">صدا</span></div>
-          <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit Server URL</span><small>آدرس سرور LiveKit</small></div><div class="setting__field"><input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." autocomplete="off"/></div></div>
-          <div class="setting setting--stacked"><div class="setting__label"><span>Token Endpoint</span><small>مسیر دریافت توکن</small></div><div class="setting__field"><input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://..." autocomplete="off"/></div></div>
-          <div class="setting setting--stacked"><div class="setting__label"><span>Agent Name</span><small>نام عامل صوتی</small></div><div class="setting__field"><input type="text" id="livekitAgentName" class="input" placeholder="ShaynVoiceAgent" autocomplete="off"/></div></div>
-          <button class="menu-action" id="saveLiveKitConfig" type="button"><span class="menu-action__icon">🎙️</span><span><b>ذخیره تنظیمات مکالمه زنده</b><small>اتصال LiveKit را روی همین دستگاه ذخیره می‌کند</small></span><i>←</i></button>
-        </section>
-        <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>اتصال و حریم خصوصی</strong><small>مسیر ارتباط شاین با اینترنت</small></div></div>
           <div class="setting"><div class="setting__label"><span>Privacy Proxy</span><small>وقتی روشن است، درخواست‌های جدید مستقیم ارسال نمی‌شوند.</small></div><label class="switch"><input type="checkbox" id="proxySettingsToggle" /><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
           <button class="menu-action" id="openApiKeysFromSettings"><span class="menu-action__icon">🔑</span><span><b>کلیدها و سرویس‌ها</b><small>مدیریت API، جست‌وجو و اتصال‌ها</small></span><i>←</i></button>
@@ -415,11 +422,11 @@
   </div>
 
   <script src="js/secrets.js?v=176"></script>
-  <script src="js/recoveryManager.js?v=189"></script>
-  <script src="js/codeRepository.js?v=189"></script>
-<script src="js/selfModifier.js?v=189"></script>
-  <script type="module" src="js/hybridBridge.js?v=189"></script>
-  <script type="module" src="js/app.js?v=189"></script>
-  <script type="module" src="js/walletSecurity.js?v=189"></script>
+  <script src="js/recoveryManager.js?v=190"></script>
+  <script src="js/codeRepository.js?v=190"></script>
+<script src="js/selfModifier.js?v=190"></script>
+  <script type="module" src="js/hybridBridge.js?v=190"></script>
+  <script type="module" src="js/app.js?v=190"></script>
+  <script type="module" src="js/walletSecurity.js?v=190"></script>
 </body>
 </html>
