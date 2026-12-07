@@ -1150,7 +1150,39 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}) {
+    const token=getKey('shayn.replicate_api_key');
+    const model=options.model||'black-forest-labs/flux-schnell';
+    const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');
+    const proxyEnabled=localStorage.getItem('shayn.proxy_enabled')==='1';
+    const proxyUrl=String(localStorage.getItem('shayn.proxy_url')||'').trim().replace(/\/$/,'');
+    let proxyError=null;
+    if(proxyEnabled && proxyUrl){
+      try{
+        const r=await fetch(proxyUrl+'/v1/image',{method:'POST',headers:{'Content-Type':'application/json','X-Shayn-Client':'image-generation'},body:JSON.stringify({model,prompt:enrichedPrompt})});
+        const data=await r.json().catch(()=>({}));
+        if(!r.ok) throw new Error(data?.detail||data?.error||('Image gateway HTTP '+r.status));
+        const job=data?.prediction||data;
+        if(!job?.id) throw new Error('Image gateway returned no prediction id.');
+        this.jobs.set(job.id,job);
+        return {...job,_provider:'Replicate via Shayn gateway'};
+      }catch(error){ proxyError=error; }
+    }
+    if(!token) throw new Error(proxyError ? 'مسیر مستقیم تولید تصویر در دسترس نیست و پروکسی تصویر هم خطا داد: '+proxyError.message : 'کلید Replicate تنظیم نشده است.');
+    try{
+      const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+      if(!r.ok){const body=await r.text().catch(()=> '');throw new Error('Replicate error '+r.status+(body?' — '+body.slice(0,300):''));}
+      const job=await r.json();
+      this.jobs.set(job.id,job);
+      return {...job,_provider:'Replicate direct'};
+    }catch(error){
+      const reason=error?.message||String(error);
+      if(/^Failed to fetch$/i.test(reason) || /network|cors|load failed/i.test(reason)){
+        throw new Error('Failed to fetch: دسترسی مستقیم مرورگر به Replicate مسدود شد. پروکسی شاین را روشن و آدرس Worker را تنظیم کن.');
+      }
+      throw error;
+    }
+  }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
