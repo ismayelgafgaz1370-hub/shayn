@@ -39,7 +39,11 @@ class MainActivity : AppCompatActivity() {
   webView.webViewClient = object : WebViewClient() {
    override fun onPageFinished(view: WebView?, url: String?) {
     super.onPageFinished(view, url)
-    deliverWakeCommand()
+    if (url?.contains("cache-reset=1") != true) {
+     webView.postDelayed({ resetWebCacheAndReload() }, 150)
+    } else {
+     deliverWakeCommand()
+    }
    }
   }
   webView.webChromeClient = object : WebChromeClient() {
@@ -62,13 +66,38 @@ class MainActivity : AppCompatActivity() {
    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
   }
 
-  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=1")
+  webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+  webView.clearCache(true)
+  webView.clearHistory()
+  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=2&cache-reset=1")
   if (intent?.getBooleanExtra("shayn_wake", false) == true) {
    window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
     getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
    }
   }
+ }
+
+ private fun resetWebCacheAndReload() {
+  webView.evaluateJavascript("""
+   (async function(){
+    try {
+     if (navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const reg of regs) await reg.unregister();
+     }
+     if (window.caches) {
+      const keys = await caches.keys();
+      for (const key of keys) await caches.delete(key);
+     }
+     if (window.localStorage) localStorage.removeItem("shayn-cache-reset");
+    } catch (e) {}
+   })();
+  """.trimIndent(), null)
+  webView.postDelayed({
+   webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=2&cache-reset=1&ts=" + System.currentTimeMillis())
+  }, 350)
  }
 
  private fun deliverWakeCommand() {
