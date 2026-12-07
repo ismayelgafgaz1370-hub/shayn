@@ -1,38 +1,55 @@
 
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=222', { updateViaCache: 'none' })
-      .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
-      .catch(() => {});
+  let shaynSwReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (shaynSwReloading) return;
+    shaynSwReloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=1', { updateViaCache: 'none' });
+      const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
+      activateWaiting();
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed') activateWaiting();
+        });
+      });
+      await registration.update();
+      activateWaiting();
+    } catch (_) {}
   });
 }
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=222')
+const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=222')
+const proxyPoolReady = import('./proxyPool.js?v=1').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=1')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=1').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=222')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=1').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=1')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=222').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=222')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=1').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=1').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=1').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=1')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -3191,7 +3208,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=222', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=1', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
