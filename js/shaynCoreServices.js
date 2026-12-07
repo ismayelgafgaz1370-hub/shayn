@@ -1583,6 +1583,45 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
   }
 }
 
+export class ShaynToolExecutor {
+  constructor() {
+    this.registry = new Map([
+      ['web_search', { name: '🌐 Web', execute: (text, context) => executeCoreIntent('web_search', text, context) }],
+      ['research', { name: '🔎 Research', execute: (text, context) => executeCoreIntent('research', text, context) }],
+      ['shopping', { name: '🛒 Shopping', execute: (text, context) => executeCoreIntent('shopping', text, context) }],
+      ['travel', { name: '✈️ Travel', execute: (text, context) => executeCoreIntent('travel', text, context) }],
+      ['income', { name: '💰 Income', execute: (text, context) => executeCoreIntent('income', text, context) }],
+      ['finance', { name: '💳 Finance', execute: (text, context) => executeCoreIntent('finance', text, context) }],
+      ['calendar', { name: '📅 Calendar', execute: (text, context) => executeCoreIntent('calendar', text, context) }],
+      ['voice', { name: '🎙️ Voice', execute: (text, context) => executeCoreIntent('voice', text, context) }],
+      ['image_generation', { name: '🖼️ Image', execute: (text, context) => executeCoreIntent('image_generation', text, context) }],
+      ['device_control', { name: '📱 Device', execute: (text, context) => executeCoreIntent('device_control', text, context) }],
+      ['communication', { name: '✉️ Communication', execute: (text, context) => executeCoreIntent('communication', text, context) }],
+      ['file_management', { name: '📁 Files', execute: (text, context) => executeCoreIntent('file_management', text, context) }],
+      ['vision', { name: '👁️ Vision', execute: (text, context) => executeCoreIntent('vision', text, context) }],
+      ['exchange_directory', { name: '📊 Exchange Directory', execute: (text, context) => executeCoreIntent('exchange_directory', text, context) }]
+    ]);
+  }
+
+  getTool(intent) {
+    return this.registry.get(String(intent || '')) || null;
+  }
+
+  listTools() {
+    return [...this.registry.entries()].map(([id, tool]) => ({ id, name: tool.name }));
+  }
+
+  async execute(intent, userText, memoryContext = '') {
+    const tool = this.getTool(intent);
+    if (!tool) return executeCoreIntent(intent, userText, memoryContext);
+    const startedAt = Date.now();
+    const result = await tool.execute(userText, memoryContext);
+    return result;
+  }
+}
+
+export const shaynToolExecutor = new ShaynToolExecutor();
+
 function extractUrlFromCommand(userText) {
   const text = String(userText || '').trim();
   const match = text.match(/https?:\/\/[^\s]+/i);
@@ -1888,6 +1927,27 @@ export class ShaynMultiBrain {
     };
   }
 
+  selectTools(intent, userText = '') {
+    const map = {
+      web_search: ['web_search'],
+      research: ['web_search', 'research'],
+      shopping: ['web_search', 'shopping'],
+      travel: ['web_search', 'travel'],
+      income: ['web_search', 'research', 'income'],
+      finance: ['finance', 'web_search'],
+      calendar: ['calendar'],
+      voice: ['voice'],
+      image_generation: ['image_generation'],
+      device_control: ['device_control'],
+      communication: ['communication'],
+      file_management: ['file_management'],
+      vision: ['vision'],
+      exchange_directory: ['exchange_directory']
+    };
+    const tools = map[intent] || [];
+    return tools.length ? tools : ['none'];
+  }
+
   route(intent, userText = '') {
     const text = String(userText || '');
     const specialists = ['memory', 'planner', 'executor', 'verifier'];
@@ -1895,6 +1955,7 @@ export class ShaynMultiBrain {
     return {
       master: 'master',
       specialists: [...new Set(specialists)],
+      tools: this.selectTools(intent, text),
       intent,
       goal: text,
       routedAt: stamp()
@@ -2388,7 +2449,7 @@ export class ShaynCore {
             sources: []
           };
           try {
-            result = await executeCoreIntent(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
+            result = await shaynToolExecutor.execute(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
             const verification = verifyCoreResult(result, strategyAttempt.intent, strategyAttempt.userText);
             const cachedSearch = webSearchEngine.getSearchResultDetails(strategyAttempt.userText);
             if (cachedSearch?.data?.results) {
