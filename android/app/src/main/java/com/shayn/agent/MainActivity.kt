@@ -96,9 +96,19 @@ class MainActivity: AppCompatActivity() {
    pendingGeoCallback = null
    pendingGeoOrigin = null
   }
+  if (requestCode == WAKE_VOICE_REQUEST) {
+   val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+   val prefs = getSharedPreferences("shayn_device_control", MODE_PRIVATE)
+   if (granted && prefs.getBoolean("wake_on_voice", false)) {
+    try { startForegroundService(Intent(this, ShaynWakeVoiceService::class.java)) } catch (_: Exception) {}
+   } else {
+    prefs.edit().putBoolean("wake_on_voice", false).apply()
+   }
+  }
  }
  companion object {
   private const val LOCATION_REQUEST = 701
+  private const val WAKE_VOICE_REQUEST = 702
   private var pendingGeoOrigin: String? = null
   private var pendingGeoCallback: GeolocationPermissions.Callback? = null
  }
