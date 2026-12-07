@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.shayn.web'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.shayn.web'
+        minSdk 23
+        targetSdk 35
+        versionCode 236
+        versionName '1.0.236'
+    }
+}
+
+dependencies {
+}
