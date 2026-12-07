@@ -2313,6 +2313,10 @@ bind($('#showOperationsWindow'), 'click', (event) => {
   requestAnimationFrame(renderExecutionToggleStates);
 });
 bind($('#showDiagnosticWindow'),'click',openDiagnosticWindow);
+bind($('#openShaynSelfManagement'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.hidden=false; requestAnimationFrame(()=>d.classList.add('open')); });
+bind($('#shaynSelfManagementBack'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.classList.remove('open'); window.setTimeout(()=>{d.hidden=true;},620); });
+bind($('#shaynSelfManagementBackdrop'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.classList.remove('open'); window.setTimeout(()=>{d.hidden=true;},620); });
+
 bind($('#selfModChatSendBtn'),'click',submitSelfModChat);
 bind($('#selfModChatInput'),'keydown',(event)=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitSelfModChat();}});
 renderSelfModChat();
