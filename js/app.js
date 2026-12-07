@@ -2710,8 +2710,27 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=178', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=192', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
-bind($('#openLiveKitKeys'),'click',()=>{const m=$('#liveKitKeysMenu'),b=$('#openLiveKitKeys');if(!m||!b)return;const open=m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',String(open));const a=b.querySelector('i');if(a)a.textContent=open?'⌃':'⌄';});
+
+// منوهای کشویی تنظیمات: هر گروه فقط محتوای مرتبط خودش را باز می‌کند.
+(function setupSettingsDropdowns(){
+  const defs=[
+    ['#openOperationsDropdown','#operationsMenu'],
+    ['#openPersonalizationMenu','#personalizationMenu'],
+    ['#openConnectionMenu','#connectionMenu'],
+    ['#openLiveKitKeys','#liveKitKeysMenu']
+  ];
+  defs.forEach(([btnSel,menuSel])=>{
+    const b=$(btnSel),m=$(menuSel); if(!b||!m)return;
+    bind(b,'click',()=>{
+      const open=m.hidden;
+      m.hidden=!open;
+      b.setAttribute('aria-expanded',String(open));
+      const i=b.querySelector('i'); if(i)i.textContent=open?'⌃':'⌄';
+    });
+  });
+})();
+
