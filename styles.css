@@ -2379,3 +2379,8 @@ body {
 
 /* v192: مرتب‌سازی منوهای تنظیمات */
 .settings-dropdown__menu{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:16px;background:var(--panel);display:flex;flex-direction:column;gap:8px}.settings-dropdown__menu[hidden]{display:none}.settings-dropdown>.menu-action{margin-top:8px}.settings-dropdown>.menu-action i{font-style:normal;font-size:18px}.settings-dropdown__menu>.menu-action{margin:0}.livekit-inner{margin:0;border:0;padding:0;background:transparent}.livekit-inner .drawer-section__head{display:none}
+
+/* Shayn call avatar: keep a still-image fallback visible if canvas video is unavailable. */
+.vision-tile--shayn{position:relative!important;}
+.vision-tile--shayn-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;transform:none!important;}
+.vision-tile--shayn #shaynVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;}
