@@ -54,6 +54,9 @@ class MainActivity: AppCompatActivity() {
   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?v=222")
   if (intent?.getBooleanExtra("shayn_wake", false) == true) {
    window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
+   }
   }
  }
  private fun deliverWakeCommand() {
@@ -62,6 +65,18 @@ class MainActivity: AppCompatActivity() {
   webView.postDelayed({
    webView.evaluateJavascript("(function(){var c=$escaped; if(window.shaynReceiveWakeCommand && !window.__shaynWakeDelivered){window.__shaynWakeDelivered=true; window.shaynReceiveWakeCommand(c);}})();", null)
   }, 900)
+ }
+
+ override fun onNewIntent(newIntent: Intent?) {
+  super.onNewIntent(newIntent)
+  if (newIntent != null) {
+   setIntent(newIntent)
+   if (newIntent.getBooleanExtra("shayn_wake", false)) {
+    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
+    window.decorView.postDelayed({ deliverWakeCommand() }, 500)
+   }
+  }
  }
 
  override fun onResume() {
