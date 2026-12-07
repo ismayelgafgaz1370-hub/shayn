@@ -174,6 +174,7 @@ function getSpeechRecognition() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
+    if (voiceSpeaking) return;
     if (finalText.trim() && !sending) sendMessage(finalText.trim(), { speakReply: true });
   };
   voiceRecognition.onerror = (event) => {
@@ -231,7 +232,9 @@ function speakShayn(text) {
   }
 
   voiceSpeaking = true;
-  try { voiceRecognition?.stop(); } catch (_) {}
+  // Do NOT stop/restart SpeechRecognition for every reply.
+  // Android Chrome can play a notification beep whenever recognition starts/stops.
+  // While Shayn is speaking, recognition results are simply ignored.
   try { synth.cancel(); } catch (_) {}
 
   const speakNow = () => {
@@ -250,18 +253,10 @@ function speakShayn(text) {
       utterance.volume = 1;
 
       utterance.onstart = () => { voiceSpeaking = true; };
-      utterance.onend = () => {
-        voiceSpeaking = false;
-        if (voiceActive) setTimeout(() => {
-          try { voiceRecognition?.start(); } catch (_) {}
-        }, 350);
-      };
+      utterance.onend = () => { voiceSpeaking = false; };
       utterance.onerror = (event) => {
         voiceSpeaking = false;
         console.warn('Shayn TTS:', event?.error || 'unknown');
-        if (voiceActive) setTimeout(() => {
-          try { voiceRecognition?.start(); } catch (_) {}
-        }, 350);
         if (event?.error && !['canceled','interrupted'].includes(event.error)) {
           notify('پخش صدای شاین ناموفق بود.', true);
         }
@@ -271,23 +266,12 @@ function speakShayn(text) {
       synth.resume?.();
       synth.speak(utterance);
 
-      // Android Chrome can pause the speech queue unexpectedly on long replies.
       const keepAlive = setInterval(() => {
         if (!voiceSpeaking) {
           clearInterval(keepAlive);
           return;
         }
         try { synth.resume(); } catch (_) {}
-      }, 800);
-
-      setTimeout(() => {
-        if (!voiceSpeaking && !synth.speaking) {
-          try {
-            synth.cancel();
-            synth.resume?.();
-            synth.speak(utterance);
-          } catch (_) {}
-        }
       }, 900);
     } catch (error) {
       voiceSpeaking = false;
@@ -298,12 +282,17 @@ function speakShayn(text) {
 
   const voices = synth.getVoices ? synth.getVoices() : [];
   if (!voices.length && 'onvoiceschanged' in synth) {
-    const previous = synth.onvoiceschanged;
-    synth.onvoiceschanged = () => {
-      synth.onvoiceschanged = previous || null;
+    const once = () => {
+      synth.onvoiceschanged = null;
       speakNow();
     };
-    setTimeout(speakNow, 700);
+    synth.onvoiceschanged = once;
+    setTimeout(() => {
+      if (synth.onvoiceschanged === once) {
+        synth.onvoiceschanged = null;
+        speakNow();
+      }
+    }, 700);
   } else {
     speakNow();
   }
