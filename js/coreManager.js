@@ -18,7 +18,7 @@ const CORE_TYPES = Object.freeze({
 
 export class ShaynCoreManager {
   constructor() {
-    this.version = '1.0.0';
+    this.version = '1.1.0';
     this.types = [
       { id: CORE_TYPES.CLOUD, name: 'هسته ابری', description: 'پردازش با مدل‌های آنلاین و سرویس‌های ابری.' },
       { id: CORE_TYPES.LOCAL, name: 'هسته محلی', description: 'پردازش روی دستگاه و بدون وابستگی مستقیم به ابر.' },
@@ -31,6 +31,33 @@ export class ShaynCoreManager {
 
   list() {
     return this.types.map(item => ({ ...item }));
+  }
+
+  // Rank execution paths by capability, cost and reliability instead of
+  // blindly trying every online engine in repository order.
+  rankProviders(providers = [], { complex = false, needsWeb = false } = {}) {
+    return [...providers].map((provider, index) => {
+      const quality = Number(provider.quality ?? 70);
+      const speed = Number(provider.speed ?? 70);
+      const stability = Number(provider.stability ?? 70);
+      const cost = Number(provider.cost ?? 50); // lower is better
+      const web = needsWeb && provider.web ? 18 : 0;
+      const reasoning = complex && provider.reasoning ? 14 : 0;
+      const score = quality * 0.34 + speed * 0.20 + stability * 0.28 + (100 - cost) * 0.18 + web + reasoning;
+      return { provider, score, originalIndex: index };
+    }).sort((a, b) => b.score - a.score).map(item => item.provider);
+  }
+
+  executionPlan(text, { configuredProviders = [], keylessAvailable = true } = {}) {
+    const value = normalize(text);
+    const simple = /^(?:سلام|درود|صبح بخیر|شب بخیر|خوبی|چطوری|چه خبر|سلام عشقم|مرسی|ممنون)(?:[!！؟?.,، ]*)$/i.test(value);
+    const needsWeb = /(?:آخرین|امروز|الان|قیمت|خبر|اخبار|جستجو|وب|آنلاین|جدیدترین)/.test(value);
+    const complex = value.length > 180 || /(?:تحلیل|بررسی|مقایسه|چرا|چگونه|از صفر|سپس|بعدش|همزمان)/.test(value);
+    const steps = [];
+    if (keylessAvailable && simple) steps.push({ tier: 'keyless-local', reason: 'درخواست ساده است و بدون اینترنت پاسخ‌پذیر است.' });
+    if (configuredProviders.length) steps.push({ tier: 'cloud-ranked', reason: 'هسته‌های دارای کلید بر اساس کیفیت، سرعت، پایداری و هزینه رتبه‌بندی می‌شوند.' });
+    steps.push({ tier: 'local-fallback', reason: 'اگر مسیرهای بالاتر شکست بخورند، هسته محلی پاسخ می‌دهد.' });
+    return { simple, complex, needsWeb, steps };
   }
 
   choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
