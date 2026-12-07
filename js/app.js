@@ -960,7 +960,7 @@ async function handleUserInput(userInput, options = {}) {
     const semanticRoute = semanticRouter ? await semanticRouter.classify(originalUserInput, understood) : null;
     const semanticWebAllowed =
       explicitWebSearch ||
-      /(?:اخبار|خبرهای?\\s+(?:جدید|امروز)|آخرین\\s+خبر|جست(?:جو|‌وجو)ی\\s+(?:اینترنت|وب))/i.test(originalUserInput);
+      /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
     if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
       renderTitle('در حال جست‌وجو در اینترنت...');
       try {
