@@ -182,7 +182,17 @@ export class LLMRouter {
         return await requestJson(targetUrl, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: provider.model, messages, temperature: 0.65, max_tokens: 1800 })
+          body: JSON.stringify({
+            model: provider.model,
+            messages,
+            temperature: 0.65,
+            max_tokens: 1800,
+            reasoning_effort: shouldUseDeepReasoning(
+              messages.filter(message => message.role === 'user').at(-1)?.content || '',
+              messages.map(message => String(message.content || '')).join('\\n')
+            ) ? 'high' : 'medium',
+            reasoning_format: 'hidden'
+          })
         });
       } catch (chatError) {
         // Do not spend a second request on authentication, quota, or provider errors.
