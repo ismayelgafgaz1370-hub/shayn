@@ -7,8 +7,52 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 
-class ShaynNativeBridge(private val context: Context) {
+class ShaynNativeBridge(private val context: Context) : TextToSpeech.OnInitListener {
+    private var tts: TextToSpeech? = TextToSpeech(context.applicationContext, this)
+    private var ttsReady = false
+    private var pendingSpeech: String? = null
+
+    override fun onInit(status: Int) {
+        ttsReady = status == TextToSpeech.SUCCESS
+        if (ttsReady) {
+            tts?.language = Locale("fa", "IR")
+            tts?.setSpeechRate(0.92f)
+            pendingSpeech?.let {
+                speakNow(it)
+                pendingSpeech = null
+            }
+        }
+    }
+
+    private fun speakNow(text: String) {
+        try {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "shayn-" + System.currentTimeMillis())
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
+    fun speak(text: String): Boolean {
+        val value = text.trim()
+        if (value.isEmpty()) return false
+        if (!ttsReady) {
+            pendingSpeech = value
+            return true
+        }
+        speakNow(value)
+        return true
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking(): Boolean {
+        return try {
+            tts?.stop()
+            true
+        } catch (_: Exception) { false }
+    }
+
     private val prefs = context.getSharedPreferences("shayn_device_control", Context.MODE_PRIVATE)
 
     private fun enabled(): Boolean = prefs.getBoolean("enabled", false)
