@@ -2425,3 +2425,194 @@ body.voice-call-open{overflow:hidden!important}
 @keyframes shaynVoiceRing{0%{transform:scale(.86);opacity:.05}35%{opacity:.55}100%{transform:scale(1.12);opacity:0}}
 @media(max-width:520px){.voice-call-orb{width:min(68vw,235px);height:min(68vw,235px)}.voice-call-overlay__content{padding-top:16px}.voice-call-action{width:56px;height:56px}}
 
+
+
+/* v229 — Responsive sizing: fit Shayn cleanly to every phone viewport */
+html, body {
+  width: 100%;
+  max-width: 100%;
+}
+
+body {
+  font-size: clamp(14px, 3.9vw, 16px);
+  min-width: 0;
+}
+
+.app,
+.chat,
+.messages,
+.composer {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chat {
+  padding-right: 0;
+}
+
+.messages {
+  padding-left: clamp(10px, 3.5vw, 16px);
+  padding-right: clamp(10px, 3.5vw, 16px);
+  padding-top: clamp(62px, 14vw, 72px);
+  padding-bottom: clamp(10px, 3vw, 16px);
+}
+
+.composer {
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.composer__inner,
+.composer__attach {
+  width: 100%;
+  max-width: min(860px, 100%);
+}
+
+.composer__input {
+  min-width: 0;
+  min-height: clamp(42px, 11vw, 44px);
+  max-height: min(120px, 32vh);
+  padding-right: clamp(54px, 15vw, 60px);
+}
+
+.msg {
+  max-width: min(82%, 720px);
+  min-width: 0;
+}
+
+.msg__bubble {
+  min-width: 0;
+  font-size: clamp(14px, 3.8vw, 15px);
+}
+
+.welcome {
+  width: 100%;
+  padding-top: clamp(24px, 8vh, 40px);
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.welcome__mark {
+  font-size: clamp(38px, 12vw, 48px);
+}
+
+.welcome__title {
+  font-size: clamp(21px, 6.2vw, 24px);
+}
+
+.welcome__sub {
+  max-width: min(260px, 82vw);
+}
+
+.welcome__chips {
+  max-width: 94vw;
+}
+
+.chip {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.topbar {
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+}
+
+.sidebar {
+  width: min(var(--sidebar-width), 88vw);
+}
+
+.settings-drawer__panel {
+  width: min(380px, 92vw);
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .messages {
+    gap: 10px;
+  }
+
+  .msg {
+    max-width: 90%;
+  }
+
+  .msg__bubble {
+    padding: 9px 12px;
+  }
+
+  .composer__attach {
+    margin-bottom: 6px;
+  }
+
+  .composer__note {
+    font-size: 10px;
+  }
+
+  .voice-btn {
+    right: clamp(50px, 14vw, 56px);
+  }
+
+  .send-btn {
+    width: clamp(46px, 13vw, 54px);
+    height: clamp(46px, 13vw, 54px);
+  }
+
+  .send-btn svg {
+    width: clamp(28px, 8vw, 36px);
+    height: clamp(28px, 8vw, 36px);
+  }
+}
+
+@media (max-width: 360px) {
+  .messages {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .msg {
+    max-width: 94%;
+  }
+
+  .composer {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .composer__input {
+    padding-left: 10px;
+    padding-right: 52px;
+  }
+}
+
+@media (min-width: 768px) {
+  .chat {
+    padding-right: var(--sidebar-width);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .messages {
+    padding-top: 54px;
+  }
+
+  .welcome {
+    padding-top: 12px;
+    gap: 8px;
+  }
+
+  .welcome__mark {
+    font-size: 34px;
+  }
+
+  .welcome__title {
+    font-size: 20px;
+  }
+}
