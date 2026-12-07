@@ -42,7 +42,7 @@ function write(line) {
 
 async function runSandboxAttack() {
   const target = passwordInput.value;
-  const limit = Math.max(1, Math.min(50000, Number(limitInput.value) || 5000));
+  const limit = Math.max(1, Math.min(10000000000, Number(limitInput.value) || 5000));
   if (!target) {
     status.textContent = 'یک رمز آزمایشی وارد کن.';
     return;
