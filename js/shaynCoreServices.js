@@ -1,5 +1,5 @@
-import { memoryManager } from './memoryManager.js?v=158';
-import { learningEngine } from './learningEngine.js?v=158';
+import { memoryManager } from './memoryManager.js?v=165';
+import { learningEngine } from './learningEngine.js?v=165';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 const getKey = (name) => {
@@ -1604,33 +1604,48 @@ function verifyCoreResult(result, intent = '', userText = '') {
   if (result === null || result === undefined || result === false) {
     return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
   }
+
   if (typeof result === 'string') {
     const value = result.trim();
     if (!value) return { ok: false, reason: 'خروجی ابزار خالی است.' };
+
     if (['web_search', 'research', 'shopping', 'travel', 'income'].includes(intent) &&
-        /(?:نتیجه(?:‌|\s)?ای پیدا نشد|چیزی پیدا نشد|هیچ نتیجه(?:‌|\s)?ای|محصولی پیدا نشد|فرصت قابل اتکایی پیدا نشد|گزارش متنی در دسترس نیست)/i.test(value)) {
+        /(?:نتیجه(?:‌|\\s)?ای پیدا نشد|چیزی پیدا نشد|هیچ نتیجه(?:‌|\\s)?ای|محصولی پیدا نشد|فرصت قابل اتکایی پیدا نشد|گزارش متنی در دسترس نیست|منبع جست‌وجوی وب در دسترس نیست)/i.test(value)) {
       return { ok: false, reason: 'ابزار نتیجه قابل استفاده‌ای پیدا نکرد.' };
     }
+
     if (intent === 'travel' && /(?:بلیط|پرواز|flight|ticket|قیمت|ارزان|cheap|cheapest)/i.test(String(userText))) {
-      const travelTerms = /(?:بلیط|پرواز|flight|ticket|airline|هواپیمایی|فرودگاه|airport|skyscanner|kayak|trip\.com|momondo)/i;
       const sourceDetails = webSearchEngine.getSearchResultDetails(String(userText || ''));
-      const sources = sourceDetails?.data?.results || [];
-      const sourceText = sources.map(x => String((x?.title || '') + ' ' + (x?.content || '') + ' ' + (x?.url || ''))).join(' ');
+      const sources = Array.isArray(sourceDetails?.data?.results) ? sourceDetails.data.results : [];
+      const sourceText = sources
+        .map(x => String((x?.title || '') + ' ' + (x?.content || '') + ' ' + (x?.url || '')))
+        .join(' ');
+
+      const travelTerms = /(?:بلیط|پرواز|flight|ticket|airline|هواپیمایی|فرودگاه|airport|skyscanner|kayak|trip\\.com|momondo)/i;
+      const originTerms = /(?:کیش|kish|کیش\\s*ایرلند|kish\\s*island|KIH|کیش\\s*ایرلاین)/i;
+      const destinationTerms = /(?:تهران|tehran|مهرآباد|mehrabad|THR)/i;
+      const priceTerms = /(?:£|\\$|€|ریال|تومان|USD|EUR|GBP|از\\s+\\d|\\d[\\d,.٬،]*\\s*(?:دلار|یورو|پوند|ریال|تومان))/i;
+
       const hasTravelSource = travelTerms.test(sourceText);
-      const hasOrigin = /(?:ایران|iran|تهران|tehran|ika)/i.test(sourceText);
-      const hasDestination = /(?:چین|china|shanghai|شانگهای|beijing|پکن|urumqi|ارومچی)/i.test(sourceText);
-      const hasPrice = /(?:\£|\$|€|ریال|تومان|USD|EUR|GBP|از\s+\d|\d[\d,.]*\s*(?:دلار|یورو|پوند|ریال|تومان))/i.test(sourceText + ' ' + value);
-      if (!hasTravelSource || !hasOrigin || !hasDestination || !hasPrice) {
-        return { ok: false, reason: 'نتیجه سفر قابل‌اعتبارسنجی نیست؛ منبع مرتبط با مسیر و قیمت معتبر پیدا نشد.' };
+      const hasOrigin = originTerms.test(sourceText);
+      const hasDestination = destinationTerms.test(sourceText);
+      const hasPrice = priceTerms.test(sourceText + ' ' + value);
+
+      if (!sources.length || !hasTravelSource || !hasOrigin || !hasDestination || !hasPrice) {
+        return {
+          ok: false,
+          reason: 'نتیجه بلیط قابل‌اعتبارسنجی نیست؛ برای مسیر کیش به تهران منبع وبی مرتبط و قیمت معتبر ثبت نشده است.'
+        };
       }
     }
   }
+
   if (typeof result === 'object' && result.status === 'awaiting_confirmation') {
     return { ok: true, pending: true, reason: 'برای ادامه، تأیید کاربر لازم است.', checkedAt: stamp() };
   }
+
   return { ok: true, checkedAt: stamp() };
 }
-
 function isSafeToRetry(intent, userText = '') {
   if (['web_search', 'research', 'shopping', 'income'].includes(intent)) return true;
   if (intent === 'travel') {
@@ -2396,9 +2411,11 @@ export class ShaynCore {
               (n + 1) + '. ' + (x.title || '') + '\n' + (x.content || '') + '\n' + (x.url || '')
             )].join('\n\n').trim();
             if (!fallbackText) throw new Error('مسیر جایگزین نیز نتیجه‌ای نداشت.');
+            const fallbackVerification = verifyCoreResult(fallbackText, intent, userText);
+            if (!fallbackVerification.ok) throw new Error(fallbackVerification.reason);
             result = fallbackText;
             fallbackUsed = true;
-            setCoreStep(mission, i, 'completed', { result: 'عملیات با مسیر جایگزین تکمیل شد.', fallbackUsed: true });
+            setCoreStep(mission, i, 'completed', { result: 'عملیات با مسیر جایگزین و خروجی معتبر تکمیل شد.', fallbackUsed: true, verification: fallbackVerification });
           } catch (fallbackError) {
             lastError = fallbackError;
           }
@@ -2431,6 +2448,10 @@ export class ShaynCore {
     }
 
     if (finalError) {
+      mission.status = 'failed';
+      mission.stopReason = String(finalError.message || finalError);
+      mission.updatedAt = stamp();
+      try { this.saveMission(mission); } catch (_) {}
       try {
         await this.learning.registerOutcome({
           intent,
@@ -2450,6 +2471,9 @@ export class ShaynCore {
     const verification = shaynMultiBrain.verify(mission.result, intent);
     if (!verification.ok) {
       mission.status = 'failed';
+      mission.stopReason = verification.reason;
+      mission.updatedAt = stamp();
+      try { this.saveMission(mission); } catch (_) {}
       throw new Error(verification.reason);
     }
     mission.status = 'completed';
