@@ -1,36 +1,39 @@
-const CACHE_NAME = 'shayn-shell-v168';
-const SHELL = [
-  '/',
-  '/index.html?v=168',
-  '/styles.css?v=168',
-  '/js/app.js?v=168',
-  '/js/colloquialUnderstanding.js?v=168',
-  '/js/shaynCoreServices.js?v=168',
-  '/js/memoryManager.js?v=168',
-  '/js/learningEngine.js?v=168',
-  '/js/localIntelligenceCore.js?v=168',
-  '/js/offlineCore.js?v=168',
-  '/js/coreManager.js?v=168',
-  '/js/llmRouter.js?v=168',
-  '/js/intentRouter.js?v=168',
-  '/js/proxyPool.js?v=168',
-  '/proxy/shaynPrivacyProxyWorker.js?v=168',
-  '/js/hybridBridge.js?v=168',
-  '/js/voiceAgent.js?v=168',
-  '/js/visionAgent.js?v=168',
-  '/js/multiAgentOrchestrator.js?v=168',
-  '/js/accessManager.js?v=168',
-  '/js/securityGuard.js?v=168',
-  '/js/userApprovalCenter.js?v=168',
-  '/js/emergencyStop.js?v=168',
-  '/js/activityMonitor.js?v=168',
-  '/js/retryFallbackEngine.js?v=168',
-  '/js/liveKitVoiceAgent.js?v=168',
-  '/js/walletSecurity.js?v=168'
+const CACHE_NAME = 'shayn-shell-v170';
+const BASE = new URL('./', self.location);
+const cacheUrl = (file) => new URL(file + '?v=170', BASE).href;
+
+const SHELL_FILES = [
+  'index.html',
+  'styles.css',
+  'js/app.js',
+  'js/colloquialUnderstanding.js',
+  'js/shaynCoreServices.js',
+  'js/memoryManager.js',
+  'js/learningEngine.js',
+  'js/localIntelligenceCore.js',
+  'js/offlineCore.js',
+  'js/coreManager.js',
+  'js/llmRouter.js',
+  'js/intentRouter.js',
+  'js/proxyPool.js',
+  'proxy/shaynPrivacyProxyWorker.js',
+  'js/hybridBridge.js',
+  'js/voiceAgent.js',
+  'js/visionAgent.js',
+  'js/multiAgentOrchestrator.js',
+  'js/accessManager.js',
+  'js/securityGuard.js',
+  'js/userApprovalCenter.js',
+  'js/emergencyStop.js',
+  'js/activityMonitor.js',
+  'js/retryFallbackEngine.js',
+  'js/liveKitVoiceAgent.js',
+  'js/walletSecurity.js'
 ];
+const SHELL = SHELL_FILES.map(cacheUrl);
+const INDEX_URL = cacheUrl('index.html');
 
 self.addEventListener('install', event => {
-  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(SHELL.map(url => cache.add(url).catch(() => null)));
@@ -46,21 +49,28 @@ self.addEventListener('activate', event => {
   })());
 });
 
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(new URL('.', BASE).pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
-        const cache = await caches.open(CACHE_NAME);
-        cache.put('/index.html?v=168', response.clone()).catch(() => {});
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(INDEX_URL, response.clone()).catch(() => {});
+        }
         return response;
       } catch (_) {
-        return (await caches.match('/index.html?v=168')) || Response.error();
+        return (await caches.match(request)) || (await caches.match(INDEX_URL)) || Response.error();
       }
     })());
     return;
