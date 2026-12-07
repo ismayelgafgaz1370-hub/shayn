@@ -2262,9 +2262,3 @@ body {
 }
 
 
-/* v134: کمی کوچک‌تر شدن کل محیط تست */
-.chat { zoom: 0.92; }
-
-/* v134 test marker */
-.welcome__circle { background:#2563EB !important; }
-.welcome__circle--second { background:#93C5FD !important; }
