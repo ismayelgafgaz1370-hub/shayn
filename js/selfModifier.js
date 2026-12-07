@@ -122,8 +122,16 @@ async function rollbackLastCodeChange() {
   return false;
 }
 
+async function proposeInstruction(instruction, planner) {
+  const text = String(instruction || '').trim();
+  if (!text) throw new Error('دستور تغییر خالی است.');
+  if (typeof planner !== 'function') throw new Error('موتور پیشنهاد تغییر آماده نیست.');
+  return planner(text);
+}
+
 window.ShaynSelfModifier = {
   requestChange,
+  proposeInstruction,
   approveChange,
   rollbackLastCodeChange,
   getProposal: id => get(PROPOSAL_STORE, id)
