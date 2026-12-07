@@ -2286,14 +2286,16 @@ bind($('#deviceControlToggle'), 'change', (event) => {
 });
 bind($('#wakeOnVoiceToggle'), 'change', (event) => {
   const enabled = !!event.target.checked;
-  if (enabled) {
-    const ok = window.shaynAndroid?.available?.() ? window.shaynAndroid.requestWakeOnVoicePermission() : false;
-    if (window.shaynAndroid?.available?.() && !ok) {
+  if (enabled && window.shaynAndroid?.available?.()) {
+    const ok = setWakeOnVoiceEnabled(true);
+    if (!ok) {
       event.target.checked = false;
       setWakeOnVoiceEnabled(false);
-      notify('برای بیدارباش صوتی، اجازه میکروفون را در برنامه شاین فعال کن.', true);
+      notify('بیدارباش صوتی فعال نشد؛ اجازه میکروفون را بررسی کن.', true);
       return;
     }
+    notify('بیدارباش صوتی روشن شد؛ اگر اندروید اجازه میکروفون خواست، تأییدش کن.');
+    return;
   }
   setWakeOnVoiceEnabled(enabled);
   notify(enabled ? 'بیدارباش صوتی شاین روشن شد.' : 'بیدارباش صوتی شاین خاموش شد.');
