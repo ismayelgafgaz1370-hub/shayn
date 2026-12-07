@@ -185,9 +185,9 @@ export class LLMRouter {
           body: JSON.stringify({ model: provider.model, messages, temperature: 0.65, max_tokens: 1800 })
         });
       } catch (chatError) {
-        // Groq also exposes an OpenAI-compatible Responses API. If the Chat
-        // endpoint is unavailable from the browser, retry the same request
-        // through /responses before falling back to the local engine.
+        // Do not spend a second request on authentication, quota, or provider errors.
+        // The alternate Responses endpoint is only a transport/compatibility fallback.
+        if (chatError?.status && ![404, 405, 415].includes(chatError.status)) throw chatError;
         const responsesData = await requestJson('https://api.groq.com/openai/v1/responses', {
           method: 'POST',
           headers,
@@ -247,7 +247,7 @@ export class LLMRouter {
 
     // Online/cloud engine is always the primary response path.
     // Local/offline is used only when no cloud key exists or every cloud provider fails.
-    const userMessage = messages.find(message => message.role === 'user')?.content || '';
+    const userMessage = messages.filter(message => message.role === 'user').at(-1)?.content || '';
     // Free-only mode: use Groq's free tier when configured. Never silently spend paid OpenAI/Grok API credits.
     const configured = this.providers.filter(provider => provider.id === 'groq' && (key(provider.key) || window.GROQ_API_KEY));
     const normalizedMessage = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
@@ -294,6 +294,19 @@ export class LLMRouter {
           const data = await this.call(provider, requestMessages);
           let text = extractText(provider.id, data);
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
+          if (isWeakChatReply(text, userMessage)) {
+            const repairInstruction = {
+              role: 'system',
+              content: 'پاسخ قبلی تکراری، ناقص یا نامرتبط بود. درخواست کاربر را دوباره بفهم و یک پاسخ مستقیم، طبیعی و کامل بده. متن درخواست را عیناً تکرار نکن. اگر اطلاعات کافی نداری، یک سؤال روشن‌کننده بپرس و چیزی نساز.'
+            };
+            const repairMessages = requestMessages.length && requestMessages[0].role === 'system'
+              ? [requestMessages[0], repairInstruction, ...requestMessages.slice(1)]
+              : [repairInstruction, ...requestMessages];
+            const repaired = await this.call(provider, repairMessages);
+            const repairedText = extractText(provider.id, repaired);
+            if (repairedText && !isWeakChatReply(repairedText, userMessage)) text = repairedText;
+            else throw new Error('پاسخ مدل تکراری یا ناقص بود؛ تلاش اصلاحی هم نتیجه قابل استفاده نداد.');
+          }
           return {
             text,
             provider: provider.id,
