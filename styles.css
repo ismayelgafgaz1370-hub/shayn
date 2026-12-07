@@ -178,6 +178,9 @@ ul {
   height: 58px;
 }
 
+.hamburger-icon{width:20px;height:20px;display:flex;flex-direction:column;justify-content:center;gap:4px;}
+.hamburger-icon span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor;}
+
 .icon-btn svg {
   width: 20px;
   height: 20px;
