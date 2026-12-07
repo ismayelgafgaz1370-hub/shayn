@@ -246,7 +246,9 @@ async function startLiveKitVoiceConversation() {
   try {
     liveKitSession = await voiceAgent.start({
       roomName: 'shayn-personal',
-      participantName: 'shayn-user'
+      participantName: 'shayn-user',
+      publishMicrophone: true,
+      publishCamera: false
     });
     const { room, livekit } = liveKitSession;
     room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
@@ -408,6 +410,84 @@ function toggleVisionMic() {
     voiceActive = false;
     try { recognition?.stop(); } catch (_) {}
   }
+}
+
+
+async function startLiveKitVideoConversation() {
+  const module = await voiceAgentReady;
+  if (!module?.voiceAgent) throw new Error('موتور تماس زنده آماده نیست.');
+  voiceAgent = module.voiceAgent;
+  voiceAgent.configure({
+    agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent',
+    onStatus: (status) => {
+      if (status === 'active') notify('تماس تصویری شاین از طریق LiveKit فعال شد.');
+    }
+  });
+  const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: true, publishCamera: true });
+  liveKitSession = session;
+  const { room, livekit } = session;
+  room.on(livekit.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+    const element = track.attach();
+    element.autoplay = true;
+    element.setAttribute('playsinline', '');
+    element.setAttribute('aria-label', track.kind === livekit.Track.Kind.Video ? 'تصویر پاسخ شاین' : 'صدای پاسخ شاین');
+    if (track.kind === livekit.Track.Kind.Video) {
+      const shaynVideo = $('#shaynVideo');
+      if (shaynVideo) {
+        stopShaynVideo();
+        shaynVideo.srcObject = element.srcObject || null;
+        shaynVideo.play?.().catch(() => {});
+        element.style.display = 'none';
+      } else {
+        document.body.appendChild(element);
+      }
+    } else {
+      document.body.appendChild(element);
+      liveKitAudioElements.push(element);
+    }
+  });
+  const localVideo = $('#visionVideo');
+  if (localVideo) {
+    localVideo.srcObject = room.localParticipant.videoTrackPublications?.values?.().next?.().value?.track?.mediaStreamTrack
+      ? new MediaStream([room.localParticipant.videoTrackPublications.values().next().value.track.mediaStreamTrack])
+      : null;
+    localVideo.muted = true;
+    localVideo.play?.().catch(() => {});
+  }
+  visionActive = true;
+  visionMicActive = true;
+  $('#visionDrawer')?.classList.add('open');
+  $('#visionDrawer')?.removeAttribute('hidden');
+  $('#visionAskBtn')?.setAttribute('disabled', '');
+  $('#visionStatus') && ($('#visionStatus').textContent = 'تماس تصویری زنده برقرار است.');
+  $('#visionMicStatus') && ($('#visionMicStatus').textContent = 'میکروفون فعال است');
+  const mic = $('#visionMicBtn');
+  if (mic) {
+    mic.dataset.active = '1';
+    mic.textContent = '🎙️ میکروفون روشن';
+  }
+  notify('تماس تصویری زنده برقرار شد.');
+  return true;
+}
+
+async function stopLiveKitVideoConversation() {
+  if (!liveKitSession) return;
+  try {
+    await voiceAgent?.stop?.();
+  } catch (_) {}
+  liveKitSession = null;
+  visionActive = false;
+  visionMicActive = false;
+  const localVideo = $('#visionVideo');
+  if (localVideo) localVideo.srcObject = null;
+  stopShaynVideo();
+  $('#visionStatus') && ($('#visionStatus').textContent = 'تماس تصویری قطع شد.');
+  $('#visionMicStatus') && ($('#visionMicStatus').textContent = 'میکروفون خاموش است');
+  $('#visionDrawer')?.classList.remove('open');
+  window.setTimeout(() => {
+    const drawer = $('#visionDrawer');
+    if (drawer && !drawer.classList.contains('open')) drawer.hidden = true;
+  }, 250);
 }
 
 async function startVisionConversation() {
@@ -2060,11 +2140,19 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
 });
 bind($('#voiceBtn'), 'click', toggleVoiceConversation);
-bind($('#cameraBtn'), 'click', startVisionConversation);
+bind($('#cameraBtn'), 'click', async () => {
+  const liveKit = await liveKitReady;
+  if (liveKit?.isConfigured?.()) {
+    try { await startLiveKitVideoConversation(); }
+    catch (error) { notify('شروع تماس تصویری ناموفق بود: ' + (error?.message || error), true); }
+  } else {
+    await startVisionConversation();
+  }
+});
 bind($('#visionMicBtn'), 'click', toggleVisionMic);
-bind($('#visionCloseBtn'), 'click', stopVisionConversation);
-bind($('#visionCloseBackdrop'), 'click', stopVisionConversation);
-bind($('#visionStopBtn'), 'click', stopVisionConversation);
+bind($('#visionCloseBtn'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
+bind($('#visionCloseBackdrop'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
+bind($('#visionStopBtn'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
 bind($('#visionAskBtn'), 'click', captureVisionFrame);
 bind(inputEl, 'input', () => {
   if (sendBtn) sendBtn.disabled = !inputEl.value.trim() || sending;
