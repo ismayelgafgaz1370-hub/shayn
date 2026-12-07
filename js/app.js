@@ -318,10 +318,12 @@ function setVoiceCallMute(muted) {
   const recognition = voiceRecognition;
   const mute = $('#voiceCallMute');
   if (muted) {
-    try { recognition?.stop(); } catch (_) {}
+    try { liveKitSession?.room?.localParticipant?.setMicrophoneEnabled?.(false); } catch (_) {}
+    try { recognition?.stop(); }
     if (mute) { mute.setAttribute('aria-pressed', 'true'); mute.textContent = '🔇'; }
     updateVoiceCallOverlay(true, 'میکروفون خاموش است');
   } else {
+    try { liveKitSession?.room?.localParticipant?.setMicrophoneEnabled?.(true); } catch (_) {}
     if (mute) { mute.setAttribute('aria-pressed', 'false'); mute.textContent = '🎙️'; }
     try { if (recognition && voiceActive) recognition.start(); } catch (_) {}
     updateVoiceCallOverlay(true, 'گوش می‌دم...');
@@ -641,6 +643,7 @@ async function toggleVoiceConversation() {
 
   voiceReplyMode = true;
   voiceActive = true;
+  openVoiceCallOverlay('گوش می‌دم...');
   voiceBtnState(true);
   try {
     unlockShaynAudio();
