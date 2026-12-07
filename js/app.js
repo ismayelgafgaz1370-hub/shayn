@@ -602,7 +602,19 @@ async function startLiveKitVoiceConversation() {
     if (!remoteAgentDetected) throw new Error('Voice Agent شاین وارد Room نشد');
     if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
 
-    // بعد از دریافت صدای Agent میکروفون را روشن می‌کنیم تا صدای خوشامد/خروجی Agent دوباره به خودش برنگردد.
+    // خوشامد اولیه قبل از باز کردن میکروفون پخش می‌شود تا صدای شاین وارد میکروفون نشود.
+    try {
+      const greeting = 'سلام اسماعیل، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
+      voiceSpeaking = true;
+      updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
+      await speakShayn(greeting);
+    } catch (_) {
+      // اگر TTS مرورگر در دسترس نبود، اتصال همچنان ادامه پیدا می‌کند.
+    } finally {
+      voiceSpeaking = false;
+    }
+
+    // بعد از خوشامد، میکروفون را برای مکالمه دوطرفه روشن می‌کنیم.
     try {
       await room.localParticipant.setMicrophoneEnabled(true, {
         echoCancellation: true,
@@ -615,15 +627,6 @@ async function startLiveKitVoiceConversation() {
 
     settled = true;
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
-
-    // بعد از اتصال موفق، Agent یک خوشامد کوتاه را خودش شروع می‌کند.
-    try {
-      const greeting = 'سلام اسماعیل، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
-      if (liveKitSession?.room?.localParticipant?.publishData) {
-        const payload = new TextEncoder().encode(JSON.stringify({ type: 'shayn_greeting', text: greeting }));
-        await liveKitSession.room.localParticipant.publishData(payload, { reliable: true });
-      }
-    } catch (_) {}
 
     return true;
   } catch (error) {
