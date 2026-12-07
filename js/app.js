@@ -512,7 +512,7 @@ async function speakWithIndependentTts(text) {
 }
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message || !voiceActive) return;
+  if (!message) return;
   voiceSpeaking = true;
   updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
   shaynTtsQueue = shaynTtsQueue
