@@ -27,7 +27,9 @@ export class VoiceAgent {
     this.session = await connectLiveKit({
       roomName: options.roomName || 'shayn-personal',
       participantName: options.participantName || 'shayn-user',
-      agentName: options.agentName || this.agentName
+      agentName: options.agentName || this.agentName,
+      publishMicrophone: options.publishMicrophone !== false,
+      publishCamera: options.publishCamera === true
     });
     this.active = true;
     this.onStatus?.('active', this.session);
