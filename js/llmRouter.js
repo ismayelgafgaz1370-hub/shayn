@@ -248,7 +248,8 @@ export class LLMRouter {
     // Online/cloud engine is always the primary response path.
     // Local/offline is used only when no cloud key exists or every cloud provider fails.
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
-    const configured = this.providers.filter(provider => key(provider.key) || (provider.id === 'groq' && window.GROQ_API_KEY));
+    // Free-only mode: use Groq's free tier when configured. Never silently spend paid OpenAI/Grok API credits.
+    const configured = this.providers.filter(provider => provider.id === 'groq' && (key(provider.key) || window.GROQ_API_KEY));
     const normalizedMessage = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
     const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalizedMessage);
 
@@ -284,32 +285,14 @@ export class LLMRouter {
     for (const provider of ordered) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const data = await this.call(provider, messages);
-          let text = extractText(provider.id, data);
           const conversationForReasoning = messages.map(message => String(message.content || '')).join('\n');
           const deepReasoning = shouldUseDeepReasoning(userMessage, conversationForReasoning);
-          if (isWeakChatReply(text, userMessage) || deepReasoning) {
-            try {
-              const qualityPassMessages = [
-                ...messages,
-                {
-                  role: 'system',
-                  content: deepReasoning
-                    ? 'این درخواست نیاز به دقت بالاتر دارد. پاسخ پیش‌نویس را در سکوت ارزیابی و اصلاح کن: منظور واقعی کاربر، همه قیود، زمینه قبلی، ابهام‌ها، سازگاری منطقی، صحت محاسبات و کامل‌بودن پاسخ را بررسی کن. اگر چیزی نامطمئن است آن را به‌عنوان واقعیت قطعی بیان نکن. سپس فقط بهترین پاسخ نهایی را بده؛ متن تحلیل داخلی، نقد خودت یا زنجیره فکر را نمایش نده.'
-                    : 'پاسخ قبلی کیفیت کافی نداشت. همان درخواست کاربر را دوباره از صفر تحلیل کن؛ متن کاربر را تکرار نکن، نیت و محدودیت‌هایش را دقیق رعایت کن، و یک پاسخ طبیعی، مفید و مستقیم به فارسی بده. فقط پاسخ نهایی را بنویس.'
-                }
-              ];
-              if (deepReasoning) {
-                qualityPassMessages.push({
-                  role: 'assistant',
-                  content: text
-                });
-              }
-              const repaired = await this.call(provider, qualityPassMessages);
-              const repairedText = extractText(provider.id, repaired);
-              if (repairedText) text = repairedText;
-            } catch (_) {}
-          }
+          const requestMessages = deepReasoning
+            ? [...messages, { role: 'system', content: 'این درخواست پیچیده است. در همین پاسخ، منظور واقعی کاربر، زمینه و حافظه مرتبط، همه محدودیت‌ها و شرط‌ها، گزینه‌های ممکن، منطق، محاسبات و عدم‌قطعیت را دقیق بررسی کن. اگر داده‌ای نداری حدس را واقعیت جلوه نده. پاسخ نهایی را کامل اما متناسب با نیاز کاربر بنویس و تحلیل داخلی را نمایش نده.' }]
+            : messages;
+          // One model request per turn: deeper reasoning is requested in the same call to conserve free-tier quota.
+          const data = await this.call(provider, requestMessages);
+          let text = extractText(provider.id, data);
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
           return {
             text,
