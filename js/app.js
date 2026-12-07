@@ -534,12 +534,12 @@ function normalizeAssistantText(message) {
     .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
   // پاسخ قابل نمایش شاین باید فارسی و محاوره‌ای بماند؛ نشانی و ذکر منبع خام را نشان نده.
   text = text
-    .replace(/https?:\\/\\/[^\\s)]+/gi, '')
-    .replace(/^[ \\t]*(?:منبع(?: داده)?|source|sources?|url)\\s*[:：].*$/gim, '')
+    .replace(/https?:\/\/[^\s)]+/gi, '')
+    .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/[A-Za-z]/g, '')
-    .replace(/[ \\t]{2,}/g, ' ')
-    .replace(/\\n[ \\t]*\\n[ \\t]*(?:منبع(?: داده)?|source|sources?|url)\\s*[:：].*$/gim, '')
-    .replace(/\\n{3,}/g, '\\n\\n')
+     .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
   return text;
 }
