@@ -31,7 +31,8 @@ const SHELL_FILES = [
   'js/retryFallbackEngine.js',
   'js/liveKitVoiceAgent.js',
   'js/walletSecurity.js',
-  'js/recoveryManager.js'
+  'js/recoveryManager.js',
+  'js/codeRepository.js'
 ];
 const SHELL = SHELL_FILES.map(cacheUrl);
 const INDEX_URL = cacheUrl('index.html');
