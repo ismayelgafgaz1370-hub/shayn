@@ -6,6 +6,18 @@ import android.provider.Settings
 import android.webkit.JavascriptInterface
 
 class ShaynNativeBridge(private val context: Context) {
+    private val prefs = context.getSharedPreferences("shayn_device_control", Context.MODE_PRIVATE)
+
+    private fun enabled(): Boolean = prefs.getBoolean("enabled", false)
+
+    @JavascriptInterface
+    fun isDeviceControlEnabled(): Boolean = enabled()
+
+    @JavascriptInterface
+    fun setDeviceControlEnabled(value: Boolean): Boolean {
+        prefs.edit().putBoolean("enabled", value).apply()
+        return value
+    }
     @JavascriptInterface
     fun openAccessibilitySettings() {
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -16,6 +28,7 @@ class ShaynNativeBridge(private val context: Context) {
 
     @JavascriptInterface
     fun startSnappRide(request: String): Boolean {
+        if (!enabled()) return false
         val parts = request.split("|||", limit = 2)
         val origin = parts.getOrNull(0)?.trim().orEmpty()
         val destination = parts.getOrNull(1)?.trim().orEmpty()
@@ -32,6 +45,7 @@ class ShaynNativeBridge(private val context: Context) {
 
     @JavascriptInterface
     fun openApp(packageName: String): Boolean {
+        if (!enabled()) return false
         val pm = context.packageManager
         val info = try { pm.getApplicationInfo(packageName, 0) } catch (_: Exception) { return false }
         val label = pm.getApplicationLabel(info).toString()
@@ -43,6 +57,7 @@ class ShaynNativeBridge(private val context: Context) {
 
     @JavascriptInterface
     fun requestAppPermission(packageName: String, action: String): Boolean {
+        if (!enabled()) return false
         val pm = context.packageManager
         val info = try { pm.getApplicationInfo(packageName, 0) } catch (_: Exception) { return false }
         return ShaynPermissionManager.request(
@@ -59,7 +74,9 @@ class ShaynNativeBridge(private val context: Context) {
     }
 
     @JavascriptInterface
-    fun openUrl(url: String): Boolean = try {
+    fun openUrl(url: String): Boolean {
+        if (!enabled()) return false
+        return try {
         context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         true
     } catch (_: Exception) { false }
