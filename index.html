@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="190" />
+  <meta name="shayn-build" content="192" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=190" />
+  <link rel="stylesheet" href="styles.css?v=192" />
 </head>
 <body>
   <div class="app" id="app">
@@ -85,7 +85,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="تغییر شماره: 190">190</div>
+          <div class="welcome__change-number" aria-label="تغییر شماره: 192">192</div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -261,10 +261,10 @@
         <div id="apiKeysStatus" class="api-keys-status" aria-live="polite"></div>
         <p class="api-keys-note">کلیدها روی همین دستگاه ذخیره می‌شوند. فقط سرویس‌هایی را فعال کن که واقعاً لازم داری.</p>
         <section class="drawer-section" id="liveKitKeysSection">
-          <div class="drawer-section__head"><div><strong>کلید و اتصال مکالمه زنده</strong><small>درخواست و تنظیم اطلاعات اتصال LiveKit از بخش کلیدها و سرویس‌ها</small></div><span class="drawer-badge">صدا</span></div>
-          <button class="menu-action" id="openLiveKitKeys" type="button" aria-expanded="true" aria-controls="liveKitKeysMenu"><span class="menu-action__icon">🎙️</span><span><b>باز کردن کلیدهای مکالمه زنده</b><small>اطلاعات سرور، Token Endpoint و Agent</small></span><i>⌃</i></button>
-          <div id="liveKitKeysMenu">
-        <section class="drawer-section">
+          <div class="drawer-section__head"><div><strong>اتصال مکالمه زنده</strong><small>تنظیم اطلاعات اتصال LiveKit</small></div><span class="drawer-badge">صدا</span></div>
+          <button class="menu-action" id="openLiveKitKeys" type="button" aria-expanded="false" aria-controls="liveKitKeysMenu"><span class="menu-action__icon">🎙️</span><span><b>باز کردن تنظیمات مکالمه زنده</b><small>سرور، Token Endpoint و Agent</small></span><i>⌄</i></button>
+          <div id="liveKitKeysMenu" hidden>
+        <section class="drawer-section livekit-inner">
           <div class="drawer-section__head"><div><strong>مکالمه زنده</strong><small>تنظیم اتصال LiveKit برای مکالمه صوتی زنده</small></div><span class="drawer-badge">صدا</span></div>
           <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit Server URL</span><small>آدرس سرور LiveKit</small></div><div class="setting__field"><input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." autocomplete="off"/></div></div>
           <div class="setting setting--stacked"><div class="setting__label"><span>Token Endpoint</span><small>مسیر دریافت توکن</small></div><div class="setting__field"><input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://..." autocomplete="off"/></div></div>
@@ -276,7 +276,7 @@
 
         <section class="drawer-section proxy-card">
           <div class="drawer-section__head"><div><strong>Privacy Proxy</strong><small>مسیر امن درخواست‌های شاین</small></div><span class="drawer-badge">شبکه</span></div>
-          <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>Privacy Proxy</span><small>استخر رله‌های مورداعتماد، انتخاب خودکار سریع‌ترین و حذف خودکار رله‌های خراب</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button><button class="btn btn--secondary proxy-switch" id="proxySwitch" type="button" aria-pressed="false">پروکسی خاموش</button></div><div class="setting__field"><input type="url" id="manualProxyInput" class="input" placeholder="مثلاً https://proxy.example.com" autocomplete="off"/><button class="btn btn--secondary" id="addManualProxy">افزودن پروکسی من</button></div><div class="setting__field"><textarea id="proxyPoolInput" class="input proxy-pool-input" rows="4" placeholder="یا چند رله مورداعتماد، هر خط یک آدرس؛ حداکثر ۱۰۰۰ رله"></textarea><button class="btn btn--secondary" id="addProxyPool">افزودن به استخر</button><button class="btn btn--secondary" id="checkProxyPool">بررسی استخر</button></div><div id="proxyPoolStatus" class="api-keys-status" aria-live="polite">استخر: ۰ رله از حداکثر ۱۰۰۰</div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div>
+          <div class="setting setting--stacked proxy-settings"><div class="setting__label"><span>پروکسی حریم خصوصی</span><small>استخر رله‌های مورداعتماد؛ انتخاب سریع‌ترین رله و حذف خودکار رله‌های خراب</small></div><div class="setting__field"><input type="url" id="proxyUrlInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/><button class="btn btn--secondary" id="saveProxyUrl">ذخیره</button><button class="btn btn--secondary" id="testProxy">تست</button><button class="btn btn--secondary proxy-switch" id="proxySwitch" type="button" aria-pressed="false">پروکسی خاموش</button></div><div class="setting__field"><input type="url" id="manualProxyInput" class="input" placeholder="مثلاً https://proxy.example.com" autocomplete="off"/><button class="btn btn--secondary" id="addManualProxy">افزودن پروکسی من</button></div><div class="setting__field"><textarea id="proxyPoolInput" class="input proxy-pool-input" rows="4" placeholder="یا چند رله مورداعتماد، هر خط یک آدرس؛ حداکثر ۱۰۰۰ رله"></textarea><button class="btn btn--secondary" id="addProxyPool">افزودن به استخر</button><button class="btn btn--secondary" id="checkProxyPool">بررسی استخر</button></div><div id="proxyPoolStatus" class="api-keys-status" aria-live="polite">استخر: ۰ رله از حداکثر ۱۰۰۰</div><div id="proxyStatus" class="api-keys-status" aria-live="polite">پروکسی خاموش</div>
         </section>
         <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>هوش مصنوعی و جست‌وجو</strong><small>مدل‌ها و موتورهای آنلاین</small></div></div>
@@ -304,7 +304,7 @@
 <div class="setting setting--stacked"><div class="setting__label"><span>ElevenLabs</span><small>صدا و تبدیل متن به گفتار</small></div><div class="setting__field"><input type="password" id="elevenlabsApiKey" class="input" placeholder="API Key" autocomplete="off"/><button class="btn btn--secondary" id="saveElevenlabsKey">ذخیره</button></div></div>
 <div class="setting setting--stacked"><div class="setting__label"><span>AssemblyAI</span><small>تبدیل گفتار و پردازش صوت</small></div><div class="setting__field"><input type="password" id="assemblyaiApiKey" class="input" placeholder="API Key" autocomplete="off"/><button class="btn btn--secondary" id="saveAssemblyaiKey">ذخیره</button></div></div>
 <div class="setting setting--stacked"><div class="setting__label"><span>Deepgram</span><small>تشخیص و پردازش صوت</small></div><div class="setting__field"><input type="password" id="deepgramApiKey" class="input" placeholder="API Key" autocomplete="off"/><button class="btn btn--secondary" id="saveDeepgramKey">ذخیره</button></div></div>
-<div class="setting setting--stacked"><div class="setting__label"><span>Replicate — سرویس‌های آینده</span><small>برای مدل‌ها و ابزارهای تصویری/هوش مصنوعی</small></div><div class="setting__field"><input type="password" id="replicateFutureApiKey" class="input" placeholder="همان کلید Replicate" autocomplete="off"/><button class="btn btn--secondary" id="saveReplicateFutureKey">ذخیره</button></div></div>
+
 <div class="setting setting--stacked"><div class="setting__label"><span>Google Maps / Places</span><small>برای نقشه، مکان‌ها و مسیرها در صورت فعال‌سازی</small></div><div class="setting__field"><input type="password" id="googleMapsApiKey" class="input" placeholder="AIza..." autocomplete="off"/><button class="btn btn--secondary" id="saveGoogleMapsKey">ذخیره</button></div></div>
 <div class="setting setting--stacked"><div class="setting__label"><span>Twilio</span><small>برای پیامک، تماس و ارتباطات در صورت فعال‌سازی</small></div><div class="setting__field"><input type="password" id="twilioApiKey" class="input" placeholder="API credential" autocomplete="off"/><button class="btn btn--secondary" id="saveTwilioKey">ذخیره</button></div></div>
 <div class="setting setting--stacked"><div class="setting__label"><span>Discord</span><small>برای ارتباطات و ربات‌ها در صورت فعال‌سازی</small></div><div class="setting__field"><input type="password" id="discordApiKey" class="input" placeholder="Bot token" autocomplete="off"/><button class="btn btn--secondary" id="saveDiscordKey">ذخیره</button></div></div>
