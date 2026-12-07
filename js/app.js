@@ -1178,7 +1178,8 @@ const API_KEY_INDICATORS = {
   saveElevenlabsKey:'shayn.elevenlabs_api_key', saveAssemblyaiKey:'shayn.assemblyai_api_key',
   saveDeepgramKey:'shayn.deepgram_api_key', saveGoogleMapsKey:'shayn.google_maps_api_key',
   saveTwilioKey:'shayn.twilio_api_key', saveDiscordKey:'shayn.discord_api_key',
-  saveSlackKey:'shayn.slack_api_key'
+  saveSlackKey:'shayn.slack_api_key',
+  saveLiveKitApiKey:'shayn.livekit_api_key', saveLiveKitApiSecret:'shayn.livekit_api_secret'
 };
 
 function updateApiKeyIndicator(storageKey, state = null) {
@@ -1714,6 +1715,12 @@ function loadKeys() {
   if (livekitServerInput) livekitServerInput.value = '';
   if (livekitTokenInput) livekitTokenInput.value = '';
   if (livekitAgentInput) livekitAgentInput.value = localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent';
+  const livekitApiKeyInput = $('#livekitApiKey');
+  const livekitApiSecretInput = $('#livekitApiSecret');
+  if (livekitApiKeyInput) livekitApiKeyInput.value = '';
+  if (livekitApiSecretInput) livekitApiSecretInput.value = '';
+  updateApiKeyIndicator('shayn.livekit_api_key');
+  updateApiKeyIndicator('shayn.livekit_api_secret');
 }
 
 
@@ -3056,6 +3063,9 @@ bind($('#saveTavilyKey'), 'click', () => {
   input.value = '';
   notify('کلید جست‌وجوی زنده ذخیره شد.');
 });
+
+bind($('#saveLiveKitApiKey'), 'click', () => saveApiKey('shayn.livekit_api_key','livekitApiKey','LiveKit API Key'));
+bind($('#saveLiveKitApiSecret'), 'click', () => saveApiKey('shayn.livekit_api_secret','livekitApiSecret','LiveKit API Secret'));
 
 bind($('#saveLiveKitConfig'), 'click', () => {
   const serverUrl = $('#livekitServerUrl')?.value.trim() || '';
