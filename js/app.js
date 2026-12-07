@@ -479,7 +479,7 @@ async function speakWithIndependentTts(text) {
         const response = await fetch('https://api.openai.com/v1/audio/speech', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
-          body: { model: 'gpt-4o-mini-tts', voice: 'alloy', input: chunk, response_format: 'mp3' },
+          body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: 'alloy', input: chunk, response_format: 'mp3' }),
           cache: 'no-store'
         });
         if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
