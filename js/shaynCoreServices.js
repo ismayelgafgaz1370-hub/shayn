@@ -1,5 +1,5 @@
-import { memoryManager } from './memoryManager.js?v=167';
-import { learningEngine } from './learningEngine.js?v=167';
+import { memoryManager } from './memoryManager.js?v=168';
+import { learningEngine } from './learningEngine.js?v=168';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 const getKey = (name) => {
