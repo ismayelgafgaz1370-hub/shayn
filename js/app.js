@@ -1159,7 +1159,7 @@ function saveApiKey(storageKey, inputId, label) {
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
   input.value = '';
-  updateApiKeyIndicator(storageKey, true);
+  updateApiKeyIndicator(storageKey, 'saved');
   setApiKeyStatus(label, true, 'ذخیره شد');
   notify('کلید ' + label + ' ذخیره شد.');
 }
@@ -1229,7 +1229,7 @@ async function testApiKey(kind, label) {
     slack:'shayn.slack_api_key'
   };
   const key = localStorage.getItem(keyMap[kind]) || '';
-  if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
+  if (!key) { const storageKey = keyMap[kind]; updateApiKeyIndicator(storageKey, 'empty'); return setApiKeyStatus(label, false, 'کلید ذخیره نشده است'); }
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
   try {
     let url = '', init = { method: 'GET', headers };
@@ -1248,8 +1248,10 @@ async function testApiKey(kind, label) {
     const response = await fetch(url, init);
     let data = null; try { data = await response.json(); } catch (_) {}
     if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message ? ' — ' + (data.message || data.error.message) : ''));
+    updateApiKeyIndicator(keyMap[kind], 'active');
     setApiKeyStatus(label, true, 'اتصال موفق');
   } catch (error) {
+    updateApiKeyIndicator(keyMap[kind], 'saved');
     setApiKeyStatus(label, false, 'اتصال ناموفق: ' + (error?.message || 'خطای شبکه'));
   }
 }
