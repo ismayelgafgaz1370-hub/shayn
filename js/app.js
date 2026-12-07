@@ -221,52 +221,91 @@ function voiceBtnState(active) {
 }
 
 function speakShayn(text) {
-  if (!text) return;
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!message) return;
+
   const synth = window.speechSynthesis;
-  // Keep the voice state locked while recognition is stopping; otherwise
-  // the recognition onend handler can restart the microphone and interrupt TTS.
-  voiceSpeaking = true;
-  try { voiceRecognition?.stop(); } catch (_) {}
   if (!synth) {
     notify('خروجی صوتی این مرورگر در دسترس نیست.', true);
     return;
   }
-  try {
-    synth.cancel();
-    const speak = () => {
+
+  voiceSpeaking = true;
+  try { voiceRecognition?.stop(); } catch (_) {}
+  try { synth.cancel(); } catch (_) {}
+
+  const speakNow = () => {
+    try {
       const voices = synth.getVoices ? synth.getVoices() : [];
-      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+      const faVoice =
+        voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
         voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
         voices.find(v => /persian|فارسی/i.test(v.name || ''));
-      const utterance = new SpeechSynthesisUtterance(String(text));
+
+      const utterance = new SpeechSynthesisUtterance(message);
       utterance.lang = faVoice?.lang || 'fa-IR';
       if (faVoice) utterance.voice = faVoice;
       utterance.rate = 0.9;
       utterance.pitch = 1;
       utterance.volume = 1;
+
       utterance.onstart = () => { voiceSpeaking = true; };
       utterance.onend = () => {
         voiceSpeaking = false;
-        if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 250);
+        if (voiceActive) setTimeout(() => {
+          try { voiceRecognition?.start(); } catch (_) {}
+        }, 350);
       };
-      utterance.onerror = (e) => {
+      utterance.onerror = (event) => {
         voiceSpeaking = false;
-        if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 250);
-        if (e?.error && e.error !== 'canceled' && e.error !== 'interrupted') {
+        console.warn('Shayn TTS:', event?.error || 'unknown');
+        if (voiceActive) setTimeout(() => {
+          try { voiceRecognition?.start(); } catch (_) {}
+        }, 350);
+        if (event?.error && !['canceled','interrupted'].includes(event.error)) {
           notify('پخش صدای شاین ناموفق بود.', true);
         }
       };
+
+      synth.cancel();
       synth.resume?.();
-      setTimeout(() => synth.speak(utterance), 120);
-    };
-    if (synth.getVoices && !synth.getVoices().length) {
-      synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
-      setTimeout(speak, 500);
-    } else {
-      speak();
+      synth.speak(utterance);
+
+      // Android Chrome can pause the speech queue unexpectedly on long replies.
+      const keepAlive = setInterval(() => {
+        if (!voiceSpeaking) {
+          clearInterval(keepAlive);
+          return;
+        }
+        try { synth.resume(); } catch (_) {}
+      }, 800);
+
+      setTimeout(() => {
+        if (!voiceSpeaking && !synth.speaking) {
+          try {
+            synth.cancel();
+            synth.resume?.();
+            synth.speak(utterance);
+          } catch (_) {}
+        }
+      }, 900);
+    } catch (error) {
+      voiceSpeaking = false;
+      notify('پخش صدای شاین ناموفق بود.', true);
+      console.warn('Shayn TTS exception:', error);
     }
-  } catch (_) {
-    notify('پخش صدای شاین ناموفق بود.', true);
+  };
+
+  const voices = synth.getVoices ? synth.getVoices() : [];
+  if (!voices.length && 'onvoiceschanged' in synth) {
+    const previous = synth.onvoiceschanged;
+    synth.onvoiceschanged = () => {
+      synth.onvoiceschanged = previous || null;
+      speakNow();
+    };
+    setTimeout(speakNow, 700);
+  } else {
+    speakNow();
   }
 }
 async function stopVoiceConversation() {
