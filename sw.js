@@ -1,31 +1,32 @@
-const CACHE_NAME = 'shayn-shell-v158';
+const CACHE_NAME = 'shayn-shell-v159';
 const SHELL = [
   '/',
-  '/index.html?v=158',
-  '/styles.css?v=158',
-  '/js/app.js?v=158',
-  '/js/colloquialUnderstanding.js?v=158',
-  '/js/shaynCoreServices.js?v=158',
-  '/js/memoryManager.js?v=158',
-  '/js/learningEngine.js?v=158',
-  '/js/localIntelligenceCore.js?v=158',
-  '/js/offlineCore.js?v=158',
-  '/js/coreManager.js?v=158',
-  '/js/llmRouter.js?v=158',
-  '/js/intentRouter.js?v=158',
-  '/js/proxyPool.js?v=158',
-  '/proxy/shaynPrivacyProxyWorker.js?v=158',
-  '/js/hybridBridge.js?v=158',
-  '/js/voiceAgent.js?v=158',
-  '/js/visionAgent.js?v=158',
-  '/js/multiAgentOrchestrator.js?v=158',
-  '/js/accessManager.js?v=158',
-  '/js/securityGuard.js?v=158',
-  '/js/userApprovalCenter.js?v=158',
-  '/js/emergencyStop.js?v=158',
-  '/js/activityMonitor.js?v=158',
-  '/js/retryFallbackEngine.js?v=158',
-  '/js/liveKitVoiceAgent.js?v=158'
+  '/index.html?v=159',
+  '/styles.css?v=159',
+  '/js/app.js?v=159',
+  '/js/colloquialUnderstanding.js?v=159',
+  '/js/shaynCoreServices.js?v=159',
+  '/js/memoryManager.js?v=159',
+  '/js/learningEngine.js?v=159',
+  '/js/localIntelligenceCore.js?v=159',
+  '/js/offlineCore.js?v=159',
+  '/js/coreManager.js?v=159',
+  '/js/llmRouter.js?v=159',
+  '/js/intentRouter.js?v=159',
+  '/js/proxyPool.js?v=159',
+  '/proxy/shaynPrivacyProxyWorker.js?v=159',
+  '/js/hybridBridge.js?v=159',
+  '/js/voiceAgent.js?v=159',
+  '/js/visionAgent.js?v=159',
+  '/js/multiAgentOrchestrator.js?v=159',
+  '/js/accessManager.js?v=159',
+  '/js/securityGuard.js?v=159',
+  '/js/userApprovalCenter.js?v=159',
+  '/js/emergencyStop.js?v=159',
+  '/js/activityMonitor.js?v=159',
+  '/js/retryFallbackEngine.js?v=159',
+  '/js/liveKitVoiceAgent.js?v=159',
+  '/js/walletSecurity.js?v=159'
 ];
 
 self.addEventListener('install', event => {
@@ -56,10 +57,10 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         const cache = await caches.open(CACHE_NAME);
-        cache.put('/index.html?v=158', response.clone()).catch(() => {});
+        cache.put('/index.html?v=159', response.clone()).catch(() => {});
         return response;
       } catch (_) {
-        return (await caches.match('/index.html?v=158')) || Response.error();
+        return (await caches.match('/index.html?v=159')) || Response.error();
       }
     })());
     return;
