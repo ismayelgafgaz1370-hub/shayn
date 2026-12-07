@@ -1371,6 +1371,18 @@ function buildFailureDiagnostics(intent, userText, error, mission) {
   return lines.join('\n');
 }
 
+function isImageGenerationRequest(text) {
+  const value = String(text || '').trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
+  if (!value) return false;
+  // Explicit search/analysis/edit requests must not be mistaken for generation.
+  if (/(?:پیدا\s*کن|جستجو|جست‌وجو|سرچ|بگرد|تحلیل|بررسی|توضیح|این\s+عکس|این\s+تصویر|روی\s+عکس|عکس\s+را\s+ویرایش|تصویر\s+را\s+ویرایش|ویرایش\s+عکس|ویرایش\s+تصویر)/i.test(value)) return false;
+  // Direct generation language.
+  if (/(?:عکس|تصویر).*(?:بساز|تولید\s*کن|ایجاد\s*کن|درست\s*کن|بده|بیار|بسازش)/i.test(value)) return true;
+  // Short noun-style requests such as «عکس موز» / «تصویر یک گربه».
+  if (/^(?:یه\s+|یک\s+|یه\s+)?(?:عکس|تصویر)\s+.{2,120}$/i.test(value)) return true;
+  return false;
+}
+
 function fallbackShaynIntent(text) {
   const value = String(text).trim().toLowerCase().replace(/[؟?!.,،؛]+$/g, '').trim();
   const casual = /^(سلام|درود|خوبی|خوبی عزیز|چطوری|چه خبر|در چه حالی|ممنون|مرسی|سپاس|خسته نباشی|خوب هستی|چه می‌کنی|حالت چطوره|حالت چطوره عزیزم|سلام خوبی|سلام چطوری|تو خوبی|اوضاع چطوره)(\s|$)/;
@@ -2346,6 +2358,7 @@ export class ShaynCore {
     // Execution-first policy: never stop at a conversational refusal when a real capability
     // or a safe fallback can accomplish the user's goal. Planning must prefer an executable
     // route and only ask the user when required information/permission is genuinely missing.
+    const directImageIntent = isImageGenerationRequest(userText) ? 'image_generation' : null;
     const directActionIntent =
       /(?:اسنپ|تاکسی|اوبر|uber|snapp)/i.test(userText) &&
       /(?:بگیر|رزرو|ثبت|درخواست|اجرا|انجام|باز کن|ببر|ببرم)/i.test(userText)
@@ -2354,7 +2367,7 @@ export class ShaynCore {
           /(?:بخر|خرید|بگیر|تهیه|خریداری)/i.test(userText)
           ? 'finance'
           : null;
-    let intent = directActionIntent ||
+    let intent = directImageIntent || directActionIntent ||
       (requiresLiveData
         ? 'web_search'
         : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
