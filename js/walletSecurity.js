@@ -31,7 +31,19 @@ function buildCandidates(limit) {
     'admin','admin123','welcome','letmein','test','test1','test12','test123',
     'shayn','shayn1','shayn12','shayn123','shayn2026',
     'wallet','wallet1','wallet12','wallet123','crypto','crypto123',
-    'bitcoin','bitcoin123','ethereum','user','user123','guest','guest123'
+    'bitcoin','bitcoin123','ethereum','ethereum123','user','user123','guest','guest123',
+    '1234','4321','2468','1357','2580','0852','1470','1590',
+    '1112','1113','1114','1115','1116','1117','1118','1119',
+    '2222','3333','4444','5555','6666','7777','8888','9999',
+    '1010','2020','2024','2025','2026','2027','0101','0202','0303',
+    '112233','123321','1234567890','0987654321','111111111','222222222',
+    'qwerty1','qwerty12','qwerty1234','abc123','abc1234','abcd1234',
+    'asdf','asdf123','asdf1234','zxcv','zxcv1234','qazwsx','qazwsx123',
+    'iloveyou','hello','hello123','welcome1','welcome123','monkey','dragon',
+    'master','master123','login','login123','secret','secret123','pass123',
+    'root','root123','changeme','default','default123','letmein123',
+    'shayn2024','shayn2025','shayn2027','wallet2026','crypto2026',
+    'bitcoin2026','ethereum2026','test2024','test2025','test2026','test2027'
   ];
   const out = [...base];
   for (let i = 0; out.length < limit && i <= 99999; i++) {
