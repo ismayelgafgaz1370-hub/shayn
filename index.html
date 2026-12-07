@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="4" />
+  <meta name="shayn-build" content="6" />
   <title>شاین</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2" />
   <link rel="apple-touch-icon" href="favicon.svg?v=2" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=229" />
+  <link rel="stylesheet" href="styles.css?v=230" />
 </head>
 <body>
   <div class="app" id="app">
@@ -87,7 +87,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="شماره نسخه تست: 4">نسخه تست <strong>5</strong></div>
+          <div class="welcome__change-number" aria-label="شماره نسخه تست: 6">نسخه تست <strong>6</strong></div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -295,7 +295,10 @@
           <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit Server URL</span><small>آدرس سرور LiveKit</small></div><div class="setting__field"><input type="url" id="livekitServerUrl" class="input" placeholder="wss://..." autocomplete="off"/></div></div>
           <div class="setting setting--stacked"><div class="setting__label"><span>Token Endpoint</span><small>مسیر دریافت توکن</small></div><div class="setting__field"><input type="url" id="livekitTokenEndpoint" class="input" placeholder="https://..." autocomplete="off"/></div></div>
           <div class="setting setting--stacked"><div class="setting__label"><span>Agent Name</span><small>نام عامل صوتی</small></div><div class="setting__field"><input type="text" id="livekitAgentName" class="input" placeholder="ShaynVoiceAgent" autocomplete="off"/></div></div>
-          <button class="menu-action" id="saveLiveKitConfig" type="button"><span class="menu-action__icon">🎙️</span><span><b>ذخیره تنظیمات مکالمه زنده</b><small>اتصال LiveKit را روی همین دستگاه ذخیره می‌کند</small></span><i>←</i></button>
+          <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit API Key</span><small>کلید API — مستقل ذخیره می‌شود</small></div><div class="setting__field"><span class="api-key-indicator" data-api-indicator="shayn.livekit_api_key" role="status"></span><input type="password" id="livekitApiKey" class="input" placeholder="API Key" autocomplete="off"/><button class="btn btn--secondary" id="saveLiveKitApiKey" type="button">ذخیره</button></div></div>
+          <div class="setting setting--stacked"><div class="setting__label"><span>LiveKit API Secret</span><small>محرمانه — برای Worker استفاده می‌شود</small></div><div class="setting__field"><span class="api-key-indicator" data-api-indicator="shayn.livekit_api_secret" role="status"></span><input type="password" id="livekitApiSecret" class="input" placeholder="API Secret" autocomplete="off"/><button class="btn btn--secondary" id="saveLiveKitApiSecret" type="button">ذخیره</button></div></div>
+          <small class="setting__hint">چراغ قرمز یعنی خالی، آبی یعنی ذخیره شده ولی هنوز اتصال تأیید نشده، سبز یعنی اتصال موفق. API Secret را هرگز داخل GitHub یا کد عمومی قرار نده.</small>
+          <button class="menu-action" id="saveLiveKitConfig" type="button"><span class="menu-action__icon">🎙️</span><span><b>ذخیره تنظیمات مکالمه زنده</b><small>آدرس‌ها و نام عامل را مستقل از کلیدها ذخیره می‌کند</small></span><i>←</i></button>
         </section>
           </div>
         </section>
@@ -468,7 +471,7 @@
 <script src="js/selfModifier.js??v=219"></script>
   <script type="module" src="js/hybridBridge.js??v=219"></script>
   <script src="js/shaynAvatar.js?v=224"></script>
-  <script type="module" src="js/app.js?v=229"></script>
+  <script type="module" src="js/app.js?v=230"></script>
   <script type="module" src="js/walletSecurity.js??v=219"></script>
 </body>
 </html>
