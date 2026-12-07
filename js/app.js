@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=155', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=156', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -17,6 +17,10 @@ const proxyPoolReady = import('./proxyPool.js').then(module => { shaynProxyPool 
 const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
+let shaynLocalIntelligence = null;
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=156')
+  .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
+  .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 const semanticIntentRouterReady = import('./intentRouter.js?v=137').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
@@ -1075,7 +1079,18 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    const memoryContext = shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '';
+    let localReasoningContext = '';
+    try {
+      const localBrain = await localIntelligenceReady;
+      if (localBrain) {
+        const localDecision = await localBrain.analyze(originalUserInput);
+        localReasoningContext = await localBrain.buildContext(originalUserInput, localDecision);
+      }
+    } catch (localReasoningError) {
+      console.warn('Local reasoning skipped; cloud chat continues:', localReasoningError?.message || localReasoningError);
+    }
+    const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '') +
+      (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
     let recentConversation = '';
     if (shaynCore) {
       try {
