@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=213', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=214', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -28,7 +28,7 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=213').
 let memoryManagerReady = import('./memoryManager.js?v=213')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=213').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=214').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=213').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=213').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=213')
@@ -364,31 +364,48 @@ async function startLiveKitVoiceConversation() {
       if (status === 'stopped') voiceBtnState(false);
     }
   });
+  let remoteAudioReceived = false;
   try {
-    liveKitSession = await voiceAgent.start({
-      roomName: 'shayn-personal',
-      participantName: 'shayn-user',
-      publishMicrophone: true,
-      publishCamera: false
-    });
+    liveKitSession = await Promise.race([
+      voiceAgent.start({
+        roomName: 'shayn-personal',
+        participantName: 'shayn-user',
+        publishMicrophone: true,
+        publishCamera: false
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال LiveKit بیش از حد طول کشید')), 7000))
+    ]);
     const { room, livekit } = liveKitSession;
     room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
       if (track.kind === livekit.Track.Kind.Audio) {
+        remoteAudioReceived = true;
         const element = track.attach();
         element.autoplay = true;
         element.setAttribute('playsinline', '');
         element.setAttribute('aria-label', 'صدای پاسخ شاین');
+        element.volume = 1;
         document.body.appendChild(element);
         liveKitAudioElements.push(element);
+        element.play?.().catch(() => {});
+        notify('صدای زنده شاین وصل شد.');
       }
     });
     voiceActive = true;
     voiceBtnState(true);
+
+    // A connected room without a remote audio track is not a working live call.
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    if (!remoteAudioReceived) {
+      throw new Error('اتصال LiveKit برقرار شد اما صدای Voice Agent دریافت نشد');
+    }
     return true;
   } catch (error) {
-    try { await voiceAgent.stop(); } catch (_) {}
+    console.warn('LiveKit voice failed:', error);
+    try { await voiceAgent?.stop?.(); } catch (_) {}
     liveKitSession = null;
-    notify('اتصال Voice Agent/LiveKit ناموفق بود: ' + (error?.message || error), true);
+    voiceActive = false;
+    voiceBtnState(false);
+    notify('تماس زنده آماده نشد؛ حالت صوتی پشتیبان فعال می‌شود. ' + (error?.message || error), true);
     return false;
   }
 }
