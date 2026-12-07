@@ -101,6 +101,16 @@ async function requestJson(url, init, timeoutMs = 30000) {
   }
 }
 
+function isWeakChatReply(text, userText) {
+  const reply = String(text || '').trim();
+  const user = String(userText || '').trim();
+  if (!reply) return true;
+  if (user && reply === user) return true;
+  if (user && reply.length < 24 && user.length > 80) return true;
+  if (/^(?:پاسخی دریافت نشد|نمی.?دونم|اطلاعاتی ندارم)[.!؟]?$/i.test(reply)) return true;
+  return false;
+}
+
 function extractText(provider, data) {
   if (provider === 'openai') {
     if (typeof data?.output_text === 'string') return data.output_text;
@@ -114,7 +124,7 @@ function extractText(provider, data) {
 export class LLMRouter {
   constructor() {
     this.providers = [
-      { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-sol' },
+      { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI Astra', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-astra' },
       { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7' },
       { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' }
     ];
@@ -149,7 +159,7 @@ export class LLMRouter {
           model: provider.model,
           instructions: messages.find(m => m.role === 'system')?.content || '',
           input: messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content })),
-          max_output_tokens: 1200
+          max_output_tokens: 2200
         })
       });
     }
@@ -159,7 +169,7 @@ export class LLMRouter {
         return await requestJson(targetUrl, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: provider.model, messages, temperature: 0.7, max_tokens: 1200 })
+          body: JSON.stringify({ model: provider.model, messages, temperature: 0.65, max_tokens: 1800 })
         });
       } catch (chatError) {
         // Groq also exposes an OpenAI-compatible Responses API. If the Chat
@@ -194,21 +204,31 @@ export class LLMRouter {
     // the whole internal context to the model unchanged.
     const compactMessages = (() => {
       const system = messages.find(message => message.role === 'system');
-      const user = messages.find(message => message.role === 'user');
       const systemText = String(system?.content || '');
-      const userText = String(user?.content || '');
-      const MAX_SYSTEM_CHARS = 14000;
-      const MAX_USER_CHARS = 5000;
+      const conversation = messages
+        .filter(message => message.role !== 'system' && (message.role === 'user' || message.role === 'assistant'))
+        .slice(-12)
+        .map(message => ({
+          role: message.role,
+          content: String(message.content || '').slice(-6500)
+        }));
+      const MAX_SYSTEM_CHARS = 18000;
+      const MAX_TOTAL_CHARS = 30000;
       const compactSystem = systemText.length > MAX_SYSTEM_CHARS
-        ? systemText.slice(0, MAX_SYSTEM_CHARS) + '\n\n[زمینه اضافی حذف شد تا پاسخ سریع و پایدار بماند.]'
+        ? systemText.slice(0, 11500) + '\n\n[بخش میانی زمینه فشرده شد.]\n\n' + systemText.slice(-6000)
         : systemText;
-      const compactUser = userText.length > MAX_USER_CHARS
-        ? userText.slice(0, MAX_USER_CHARS)
-        : userText;
-      return [
-        { role: 'system', content: compactSystem },
-        { role: 'user', content: compactUser }
-      ];
+      let compact = [{ role: 'system', content: compactSystem }, ...conversation];
+      let total = compact.reduce((sum, message) => sum + String(message.content || '').length, 0);
+      while (total > MAX_TOTAL_CHARS && compact.length > 2) {
+        const removeIndex = compact.findIndex((message, index) => index > 0 && message.role === 'assistant');
+        if (removeIndex < 0) break;
+        compact.splice(removeIndex, 1);
+        total = compact.reduce((sum, message) => sum + String(message.content || '').length, 0);
+      }
+      if (!compact.some(message => message.role === 'user')) {
+        compact.push({ role: 'user', content: 'لطفاً به درخواست کاربر پاسخ بده.' });
+      }
+      return compact;
     })();
     messages = compactMessages;
 
@@ -252,7 +272,21 @@ export class LLMRouter {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const data = await this.call(provider, messages);
-          const text = extractText(provider.id, data);
+          let text = extractText(provider.id, data);
+          if (isWeakChatReply(text, userMessage)) {
+            try {
+              const repairMessages = [
+                ...messages,
+                {
+                  role: 'system',
+                  content: 'پاسخ قبلی کیفیت کافی نداشت. همان درخواست کاربر را دوباره از صفر تحلیل کن؛ متن کاربر را تکرار نکن، نیت و محدودیت‌هایش را دقیق رعایت کن، و یک پاسخ طبیعی، مفید و مستقیم به فارسی بده. فقط پاسخ نهایی را بنویس.'
+                }
+              ];
+              const repaired = await this.call(provider, repairMessages);
+              const repairedText = extractText(provider.id, repaired);
+              if (repairedText) text = repairedText;
+            } catch (_) {}
+          }
           if (!text) throw new Error('پاسخ خالی از ' + provider.label);
           return {
             text,
