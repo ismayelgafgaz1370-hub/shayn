@@ -2623,3 +2623,8 @@ svg {
 .api-key-indicator[data-state="on"]{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.18)}
 .api-key-indicator[data-state="off"]{background:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.16)}
 .api-keys-drawer .setting__field .api-key-indicator{flex:0 0 11px;margin-inline:2px}
+
+
+/* v4 — شماره نسخه تست همیشه روی صفحه چت دیده شود */
+.welcome__change-number{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;line-height:1}
+.welcome__change-number strong{color:var(--text);font-size:13px}
