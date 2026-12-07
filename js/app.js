@@ -221,48 +221,93 @@ function voiceBtnState(active) {
   button.title = active ? 'توقف مکالمه صوتی' : 'مکالمه صوتی';
 }
 
+let shaynTtsAudio = null;
+let shaynTtsQueue = Promise.resolve();
+
+function splitTtsText(text, maxLength = 180) {
+  const normalized = String(text || '').replace(/\\s+/g, ' ').trim();
+  if (!normalized) return [];
+  const sentences = normalized.split(/(?<=[.!?؟،؛:])\\s+/);
+  const chunks = [];
+  let current = '';
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    if ((current + ' ' + sentence).trim().length <= maxLength) {
+      current = (current + ' ' + sentence).trim();
+    } else {
+      if (current) chunks.push(current);
+      if (sentence.length <= maxLength) current = sentence;
+      else {
+        for (let i = 0; i < sentence.length; i += maxLength) chunks.push(sentence.slice(i, i + maxLength));
+        current = '';
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function speakWithIndependentTts(text) {
+  const chunks = splitTtsText(text);
+  if (!chunks.length) return false;
+  if (shaynTtsAudio) {
+    try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
+  }
+  for (const chunk of chunks) {
+    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
+    const audio = new Audio(url);
+    audio.preload = 'auto';
+    audio.playsInline = true;
+    shaynTtsAudio = audio;
+    await new Promise((resolve, reject) => {
+      audio.onended = resolve;
+      audio.onerror = () => reject(new Error('TTS audio unavailable'));
+      audio.play().catch(reject);
+    });
+  }
+  return true;
+}
+
 function speakShayn(text) {
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message) return;
-
-  const synth = window.speechSynthesis;
-  if (!synth) {
-    notify('خروجی صوتی این مرورگر در دسترس نیست.', true);
-    return;
-  }
-
-  // Use one speech queue only. Android Chrome can produce beeps/duplicate
-  // voices when multiple utterances are queued or recognition is restarted.
+  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  if (!message || !voiceActive) return;
   voiceSpeaking = true;
-  try { synth.cancel(); } catch (_) {}
-
-  const voices = synth.getVoices ? synth.getVoices() : [];
-  const faVoice =
-    voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-    voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-    voices.find(v => /persian|فارسی/i.test(v.name || ''));
-
-  const utterance = new SpeechSynthesisUtterance(message);
-  utterance.lang = faVoice?.lang || 'fa-IR';
-  if (faVoice) utterance.voice = faVoice;
-  utterance.rate = 0.92;
-  utterance.pitch = 1;
-  utterance.volume = 1;
-
-  utterance.onstart = () => { voiceSpeaking = true; };
-  utterance.onend = () => { voiceSpeaking = false; };
-  utterance.onerror = (event) => {
-    voiceSpeaking = false;
-    console.warn('Shayn TTS:', event?.error || 'unknown');
-  };
-
-  try {
-    synth.resume?.();
-    synth.speak(utterance);
-  } catch (error) {
-    voiceSpeaking = false;
-    console.warn('Shayn TTS exception:', error);
-  }
+  shaynTtsQueue = shaynTtsQueue
+    .catch(() => {})
+    .then(async () => {
+      try {
+        await speakWithIndependentTts(message);
+        return;
+      } catch (error) {
+        console.warn('Independent Shayn TTS failed; browser fallback:', error);
+      }
+      const synth = window.speechSynthesis;
+      if (!synth) throw new Error('No TTS engine available');
+      try { synth.cancel(); } catch (_) {}
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+        voices.find(v => /persian|فارسی/i.test(v.name || ''));
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.lang = faVoice?.lang || 'fa-IR';
+      if (faVoice) utterance.voice = faVoice;
+      utterance.rate = 0.92;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      await new Promise((resolve, reject) => {
+        utterance.onend = resolve;
+        utterance.onerror = () => reject(new Error('Browser TTS failed'));
+        synth.resume?.();
+        synth.speak(utterance);
+      });
+    })
+    .catch(error => {
+      console.warn('Shayn TTS failed:', error);
+      notify('پخش صدای شاین در این مرورگر ممکن نشد؛ متن پاسخ همچنان در چت موجود است.', true);
+    })
+    .finally(() => {
+      voiceSpeaking = false;
+    });
 }
 
 async function stopVoiceConversation() {
