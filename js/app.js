@@ -410,6 +410,34 @@ function splitTtsText(text, maxLength = 180) {
 async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
+  const synth = window.speechSynthesis;
+  if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+    try {
+      synth.cancel();
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+        voices.find(v => /persian|فارسی/i.test(v.name || ''));
+      for (const chunk of chunks) {
+        await new Promise((resolve, reject) => {
+          const utterance = new SpeechSynthesisUtterance(chunk);
+          utterance.lang = faVoice?.lang || 'fa-IR';
+          if (faVoice) utterance.voice = faVoice;
+          utterance.rate = 0.92;
+          utterance.pitch = 1;
+          utterance.volume = 1;
+          utterance.onend = resolve;
+          utterance.onerror = () => reject(new Error('Browser TTS failed'));
+          synth.resume?.();
+          synth.speak(utterance);
+        });
+      }
+      return true;
+    } catch (error) {
+      console.warn('Browser TTS unavailable; trying independent audio:', error);
+      try { synth.cancel(); } catch (_) {}
+    }
+  }
   if (shaynTtsAudio) {
     try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
   }
@@ -604,7 +632,7 @@ async function startLiveKitVoiceConversation() {
 
     // خوشامد اولیه قبل از باز کردن میکروفون پخش می‌شود تا صدای شاین وارد میکروفون نشود.
     try {
-      const greeting = 'سلام اسماعیل، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
+      const greeting = 'سلام، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
       voiceSpeaking = true;
       updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
       await speakShayn(greeting);
@@ -1697,7 +1725,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if ((options.speakReply || (voiceActive && voiceReplyMode)) && !liveKitSession) speakShayn(assistantReply);
+    if (options.speakReply || (voiceActive && voiceReplyMode)) speakShayn(assistantReply);
   } catch (error) {
     saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
   } finally {
