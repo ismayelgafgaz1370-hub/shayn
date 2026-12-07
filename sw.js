@@ -1,6 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v170';
+const CACHE_NAME = 'shayn-shell-v176';
+const STABLE_CACHE = 'shayn-stable-v176';
+const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '?v=170', BASE).href;
+const cacheUrl = (file) => new URL(file + '?v=176', BASE).href;
 
 const SHELL_FILES = [
   'index.html',
@@ -28,7 +30,8 @@ const SHELL_FILES = [
   'js/activityMonitor.js',
   'js/retryFallbackEngine.js',
   'js/liveKitVoiceAgent.js',
-  'js/walletSecurity.js'
+  'js/walletSecurity.js',
+  'js/recoveryManager.js'
 ];
 const SHELL = SHELL_FILES.map(cacheUrl);
 const INDEX_URL = cacheUrl('index.html');
@@ -43,14 +46,38 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const previousCaches = (await caches.keys()).filter(key => key.startsWith('shayn-shell-') && key !== CACHE_NAME);
+    if (previousCaches.length) {
+      const previous = await caches.open(previousCaches.sort().slice(-1)[0]);
+      const stable = await caches.open(STABLE_CACHE);
+      const requests = await previous.keys();
+      await Promise.all(requests.map(async request => {
+        const response = await previous.match(request);
+        if (response) await stable.put(request, response.clone());
+      }));
+    }
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith('shayn-shell-') && key !== CACHE_NAME && key !== STABLE_CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
 
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'SHAYN_ROLLBACK_TO_STABLE') {
+    event.waitUntil((async () => {
+      const control = await caches.open(CONTROL_CACHE);
+      await control.put(new Request('https://shayn.local/recovery-mode'), new Response('1'));
+      self.rollbackMode = true;
+    })());
+  }
+  if (event.data?.type === 'SHAYN_CLEAR_ROLLBACK') {
+    event.waitUntil((async () => {
+      const control = await caches.open(CONTROL_CACHE);
+      await control.delete(new Request('https://shayn.local/recovery-mode'));
+      self.rollbackMode = false;
+    })());
+  }
 });
 
 self.addEventListener('fetch', event => {
@@ -62,6 +89,12 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
+      const control = await caches.open(CONTROL_CACHE);
+      const rollback = self.rollbackMode || !!(await control.match(new Request('https://shayn.local/recovery-mode')));
+      if (rollback) {
+        const stable = await caches.open(STABLE_CACHE);
+        return (await stable.match(request)) || (await stable.match(INDEX_URL)) || (await caches.match(request)) || Response.error();
+      }
       try {
         const response = await fetch(request, { cache: 'no-store' });
         if (response.ok) {
@@ -77,6 +110,12 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith((async () => {
+    const control = await caches.open(CONTROL_CACHE);
+    const rollback = self.rollbackMode || !!(await control.match(new Request('https://shayn.local/recovery-mode')));
+    if (rollback) {
+      const stable = await caches.open(STABLE_CACHE);
+      return (await stable.match(request)) || (await caches.match(request)) || Response.error();
+    }
     try {
       const response = await fetch(request, { cache: 'no-store' });
       if (response.ok) {
