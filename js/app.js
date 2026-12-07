@@ -151,6 +151,7 @@ let visionBusy = false;
 let visionTimer = null;
 let visionAgent = null;
 let voiceAgent = null;
+localStorage.setItem('shayn.voice.livekitPriority', localStorage.getItem('shayn.voice.livekitPriority') || '3');
 
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -206,7 +207,7 @@ function speakShayn(text) {
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(String(text));
   utterance.lang = 'fa-IR';
-  utterance.rate = 1;
+  utterance.rate = 0.96;
   utterance.pitch = 1;
   utterance.onstart = () => { voiceSpeaking = true; };
   utterance.onend = () => {
@@ -293,13 +294,20 @@ function toggleVoiceConversation() {
   }
   const liveKit = liveKitReady;
   liveKit.then(async (module) => {
-    if (module?.isConfigured?.()) {
+    const useLiveKit = localStorage.getItem('shayn.voice.livekitPriority') === '3';
+    const recognition = getSpeechRecognition();
+    if (!useLiveKit && recognition) {
+      if (voiceActive) { stopVoiceConversation(); return; }
+      voiceActive = true;
+      try { recognition.start(); } catch (error) { voiceActive = false; voiceBtnState(false); notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true); }
+      return;
+    }
+    if (useLiveKit && module?.isConfigured?.()) {
       await startLiveKitVoiceConversation();
       return;
     }
-    const recognition = getSpeechRecognition();
     if (!recognition) {
-      notify('LiveKit هنوز تنظیم نشده و مرورگر هم از تشخیص گفتار پشتیبانی نمی‌کند.', true);
+      notify('موتور مکالمه صوتی در این مرورگر در دسترس نیست.', true);
       return;
     }
     if (voiceActive) {
