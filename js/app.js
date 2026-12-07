@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=170', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=176', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,28 +10,28 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const llmRouterReady = import('./llmRouter.js?v=170')
+const llmRouterReady = import('./llmRouter.js?v=176')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=170').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=170')
+const proxyPoolReady = import('./proxyPool.js?v=176').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=176')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=170')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=176')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=170').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=176').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=170').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=170')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=176').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=176')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=170').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=170').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=170').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=170')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=176').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=176').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=176').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=176')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1222,7 +1222,47 @@ function toggleShaynPower() {
   } else {
     notify('شاین روشن شد؛ برای ادامه اجرای دستورها، اجراهای موردنظر را از «عملیات شاین» روشن کن.');
   }
-  updatePowerButton();
+  function renderRecoveryPanel() {
+  const api = window.ShaynRecovery;
+  if (!api) return;
+  const state = api.getState?.() || {};
+  const backups = api.listBackups?.() || [];
+  const status = $('#recoveryStatus');
+  const list = $('#recoveryBackupList');
+  const toggle = $('#recoveryAutoToggle');
+  if (toggle) toggle.checked = state.autoRecover !== false;
+  if (status) {
+    status.textContent = backups.length
+      ? 'آخرین پشتیبان: ' + new Date(backups[0].createdAt).toLocaleString('fa-IR') + ' — ' + backups.length + ' نسخه ذخیره شده'
+      : 'هنوز پشتیبان سالمی ثبت نشده است.';
+  }
+  if (list) {
+    list.textContent = backups.length
+      ? backups.map((b, i) => (i + 1) + '. ' + b.label + ' — ' + new Date(b.createdAt).toLocaleString('fa-IR')).join('\n')
+      : 'پشتیبان‌ها: هنوز پشتیبانی ثبت نشده است.';
+  }
+}
+
+bind($('#recoveryBackupBtn'), 'click', () => {
+  const backup = window.ShaynRecovery?.createBackup?.('پشتیبان دستی');
+  if (!backup) return notify('پشتیبان‌گیری انجام نشد.', true);
+  renderRecoveryPanel();
+  notify('پشتیبان سالم شاین ذخیره شد.');
+});
+bind($('#recoveryRollbackBtn'), 'click', async () => {
+  if (!window.confirm('به آخرین پشتیبان سالم برگردم؟')) return;
+  const ok = await window.ShaynRecovery?.rollback?.('بازگشت دستی توسط مالک');
+  if (!ok) return notify('پشتیبان قابل بازیابی پیدا نشد.', true);
+  notify('بازیابی انجام شد؛ شاین در حال بارگذاری مجدد است.');
+  setTimeout(() => location.reload(), 250);
+});
+bind($('#recoveryAutoToggle'), 'change', (event) => {
+  window.ShaynRecovery?.setAutoRecover?.(event.target.checked);
+  notify(event.target.checked ? 'بازیابی خودکار فعال شد.' : 'بازیابی خودکار خاموش شد.');
+});
+renderRecoveryPanel();
+
+updatePowerButton();
 loadKeys();
 refreshProxyState();
 }
