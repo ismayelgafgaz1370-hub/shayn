@@ -2337,3 +2337,16 @@ body {
 }
 
 
+
+
+/* v161: always-visible mission status box in work reports */
+.mission-live-box{margin:0 0 16px;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--panel);box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.mission-live-box__head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mission-live-box__head>strong{font-size:15px}
+.mission-live-box__state{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;background:#dcfce7;color:#166534}
+.mission-live-box__state.is-stopped{background:#fee2e2;color:#991b1b}
+.mission-live-box__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.mission-live-box__grid>div{min-width:0;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.mission-live-box__grid small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}
+.mission-live-box__grid strong{display:block;font-size:12px;line-height:1.7;word-break:break-word}
+@media(max-width:520px){.mission-live-box{padding:11px}.mission-live-box__grid{grid-template-columns:1fr}.mission-live-box__head{align-items:flex-start;flex-direction:column}}
