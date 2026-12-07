@@ -169,7 +169,7 @@ async function handleLiveKitToken(request, env) {
   };
 
   const base64url = value => btoa(JSON.stringify(value))
-    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -180,7 +180,7 @@ async function handleLiveKitToken(request, env) {
   let binary = "";
   for (const byte of signature) binary += String.fromCharCode(byte);
   const token = unsigned + "." + btoa(binary)
-    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 
   return json({ server_url: serverUrl, participant_token: token, expires_at: new Date((now + ttl) * 1000).toISOString() }, 201, corsHeaders(request, env));
 }
