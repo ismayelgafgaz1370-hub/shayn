@@ -760,8 +760,8 @@ function fallbackSearchSummary(query, results, fallback = '') {
 async function summarizeSearchResults(query, results, fallback = '') {
   if (!results?.length) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
   const evidence = results.slice(0, 8).map((row, index) =>
-    '[' + (index + 1) + '] ' + String(row.title || '') + '\\n' + String(row.content || '').slice(0, 2800)
-  ).join('\\n\\n');
+    '[' + (index + 1) + '] ' + String(row.title || '') + '\n' + String(row.content || '').slice(0, 2800)
+  ).join('\n\n');
   try {
     const summary = await groq(
       'تو دستیار پژوهشی فارسی شاین هستی. به سؤال کاربر مستقیم و منسجم پاسخ بده. فقط از شواهد زیر استفاده کن؛ عنوان‌های سئو، تکرارها، تبلیغات و مطالب نامرتبط را حذف کن. متن صفحات را کپی نکن و فهرست خام نتایج نساز. اگر منابع پاسخ کافی نمی‌دهند، محدودیت را روشن بگو. برای توصیه‌های عمومی، پاسخ عملی و متعادل بده؛ برای داده‌های متغیر، زمان و عدم‌قطعیت را ذکر کن. حداکثر 6 جمله و فارسی روان.\nسؤال: ' + query + '\nشواهد:\n' + evidence
