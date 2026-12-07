@@ -1249,6 +1249,57 @@ bind($('#codeRepoListBtn'), 'click', async () => {
 });
 renderCodeRepository().catch(() => {});
 
+let pendingSelfChange = null;
+function renderSelfModify() {
+  const status = $('#selfModifyStatus');
+  const box = $('#selfModifyProposal');
+  const approve = $('#selfModifyApproveBtn');
+  if (status) status.textContent = pendingSelfChange
+    ? 'پیشنهاد آماده تأیید: ' + pendingSelfChange.path
+    : 'آماده؛ هیچ تغییری بدون تأیید فعال نمی‌شود.';
+  if (box) box.textContent = pendingSelfChange
+    ? pendingSelfChange.reason + ' — ' + pendingSelfChange.path + ' — ایجاد شده در ' + new Date(pendingSelfChange.createdAt).toLocaleString('fa-IR')
+    : 'هنوز پیشنهادی ثبت نشده است.';
+  if (approve) approve.disabled = !pendingSelfChange;
+}
+bind($('#selfModifyProposeBtn'), 'click', async () => {
+  const path = ($('#selfModifyPath')?.value || '').trim();
+  const content = $('#selfModifyContent')?.value || '';
+  if (!path || !content.trim()) return notify('مسیر فایل و کد پیشنهادی را وارد کن.', true);
+  try {
+    pendingSelfChange = await window.ShaynSelfModifier?.requestChange({
+      path, content, reason: 'تغییر پیشنهادی توسط موتور اصلاح شاین'
+    });
+    renderSelfModify();
+    notify('تغییر فقط پیشنهاد شد؛ برای اعمال، تأیید مالک لازم است.');
+  } catch (e) { notify(e?.message || 'ثبت پیشنهاد انجام نشد.', true); }
+});
+bind($('#selfModifyApproveBtn'), 'click', async () => {
+  if (!pendingSelfChange) return;
+  if (!window.confirm('این تغییر کد را بعد از پشتیبان‌گیری فعال کنم؟')) return;
+  const btn = $('#selfModifyApproveBtn');
+  if (btn) btn.disabled = true;
+  try {
+    await window.ShaynSelfModifier.approveChange(pendingSelfChange.id);
+    notify('تغییر کد فعال شد؛ شاین برای بارگذاری نسخه جدید آماده است.');
+    pendingSelfChange = null;
+    renderSelfModify();
+    setTimeout(() => location.reload(), 350);
+  } catch (e) {
+    notify(e?.message || 'فعال‌سازی تغییر شکست خورد؛ نسخه سالم حفظ شد.', true);
+    renderSelfModify();
+  } finally { if (btn) btn.disabled = !pendingSelfChange; }
+});
+bind($('#selfModifyRollbackBtn'), 'click', async () => {
+  if (!window.confirm('آخرین تغییر کد را برگردانم؟')) return;
+  const ok = await window.ShaynSelfModifier?.rollbackLastCodeChange?.();
+  if (!ok) return notify('نسخه قبلی کد پیدا نشد.', true);
+  notify('آخرین تغییر کد برگردانده شد؛ شاین دوباره بارگذاری می‌شود.');
+  setTimeout(() => location.reload(), 300);
+});
+window.addEventListener('shayn:self-change-proposed', renderSelfModify);
+renderSelfModify();
+
 function renderRecoveryPanel() {
   const api = window.ShaynRecovery;
   if (!api) return;
@@ -2623,5 +2674,5 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=170', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=178', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
