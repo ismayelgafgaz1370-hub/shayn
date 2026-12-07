@@ -416,56 +416,28 @@ async function speakWithIndependentTts(text) {
 
   if (window.ShaynAndroid && typeof window.ShaynAndroid.speak === 'function') {
     try {
-      const nativeOk = window.ShaynAndroid.speak(chunks.join(' '));
-      if (nativeOk) return true;
-    } catch (error) { console.warn('Native Android TTS failed:', error); }
-  }
-
-  // اولویت: TTS واقعی از OpenAI با کلیدی که خود کاربر در شاین ذخیره کرده است.
-  const openaiKey = String(localStorage.getItem('shayn.openai_api_key') || '').trim();
-  if (openaiKey) {
-    for (const chunk of chunks) {
-      try {
-        const response = await fetch('https://api.openai.com/v1/audio/speech', {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + openaiKey,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini-tts',
-            voice: 'alloy',
-            input: chunk,
-            response_format: 'mp3'
-          }),
-          cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
-        const blob = await response.blob();
-        if (!blob.size) throw new Error('OpenAI TTS audio is empty');
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.volume = 1;
-        shaynTtsAudio = audio;
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('OpenAI TTS timeout')), 10000);
-          audio.onended = () => { clearTimeout(timer); resolve(); };
-          audio.onerror = () => { clearTimeout(timer); reject(new Error('OpenAI TTS playback failed')); };
-          audio.play().catch(error => { clearTimeout(timer); reject(error); });
-        });
-        URL.revokeObjectURL(url);
-      } catch (error) {
-        console.warn('OpenAI TTS failed:', error);
-        break;
-      }
+      const nativeReady = typeof window.ShaynAndroid.isTtsReady === 'function'
+        ? window.ShaynAndroid.isTtsReady()
+        : true;
+      if (nativeReady && window.ShaynAndroid.speak(chunks.join(' '))) return true;
+    } catch (error) {
+      console.warn('Native Android TTS failed:', error);
     }
   }
 
-  // پشتیبان اول: موتور صدای خود اندروید/مرورگر.
   const synth = window.speechSynthesis;
   if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
     try {
-      synth.cancel();
+      try { synth.cancel(); } catch (_) {}
+      if (typeof synth.getVoices === 'function' && synth.getVoices().length === 0) {
+        await new Promise(resolve => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; resolve(); } };
+          synth.onvoiceschanged = finish;
+          setTimeout(finish, 800);
+          try { synth.getVoices(); } catch (_) { finish(); }
+        });
+      }
       const voices = synth.getVoices ? synth.getVoices() : [];
       const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
         voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
@@ -479,7 +451,7 @@ async function speakWithIndependentTts(text) {
             clearTimeout(timer);
             error ? reject(error) : resolve();
           };
-          const timer = setTimeout(() => finish(new Error('Browser TTS timeout')), 5000);
+          const timer = setTimeout(() => finish(new Error('Browser TTS timeout')), 7000);
           const utterance = new SpeechSynthesisUtterance(chunk);
           utterance.lang = faVoice?.lang || 'fa-IR';
           if (faVoice) utterance.voice = faVoice;
@@ -487,8 +459,9 @@ async function speakWithIndependentTts(text) {
           utterance.pitch = 1;
           utterance.volume = 1;
           utterance.onend = () => finish();
-          utterance.onerror = () => finish(new Error('Browser TTS failed'));
-          try { synth.resume?.(); synth.speak(utterance); } catch (error) { finish(error); }
+          utterance.onerror = (event) => finish(new Error('Browser TTS failed: ' + (event?.error || 'unknown')));
+          synth.resume?.();
+          synth.speak(utterance);
         });
       }
       return true;
@@ -498,27 +471,44 @@ async function speakWithIndependentTts(text) {
     }
   }
 
-  // پشتیبان نهایی.
-  if (shaynTtsAudio) {
-    try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
+  const openaiKey = String(localStorage.getItem('shayn.openai_api_key') || '').trim();
+  if (openaiKey) {
+    for (const chunk of chunks) {
+      let url = '';
+      try {
+        const response = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
+          body: { model: 'gpt-4o-mini-tts', voice: 'alloy', input: chunk, response_format: 'mp3' },
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('OpenAI TTS audio is empty');
+        url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.preload = 'auto';
+        audio.playsInline = true;
+        audio.volume = 1;
+        shaynTtsAudio = audio;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('OpenAI TTS timeout')), 12000);
+          audio.onended = () => { clearTimeout(timer); resolve(); };
+          audio.onerror = () => { clearTimeout(timer); reject(new Error('OpenAI TTS playback failed')); };
+          audio.play().catch(error => { clearTimeout(timer); reject(error); });
+        });
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        if (url) URL.revokeObjectURL(url);
+        console.warn('OpenAI TTS failed:', error);
+        return false;
+      }
+    }
+    return true;
   }
-  for (const chunk of chunks) {
-    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
-    const audio = shaynTtsAudio || new Audio();
-    audio.preload = 'auto';
-    audio.playsInline = true;
-    audio.src = url;
-    audio.volume = 1;
-    shaynTtsAudio = audio;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Audio TTS timeout')), 8000);
-      audio.onended = () => { clearTimeout(timer); resolve(); };
-      audio.onerror = () => { clearTimeout(timer); reject(new Error('TTS audio unavailable')); };
-      audio.play().catch(error => { clearTimeout(timer); reject(error); });
-    });
-  }
-  return true;
+  return false;
 }
+
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return;
