@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=214', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=215', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -28,7 +28,7 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=213').
 let memoryManagerReady = import('./memoryManager.js?v=213')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=214').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=215').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=213').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=213').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=213')
@@ -364,7 +364,27 @@ async function startLiveKitVoiceConversation() {
       if (status === 'stopped') voiceBtnState(false);
     }
   });
+
   let remoteAudioReceived = false;
+  let remoteAgentDetected = false;
+  let settled = false;
+  const cleanup = [];
+  const markRemoteAudio = (track) => {
+    if (!track || track.kind !== 'audio') return;
+    remoteAudioReceived = true;
+    const element = track.attach();
+    element.autoplay = true;
+    element.setAttribute('playsinline', '');
+    element.setAttribute('aria-label', 'صدای پاسخ شاین');
+    element.volume = 1;
+    element.muted = false;
+    document.body.appendChild(element);
+    liveKitAudioElements.push(element);
+    const play = element.play?.();
+    if (play?.catch) play.catch(() => notify('صدای برگشتی دریافت شد اما پخش خودکار مرورگر مسدود شد.', true));
+    notify('صدای زنده شاین وصل شد.');
+  };
+
   try {
     liveKitSession = await Promise.race([
       voiceAgent.start({
@@ -375,32 +395,80 @@ async function startLiveKitVoiceConversation() {
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال LiveKit بیش از حد طول کشید')), 7000))
     ]);
+
     const { room, livekit } = liveKitSession;
-    room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === livekit.Track.Kind.Audio) {
-        remoteAudioReceived = true;
-        const element = track.attach();
-        element.autoplay = true;
-        element.setAttribute('playsinline', '');
-        element.setAttribute('aria-label', 'صدای پاسخ شاین');
-        element.volume = 1;
-        document.body.appendChild(element);
-        liveKitAudioElements.push(element);
-        element.play?.().catch(() => {});
-        notify('صدای زنده شاین وصل شد.');
+
+    // Register listeners immediately after Room creation/connect so remote tracks
+    // and agent lifecycle events are not silently missed.
+    const onTrackSubscribed = (track, publication, participant) => {
+      if (participant) {
+        const label = String(participant.name || participant.identity || '');
+        const configuredAgent = String(localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent');
+        if (label === configuredAgent || label.toLowerCase().includes('shaynvoiceagent') || label.toLowerCase().includes('shayn')) {
+          remoteAgentDetected = true;
+        }
       }
-    });
+      markRemoteAudio(track);
+    };
+    room.on(livekit.RoomEvent.TrackSubscribed, onTrackSubscribed);
+    cleanup.push(() => room.off?.(livekit.RoomEvent.TrackSubscribed, onTrackSubscribed));
+
+    const onParticipantConnected = (participant) => {
+      const label = String(participant?.name || participant?.identity || '');
+      const configuredAgent = String(localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent');
+      if (label === configuredAgent || label.toLowerCase().includes('shaynvoiceagent') || label.toLowerCase().includes('shayn')) {
+        remoteAgentDetected = true;
+        notify('Voice Agent شاین وارد تماس شد.');
+      }
+    };
+    room.on(livekit.RoomEvent.ParticipantConnected, onParticipantConnected);
+    cleanup.push(() => room.off?.(livekit.RoomEvent.ParticipantConnected, onParticipantConnected));
+
+    const onParticipantDisconnected = (participant) => {
+      const label = String(participant?.name || participant?.identity || '');
+      const configuredAgent = String(localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent');
+      if (label === configuredAgent || label.toLowerCase().includes('shaynvoiceagent') || label.toLowerCase().includes('shayn')) {
+        remoteAgentDetected = false;
+        notify('Voice Agent شاین از تماس خارج شد.', true);
+      }
+    };
+    room.on(livekit.RoomEvent.ParticipantDisconnected, onParticipantDisconnected);
+    cleanup.push(() => room.off?.(livekit.RoomEvent.ParticipantDisconnected, onParticipantDisconnected));
+
+    const onDisconnected = (reason) => {
+      if (!settled) notify('اتصال تماس زنده قطع شد؛ حالت پشتیبان بررسی می‌شود.', true);
+      if (liveKitSession) {
+        liveKitSession.connectionLost = true;
+        liveKitSession.disconnectReason = reason || 'unknown';
+      }
+    };
+    room.on(livekit.RoomEvent.Disconnected, onDisconnected);
+    cleanup.push(() => room.off?.(livekit.RoomEvent.Disconnected, onDisconnected));
+
+    // Inspect agents/tracks that may already exist before our listeners were attached.
+    for (const participant of room.remoteParticipants?.values?.() || []) {
+      const label = String(participant?.name || participant?.identity || '');
+      const configuredAgent = String(localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent');
+      if (label === configuredAgent || label.toLowerCase().includes('shaynvoiceagent') || label.toLowerCase().includes('shayn')) remoteAgentDetected = true;
+      for (const publication of participant.trackPublications?.values?.() || []) {
+        if (publication?.track?.kind === livekit.Track.Kind.Audio) markRemoteAudio(publication.track);
+      }
+    }
+
     voiceActive = true;
     voiceBtnState(true);
 
-    // A connected room without a remote audio track is not a working live call.
-    await new Promise(resolve => setTimeout(resolve, 2500));
-    if (!remoteAudioReceived) {
-      throw new Error('اتصال LiveKit برقرار شد اما صدای Voice Agent دریافت نشد');
-    }
+    // A real live call requires BOTH a remote Voice Agent and a remote audio track.
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    if (!remoteAgentDetected) throw new Error('Voice Agent شاین وارد Room نشد');
+    if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
+
+    settled = true;
+    cleanup.forEach(fn => { try { fn(); } catch (_) {} });
     return true;
   } catch (error) {
     console.warn('LiveKit voice failed:', error);
+    cleanup.forEach(fn => { try { fn(); } catch (_) {} });
     try { await voiceAgent?.stop?.(); } catch (_) {}
     liveKitSession = null;
     voiceActive = false;
