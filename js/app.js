@@ -215,6 +215,8 @@ let visionAgent = null;
 let voiceAgent = null;
 localStorage.setItem('shayn.voice.livekitPriority', '3');
 let voiceReplyMode = false;
+// Voice and video-voice are mutually exclusive modes.
+let shaynVoiceMode = 'idle'; // idle | voice | video
 
 function getSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -232,6 +234,7 @@ function getSpeechRecognition() {
     notify('مکالمه صوتی فعال شد؛ صحبت کن.');
   };
   voiceRecognition.onresult = async (event) => {
+    if (shaynVoiceMode !== 'voice' && !visionActive) return;
     let finalText = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
@@ -561,6 +564,7 @@ function speakShayn(text) {
 }
 
 async function stopVoiceConversation() {
+  if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
   }
@@ -570,6 +574,7 @@ async function stopVoiceConversation() {
   voiceActive = false;
   voiceReplyMode = false;
   voiceSpeaking = false;
+  if (!liveKitSession && !visionActive) shaynVoiceMode = 'idle';
   try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   voiceBtnState(false);
@@ -742,7 +747,12 @@ async function stopLiveKitVoiceConversation() {
 }
 
 async function toggleVoiceConversation() {
-  if (voiceActive || liveKitSession) {
+  if (liveKitSession) {
+    await stopLiveKitVideoConversation();
+    return;
+  }
+  if (visionActive) stopVisionConversation();
+  if (voiceActive) {
     await stopVoiceConversation();
     return;
   }
@@ -756,6 +766,7 @@ async function toggleVoiceConversation() {
 
   voiceReplyMode = true;
   voiceActive = true;
+  shaynVoiceMode = 'voice';
   openVoiceCallOverlay('گوش می‌دم...');
   voiceBtnState(true);
   try {
@@ -860,6 +871,20 @@ function setVisionMic(active) {
 }
 
 function toggleVisionMic() {
+  if (liveKitSession) {
+    const next = !visionMicActive;
+    visionMicActive = next;
+    try { liveKitSession.room?.localParticipant?.setMicrophoneEnabled?.(next); } catch (_) {}
+    const button = $('#visionMicBtn');
+    if (button) {
+      button.dataset.active = next ? '1' : '0';
+      button.setAttribute('aria-label', next ? 'خاموش کردن میکروفون' : 'روشن کردن میکروفون');
+      button.title = next ? 'خاموش کردن میکروفون' : 'روشن کردن میکروفون';
+      button.textContent = next ? '🎙️ میکروفون روشن' : '🔇 میکروفون خاموش';
+    }
+    $('#visionMicStatus') && ($('#visionMicStatus').textContent = next ? 'میکروفون فعال است' : 'میکروفون خاموش است');
+    return;
+  }
   if (!visionAudioTrack) return;
   const next = !visionMicActive;
   setVisionMic(next);
@@ -875,6 +900,10 @@ function toggleVisionMic() {
 
 
 async function startLiveKitVideoConversation() {
+  if (voiceActive || visionActive || shaynVoiceMode === 'voice') {
+    await stopVoiceConversation();
+    stopVisionConversation();
+  }
   const module = await voiceAgentReady;
   if (!module?.voiceAgent) throw new Error('موتور تماس زنده آماده نیست.');
   voiceAgent = module.voiceAgent;
@@ -886,6 +915,10 @@ async function startLiveKitVideoConversation() {
   });
   const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: true, publishCamera: true });
   liveKitSession = session;
+  shaynVoiceMode = 'video';
+  voiceActive = false;
+  voiceReplyMode = false;
+  try { voiceRecognition?.stop(); } catch (_) {}
   const { room, livekit } = session;
   room.on(livekit.RoomEvent.TrackSubscribed, (track, publication, participant) => {
     const element = track.attach();
@@ -939,6 +972,10 @@ async function stopLiveKitVideoConversation() {
   liveKitSession = null;
   visionActive = false;
   visionMicActive = false;
+  voiceActive = false;
+  voiceReplyMode = false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  shaynVoiceMode = 'idle';
   const localVideo = $('#visionVideo');
   if (localVideo) localVideo.srcObject = null;
   stopShaynVideo();
@@ -952,6 +989,9 @@ async function stopLiveKitVideoConversation() {
 }
 
 async function startVisionConversation() {
+  if (voiceActive || liveKitSession || shaynVoiceMode === 'voice') {
+    await stopVoiceConversation();
+  }
   if (!navigator.mediaDevices?.getUserMedia) {
     notify('مرورگر این دستگاه از دوربین و میکروفون پشتیبانی نمی‌کند.', true);
     return;
@@ -970,6 +1010,7 @@ async function startVisionConversation() {
     startShaynVideo();
 
     visionActive = true;
+    shaynVoiceMode = 'video';
     $('#visionDrawer')?.classList.add('open');
     $('#visionDrawer')?.removeAttribute('hidden');
     $('#visionAskBtn')?.removeAttribute('disabled');
@@ -1001,6 +1042,7 @@ function stopVisionConversation() {
   visionStream = null;
   visionAudioTrack = null;
   visionMicActive = false;
+  if (!liveKitSession) shaynVoiceMode = 'idle';
   stopShaynVideo();
   const video = $('#visionVideo');
   if (video) video.srcObject = null;
