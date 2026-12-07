@@ -332,7 +332,20 @@
           <small class="wallet-security-note">این مخزن داخلی برای نگهداری و بررسی کد است؛ اعمال تغییرات کد همچنان نیازمند تأیید مالک خواهد بود.</small>
         </section>
 
-        <section class="drawer-section recovery-section" id="shaynRecoverySection">
+        <section class="drawer-section recovery-section" id="shaynSelfModifySection">
+  <div class="drawer-section__head"><div><strong>تغییر کنترل‌شده کد شاین</strong><small>شاین فقط پس از تأیید مالک می‌تواند تغییر را فعال کند؛ قبل از تغییر هم پشتیبان گرفته می‌شود.</small></div><span class="drawer-badge">Self-Modify</span></div>
+  <div class="recovery-status" id="selfModifyStatus">آماده؛ هیچ تغییری بدون تأیید فعال نمی‌شود.</div>
+  <div class="setting"><div class="setting__label"><span>مسیر فایل</span><small>مثلاً js/app.js</small></div><input id="selfModifyPath" type="text" placeholder="js/app.js" autocomplete="off"></div>
+  <div class="setting"><div class="setting__label"><span>تغییر پیشنهادی</span><small>محتوای کامل فایل جدید</small></div><textarea id="selfModifyContent" rows="6" placeholder="کد پیشنهادی اینجا قرار می‌گیرد…"></textarea></div>
+  <div class="recovery-actions">
+    <button class="btn" id="selfModifyProposeBtn" type="button">🧠 پیشنهاد تغییر</button>
+    <button class="btn btn--secondary" id="selfModifyApproveBtn" type="button" disabled>✅ تأیید و فعال‌سازی</button>
+    <button class="btn btn--secondary" id="selfModifyRollbackBtn" type="button">↩️ بازگشت آخرین تغییر کد</button>
+  </div>
+  <div class="recovery-note" id="selfModifyProposal">هنوز پیشنهادی ثبت نشده است.</div>
+</section>
+
+<section class="drawer-section recovery-section" id="shaynRecoverySection">
           <div class="drawer-section__head"><div><strong>پشتیبان‌گیری و بازیابی شاین</strong><small>قبل از تغییرات مهم، نسخه سالم ذخیره می‌شود و در صورت شکست، بازیابی خودکار فعال است.</small></div><span class="drawer-badge">Recovery</span></div>
           <div class="recovery-status" id="recoveryStatus">در حال بررسی وضعیت پشتیبان…</div>
           <div class="recovery-actions">
@@ -374,8 +387,8 @@
   </div>
 
   <script src="js/secrets.js?v=176"></script>
-  <script src="js/recoveryManager.js?v=177"></script>\n  <script src="js/codeRepository.js?v=177"></script>\n  <script type="module" src="js/hybridBridge.js?v=177"></script>
-  <script type="module" src="js/app.js?v=177"></script>
-  <script type="module" src="js/walletSecurity.js?v=177"></script>
+  <script src="js/recoveryManager.js?v=178"></script>\n  <script src="js/codeRepository.js?v=178"></script>\n<script src="js/selfModifier.js?v=178"></script>\n  <script type="module" src="js/hybridBridge.js?v=178"></script>
+  <script type="module" src="js/app.js?v=178"></script>
+  <script type="module" src="js/walletSecurity.js?v=178"></script>
 </body>
 </html>
