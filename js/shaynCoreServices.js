@@ -1600,7 +1600,7 @@ async function executeNaturalDeviceCommand(userText) {
   return null;
 }
 
-function verifyCoreResult(result, intent = '') {
+function verifyCoreResult(result, intent = '', userText = '') {
   if (result === null || result === undefined || result === false) {
     return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
   }
@@ -1610,6 +1610,19 @@ function verifyCoreResult(result, intent = '') {
     if (['web_search', 'research', 'shopping', 'travel', 'income'].includes(intent) &&
         /(?:نتیجه(?:‌|\s)?ای پیدا نشد|چیزی پیدا نشد|هیچ نتیجه(?:‌|\s)?ای|محصولی پیدا نشد|فرصت قابل اتکایی پیدا نشد|گزارش متنی در دسترس نیست)/i.test(value)) {
       return { ok: false, reason: 'ابزار نتیجه قابل استفاده‌ای پیدا نکرد.' };
+    }
+    if (intent === 'travel' && /(?:بلیط|پرواز|flight|ticket|قیمت|ارزان|cheap|cheapest)/i.test(String(userText))) {
+      const travelTerms = /(?:بلیط|پرواز|flight|ticket|airline|هواپیمایی|فرودگاه|airport|skyscanner|kayak|trip\.com|momondo)/i;
+      const sourceDetails = webSearchEngine.getSearchResultDetails(String(userText || ''));
+      const sources = sourceDetails?.data?.results || [];
+      const sourceText = sources.map(x => String((x?.title || '') + ' ' + (x?.content || '') + ' ' + (x?.url || ''))).join(' ');
+      const hasTravelSource = travelTerms.test(sourceText);
+      const hasOrigin = /(?:ایران|iran|تهران|tehran|ika)/i.test(sourceText);
+      const hasDestination = /(?:چین|china|shanghai|شانگهای|beijing|پکن|urumqi|ارومچی)/i.test(sourceText);
+      const hasPrice = /(?:\£|\$|€|ریال|تومان|USD|EUR|GBP|از\s+\d|\d[\d,.]*\s*(?:دلار|یورو|پوند|ریال|تومان))/i.test(sourceText + ' ' + value);
+      if (!hasTravelSource || !hasOrigin || !hasDestination || !hasPrice) {
+        return { ok: false, reason: 'نتیجه سفر قابل‌اعتبارسنجی نیست؛ منبع مرتبط با مسیر و قیمت معتبر پیدا نشد.' };
+      }
     }
   }
   if (typeof result === 'object' && result.status === 'awaiting_confirmation') {
@@ -2323,7 +2336,7 @@ export class ShaynCore {
           };
           try {
             result = await executeCoreIntent(strategyAttempt.intent, strategyAttempt.userText, strategyAttempt.memoryContext);
-            const verification = verifyCoreResult(result, strategyAttempt.intent);
+            const verification = verifyCoreResult(result, strategyAttempt.intent, strategyAttempt.userText);
             const cachedSearch = webSearchEngine.getSearchResultDetails(strategyAttempt.userText);
             if (cachedSearch?.data?.results) {
               attemptRecord.sources = cachedSearch.data.results.slice(0, 7).map(x => ({title:x.title || '', url:x.url || ''})).filter(x => x.url);
