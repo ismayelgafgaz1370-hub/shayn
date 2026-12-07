@@ -1388,11 +1388,23 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       }
       const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
       const results = (data.results || []).slice(0, 7);
-      const lines = results.map((r, i) =>
-        (i + 1) + '. ' + (r.title || 'بدون عنوان') + '\n' +
-        (r.content || '') + '\nمنبع: ' + (r.url || '')
+      if (!results.length && !data.answer) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+      // Never expose raw search snippets or repeated SEO titles as the assistant's answer.
+      const evidence = results.map((r, i) =>
+        '[' + (i + 1) + '] ' + String(r.title || '') + '\n' + String(r.content || '').slice(0, 1200)
       ).join('\n\n');
-      return [data.answer || 'نتایج جست‌وجوی وب:', lines].filter(Boolean).join('\n\n') || 'نتیجه‌ای پیدا نشد.';
+      let composed = '';
+      try {
+        composed = await groq(
+          'تو دستیار فارسی شاین هستی. به سؤال کاربر مستقیماً و طبیعی پاسخ بده. فقط از شواهد مرتبط زیر استفاده کن؛ عنوان‌های سئو، متن‌های تکراری، تبلیغات و موارد نامرتبط را حذف کن. مطالب را کپی یا فهرست خام نکن. پاسخ را منسجم، کاربردی و حداکثر در 6 جمله بنویس. اگر شواهد کافی نیست، صادقانه محدودیت را بگو و چیزی نساز.\nسؤال کاربر: ' + userText + '\nشواهد: ' + evidence
+        ) || '';
+      } catch (summaryError) {
+        console.warn('Web result synthesis failed:', summaryError?.message || summaryError);
+      }
+      const existingAnswer = String(data.answer || '').trim();
+      const genericAnswer = /^(?:نتایج جست.?وجوی وب|نتایج جست.?وجوی اینترنت|نتایج جست.?وجوی وب از منابع عمومی دریافت شد)[.!؟: ]*$/i.test(existingAnswer);
+      return composed || (!genericAnswer && existingAnswer) ||
+        'چند نتیجه از اینترنت پیدا کردم، اما امکان جمع‌بندی مطمئن آن‌ها در حال حاضر فراهم نشد. نمی‌خواهم عنوان صفحات را به‌جای پاسخ به تو نشان بدهم.';
     }
     case 'research': {
       const job = await researchAgent.startResearch(userText, { memoryContext });
