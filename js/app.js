@@ -1697,7 +1697,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (options.speakReply && voiceActive) speakShayn(assistantReply);
+    if ((options.speakReply || (voiceActive && voiceReplyMode)) && !liveKitSession) speakShayn(assistantReply);
   } catch (error) {
     saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
   } finally {
