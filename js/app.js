@@ -528,7 +528,7 @@ async function startLiveKitVoiceConversation() {
       voiceAgent.start({
         roomName: 'shayn-personal',
         participantName: 'shayn-user',
-        publishMicrophone: true,
+        publishMicrophone: false,
         publishCamera: false
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال LiveKit بیش از حد طول کشید')), 7000))
@@ -601,6 +601,17 @@ async function startLiveKitVoiceConversation() {
     await new Promise(resolve => setTimeout(resolve, 3000));
     if (!remoteAgentDetected) throw new Error('Voice Agent شاین وارد Room نشد');
     if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
+
+    // بعد از دریافت صدای Agent میکروفون را روشن می‌کنیم تا صدای خوشامد/خروجی Agent دوباره به خودش برنگردد.
+    try {
+      await room.localParticipant.setMicrophoneEnabled(true, {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      });
+    } catch (_) {
+      await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+    }
 
     settled = true;
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
