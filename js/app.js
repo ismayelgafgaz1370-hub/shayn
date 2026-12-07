@@ -1222,7 +1222,34 @@ function toggleShaynPower() {
   } else {
     notify('شاین روشن شد؛ برای ادامه اجرای دستورها، اجراهای موردنظر را از «عملیات شاین» روشن کن.');
   }
-  function renderRecoveryPanel() {
+  async function renderCodeRepository() {
+  const api = window.ShaynCodeRepository;
+  if (!api) return;
+  const state = await api.manifest?.();
+  const status = $('#codeRepoStatus');
+  const filesBox = $('#codeRepoFiles');
+  if (status) status.textContent = state?.updatedAt ? 'آخرین همگام‌سازی: ' + new Date(state.updatedAt).toLocaleString('fa-IR') + ' — ' + (state.count || 0) + ' فایل' : 'مخزن هنوز همگام نشده است.';
+  if (filesBox && state?.files?.length) filesBox.textContent = state.files.join('\n');
+}
+bind($('#codeRepoSyncBtn'), 'click', async () => {
+  const btn = $('#codeRepoSyncBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const count = await window.ShaynCodeRepository?.sync?.();
+    await renderCodeRepository();
+    notify('مخزن کد شاین با ' + count + ' فایل همگام شد.');
+  } catch (e) {
+    notify('همگام‌سازی مخزن کد انجام نشد.', true);
+  } finally { if (btn) btn.disabled = false; }
+});
+bind($('#codeRepoListBtn'), 'click', async () => {
+  const files = await window.ShaynCodeRepository?.list?.() || [];
+  const box = $('#codeRepoFiles');
+  if (box) box.textContent = files.length ? files.map(f => f.path).join('\n') : 'مخزن هنوز فایل محلی ندارد.';
+});
+renderCodeRepository().catch(() => {});
+
+function renderRecoveryPanel() {
   const api = window.ShaynRecovery;
   if (!api) return;
   const state = api.getState?.() || {};
