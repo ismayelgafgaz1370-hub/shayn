@@ -411,6 +411,48 @@ async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
 
+  // اولویت: TTS واقعی از OpenAI با کلیدی که خود کاربر در شاین ذخیره کرده است.
+  const openaiKey = String(localStorage.getItem('shayn.openai_api_key') || '').trim();
+  if (openaiKey) {
+    for (const chunk of chunks) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + openaiKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini-tts',
+            voice: 'alloy',
+            input: chunk,
+            response_format: 'mp3'
+          }),
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('OpenAI TTS audio is empty');
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.volume = 1;
+        shaynTtsAudio = audio;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('OpenAI TTS timeout')), 10000);
+          audio.onended = () => { clearTimeout(timer); resolve(); };
+          audio.onerror = () => { clearTimeout(timer); reject(new Error('OpenAI TTS playback failed')); };
+          audio.play().catch(error => { clearTimeout(timer); reject(error); });
+        });
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        console.warn('OpenAI TTS failed:', error);
+        break;
+      }
+    }
+    if (shaynTtsAudio) return true;
+  }
+
+  // پشتیبان اول: موتور صدای خود اندروید/مرورگر.
   const synth = window.speechSynthesis;
   if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
     try {
@@ -421,14 +463,14 @@ async function speakWithIndependentTts(text) {
         voices.find(v => /persian|فارسی/i.test(v.name || ''));
       for (const chunk of chunks) {
         await new Promise((resolve, reject) => {
-          let settled = false;
+          let done = false;
           const finish = (error) => {
-            if (settled) return;
-            settled = true;
-            window.clearTimeout(timer);
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
             error ? reject(error) : resolve();
           };
-          const timer = window.setTimeout(() => finish(new Error('Browser TTS timeout')), 3500);
+          const timer = setTimeout(() => finish(new Error('Browser TTS timeout')), 5000);
           const utterance = new SpeechSynthesisUtterance(chunk);
           utterance.lang = faVoice?.lang || 'fa-IR';
           if (faVoice) utterance.voice = faVoice;
@@ -437,21 +479,17 @@ async function speakWithIndependentTts(text) {
           utterance.volume = 1;
           utterance.onend = () => finish();
           utterance.onerror = () => finish(new Error('Browser TTS failed'));
-          try {
-            synth.resume?.();
-            synth.speak(utterance);
-          } catch (error) {
-            finish(error);
-          }
+          try { synth.resume?.(); synth.speak(utterance); } catch (error) { finish(error); }
         });
       }
       return true;
     } catch (error) {
-      console.warn('Browser TTS unavailable; trying audio TTS:', error);
+      console.warn('Browser TTS failed:', error);
       try { synth.cancel(); } catch (_) {}
     }
   }
 
+  // پشتیبان نهایی.
   if (shaynTtsAudio) {
     try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
   }
@@ -464,22 +502,10 @@ async function speakWithIndependentTts(text) {
     audio.volume = 1;
     shaynTtsAudio = audio;
     await new Promise((resolve, reject) => {
-      let settled = false;
-      const finish = (error) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        error ? reject(error) : resolve();
-      };
-      const timer = window.setTimeout(() => finish(new Error('Audio TTS timeout')), 7000);
-      audio.onended = () => finish();
-      audio.onerror = () => finish(new Error('TTS audio unavailable'));
-      try {
-        const playPromise = audio.play();
-        if (playPromise?.catch) playPromise.catch(finish);
-      } catch (error) {
-        finish(error);
-      }
+      const timer = setTimeout(() => reject(new Error('Audio TTS timeout')), 8000);
+      audio.onended = () => { clearTimeout(timer); resolve(); };
+      audio.onerror = () => { clearTimeout(timer); reject(new Error('TTS audio unavailable')); };
+      audio.play().catch(error => { clearTimeout(timer); reject(error); });
     });
   }
   return true;
