@@ -18,6 +18,13 @@ const SHELL = [
   '/js/hybridBridge.js?v=158',
   '/js/voiceAgent.js?v=158',
   '/js/visionAgent.js?v=158',
+  '/js/multiAgentOrchestrator.js?v=158',
+  '/js/accessManager.js?v=158',
+  '/js/securityGuard.js?v=158',
+  '/js/userApprovalCenter.js?v=158',
+  '/js/emergencyStop.js?v=158',
+  '/js/activityMonitor.js?v=158',
+  '/js/retryFallbackEngine.js?v=158',
   '/js/liveKitVoiceAgent.js?v=158'
 ];
 
