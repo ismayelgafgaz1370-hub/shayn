@@ -1181,11 +1181,18 @@ const API_KEY_INDICATORS = {
   saveSlackKey:'shayn.slack_api_key'
 };
 
-function updateApiKeyIndicator(storageKey, saved = !!localStorage.getItem(storageKey)) {
+function updateApiKeyIndicator(storageKey, state = null) {
+  const hasKey = !!localStorage.getItem(storageKey);
+  const normalized = state || (hasKey ? 'saved' : 'empty');
   document.querySelectorAll('[data-api-indicator="' + storageKey + '"]').forEach((el) => {
-    el.dataset.state = saved ? 'on' : 'off';
-    el.title = saved ? 'کلید ذخیره شده است' : 'کلیدی ذخیره نشده است';
-    el.setAttribute('aria-label', saved ? 'کلید ذخیره شده' : 'کلید ذخیره نشده');
+    el.dataset.state = normalized;
+    const labels = {
+      active: 'کلید فعال و اتصال موفق',
+      saved: 'کلید ذخیره شده است، اتصال ناموفق',
+      empty: 'کلیدی ذخیره نشده است'
+    };
+    el.title = labels[normalized] || labels.empty;
+    el.setAttribute('aria-label', labels[normalized] || labels.empty);
   });
 }
 
