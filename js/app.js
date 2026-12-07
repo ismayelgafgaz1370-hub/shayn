@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=200', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=201', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -28,7 +28,7 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=179').
 let memoryManagerReady = import('./memoryManager.js?v=179')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=200').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=201').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=179').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=179').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=179')
@@ -252,10 +252,12 @@ function speakShayn(text) {
 async function stopVoiceConversation() {
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
-  } else if (liveKitSession) {
-    await stopLiveKitVoiceConversation();
+  }
+  if (liveKitSession) {
+    try { await stopLiveKitVoiceConversation(); } catch (_) {}
   }
   voiceActive = false;
+  voiceReplyMode = false;
   voiceSpeaking = false;
   try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -318,31 +320,32 @@ async function stopLiveKitVoiceConversation() {
 }
 
 async function toggleVoiceConversation() {
-  if (liveKitSession || voiceActive) {
+  if (voiceActive || liveKitSession) {
     await stopVoiceConversation();
     return;
   }
-  // LiveKit is the realtime-call path. If it is configured, use it for the live call
-  // so the remote Voice Agent can return actual audio instead of relying on phone TTS.
-  const module = await liveKitReady;
-  if (module?.isConfigured?.()) {
-    const started = await startLiveKitVoiceConversation();
-    if (started) return;
-  }
-  // Fallback: browser speech recognition + local TTS.
+
+  // مسیر اصلی مکالمه صوتی شاین: بدون LiveKit و بدون Token.
+  // صدا با SpeechRecognition به متن تبدیل می‌شود و پاسخ شاین با
+  // speechSynthesis به‌صورت محلی پخش می‌شود.
   const recognition = getSpeechRecognition();
-  if (recognition) {
-    voiceActive = true;
-    try {
-      recognition.start();
-    } catch (error) {
-      voiceActive = false;
-      voiceBtnState(false);
-      notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
-    }
+  if (!recognition) {
+    notify('تبدیل گفتار به متن در این مرورگر در دسترس نیست.', true);
     return;
   }
-  notify('موتور مکالمه صوتی در این مرورگر در دسترس نیست.', true);
+
+  voiceReplyMode = true;
+  voiceActive = true;
+  voiceBtnState(true);
+  try {
+    recognition.start();
+    notify('مکالمه صوتی بدون توکن فعال شد؛ صحبت کن.');
+  } catch (error) {
+    voiceActive = false;
+    voiceReplyMode = false;
+    voiceBtnState(false);
+    notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
+  }
 }
 
 function startShaynVideo() {
@@ -2836,7 +2839,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=200', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=201', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
