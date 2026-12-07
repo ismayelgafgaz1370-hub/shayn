@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=198', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=199', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -317,14 +317,20 @@ async function stopLiveKitVoiceConversation() {
   liveKitAudioElements = [];
 }
 
-function toggleVoiceConversation() {
+async function toggleVoiceConversation() {
   if (liveKitSession || voiceActive) {
-    stopVoiceConversation();
+    await stopVoiceConversation();
     return;
   }
+  // LiveKit is the realtime-call path. If it is configured, use it for the live call
+  // so the remote Voice Agent can return actual audio instead of relying on phone TTS.
+  const module = await liveKitReady;
+  if (module?.isConfigured?.()) {
+    const started = await startLiveKitVoiceConversation();
+    if (started) return;
+  }
+  // Fallback: browser speech recognition + local TTS.
   const recognition = getSpeechRecognition();
-  // LiveKit is intentionally priority 3: browser speech recognition + TTS are the primary path.
-  // LiveKit is only a fallback when the browser has no speech-recognition engine.
   if (recognition) {
     voiceActive = true;
     try {
@@ -336,13 +342,7 @@ function toggleVoiceConversation() {
     }
     return;
   }
-  liveKitReady.then(async (module) => {
-    if (module?.isConfigured?.()) {
-      await startLiveKitVoiceConversation();
-      return;
-    }
-    notify('موتور مکالمه صوتی در این مرورگر در دسترس نیست.', true);
-  });
+  notify('موتور مکالمه صوتی در این مرورگر در دسترس نیست.', true);
 }
 
 function startShaynVideo() {
@@ -2836,7 +2836,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=198', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=199', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
