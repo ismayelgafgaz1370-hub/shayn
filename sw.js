@@ -1,5 +1,5 @@
-const CACHE_NAME = 'shayn-shell-v176';
-const STABLE_CACHE = 'shayn-stable-v176';
+const CACHE_NAME = 'shayn-shell-v178';
+const STABLE_CACHE = 'shayn-stable-v178';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
 const cacheUrl = (file) => new URL(file + '?v=176', BASE).href;
@@ -32,7 +32,8 @@ const SHELL_FILES = [
   'js/liveKitVoiceAgent.js',
   'js/walletSecurity.js',
   'js/recoveryManager.js',
-  'js/codeRepository.js'
+  'js/codeRepository.js',
+  'js/selfModifier.js'
 ];
 const SHELL = SHELL_FILES.map(cacheUrl);
 const INDEX_URL = cacheUrl('index.html');
@@ -72,7 +73,23 @@ self.addEventListener('message', event => {
       self.rollbackMode = true;
     })());
   }
-  if (event.data?.type === 'SHAYN_CLEAR_ROLLBACK') {
+  if (event.data?.type === 'SHAYN_APPLY_CODE') {
+    event.waitUntil((async () => {
+      try {
+        const path = String(event.data.path || '');
+        const content = String(event.data.content || '');
+        if (!path || !content) throw new Error('invalid code payload');
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(new Request(cacheUrl(path)), new Response(content, {
+          headers: { 'Content-Type': path.endsWith('.html') ? 'text/html; charset=utf-8' : path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' }
+        }));
+        event.ports?.[0]?.postMessage({ok:true});
+      } catch (e) {
+        event.ports?.[0]?.postMessage({ok:false, error:String(e?.message || e)});
+      }
+    })());
+  }
+    if (event.data?.type === 'SHAYN_CLEAR_ROLLBACK') {
     event.waitUntil((async () => {
       const control = await caches.open(CONTROL_CACHE);
       await control.delete(new Request('https://shayn.local/recovery-mode'));
