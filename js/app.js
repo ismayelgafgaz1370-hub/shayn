@@ -1130,19 +1130,53 @@ function backFromApiKeys() {
     openSettings(false);
   }, 350);
 }
-function normalizeApiKey(value) {
-  return String(value || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
+const API_KEYS_STORE = 'shayn.api_keys.v1';
+function readApiKeyStore() {
+  try {
+    const value = JSON.parse(localStorage.getItem(API_KEYS_STORE) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch (_) {
+    return {};
+  }
+}
+function writeApiKeyStore(store) {
+  try { localStorage.setItem(API_KEYS_STORE, JSON.stringify(store || {})); } catch (_) {}
+}
+function syncApiKeyStore() {
+  const store = readApiKeyStore();
+  const knownKeys = [
+    'openai','github','telegram','replicate','tavily','brave_search','groq','grok','hiphap',
+    'anthropic','gemini','openrouter','cloudflare_ai','nvidia_nim','deepseek','mistral','perplexity',
+    'together','fireworks','huggingface','elevenlabs','assemblyai','deepgram','google_maps','twilio',
+    'discord','slack'
+  ];
+  let changed = false;
+  for (const name of knownKeys) {
+    const key = localStorage.getItem('shayn.' + name + '_api_key');
+    if (key && !store[name]) { store[name] = key; changed = true; }
+  }
+  if (changed) writeApiKeyStore(store);
+  for (const [name, key] of Object.entries(store)) {
+    if (!key) continue;
+    const storageKey = 'shayn.' + name + '_api_key';
+    if (!localStorage.getItem(storageKey)) localStorage.setItem(storageKey, key);
+  }
+  return store;
 }
 function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
   const key = normalizeApiKey(input?.value);
   if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
+  const name = storageKey.replace(/^shayn\./, '').replace(/_api_key$/, '');
+  const store = syncApiKeyStore();
+  store[name] = key;
+  writeApiKeyStore(store);
   localStorage.setItem(storageKey, key);
-  localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
+  localStorage.setItem('shayn.api_key.' + name, key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
   input.value = '';
-  setApiKeyStatus(label, true, 'ذخیره شد');
-  notify('کلید ' + label + ' ذخیره شد.');
+  setApiKeyStatus(label, true, 'ذخیره شد و کلیدهای قبلی حفظ شدند');
+  notify('کلید ' + label + ' ذخیره شد؛ کلیدهای سرویس‌های دیگر حفظ شدند.');
 }
 function setApiKeyStatus(label, ok, detail = '') {
   const box = $('#apiKeysStatus');
