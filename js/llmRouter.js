@@ -63,22 +63,22 @@ async function waitForProxy() {
 }
 
 let shaynOfflineCore = null;
-const offlineCoreReady = import('./offlineCore.js')
+const offlineCoreReady = import('./offlineCore.js?v=158')
   .then((module) => { shaynOfflineCore = module.shaynOfflineCore; return shaynOfflineCore; })
   .catch((error) => { console.warn('Offline core unavailable:', error); return null; });
 
 let shaynCoreManager = null;
-const coreManagerReady = import('./coreManager.js')
+const coreManagerReady = import('./coreManager.js?v=158')
   .then((module) => { shaynCoreManager = module.shaynCoreManager; return shaynCoreManager; })
   .catch((error) => { console.warn('Core manager unavailable:', error); return null; });
 
 let multiAgentOrchestrator = null;
-const multiAgentReady = import('./multiAgentOrchestrator.js')
+const multiAgentReady = import('./multiAgentOrchestrator.js?v=158')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.warn('Multi-Agent module unavailable; cloud chat remains available:', error); return null; });
 
 let shaynProxyPool = null;
-const proxyPoolReady = import('./proxyPool.js')
+const proxyPoolReady = import('./proxyPool.js?v=158')
   .then((module) => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; })
   .catch((error) => { console.warn('Proxy pool unavailable; direct cloud chat remains available:', error); return null; });
 
