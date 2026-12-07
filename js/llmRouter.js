@@ -189,6 +189,29 @@ export class LLMRouter {
   }
 
   async generate(messages, options = {}) {
+    // Keep cloud requests comfortably below provider TPM limits. The chat UI may
+    // accumulate a large system prompt + memory + recent history, so never send
+    // the whole internal context to the model unchanged.
+    const compactMessages = (() => {
+      const system = messages.find(message => message.role === 'system');
+      const user = messages.find(message => message.role === 'user');
+      const systemText = String(system?.content || '');
+      const userText = String(user?.content || '');
+      const MAX_SYSTEM_CHARS = 14000;
+      const MAX_USER_CHARS = 5000;
+      const compactSystem = systemText.length > MAX_SYSTEM_CHARS
+        ? systemText.slice(0, MAX_SYSTEM_CHARS) + '\n\n[زمینه اضافی حذف شد تا پاسخ سریع و پایدار بماند.]'
+        : systemText;
+      const compactUser = userText.length > MAX_USER_CHARS
+        ? userText.slice(0, MAX_USER_CHARS)
+        : userText;
+      return [
+        { role: 'system', content: compactSystem },
+        { role: 'user', content: compactUser }
+      ];
+    })();
+    messages = compactMessages;
+
     // Online/cloud engine is always the primary response path.
     // Local/offline is used only when no cloud key exists or every cloud provider fails.
     const userMessage = messages.find(message => message.role === 'user')?.content || '';
