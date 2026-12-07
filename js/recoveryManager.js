@@ -1,3 +1,8 @@
+const recoveryStyle = document.createElement('style');
+recoveryStyle.textContent = `
+.recovery-status{padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:12px;line-height:1.7}.recovery-actions{display:flex;gap:8px;margin-top:9px}.recovery-actions .btn{flex:1}.recovery-note{white-space:pre-wrap;max-height:110px;overflow:auto;padding:9px;border-radius:10px;background:var(--surface);color:var(--muted);font-size:11px;line-height:1.7}`;
+document.head.appendChild(recoveryStyle);
+
 /* Shayn Recovery Guard
  * Local safety layer for approved self-updates.
  * It snapshots non-secret runtime state and can request Service Worker rollback.
