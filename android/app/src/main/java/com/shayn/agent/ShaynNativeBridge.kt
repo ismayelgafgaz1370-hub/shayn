@@ -18,7 +18,10 @@ class ShaynNativeBridge(private val context: Context) : TextToSpeech.OnInitListe
     override fun onInit(status: Int) {
         ttsReady = status == TextToSpeech.SUCCESS
         if (ttsReady) {
-            tts?.language = Locale("fa", "IR")
+            val result = tts?.setLanguage(Locale("fa", "IR"))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.language = Locale.getDefault()
+            }
             tts?.setSpeechRate(0.92f)
             pendingSpeech?.let {
                 speakNow(it)
@@ -34,13 +37,12 @@ class ShaynNativeBridge(private val context: Context) : TextToSpeech.OnInitListe
     }
 
     @JavascriptInterface
+    fun isTtsReady(): Boolean = ttsReady
+
+    @JavascriptInterface
     fun speak(text: String): Boolean {
         val value = text.trim()
-        if (value.isEmpty()) return false
-        if (!ttsReady) {
-            pendingSpeech = value
-            return true
-        }
+        if (value.isEmpty() || !ttsReady) return false
         speakNow(value)
         return true
     }
