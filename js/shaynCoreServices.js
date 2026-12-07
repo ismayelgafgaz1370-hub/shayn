@@ -15,6 +15,10 @@ const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(
 const write = (name, value) => localStorage.setItem(name, JSON.stringify(value));
 const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 const stamp = () => new Date().toISOString();
+const DEVICE_CONTROL_KEY = 'shayn.device_control_enabled';
+function isDeviceControlEnabled() {
+  try { return localStorage.getItem(DEVICE_CONTROL_KEY) === '1'; } catch (_) { return false; }
+}
 
 export class SelfCheckEngine {
   async run(options = {}) {
@@ -1540,6 +1544,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       return JSON.stringify(financialAgent.analyzeFinances(), null, 2);
     }
     case 'device_control': {
+      if (!isDeviceControlEnabled()) throw new Error('کنترل گوشی شاین خاموش است. از تنظیمات، «دسترسی کنترل گوشی شاین» را روشن کن.');
       const executed = await executeNaturalDeviceCommand(userText);
       if (executed) return executed;
       if (/(?:باز\s*کن|اجرا\s*کن|برو\s+به|بازش\s*کن)/i.test(userText)) {
@@ -1631,8 +1636,10 @@ function extractUrlFromCommand(userText) {
 }
 
 async function executeNaturalDeviceCommand(userText) {
+  if (!isDeviceControlEnabled()) return null;
   const text = String(userText || '').trim();
   const native = typeof window !== 'undefined' ? window.shaynAndroid : null;
+  if (!native?.isDeviceControlEnabled?.()) return null;
   const openMatch = text.match(/(?:باز\\s*کن|بازش\\s*کن|اجرا\\s*کن|برنامه\\s+)(واتساپ|واتس‌اپ|تلگرام|اینستاگرام|کروم|گوگل|یوتیوب|دوربین|گالری|نقشه|مسیریاب|اسنپ)/i);
   if (openMatch && native?.openApp) {
     const apps = {
