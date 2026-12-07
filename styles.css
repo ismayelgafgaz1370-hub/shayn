@@ -2616,3 +2616,23 @@ svg {
     font-size: 20px;
   }
 }
+
+
+/* v230 — قرمز کردن پنجره تنظیمات برای تست بدون تغییر سایر بخش‌ها */
+.settings-drawer__panel {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+.settings-drawer__panel .settings-drawer__head,
+.settings-drawer__panel .setting__label span,
+.settings-drawer__panel .setting__label small,
+.settings-drawer__panel h2,
+.settings-drawer__panel label,
+.settings-drawer__panel button,
+.settings-drawer__panel .setting {
+  color: #ffffff !important;
+}
+.settings-drawer__panel .settings-drawer__close {
+  background: rgba(255,255,255,.16) !important;
+  color: #ffffff !important;
+}
