@@ -23,9 +23,15 @@ const sha256 = async (value) => {
 
 function buildCandidates(limit) {
   const base = [
-    '123456','12345678','123456789','password','password1','qwerty','qwerty123',
-    'admin','admin123','welcome','letmein','shayn','shayn123','bitcoin','ethereum',
-    'wallet','crypto','test123','000000','111111','11111111'
+    '0','00','000','0000','00000','000000','00000000',
+    '1','11','111','1111','11111','111111','11111111',
+    '123','1234','12345','123456','1234567','12345678','123456789',
+    '9876','98765','987654','654321','1122','1212','123123',
+    'password','password1','password123','qwerty','qwerty123',
+    'admin','admin123','welcome','letmein','test','test1','test12','test123',
+    'shayn','shayn1','shayn12','shayn123','shayn2026',
+    'wallet','wallet1','wallet12','wallet123','crypto','crypto123',
+    'bitcoin','bitcoin123','ethereum','user','user123','guest','guest123'
   ];
   const out = [...base];
   for (let i = 0; out.length < limit && i <= 99999; i++) {
