@@ -29,6 +29,13 @@ class MainActivity : AppCompatActivity() {
   webView.settings.javaScriptEnabled = true
   webView.settings.domStorageEnabled = true
   webView.settings.setGeolocationEnabled(true)
+  webView.settings.useWideViewPort = true
+  webView.settings.loadWithOverviewMode = false
+  webView.settings.builtInZoomControls = false
+  webView.settings.displayZoomControls = false
+  webView.settings.textZoom = 100
+  webView.settings.allowFileAccess = false
+  webView.settings.allowContentAccess = true
   webView.webViewClient = object : WebViewClient() {
    override fun onPageFinished(view: WebView?, url: String?) {
     super.onPageFinished(view, url)
