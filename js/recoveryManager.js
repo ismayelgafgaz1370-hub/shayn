@@ -94,6 +94,7 @@ function markHealthy() {
     writeRecovery(r);
   }
   try { localStorage.setItem('shayn.recovery.heartbeat', String(Date.now())); } catch (_) {}
+  try { const reg = await navigator.serviceWorker?.ready; reg?.active?.postMessage({ type: 'SHAYN_CLEAR_ROLLBACK' }); } catch (_) {}
 }
 function shouldAutoRecover() {
   const r = readRecovery();
