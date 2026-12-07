@@ -271,12 +271,71 @@ function primeSpeechSynthesis() {
   }
 }
 
+
+function openVoiceCallOverlay(status = 'در حال اتصال...') {
+  const overlay = $('#voiceCallOverlay');
+  if (!overlay) return;
+  const statusEl = $('#voiceCallStatus');
+  const hintEl = $('#voiceCallHint');
+  if (statusEl) statusEl.textContent = status;
+  if (hintEl) hintEl.textContent = 'گوش می‌دم...';
+  overlay.hidden = false;
+  overlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('voice-call-open');
+  requestAnimationFrame(() => overlay.classList.add('is-open'));
+  const mute = $('#voiceCallMute');
+  if (mute) {
+    mute.setAttribute('aria-pressed', 'false');
+    mute.textContent = '🎙️';
+  }
+}
+
+function updateVoiceCallOverlay(active, status = null) {
+  const overlay = $('#voiceCallOverlay');
+  if (!overlay) return;
+  const orb = $('#voiceCallOrb');
+  const statusEl = $('#voiceCallStatus');
+  const hintEl = $('#voiceCallHint');
+  if (status) {
+    if (statusEl) statusEl.textContent = status;
+    if (hintEl) hintEl.textContent = status;
+  }
+  if (orb) orb.classList.toggle('is-active', !!active);
+  overlay.classList.toggle('is-speaking', !!voiceSpeaking);
+}
+
+function closeVoiceCallOverlay() {
+  const overlay = $('#voiceCallOverlay');
+  if (!overlay) return;
+  overlay.classList.remove('is-open');
+  overlay.classList.remove('is-speaking');
+  document.body.classList.remove('voice-call-open');
+  overlay.setAttribute('aria-hidden', 'true');
+  window.setTimeout(() => { if (!voiceActive && !liveKitSession) overlay.hidden = true; }, 180);
+}
+
+function setVoiceCallMute(muted) {
+  const recognition = voiceRecognition;
+  const mute = $('#voiceCallMute');
+  if (muted) {
+    try { recognition?.stop(); } catch (_) {}
+    if (mute) { mute.setAttribute('aria-pressed', 'true'); mute.textContent = '🔇'; }
+    updateVoiceCallOverlay(true, 'میکروفون خاموش است');
+  } else {
+    if (mute) { mute.setAttribute('aria-pressed', 'false'); mute.textContent = '🎙️'; }
+    try { if (recognition && voiceActive) recognition.start(); } catch (_) {}
+    updateVoiceCallOverlay(true, 'گوش می‌دم...');
+  }
+}
+
 function voiceBtnState(active) {
   const button = $('#voiceBtn');
   if (!button) return;
   button.dataset.active = active ? '1' : '0';
   button.setAttribute('aria-label', active ? 'توقف مکالمه صوتی' : 'شروع مکالمه صوتی');
   button.title = active ? 'توقف مکالمه صوتی' : 'مکالمه صوتی';
+  if (active) updateVoiceCallOverlay(true);
+  else closeVoiceCallOverlay();
 }
 
 let shaynTtsAudio = null;
@@ -357,6 +416,7 @@ function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message || !voiceActive) return;
   voiceSpeaking = true;
+  updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
   shaynTtsQueue = shaynTtsQueue
     .catch(() => {})
     .then(async () => {
@@ -392,6 +452,7 @@ function speakShayn(text) {
     })
     .finally(() => {
       voiceSpeaking = false;
+      if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
     });
 }
 
@@ -514,6 +575,7 @@ async function startLiveKitVoiceConversation() {
     }
 
     voiceActive = true;
+    openVoiceCallOverlay('در حال اتصال به شاین...');
     voiceBtnState(true);
 
     // A real live call requires BOTH a remote Voice Agent and a remote audio track.
@@ -530,6 +592,7 @@ async function startLiveKitVoiceConversation() {
     try { await voiceAgent?.stop?.(); } catch (_) {}
     liveKitSession = null;
     voiceActive = false;
+    closeVoiceCallOverlay();
     voiceBtnState(false);
     notify('تماس زنده آماده نشد؛ حالت صوتی پشتیبان فعال می‌شود. ' + (error?.message || error), true);
     return false;
@@ -2448,6 +2511,13 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
 });
 bind($('#voiceBtn'), 'click', toggleVoiceConversation);
+bind($('#voiceCallEnd'), 'click', stopVoiceConversation);
+bind($('#voiceCallClose'), 'click', stopVoiceConversation);
+bind($('#voiceCallMute'), 'click', () => {
+  const muted = $('#voiceCallMute')?.getAttribute('aria-pressed') === 'true';
+  setVoiceCallMute(!muted);
+});
+
 bind($('#cameraBtn'), 'click', async () => {
   const liveKit = await liveKitReady;
   if (liveKit?.isConfigured?.()) {
