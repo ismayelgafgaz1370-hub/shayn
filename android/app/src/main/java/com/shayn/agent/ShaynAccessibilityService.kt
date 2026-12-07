@@ -13,6 +13,7 @@ class ShaynAccessibilityService: AccessibilityService() {
     companion object { @Volatile var instance: ShaynAccessibilityService? = null }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private fun controlEnabled(): Boolean = getSharedPreferences("shayn_device_control", MODE_PRIVATE).getBoolean("enabled", false)
 
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
 
@@ -23,12 +24,12 @@ class ShaynAccessibilityService: AccessibilityService() {
     fun findText(text: String): AccessibilityNodeInfo? =
         rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
 
-    fun clickText(text: String): Boolean {
+    fun clickText(text: String): Boolean { if (!controlEnabled()) return false;  if (!controlEnabled()) return null; 
         val node = findText(text) ?: return false
         return clickNode(node)
     }
 
-    fun clickNode(node: AccessibilityNodeInfo?): Boolean {
+    fun clickNode(node: AccessibilityNodeInfo?): Boolean { if (!controlEnabled()) return false; 
         if (node == null) return false
         if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         var parent = node.parent
@@ -39,24 +40,24 @@ class ShaynAccessibilityService: AccessibilityService() {
         return false
     }
 
-    fun setText(text: String, value: String): Boolean {
+    fun setText(text: String, value: String): Boolean { if (!controlEnabled()) return false; 
         val node = findText(text) ?: return false
         return setNodeText(node, value)
     }
 
-    fun setNodeText(node: AccessibilityNodeInfo?, value: String): Boolean {
+    fun setNodeText(node: AccessibilityNodeInfo?, value: String): Boolean { if (!controlEnabled()) return false; 
         if (node == null) return false
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
-    fun clickAny(labels: List<String>): Boolean {
+    fun clickAny(labels: List<String>): Boolean { if (!controlEnabled()) return false; 
         for (label in labels) if (clickText(label)) return true
         return false
     }
 
-    fun typeIntoFirstEditable(value: String): Boolean {
+    fun typeIntoFirstEditable(value: String): Boolean { if (!controlEnabled()) return false; 
         val root = rootInActiveWindow ?: return false
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -70,7 +71,7 @@ class ShaynAccessibilityService: AccessibilityService() {
         return false
     }
 
-    fun performSwipeUp(): Boolean {
+    fun performSwipeUp(): Boolean { if (!controlEnabled()) return false; 
         val path = Path().apply { moveTo(540f, 1600f); lineTo(540f, 500f) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 450))
@@ -78,7 +79,7 @@ class ShaynAccessibilityService: AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    fun performTap(x: Float, y: Float): Boolean {
+    fun performTap(x: Float, y: Float): Boolean { if (!controlEnabled()) return false; 
         val path = Path().apply { moveTo(x, y); lineTo(x, y) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 100))
@@ -86,16 +87,20 @@ class ShaynAccessibilityService: AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    fun requestSnappRide(origin: String, destination: String): Boolean {
+    fun requestSnappRide(origin: String, destination: String): Boolean { if (!controlEnabled()) return false; 
         val app = packageManager.getLaunchIntentForPackage("cab.snapp") ?: return false
         app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(app)
         scope.launch {
+            if (!controlEnabled()) return@launch
             delay(1800)
+            if (!controlEnabled()) return@launch
             typeIntoFirstEditable(origin)
             delay(600)
+            if (!controlEnabled()) return@launch
             typeIntoFirstEditable(destination)
             delay(600)
+            if (!controlEnabled()) return@launch
             clickAny(listOf("ادامه", "تأیید", "ثبت", "انتخاب مقصد", "مقصد"))
         }
         return true
