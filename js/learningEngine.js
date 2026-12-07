@@ -1,5 +1,5 @@
 // Persistent feedback and correction learning for Shayn Core.
-import { memoryManager } from './memoryManager.js?v=168';
+import { memoryManager } from './memoryManager.js?v=170';
 
 export class LearningEngine {
   constructor() { this.manager = memoryManager; }
