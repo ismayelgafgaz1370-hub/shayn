@@ -1,0 +1,16 @@
+const SHAYN_REPO_DB='shayn-code-repository-v1';
+const SHAYN_REPO_STORE='files';
+const SHAYN_REPO_MANIFEST='manifest';
+const SHAYN_REPO_BRANCH='main';
+const SHAYN_REPO_OWNER='ismayelgafgaz1370-hub';
+const SHAYN_REPO_NAME='shayn';
+const SHAYN_REPO_FILES=["index.html","styles.css","sw.js","js/app.js","js/colloquialUnderstanding.js","js/shaynCoreServices.js","js/memoryManager.js","js/learningEngine.js","js/localIntelligenceCore.js","js/offlineCore.js","js/coreManager.js","js/llmRouter.js","js/intentRouter.js","js/proxyPool.js","proxy/shaynPrivacyProxyWorker.js","js/hybridBridge.js","js/voiceAgent.js","js/visionAgent.js","js/multiAgentOrchestrator.js","js/accessManager.js","js/securityGuard.js","js/userApprovalCenter.js","js/emergencyStop.js","js/activityMonitor.js","js/retryFallbackEngine.js","js/liveKitVoiceAgent.js","js/walletSecurity.js","js/recoveryManager.js"];
+function repoOpen(){return new Promise((resolve,reject)=>{const r=indexedDB.open(SHAYN_REPO_DB,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(SHAYN_REPO_STORE))d.createObjectStore(SHAYN_REPO_STORE,{keyPath:'path'});if(!d.objectStoreNames.contains(SHAYN_REPO_MANIFEST))d.createObjectStore(SHAYN_REPO_MANIFEST,{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function repoPut(file){const d=await repoOpen();return new Promise((res,rej)=>{const tx=d.transaction(SHAYN_REPO_STORE,'readwrite');tx.objectStore(SHAYN_REPO_STORE).put(file);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
+async function repoGetAll(){const d=await repoOpen();return new Promise((res,rej)=>{const tx=d.transaction(SHAYN_REPO_STORE,'readonly'),q=tx.objectStore(SHAYN_REPO_STORE).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});}
+async function repoManifest(){const d=await repoOpen();return new Promise((res,rej)=>{const tx=d.transaction(SHAYN_REPO_MANIFEST,'readonly'),q=tx.objectStore(SHAYN_REPO_MANIFEST).get('state');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}
+async function repoSetManifest(state){const d=await repoOpen();return new Promise((res,rej)=>{const tx=d.transaction(SHAYN_REPO_MANIFEST,'readwrite');tx.objectStore(SHAYN_REPO_MANIFEST).put({id:'state',...state});tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
+async function syncShaynSource(){const files=[];for(const path of SHAYN_REPO_FILES){try{const url='https://raw.githubusercontent.com/'+SHAYN_REPO_OWNER+'/'+SHAYN_REPO_NAME+'/'+SHAYN_REPO_BRANCH+'/'+path;const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const content=await r.text();await repoPut({path,content,source:'github',syncedAt:new Date().toISOString()});files.push(path);}catch(e){console.warn('[ShaynRepo]',path,e.message);}}await repoSetManifest({count:files.length,files,updatedAt:new Date().toISOString(),source:'GitHub'});return files.length;}
+async function initShaynRepository(){try{await repoOpen();}catch(e){console.warn('[ShaynRepo] init',e);}}
+window.ShaynCodeRepository={init:initShaynRepository,sync:syncShaynSource,list:repoGetAll,manifest:repoManifest,files:SHAYN_REPO_FILES};
+initShaynRepository();
