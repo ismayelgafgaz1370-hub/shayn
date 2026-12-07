@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=156', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=157', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -18,7 +18,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=156')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=157')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
@@ -930,12 +930,7 @@ async function handleUserInput(userInput, options = {}) {
     try {
       if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
       const data = await shaynServices.webSearchEngine.search(originalUserInput, { max_results: 7, cacheTtlMs: 0 });
-      const lines = (data.results || []).slice(0, 7).map((item, index) =>
-        (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\n' + (item.content || '') + '\nمنبع: ' + (item.url || '')
-      ).join('\n\n');
-      const checked = Number(data?.sourceCount ?? data?.sourcesChecked ?? (data?.results || []).length);
-      const sourceLine = checked > 0 ? '\n\n🔍 منابع بررسی‌شده: ' + checked + ' منبع' : '';
-      const reply = normalizeAssistantText([data.answer || 'نتایج جست‌وجوی اینترنت:', lines].filter(Boolean).join('\n\n') + sourceLine);
+      const reply = normalizeAssistantText(data.answer || 'جست‌وجو انجام شد، اما پاسخ قابل اتکایی از منابع به دست نیامد.');
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
@@ -1041,16 +1036,8 @@ async function handleUserInput(userInput, options = {}) {
           }
         }
         if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است.');
-        const liveData = await services.webSearchEngine.search(routingText, { max_results: 100, deepSearch: true, cacheTtlMs: 0 });
-        const liveResults = (liveData.results || []).slice(0, 7);
-        const liveLines = liveResults.map((item, index) =>
-          (index + 1) + '. ' + (item.title || 'بدون عنوان') + '\\n' +
-          (item.content || '') + '\\nمنبع: ' + (item.url || '')
-        ).join('\\n\\n');
-        const liveAnswer = [liveData.answer || 'نتایج جست‌وجوی زنده:', liveLines].filter(Boolean).join('\\n\\n');
-        const liveSourceCount = Number(liveData?.sourceCount ?? liveData?.sourcesChecked ?? 0);
-        const liveSourceLine = liveSourceCount > 0 ? '\\n\\n🔍 منابع بررسی‌شده: ' + liveSourceCount + ' منبع' : '';
-        const liveReply = normalizeAssistantText((liveAnswer || 'جست‌وجوی زنده انجام شد، اما منبع قابل استفاده‌ای برنگشت.') + liveSourceLine);
+        const liveData = await services.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
+        const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
         if (options.speakReply && voiceActive) speakShayn(liveReply);
