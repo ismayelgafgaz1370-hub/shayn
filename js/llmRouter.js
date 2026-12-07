@@ -42,17 +42,17 @@ async function waitForProxy() {
 }
 
 let shaynOfflineCore = null;
-const offlineCoreReady = import('./offlineCore.js?v=170')
+const offlineCoreReady = import('./offlineCore.js?v=219')
   .then(m => { shaynOfflineCore = m.shaynOfflineCore; return shaynOfflineCore; })
   .catch(e => { console.warn('Offline core unavailable:', e); return null; });
 
 let shaynCoreManager = null;
-const coreManagerReady = import('./coreManager.js?v=170')
+const coreManagerReady = import('./coreManager.js?v=219')
   .then(m => { shaynCoreManager = m.shaynCoreManager; return shaynCoreManager; })
   .catch(e => { console.warn('Core manager unavailable:', e); return null; });
 
 let shaynProxyPool = null;
-const proxyPoolReady = import('./proxyPool.js?v=170')
+const proxyPoolReady = import('./proxyPool.js?v=219')
   .then(m => { shaynProxyPool = m.shaynProxyPool; return shaynProxyPool; })
   .catch(e => { console.warn('Proxy pool unavailable:', e); return null; });
 
@@ -129,17 +129,17 @@ function safeErrorDetails(provider, error) {
 export class LLMRouter {
   constructor() {
     this.providers = [
-      { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-astra' },
-      { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7' },
-      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' },
-      { id: 'openrouter', key: 'shayn.openrouter_api_key', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-oss-120b' },
-      { id: 'deepseek', key: 'shayn.deepseek_api_key', label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat' },
-      { id: 'mistral', key: 'shayn.mistral_api_key', label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' },
-      { id: 'perplexity', key: 'shayn.perplexity_api_key', label: 'Perplexity', url: 'https://api.perplexity.ai/chat/completions', model: 'sonar' },
-      { id: 'together', key: 'shayn.together_api_key', label: 'Together AI', url: 'https://api.together.xyz/v1/chat/completions', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
-      { id: 'fireworks', key: 'shayn.fireworks_api_key', label: 'Fireworks AI', url: 'https://api.fireworks.ai/inference/v1/chat/completions', model: 'accounts/fireworks/models/llama-v3p1-70b-instruct' },
-      { id: 'gemini', key: 'shayn.gemini_api_key', label: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', model: 'gemini-2.5-flash' },
-      { id: 'anthropic', key: 'shayn.anthropic_api_key', label: 'Anthropic / Claude', url: 'https://api.anthropic.com/v1/messages', model: 'claude-3-5-haiku-latest' }
+      { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-astra', quality: 98, speed: 86, stability: 94, cost: 78, reasoning: true },
+      { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7', quality: 94, speed: 88, stability: 88, cost: 72, reasoning: true },
+      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', quality: 88, speed: 98, stability: 86, cost: 35, reasoning: true },
+      { id: 'openrouter', key: 'shayn.openrouter_api_key', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-oss-120b', quality: 90, speed: 84, stability: 84, cost: 42, reasoning: true },
+      { id: 'deepseek', key: 'shayn.deepseek_api_key', label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', quality: 92, speed: 86, stability: 88, cost: 30, reasoning: true },
+      { id: 'mistral', key: 'shayn.mistral_api_key', label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', quality: 84, speed: 91, stability: 89, cost: 32, reasoning: true },
+      { id: 'perplexity', key: 'shayn.perplexity_api_key', label: 'Perplexity', url: 'https://api.perplexity.ai/chat/completions', model: 'sonar', quality: 88, speed: 86, stability: 87, cost: 55, web: true },
+      { id: 'together', key: 'shayn.together_api_key', label: 'Together AI', url: 'https://api.together.xyz/v1/chat/completions', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', quality: 85, speed: 90, stability: 85, cost: 38, reasoning: true },
+      { id: 'fireworks', key: 'shayn.fireworks_api_key', label: 'Fireworks AI', url: 'https://api.fireworks.ai/inference/v1/chat/completions', model: 'accounts/fireworks/models/llama-v3p1-70b-instruct', quality: 84, speed: 92, stability: 86, cost: 36, reasoning: true },
+      { id: 'gemini', key: 'shayn.gemini_api_key', label: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', model: 'gemini-2.5-flash', quality: 94, speed: 92, stability: 93, cost: 35, reasoning: true },
+      { id: 'anthropic', key: 'shayn.anthropic_api_key', label: 'Anthropic / Claude', url: 'https://api.anthropic.com/v1/messages', model: 'claude-3-5-haiku-latest', quality: 93, speed: 88, stability: 94, cost: 60, reasoning: true }
     ];
   }
 
@@ -156,6 +156,8 @@ export class LLMRouter {
   async call(provider, messages) {
     const apiKey = key(provider.key) || (provider.id === 'groq' ? (window.GROQ_API_KEY || '') : '');
     if (!apiKey) throw new Error('کلید API تنظیم نشده است.');
+    const system = messages.find(m => m.role === 'system')?.content || '';
+    const input = messages.filter(m => m.role !== 'system');
     let targetUrl = provider.url;
     if (proxyToggleEnabled()) {
       if (!proxyConfigured()) throw new Error('پروکسی روشن است اما آدرس پروکسی تنظیم نشده است.');
@@ -179,9 +181,6 @@ export class LLMRouter {
         body: JSON.stringify({ model, system, messages: input.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') })), max_tokens: 1800 })
       });
     }
-    const system = messages.find(m => m.role === 'system')?.content || '';
-    const input = messages.filter(m => m.role !== 'system');
-
     if (provider.id === 'openai') {
       return requestJson(targetUrl, {
         method: 'POST', headers,
@@ -259,12 +258,21 @@ export class LLMRouter {
     }
 
     const preferred = options.preferredProvider;
-    // همیشه همه موتورهای آنلاینِ تنظیم‌شده در صف هستند؛ موتور محلی تا پایان این صف مجاز نیست.
+    const manager = shaynCoreManager || await coreManagerReady;
+    const plan = manager?.executionPlan?.(userMessage, { configuredProviders: available, keylessAvailable: true });
+    // انتخاب هوشمند: ابتدا مسیرهای بدون کلید برای درخواست‌های ساده؛ سپس موتورهای ابری
+    // بر اساس کیفیت/سرعت/پایداری/هزینه رتبه‌بندی می‌شوند، نه صرفاً ترتیب فهرست.
+    if (plan?.simple) {
+      const offline = shaynOfflineCore || await offlineCoreReady;
+      if (offline) return { text: offline.respond(userMessage), provider: 'offline', model: offline.version, core: 'local', coreDecision: { primary: 'local', reason: 'درخواست ساده بدون نیاز به هسته ابری بود.' } };
+    }
     const now = Date.now();
     const active = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) <= now);
     const cooling = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) > now);
-    const ordered = [...active, ...cooling]
-      .sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
+    const rankedActive = manager?.rankProviders?.(active, { complex: !!plan?.complex, needsWeb: !!plan?.needsWeb }) || active;
+    const rankedCooling = manager?.rankProviders?.(cooling, { complex: !!plan?.complex, needsWeb: !!plan?.needsWeb }) || cooling;
+    const ordered = [...rankedActive, ...rankedCooling];
+    if (preferred) ordered.sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
     const errors = [];
 
     for (const provider of ordered) {
