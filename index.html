@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="177" />
+  <meta name="shayn-build" content="179" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=177" />
+  <link rel="stylesheet" href="styles.css?v=179" />
 </head>
 <body>
   <div class="app" id="app">
@@ -85,7 +85,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="تغییر شماره: 177">177</div>
+          <div class="welcome__change-number" aria-label="تغییر شماره: 179">179</div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -235,6 +235,21 @@
     </div>
   </div>
 
+  <div class="diagnostic-modal" id="diagnosticModal" hidden>
+    <div class="diagnostic-modal__backdrop" id="diagnosticModalBackdrop"></div>
+    <div class="diagnostic-modal__panel" role="dialog" aria-modal="true" aria-labelledby="diagnosticModalTitle">
+      <div class="diagnostic-modal__head">
+        <div><div class="diagnostic-modal__eyebrow">مرکز عیب‌یابی شاین</div><h2 id="diagnosticModalTitle">گزارش‌های عیب‌یابی</h2></div>
+        <button class="icon-btn diagnostic-modal__close" id="diagnosticModalClose" type="button" aria-label="بازگشت" title="بازگشت">←</button>
+      </div>
+      <div class="diagnostic-modal__toolbar">
+        <span id="diagnosticCount">۰ گزارش</span>
+        <button class="btn btn--secondary" id="diagnosticClearBtn" type="button">🗑️ پاک کردن گزارش‌ها</button>
+      </div>
+      <div class="diagnostic-modal__body" id="diagnosticModalBody"></div>
+    </div>
+  </div>
+
   <div class="api-keys-drawer" id="apiKeysDrawer" hidden>
     <div class="api-keys-drawer__backdrop" data-api-close></div>
     <div class="api-keys-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="apiKeysTitle">
@@ -299,6 +314,7 @@
         <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>عملیات</strong><small>وضعیت و اجرای کارهای شاین</small></div></div>
           <button class="menu-action" id="showOperationsWindow"><span class="menu-action__icon">⚙️</span><span><b>مرکز عملیات شاین</b><small>گزارش کارها و وضعیت اجرا</small></span><i>←</i></button>
+          <button class="menu-action" id="showDiagnosticWindow"><span class="menu-action__icon">🩺</span><span><b>گزارش‌های عیب‌یابی</b><small>خطاها، علت‌ها و گزارش کارهای اخیر شاین</small></span><i>←</i></button>
         </section>
         <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>زبان</strong><small>زبان رابط کاربری شاین را انتخاب کن</small></div><span class="drawer-badge">Language</span></div>
@@ -387,8 +403,8 @@
   </div>
 
   <script src="js/secrets.js?v=176"></script>
-  <script src="js/recoveryManager.js?v=178"></script>\n  <script src="js/codeRepository.js?v=178"></script>\n<script src="js/selfModifier.js?v=178"></script>\n  <script type="module" src="js/hybridBridge.js?v=178"></script>
-  <script type="module" src="js/app.js?v=178"></script>
-  <script type="module" src="js/walletSecurity.js?v=178"></script>
+  <script src="js/recoveryManager.js?v=179"></script>\n  <script src="js/codeRepository.js?v=179"></script>\n<script src="js/selfModifier.js?v=179"></script>\n  <script type="module" src="js/hybridBridge.js?v=179"></script>
+  <script type="module" src="js/app.js?v=179"></script>
+  <script type="module" src="js/walletSecurity.js?v=179"></script>
 </body>
 </html>
