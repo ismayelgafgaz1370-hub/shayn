@@ -35,9 +35,27 @@ class ShaynNativeBridge(private val context: Context) {
                 activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 702)
                 return true
             }
-            context.startForegroundService(Intent(context, ShaynWakeVoiceService::class.java))
+            try {
+                val serviceIntent = Intent(context, ShaynWakeVoiceService::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent)
+                } else {
+                    context.startService(serviceIntent)
+                }
+            } catch (_: SecurityException) {
+                prefs.edit().putBoolean("wake_on_voice", false).apply()
+                return false
+            } catch (_: IllegalStateException) {
+                prefs.edit().putBoolean("wake_on_voice", false).apply()
+                return false
+            } catch (_: Exception) {
+                prefs.edit().putBoolean("wake_on_voice", false).apply()
+                return false
+            }
         } else {
-            context.stopService(Intent(context, ShaynWakeVoiceService::class.java))
+            try {
+                context.stopService(Intent(context, ShaynWakeVoiceService::class.java))
+            } catch (_: Exception) {}
         }
         return value
     }
