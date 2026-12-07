@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=221', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=222', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,29 +10,29 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=221').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=221')
+const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=221').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=221')
+const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=222')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=221')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=221').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=221').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=221')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=221').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=221').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=221').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=221')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=222').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=222')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -50,6 +50,9 @@ window.shaynAndroid = {
   isAccessibilityEnabled: () => window.ShaynAndroid?.isAccessibilityEnabled?.() ?? false,
   isDeviceControlEnabled: () => window.ShaynAndroid?.isDeviceControlEnabled?.() ?? false,
   setDeviceControlEnabled: (value) => window.ShaynAndroid?.setDeviceControlEnabled?.(!!value) ?? false,
+  isWakeOnVoiceEnabled: () => window.ShaynAndroid?.isWakeOnVoiceEnabled?.() ?? false,
+  setWakeOnVoiceEnabled: (value) => window.ShaynAndroid?.setWakeOnVoiceEnabled?.(!!value) ?? false,
+  requestWakeOnVoicePermission: () => window.ShaynAndroid?.requestWakeOnVoicePermission?.() ?? false,
   startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
@@ -82,6 +85,24 @@ function setDeviceControlEnabled(enabled) {
 function updateDeviceControlToggle() {
   const toggle = $('#deviceControlToggle');
   if (toggle) toggle.checked = isDeviceControlEnabled();
+}
+function isWakeOnVoiceEnabled() {
+  try {
+    if (window.shaynAndroid?.available?.()) return !!window.shaynAndroid.isWakeOnVoiceEnabled();
+    return localStorage.getItem('shayn.wake_on_voice') === '1';
+  } catch (_) { return false; }
+}
+function setWakeOnVoiceEnabled(enabled) {
+  const value = !!enabled;
+  try { localStorage.setItem('shayn.wake_on_voice', value ? '1' : '0'); } catch (_) {}
+  if (window.shaynAndroid?.available?.()) window.shaynAndroid.setWakeOnVoiceEnabled(value);
+  const toggle = $('#wakeOnVoiceToggle');
+  if (toggle) toggle.checked = value;
+  return value;
+}
+function updateWakeOnVoiceToggle() {
+  const toggle = $('#wakeOnVoiceToggle');
+  if (toggle) toggle.checked = isWakeOnVoiceEnabled();
 }
 // --- Privacy Proxy control ---
 const PROXY_URL_KEY = 'shayn.proxy_url';
@@ -1700,6 +1721,8 @@ bind($('#recoveryAutoToggle'), 'change', (event) => {
 renderRecoveryPanel();
 
 updatePowerButton();
+updateDeviceControlToggle();
+updateWakeOnVoiceToggle();
 loadKeys();
 refreshProxyState();
 }
@@ -2260,6 +2283,20 @@ bind($('#deviceControlToggle'), 'change', (event) => {
   const enabled = !!event.target.checked;
   setDeviceControlEnabled(enabled);
   notify(enabled ? 'کنترل گوشی شاین روشن شد.' : 'کنترل گوشی شاین کاملاً خاموش شد و عملیات دستگاه متوقف است.');
+});
+bind($('#wakeOnVoiceToggle'), 'change', (event) => {
+  const enabled = !!event.target.checked;
+  if (enabled) {
+    const ok = window.shaynAndroid?.available?.() ? window.shaynAndroid.requestWakeOnVoicePermission() : false;
+    if (window.shaynAndroid?.available?.() && !ok) {
+      event.target.checked = false;
+      setWakeOnVoiceEnabled(false);
+      notify('برای بیدارباش صوتی، اجازه میکروفون را در برنامه شاین فعال کن.', true);
+      return;
+    }
+  }
+  setWakeOnVoiceEnabled(enabled);
+  notify(enabled ? 'بیدارباش صوتی شاین روشن شد.' : 'بیدارباش صوتی شاین خاموش شد.');
 });
 bind($('#proxyQuickSwitch'), 'click', toggleProxy);
 bind($('#proxySettingsToggle'), 'change', async (event) => {
@@ -3061,11 +3098,17 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
   });
 })();
 
+window.shaynReceiveWakeCommand = (command) => {
+  const text = String(command || '').trim();
+  if (!text) return false;
+  return sendMessage(text, { speakReply: true });
+};
+
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=201', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=222', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
