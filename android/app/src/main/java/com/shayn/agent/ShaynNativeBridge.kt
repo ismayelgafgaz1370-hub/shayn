@@ -21,6 +21,7 @@ class ShaynNativeBridge(private val context: Context) {
         prefs.edit().putBoolean("enabled", value).apply()
         return value
     }
+
     @JavascriptInterface
     fun isWakeOnVoiceEnabled(): Boolean = prefs.getBoolean("wake_on_voice", false)
 
@@ -108,9 +109,12 @@ class ShaynNativeBridge(private val context: Context) {
     fun openUrl(url: String): Boolean {
         if (!enabled()) return false
         return try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-        true
-    } catch (_: Exception) { false }
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @JavascriptInterface
     fun installedAppsJson(): String {
