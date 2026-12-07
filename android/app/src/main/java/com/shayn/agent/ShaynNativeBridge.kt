@@ -28,7 +28,12 @@ class ShaynNativeBridge(private val context: Context) {
     fun setWakeOnVoiceEnabled(value: Boolean): Boolean {
         prefs.edit().putBoolean("wake_on_voice", value).apply()
         if (value) {
-            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
+            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                val activity = context as? Activity ?: return false
+                prefs.edit().putBoolean("wake_on_voice", true).apply()
+                activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 702)
+                return true
+            }
             context.startForegroundService(Intent(context, ShaynWakeVoiceService::class.java))
         } else {
             context.stopService(Intent(context, ShaynWakeVoiceService::class.java))
