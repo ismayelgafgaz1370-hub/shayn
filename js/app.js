@@ -449,7 +449,6 @@ async function speakWithIndependentTts(text) {
         break;
       }
     }
-    if (shaynTtsAudio) return true;
   }
 
   // پشتیبان اول: موتور صدای خود اندروید/مرورگر.
