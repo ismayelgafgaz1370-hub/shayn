@@ -2389,3 +2389,8 @@ body {
 .send-btn{width:46px;height:46px;}
 .send-btn svg{width:27px;height:27px;}
 .plus-btn{width:46px;height:46px;}
+
+/* v226 — هم‌ترازی دکمه ارسال با کادر چت */
+.composer__inner{align-items:center;}
+.send-btn{width:44px;height:44px;min-width:44px;min-height:44px;margin:0;align-self:center;}
+.send-btn svg{width:24px;height:24px;}
