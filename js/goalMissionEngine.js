@@ -1,89 +1,122 @@
-// Goal & Mission Engine coordinated by Shayn Core
+// Goal & Mission Engine coordinated by Shayn Core.
+// This module is deliberately deterministic: one mission -> one plan -> ordered steps.
+// Sensitive external actions must still be approved by the caller/capability.
+
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { taskManager } from './taskManager.js';
 import { AgentPlanner } from './agentPlanner.js';
 
+const now = () => new Date();
+const id = (prefix) => prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+const terminalStatuses = new Set(['completed', 'failed', 'cancelled', 'stopped', 'blocked']);
+
 export class Mission {
-  constructor(missionId, goal, createdAt = new Date()) {
+  constructor(missionId, goal, priority = 1, createdAt = now()) {
     this.missionId = missionId;
-    this.goal = goal;
+    this.goal = String(goal || '').trim();
     this.status = 'created';
     this.createdAt = createdAt;
-    this.updatedAt = new Date();
-    this.priority = 1;
+    this.updatedAt = now();
+    this.priority = Number.isFinite(priority) ? priority : 1;
     this.currentPlanId = null;
+    this.currentStepId = null;
+    this.currentStepIndex = -1;
     this.progress = 0;
     this.result = null;
     this.error = null;
+    this.stopReason = null;
   }
 
-  setStatus(status) {
+  setStatus(status, reason = null) {
     this.status = status;
-    this.updatedAt = new Date();
+    if (reason) this.stopReason = String(reason);
+    this.updatedAt = now();
   }
 
   setPlan(planId) {
-    this.currentPlanId = planId;
+    this.currentPlanId = planId || null;
+    this.updatedAt = now();
   }
 
   setProgress(progress) {
-    this.progress = progress;
-    this.updatedAt = new Date();
+    this.progress = Math.max(0, Math.min(100, Number(progress) || 0));
+    this.updatedAt = now();
+  }
+
+  setCurrentStep(stepId, index = -1) {
+    this.currentStepId = stepId || null;
+    this.currentStepIndex = Number.isInteger(index) ? index : -1;
+    this.updatedAt = now();
   }
 
   setResult(result) {
     this.result = result;
+    this.error = null;
+    this.stopReason = null;
+    this.progress = 100;
     this.status = 'completed';
-    this.updatedAt = new Date();
+    this.updatedAt = now();
   }
 
   setError(error) {
-    this.error = error;
+    const message = error?.message || String(error || 'خطای نامشخص');
+    this.error = message;
+    this.stopReason = message;
     this.status = 'failed';
-    this.updatedAt = new Date();
+    this.updatedAt = now();
   }
 }
 
 export class Plan {
-  constructor(planId, goal, createdAt = new Date()) {
+  constructor(planId, goal, createdAt = now()) {
     this.planId = planId;
-    this.goal = goal;
+    this.goal = String(goal || '').trim();
     this.status = 'planning';
     this.createdAt = createdAt;
+    this.updatedAt = now();
     this.totalSteps = 0;
     this.currentStepId = null;
     this.steps = [];
+    this.progress = 0;
   }
 
   addStep(step) {
     this.steps.push(step);
-    this.totalSteps++;
+    this.steps.sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+    this.totalSteps = this.steps.length;
+    this.updatedAt = now();
+    return step;
   }
 
   setCurrentStep(stepId) {
-    this.currentStepId = stepId;
+    this.currentStepId = stepId || null;
+    this.updatedAt = now();
   }
 
   setStatus(status) {
     this.status = status;
+    this.updatedAt = now();
   }
 
   setProgress(progress) {
-    this.progress = progress;
+    this.progress = Math.max(0, Math.min(100, Number(progress) || 0));
+    this.updatedAt = now();
   }
 }
 
 export class Step {
   constructor(stepId, title, description, status = 'pending', order = 0, dependency = null, capability = null, result = null, error = null) {
     this.stepId = stepId;
-    this.title = title;
-    this.description = description;
+    this.title = String(title || '').trim();
+    this.description = String(description || '').trim();
     this.status = status;
-    this.order = order;
+    this.order = Number.isFinite(order) ? order : 0;
     this.dependency = dependency;
     this.capability = capability;
     this.result = result;
     this.error = error;
+    this.startedAt = null;
+    this.completedAt = null;
   }
 }
 
@@ -93,146 +126,203 @@ export class GoalMissionEngine {
     this.plans = new Map();
     this.steps = new Map();
     this.currentMissionId = null;
+    this.currentPlanId = null;
   }
 
   createMission(goal, priority = 1) {
-    const missionId = `mission_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const mission = new Mission(missionId, goal, priority);
-    this.missions.set(missionId, mission);
-    this.currentMissionId = missionId;
+    const mission = new Mission(id('mission'), goal, priority);
+    this.missions.set(mission.missionId, mission);
+    this.currentMissionId = mission.missionId;
     return mission;
   }
 
   createPlan(missionId, goal) {
-    const planId = `plan_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const plan = new Plan(planId, goal);
     const mission = this.missions.get(missionId);
-    if (mission) {
-      mission.setPlan(planId);
-      this.plans.set(planId, plan);
-      this.steps.set(planId, plan.steps);
-    }
+    if (!mission) return null;
+    const plan = new Plan(id('plan'), goal || mission.goal);
+    mission.setPlan(plan.planId);
+    this.plans.set(plan.planId, plan);
+    this.steps.set(plan.planId, plan.steps);
+    this.currentMissionId = missionId;
+    this.currentPlanId = plan.planId;
     return plan;
   }
 
-  createStep(title, description, capability, order, dependency = null) {
-    const stepId = `step_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const step = new Step(stepId, title, description, 'pending', order, dependency, capability);
-    const plan = this.plans.get(this.currentPlanId);
-    if (plan) {
-      plan.addStep(step);
-      this.steps.set(planId, plan.steps);
-    }
+  createStep(title, description, capability, order = 0, dependency = null, planId = this.currentPlanId) {
+    const plan = this.plans.get(planId);
+    if (!plan) return null;
+    const step = new Step(id('step'), title, description, 'pending', order, dependency, capability);
+    plan.addStep(step);
+    this.steps.set(plan.planId, plan.steps);
     return step;
   }
 
-  getPlan(planId) {
-    return this.plans.get(planId);
-  }
-
-  getMission(missionId) {
-    return this.missions.get(missionId);
-  }
-
-  getPlanSteps(planId) {
-    return this.steps.get(planId);
-  }
+  getPlan(planId) { return this.plans.get(planId) || null; }
+  getMission(missionId) { return this.missions.get(missionId) || null; }
+  getPlanSteps(planId) { return this.plans.get(planId)?.steps || []; }
 
   updatePlanStatus(planId, status) {
     const plan = this.plans.get(planId);
-    if (plan) {
-      plan.setStatus(status);
-    }
+    if (!plan) return false;
+    plan.setStatus(status);
+    return true;
   }
 
   updatePlanProgress(planId, progress) {
     const plan = this.plans.get(planId);
-    if (plan) {
-      plan.setProgress(progress);
-    }
+    if (!plan) return false;
+    plan.setProgress(progress);
+    return true;
   }
 
   updateMissionProgress(missionId, progress) {
     const mission = this.missions.get(missionId);
-    if (mission) {
-      mission.setProgress(progress);
-    }
+    if (!mission) return false;
+    mission.setProgress(progress);
+    return true;
   }
 
-  updateMissionStatus(missionId, status) {
+  updateMissionStatus(missionId, status, reason = null) {
     const mission = this.missions.get(missionId);
-    if (mission) {
-      mission.setStatus(status);
-    }
+    if (!mission) return false;
+    mission.setStatus(status, reason);
+    return true;
   }
 
-  async executeStep(planId, stepId) {
+  resolveCapability(step) {
+    const registry = getCapabilityRegistry();
+    const entries = Array.isArray(registry) ? registry : [];
+    const wanted = typeof step.capability === 'string'
+      ? step.capability
+      : step.capability?.name;
+    const entry = entries.find(c => c?.name === wanted || c?.id === wanted);
+    if (!entry || entry.enabled === false) return null;
+    return entry;
+  }
+
+  async executeStep(planId, stepId, missionId = this.currentMissionId) {
     const plan = this.plans.get(planId);
-    const step = plan ? this.steps.get(stepId) : null;
-    if (!plan || !step) {
-      return { error: 'Plan or step not found' };
+    const mission = this.missions.get(missionId);
+    const step = plan?.steps.find(item => item.stepId === stepId);
+    if (!plan || !mission || !step) {
+      return { success: false, error: 'ماموریت، برنامه یا مرحله پیدا نشد.' };
     }
 
-    // Check capability availability
-    const capabilityRegistry = getCapabilityRegistry();
-    const capability = capabilityRegistry.find(c => c.name === step.capability);
-    if (!capability || !capability.enabled) {
-      return { error: `Capability ${step.capability} not available` };
+    const index = plan.steps.findIndex(item => item.stepId === stepId);
+    mission.setCurrentStep(step.stepId, index);
+    plan.setCurrentStep(step.stepId);
+
+    if (step.dependency) {
+      const dependency = plan.steps.find(item => item.stepId === step.dependency || item.order === step.dependency);
+      if (dependency && dependency.status !== 'completed') {
+        step.status = 'blocked';
+        step.error = 'مرحله وابسته هنوز تکمیل نشده است.';
+        mission.setStatus('blocked', step.error);
+        return { success: false, error: step.error };
+      }
     }
 
-    // Execute step
-    try {
-      const result = await step.capability.execute(step);
-      step.result = result;
-      step.status = 'completed';
-      plan.setProgress(plan.progress + (1 / plan.totalSteps));
-      mission.setProgress(mission.progress + (1 / mission.totalSteps));
-      return { result };
-    } catch (error) {
-      step.error = error.message;
+    const capability = this.resolveCapability(step);
+    if (!capability) {
       step.status = 'failed';
-      plan.setProgress(plan.progress - (1 / plan.totalSteps));
-      mission.setProgress(mission.progress - (1 / mission.totalSteps));
-      mission.setError(error.message);
-      return { error };
+      step.error = 'قابلیت موردنیاز برای این مرحله در دسترس نیست.';
+      mission.setError(step.error);
+      return { success: false, error: step.error };
+    }
+
+    const executor = typeof capability.execute === 'function'
+      ? capability.execute.bind(capability)
+      : typeof step.capability === 'object' && typeof step.capability.execute === 'function'
+        ? step.capability.execute.bind(step.capability)
+        : null;
+
+    if (!executor) {
+      step.status = 'failed';
+      step.error = 'قابلیت ثبت شده، تابع اجرای معتبر ندارد.';
+      mission.setError(step.error);
+      return { success: false, error: step.error };
+    }
+
+    step.status = 'running';
+    step.startedAt = now();
+    mission.setStatus('running');
+    plan.setStatus('running');
+
+    try {
+      const result = await executor(step, { mission, plan, engine: this, taskManager, AgentPlanner });
+      if (result?.success === false || result?.error) {
+        throw new Error(result.error || 'مرحله با خطا تمام شد.');
+      }
+      step.result = result;
+      step.error = null;
+      step.status = 'completed';
+      step.completedAt = now();
+
+      const completed = plan.steps.filter(item => item.status === 'completed').length;
+      const progress = plan.totalSteps ? Math.round((completed / plan.totalSteps) * 100) : 0;
+      plan.setProgress(progress);
+      mission.setProgress(progress);
+
+      if (completed === plan.totalSteps) {
+        plan.setStatus('completed');
+        mission.setResult('ماموریت با موفقیت تکمیل شد.');
+      }
+      return { success: true, result, step, mission, plan };
+    } catch (error) {
+      step.status = 'failed';
+      step.error = error?.message || String(error);
+      mission.setError(step.error);
+      plan.setStatus('failed');
+      return { success: false, error: step.error, step, mission, plan };
     }
   }
 
-  executePlan(missionId) {
+  async executePlan(missionId, planId = null) {
     const mission = this.missions.get(missionId);
-    const plan = this.plans.get(this.currentPlanId);
-    if (!mission || !plan) {
-      return { error: 'Mission or plan not found' };
-    }
+    const plan = this.plans.get(planId || mission?.currentPlanId);
+    if (!mission || !plan) return { success: false, error: 'ماموریت یا برنامه پیدا نشد.' };
 
-    const planSteps = this.steps.get(this.currentPlanId);
-    if (!planSteps) {
-      return { error: 'No steps found for plan' };
-    }
+    this.currentMissionId = missionId;
+    this.currentPlanId = plan.planId;
+    mission.setPlan(plan.planId);
+    mission.setStatus('running');
 
-    const steps = planSteps.steps;
-    let currentStepId = this.currentPlanId; // Start with plan
-
-    // Execute steps in order
-    for (const step of steps) {
-      const stepResult = this.executeStep(plan.id, step.stepId);
-      if (stepResult.error) {
-        return { error: stepResult.error };
+    for (let index = 0; index < plan.steps.length; index++) {
+      const step = plan.steps[index];
+      if (terminalStatuses.has(step.status)) {
+        if (step.status !== 'completed') {
+          return { success: false, error: step.error || 'اجرای ماموریت متوقف شد.', mission, plan };
+        }
+        continue;
       }
-      if (step.status === 'completed') {
-        // Update plan progress
-        this.updatePlanProgress(plan.id, plan.progress + (1 / plan.totalSteps));
-        this.updateMissionProgress(mission.id, mission.progress + (1 / mission.totalSteps));
-      }
+
+      const result = await this.executeStep(plan.planId, step.stepId, missionId);
+      if (!result.success) return result;
     }
 
-    // Set mission status
-    if (steps.every(step => step.status === 'completed')) {
-      mission.setResult('Mission completed successfully');
-      mission.setStatus('completed');
+    if (plan.steps.every(step => step.status === 'completed')) {
+      mission.setResult('ماموریت با موفقیت تکمیل شد.');
+      plan.setStatus('completed');
+      return { success: true, result: mission.result, mission, plan };
     }
 
-    return { success: true };
+    return { success: false, error: 'همه مراحل ماموریت تکمیل نشده‌اند.', mission, plan };
+  }
+
+  cancelMission(missionId, reason = 'به درخواست کاربر متوقف شد.') {
+    const mission = this.missions.get(missionId);
+    if (!mission) return false;
+    mission.setStatus('cancelled', reason);
+    return true;
+  }
+
+  reset() {
+    this.missions.clear();
+    this.plans.clear();
+    this.steps.clear();
+    this.currentMissionId = null;
+    this.currentPlanId = null;
   }
 }
 
+export const goalMissionEngine = new GoalMissionEngine();
