@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=215', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=216', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,6 +10,7 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
+const voicePipelineReady = import('./voicePipeline.js?v=216').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=213')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -28,7 +29,7 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=213').
 let memoryManagerReady = import('./memoryManager.js?v=213')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=215').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=216').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=213').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=213').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=213')
@@ -169,13 +170,26 @@ function getSpeechRecognition() {
     voiceBtnState(true);
     notify('مکالمه صوتی فعال شد؛ صحبت کن.');
   };
-  voiceRecognition.onresult = (event) => {
+  voiceRecognition.onresult = async (event) => {
     let finalText = '';
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
-    if (voiceSpeaking) return;
-    if (finalText.trim() && !sending) sendMessage(finalText.trim(), { speakReply: true });
+    if (voiceSpeaking || !finalText.trim() || sending) return;
+    const pipeline = await voicePipelineReady;
+    if (!pipeline) {
+      await sendMessage(finalText.trim(), { speakReply: true, voicePipeline: true });
+      return;
+    }
+    try {
+      await pipeline.runTurn({
+        transcript: finalText.trim(),
+        speak: true,
+        processText: (text, options) => sendMessage(text, options)
+      });
+    } catch (error) {
+      console.warn('Shayn unified voice pipeline failed:', error);
+    }
   };
   voiceRecognition.onerror = (event) => {
     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -1491,13 +1505,6 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   try {
     voiceReplyMode = !!options.speakReply && voiceActive;
     await handleUserInput(message, options);
-    if (voiceReplyMode && !liveKitSession && messagesEl) {
-      const rows = [...messagesEl.children].slice(beforeCount);
-      const assistantRows = rows.filter(row => !row.classList.contains('msg--user'));
-      const last = assistantRows[assistantRows.length - 1];
-      const reply = last?.querySelector('.msg__bubble')?.textContent?.trim();
-      if (reply) speakShayn(reply);
-    }
   } finally {
     voiceReplyMode = false;
     sending = false;
