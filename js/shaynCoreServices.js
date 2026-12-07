@@ -17,7 +17,7 @@ const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).sl
 const stamp = () => new Date().toISOString();
 
 export class SelfCheckEngine {
-  async run() {
+  async run(options = {}) {
     const checks = {
       storage: typeof localStorage !== 'undefined',
       indexedDb: typeof indexedDB !== 'undefined',
@@ -34,22 +34,40 @@ export class SelfCheckEngine {
       geolocation: !!navigator.geolocation,
       androidBridge: typeof window.ShaynAndroid !== 'undefined'
     };
+
+    const cloud = { checked: false, ok: false, results: [] };
+    if (options.testCloud !== false && (checks.groq || checks.openai || checks.grok)) {
+      try {
+        const { llmRouter } = await import('./llmRouter.js?v=170');
+        const result = await llmRouter.healthCheck();
+        cloud.checked = true;
+        cloud.ok = !!result.ok;
+        cloud.results = Array.isArray(result.results) ? result.results : [];
+      } catch (error) {
+        cloud.checked = true;
+        cloud.ok = false;
+        cloud.results = [{ provider: 'router', ok: false, category: 'تست موتور ابری اجرا نشد.' }];
+      }
+    }
+
     const weights = {
       storage: 8, indexedDb: 8, fetch: 8, offlineCache: 8,
-      groq: 10, openai: 10, grok: 10, webSearch: 8, imageGeneration: 7,
+      groq: 7, openai: 7, grok: 7, webSearch: 8, imageGeneration: 6,
       speech: 5, speechRecognition: 5, vision: 5, geolocation: 3, androidBridge: 5
     };
     const total = Object.values(weights).reduce((a,b) => a+b, 0);
-    const earned = Object.entries(weights).reduce((sum, [key, weight]) => sum + (checks[key] ? weight : 0), 0);
+    const earned = Object.entries(weights).reduce((sum, [name, weight]) => sum + (checks[name] ? weight : 0), 0);
     const score = Math.round((earned / total) * 100);
     const required = ['storage', 'indexedDb', 'fetch'];
-    const optional = Object.keys(checks).filter(key => !required.includes(key));
+    const missingOptional = Object.keys(checks).filter(name => !required.includes(name) && !checks[name]);
+
     return {
-      ok: required.every(key => checks[key]),
-      ready: required.every(key => checks[key]),
+      ok: required.every(name => checks[name]),
+      ready: required.every(name => checks[name]),
       score,
       checks,
-      missingOptional: optional.filter(key => !checks[key]),
+      cloud,
+      missingOptional,
       checkedAt: stamp()
     };
   }
