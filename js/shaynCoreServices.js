@@ -944,7 +944,7 @@ async function groq(prompt) {
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),15000);
   try {
-    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
     if(!r.ok)throw new Error('Groq error '+r.status);
     const d=await r.json(); return d.choices?.[0]?.message?.content||null;
   } finally { window.clearTimeout(timeout); }
@@ -1192,7 +1192,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         temperature: 0.1,
         max_tokens: 500,
         response_format: { type: 'json_object' },
@@ -1402,7 +1402,7 @@ async function askCoreBrainFirst(userText, memoryContext = '') {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         temperature: 0.2,
         max_tokens: 1200,
         messages: [{ role: 'user', content: prompt }]
@@ -1638,7 +1638,7 @@ async function consultAgentCouncil(userText, intent, memoryContext = '') {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         temperature: 0.2,
         max_tokens: 1400,
         response_format: { type: 'json_object' },
