@@ -593,7 +593,13 @@ async function toggleVoiceConversation() {
 
 function startShaynVideo() {
   const video = $('#shaynVideo');
-  if (!video || !HTMLCanvasElement.prototype.captureStream) return;
+  const fallback = $('#shaynAvatarFallback');
+  const avatarData = window.SHAYN_AVATAR_DATA_URL || '';
+  if (fallback && avatarData) fallback.src = avatarData;
+  if (!video || !HTMLCanvasElement.prototype.captureStream) {
+    if (fallback) fallback.style.display = 'block';
+    return;
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = 720;
@@ -646,6 +652,7 @@ function startShaynVideo() {
   shaynVideoStream?.getTracks().forEach((track) => track.stop());
   shaynVideoStream = canvas.captureStream(24);
   video.srcObject = shaynVideoStream;
+  video.style.display = 'block';
   video.playsInline = true;
   video.muted = true;
   video.play?.().catch(() => {});
