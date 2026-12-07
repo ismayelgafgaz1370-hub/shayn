@@ -723,6 +723,55 @@ async function summarizeNews(query,results){
     return result||fallbackNewsSummary(results);
   } catch(_) { return fallbackNewsSummary(results); }
 }
+
+async function enrichSearchResultPages(results, limit = 6) {
+  const candidates = (results || []).filter(row => {
+    const url = unwrapSearchUrl(row?.url || '');
+    return /^https:\/\//i.test(url) && String(row?.content || '').trim().length < 500;
+  }).slice(0, Math.max(1, Math.min(8, limit)));
+  const fetched = await Promise.all(candidates.map(async row => {
+    const url = unwrapSearchUrl(row.url || '');
+    try {
+      const page = await fetchLiveText('https://r.jina.ai/' + url, {
+        method: 'GET', cache: 'no-store', timeoutMs: 10000
+      });
+      const content = String(page || '').replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();
+      if (content.length < 180) return row;
+      return { ...row, url, content: content.slice(0, 5200), articleFetched: true };
+    } catch (_) { return row; }
+  }));
+  const byUrl = new Map(fetched.map(row => [String(row.url || '').toLowerCase(), row]));
+  return (results || []).map(row => byUrl.get(String(row.url || '').toLowerCase()) || row);
+}
+
+function fallbackSearchSummary(query, results, fallback = '') {
+  const usable = (results || []).map(row => {
+    let body = String(row?.content || '').replace(/\\s+/g, ' ').trim();
+    const title = String(row?.title || '').replace(/\\s+/g, ' ').trim();
+    if (title && body.toLowerCase().startsWith(title.toLowerCase())) body = body.slice(title.length).trim();
+    return body;
+  }).filter(body => body.length >= 100).slice(0, 3);
+  const supplied = String(fallback || '').replace(/\\s+/g, ' ').trim();
+  if (supplied.length >= 80 && !/^(?:نتایج جست.?وجو|اطلاعات جست.?وجو)/i.test(supplied)) return supplied.slice(0, 900);
+  if (usable.length) return 'بر اساس متن صفحات پیدا‌شده: ' + usable.map(x => x.slice(0, 420)).join('\\n\\n');
+  return 'صفحات مرتبط پیدا شدند، اما متن کافی برای پاسخ مطمئن در دسترس نبود. اگر بخواهی، عبارت جست‌وجو را دقیق‌تر می‌کنم.';
+}
+
+async function summarizeSearchResults(query, results, fallback = '') {
+  if (!results?.length) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+  const evidence = results.slice(0, 8).map((row, index) =>
+    '[' + (index + 1) + '] ' + String(row.title || '') + '\\n' + String(row.content || '').slice(0, 2800)
+  ).join('\\n\\n');
+  try {
+    const summary = await groq(
+      'تو دستیار پژوهشی فارسی شاین هستی. به سؤال کاربر مستقیم و منسجم پاسخ بده. فقط از شواهد زیر استفاده کن؛ عنوان‌های سئو، تکرارها، تبلیغات و مطالب نامرتبط را حذف کن. متن صفحات را کپی نکن و فهرست خام نتایج نساز. اگر منابع پاسخ کافی نمی‌دهند، محدودیت را روشن بگو. برای توصیه‌های عمومی، پاسخ عملی و متعادل بده؛ برای داده‌های متغیر، زمان و عدم‌قطعیت را ذکر کن. حداکثر 6 جمله و فارسی روان.\\nسؤال: ' + query + '\\nشواهد:\\n' + evidence
+    );
+    if (summary && summary.trim().length >= 35 && !/^(?:نتایج جست.?وجو|اطلاعات جست.?وجو)/i.test(summary.trim())) return summary.trim();
+  } catch (error) {
+    console.warn('Search synthesis unavailable:', error?.message || error);
+  }
+  return fallbackSearchSummary(query, results, fallback);
+}
 export class WebSearchEngine {
   constructor(){this.cache=new Map();}
   async search(query,options={}){
@@ -764,7 +813,7 @@ export class WebSearchEngine {
         }
         if(results.length){
           if(!deep && target < 100){
-            const dataOut={answer:results[0].content,results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
+            const dataOut={answer:await summarizeSearchResults(query,results,results[0].content),results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
             this.cache.set(query,{data:dataOut,at:Date.now()});
             return dataOut;
           }
@@ -815,10 +864,16 @@ export class WebSearchEngine {
         if(keylessMerged.length>=Math.min(100,target)) break;
       }
       if(keylessMerged.length){
-        const newsCandidates=isNewsSearchQuery(query) ? await enrichNewsResults(keylessMerged) : [];
-        const finalResults=isNewsSearchQuery(query) ? rankNews(newsCandidates,query) : keylessMerged.slice(0,Math.min(100,target));
+        const newsQuery=isNewsSearchQuery(query);
+        const enriched=newsQuery
+          ? await enrichNewsResults(keylessMerged)
+          : await enrichSearchResultPages(keylessMerged.slice(0,Math.min(12,target)),6);
+        const finalResults=newsQuery ? rankNews(enriched,query) : enriched;
+        const answer=newsQuery
+          ? await summarizeNews(query,finalResults)
+          : await summarizeSearchResults(query,finalResults);
         const dataOut={
-          answer:isNewsSearchQuery(query) ? await summarizeNews(query,finalResults) : 'نتایج جست‌وجوی وب از منابع عمومی دریافت شد.',
+          answer,
           results:finalResults,
           providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
           sourceCount:finalResults.length,
