@@ -741,20 +741,7 @@ async function toggleVoiceConversation() {
     return;
   }
 
-  // اول تلاش می‌کنیم تماس زنده واقعی LiveKit برقرار شود.
-  // اگر زیرساخت LiveKit/Agent در دسترس نباشد، به Voice Chat محلی برمی‌گردیم.
-  try {
-    unlockShaynAudio();
-    const liveStarted = await startLiveKitVoiceConversation();
-    if (liveStarted && liveKitSession) {
-      voiceReplyMode = false;
-      notify('تماس زنده صوتی شاین برقرار شد؛ مستقیم صحبت کن.');
-      return;
-    }
-  } catch (error) {
-    console.warn('Live voice unavailable; falling back to browser voice:', error);
-  }
-
+  // مکالمه پایه شاین مستقل از LiveKit اجرا می‌شود تا پاسخ صوتی محلی مستقیماً پخش شود.
   const recognition = getSpeechRecognition();
   if (!recognition) {
     notify('تماس زنده در دسترس نبود و تبدیل گفتار به متن این مرورگر هم پشتیبانی نمی‌شود.', true);
