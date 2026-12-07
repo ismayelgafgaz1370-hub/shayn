@@ -319,7 +319,7 @@ function setVoiceCallMute(muted) {
   const mute = $('#voiceCallMute');
   if (muted) {
     try { liveKitSession?.room?.localParticipant?.setMicrophoneEnabled?.(false); } catch (_) {}
-    try { recognition?.stop(); }
+    try { recognition?.stop(); } catch (_) {}
     if (mute) { mute.setAttribute('aria-pressed', 'true'); mute.textContent = '🔇'; }
     updateVoiceCallOverlay(true, 'میکروفون خاموش است');
   } else {
