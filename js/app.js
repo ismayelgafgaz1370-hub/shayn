@@ -615,6 +615,16 @@ async function startLiveKitVoiceConversation() {
 
     settled = true;
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
+
+    // بعد از اتصال موفق، Agent یک خوشامد کوتاه را خودش شروع می‌کند.
+    try {
+      const greeting = 'سلام اسماعیل، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
+      if (liveKitSession?.room?.localParticipant?.publishData) {
+        const payload = new TextEncoder().encode(JSON.stringify({ type: 'shayn_greeting', text: greeting }));
+        await liveKitSession.room.localParticipant.publishData(payload, { reliable: true });
+      }
+    } catch (_) {}
+
     return true;
   } catch (error) {
     console.warn('LiveKit voice failed:', error);
