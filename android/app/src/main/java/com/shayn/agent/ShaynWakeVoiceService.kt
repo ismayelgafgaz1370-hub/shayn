@@ -151,7 +151,7 @@ class ShaynWakeVoiceService : Service() {
         value.lowercase(Locale("fa", "IR"))
             .replace('ي', 'ی')
             .replace('ك', 'ک')
-            .replace(Regex("\s+"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
 
     override fun onDestroy() {
