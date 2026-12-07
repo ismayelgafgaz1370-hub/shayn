@@ -2,6 +2,7 @@ package com.shayn.agent
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Bundle
 import android.os.Build
 import android.view.Window
@@ -51,7 +52,7 @@ class MainActivity: AppCompatActivity() {
       checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
   }
-  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?v=222")
+  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android")
   if (intent?.getBooleanExtra("shayn_wake", false) == true) {
    window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
