@@ -10,7 +10,7 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const llmRouterReady = import('./llmRouter.js?v=202')
+const llmRouterReady = import('./llmRouter.js?v=203')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
 const proxyPoolReady = import('./proxyPool.js?v=179').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
