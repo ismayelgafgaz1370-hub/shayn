@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=176', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=179', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,28 +10,28 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const llmRouterReady = import('./llmRouter.js?v=176')
+const llmRouterReady = import('./llmRouter.js?v=179')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=176').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=176')
+const proxyPoolReady = import('./proxyPool.js?v=179').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=179')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=176')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=179')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=176').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=179').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=176').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=176')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=179').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=179')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=176').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=176').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=176').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=176')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=179').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=179').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=179').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=179')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -519,6 +519,23 @@ function notify(message, isError = false) {
     delete composerNote.dataset.state;
   }, 4000);
 }
+
+const DIAGNOSTIC_REPORTS_KEY = 'shayn.diagnostic_reports.v1';
+function getDiagnosticReports() { try { const v=JSON.parse(localStorage.getItem(DIAGNOSTIC_REPORTS_KEY)||'[]'); return Array.isArray(v)?v:[]; } catch (_) { return []; } }
+function saveDiagnosticReport(report={}) {
+  const item={id:'diag_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),time:new Date().toISOString(),level:report.level||'error',title:String(report.title||'خطای شاین'),message:String(report.message||''),request:String(report.request||''),section:String(report.section||''),path:String(report.path||''),details:Array.isArray(report.details)?report.details.map(String):[]};
+  try { localStorage.setItem(DIAGNOSTIC_REPORTS_KEY,JSON.stringify([item,...getDiagnosticReports()].slice(0,100))); } catch (_) {}
+  window.dispatchEvent(new CustomEvent('shayn:diagnostic-added',{detail:item})); return item;
+}
+function clearDiagnosticReports(){try{localStorage.removeItem(DIAGNOSTIC_REPORTS_KEY);}catch(_){} renderDiagnosticReports();}
+function renderDiagnosticReports(){
+  const body=$('#diagnosticModalBody'), count=$('#diagnosticCount'); if(!body)return;
+  const reports=getDiagnosticReports(); if(count)count.textContent=reports.length+' گزارش';
+  if(!reports.length){body.innerHTML='<div class="diagnostic-empty">هنوز گزارش عیب‌یابی ثبت نشده است.</div>';return;}
+  body.innerHTML=reports.map(r=>'<article class="diagnostic-report diagnostic-report--'+escapeOperationText(r.level)+'"><div class="diagnostic-report__head"><strong>'+escapeOperationText(r.title)+'</strong><time>'+escapeOperationText(formatOperationTime(r.time))+'</time></div>'+(r.request?'<div class="diagnostic-report__row"><b>درخواست:</b> '+escapeOperationText(r.request)+'</div>':'')+(r.section?'<div class="diagnostic-report__row"><b>بخش مشکل‌دار:</b> '+escapeOperationText(r.section)+'</div>':'')+(r.path?'<div class="diagnostic-report__row"><b>فایل مرتبط:</b> '+escapeOperationText(r.path)+'</div>':'')+'<div class="diagnostic-report__message">'+escapeOperationText(r.message).replace(/\n/g,'<br>')+'</div>'+(r.details.length?'<div class="diagnostic-report__details">'+r.details.map(d=>'<div>• '+escapeOperationText(d)+'</div>').join('')+'</div>':'')+'</article>').join('');
+}
+function openDiagnosticWindow(){const modal=$('#diagnosticModal');if(!modal)return;closeSettings();renderDiagnosticReports();modal.removeAttribute('hidden');requestAnimationFrame(()=>modal.classList.add('open'));}
+function closeDiagnosticWindow(){const modal=$('#diagnosticModal');if(!modal)return;modal.classList.remove('open');setTimeout(()=>modal.setAttribute('hidden',''),180);}
 
 function bind(element, eventName, handler) {
   if (!element) return;
@@ -1066,7 +1083,7 @@ async function handleUserInput(userInput, options = {}) {
             '🔧 بخش: LiveDataRouter / fetchLiveJson'
           ].join('\n');
         }
-        renderMessages(failureText, 'system_error');
+        saveDiagnosticReport({title:'گزارش خطای داده زنده',message:failureText,request:originalUserInput,section:'LiveDataRouter / fetchLiveJson',path:'js/shaynCoreServices.js'}); renderMessages('گزارش خطا در بخش عیب‌یابی ثبت شد. از تنظیمات می‌توانی جزئیات را ببینی.','system_warning');
       }
       return;
     }
@@ -1155,7 +1172,7 @@ async function handleUserInput(userInput, options = {}) {
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
   } catch (error) {
-    renderMessages('خطا در ارسال پیام: ' + (error?.message || error), 'system_error');
+    saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
   } finally {
     renderTitle('گفتگوی جدید');
     renderAll();
@@ -2289,6 +2306,11 @@ bind($('#showOperationsWindow'), 'click', (event) => {
   openOperationsWindow('menu');
   requestAnimationFrame(renderExecutionToggleStates);
 });
+bind($('#showDiagnosticWindow'),'click',openDiagnosticWindow);
+bind($('#diagnosticModalBackdrop'),'click',closeDiagnosticWindow);
+bind($('#diagnosticModalClose'),'click',closeDiagnosticWindow);
+bind($('#diagnosticClearBtn'),'click',()=>{if(!getDiagnosticReports().length)return notify('گزارشی برای پاک کردن وجود ندارد.');if(!window.confirm('همه گزارش‌های عیب‌یابی پاک شوند؟'))return;clearDiagnosticReports();notify('گزارش‌های عیب‌یابی پاک شدند.');});
+
 bind($('#operationsModalBody'), 'click', (event) => {
   const toggle = event.target.closest('[data-execution-toggle]');
   if (!toggle) return;
