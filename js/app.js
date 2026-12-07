@@ -410,6 +410,7 @@ function splitTtsText(text, maxLength = 180) {
 async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
+
   const synth = window.speechSynthesis;
   if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
     try {
@@ -420,24 +421,37 @@ async function speakWithIndependentTts(text) {
         voices.find(v => /persian|فارسی/i.test(v.name || ''));
       for (const chunk of chunks) {
         await new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (error) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            error ? reject(error) : resolve();
+          };
+          const timer = window.setTimeout(() => finish(new Error('Browser TTS timeout')), 3500);
           const utterance = new SpeechSynthesisUtterance(chunk);
           utterance.lang = faVoice?.lang || 'fa-IR';
           if (faVoice) utterance.voice = faVoice;
           utterance.rate = 0.92;
           utterance.pitch = 1;
           utterance.volume = 1;
-          utterance.onend = resolve;
-          utterance.onerror = () => reject(new Error('Browser TTS failed'));
-          synth.resume?.();
-          synth.speak(utterance);
+          utterance.onend = () => finish();
+          utterance.onerror = () => finish(new Error('Browser TTS failed'));
+          try {
+            synth.resume?.();
+            synth.speak(utterance);
+          } catch (error) {
+            finish(error);
+          }
         });
       }
       return true;
     } catch (error) {
-      console.warn('Browser TTS unavailable; trying independent audio:', error);
+      console.warn('Browser TTS unavailable; trying audio TTS:', error);
       try { synth.cancel(); } catch (_) {}
     }
   }
+
   if (shaynTtsAudio) {
     try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
   }
@@ -450,15 +464,26 @@ async function speakWithIndependentTts(text) {
     audio.volume = 1;
     shaynTtsAudio = audio;
     await new Promise((resolve, reject) => {
-      audio.onended = resolve;
-      audio.onerror = () => reject(new Error('TTS audio unavailable'));
-      const playPromise = audio.play();
-      if (playPromise?.catch) playPromise.catch(reject);
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        error ? reject(error) : resolve();
+      };
+      const timer = window.setTimeout(() => finish(new Error('Audio TTS timeout')), 7000);
+      audio.onended = () => finish();
+      audio.onerror = () => finish(new Error('TTS audio unavailable'));
+      try {
+        const playPromise = audio.play();
+        if (playPromise?.catch) playPromise.catch(finish);
+      } catch (error) {
+        finish(error);
+      }
     });
   }
   return true;
 }
-
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message || !voiceActive) return;
