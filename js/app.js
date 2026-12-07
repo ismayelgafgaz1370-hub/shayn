@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=235', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=236', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,29 +10,29 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=235').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=235')
+const voicePipelineReady = import('./voicePipeline.js?v=236').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=236')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=235').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=235')
+const proxyPoolReady = import('./proxyPool.js?v=236').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=236')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=235')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=236')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=235').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=236').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=235').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=235')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=236').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=236')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=235').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=235').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=235').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=235')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=236').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=236').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=236').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=236')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1179,6 +1179,22 @@ function saveApiKey(storageKey, inputId, label) {
   notify('کلید ' + label + ' ذخیره شد؛ کلیدهای سرویس‌های دیگر حفظ شدند.');
 }
 function setApiKeyStatus(label, ok, detail = '') {
+  const statusMap = {
+    'OpenAI':'openaiApiKey','GitHub':'githubApiKey','Telegram':'telegramApiKey','Replicate':'replicateApiKey',
+    'Tavily':'tavilyApiKeyPanel','Brave Search':'braveSearchApiKey','Groq':'groqApiKeyPanel','Grok':'grokApiKey',
+    'هیپهاپ':'hiphapApiKey','Anthropic':'anthropicApiKey','Google Gemini':'geminiApiKey','OpenRouter':'openrouterApiKey',
+    'Cloudflare Workers AI':'cloudflareAiKey','NVIDIA NIM':'nvidiaNimKey','DeepSeek':'deepseekApiKey','Mistral':'mistralApiKey',
+    'Perplexity':'perplexityApiKey','Together AI':'togetherApiKey','Fireworks AI':'fireworksApiKey','Hugging Face':'huggingfaceApiKey',
+    'ElevenLabs':'elevenlabsApiKey','AssemblyAI':'assemblyaiApiKey','Deepgram':'deepgramApiKey','Google Maps':'googleMapsApiKey',
+    'Twilio':'twilioApiKey','Discord':'discordApiKey','Slack':'slackApiKey'
+  };
+  const inputId = statusMap[label];
+  const light = inputId ? $('#' + inputId + 'StatusLight') : null;
+  if (light) {
+    light.dataset.state = ok ? 'connected' : 'disconnected';
+    light.setAttribute('aria-label', ok ? 'اتصال موفق' : 'اتصال ناموفق');
+    light.title = ok ? 'کلید فعال و متصل' : 'کلید غیرفعال یا اتصال ناموفق';
+  }
   const box = $('#apiKeysStatus');
   if (!box) return;
   box.textContent = (ok ? '✓ ' : '⚠️ ') + label + (detail ? ' — ' + detail : '');
@@ -1682,6 +1698,24 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   }
 }
 
+function refreshApiKeyStatusLights() {
+  const checks = {
+    openai:'openaiApiKey', github:'githubApiKey', telegram:'telegramApiKey', replicate:'replicateApiKey',
+    tavily:'tavilyApiKeyPanel', braveSearch:'braveSearchApiKey', groq:'groqApiKeyPanel', grok:'grokApiKey',
+    hiphap:'hiphapApiKey', anthropic:'anthropicApiKey', gemini:'geminiApiKey', openrouter:'openrouterApiKey',
+    cloudflare_ai:'cloudflareAiKey', nvidia_nim:'nvidiaNimKey', deepseek:'deepseekApiKey', mistral:'mistralApiKey',
+    perplexity:'perplexityApiKey', together:'togetherApiKey', fireworks:'fireworksApiKey', huggingface:'huggingfaceApiKey',
+    elevenlabs:'elevenlabsApiKey', assemblyai:'assemblyaiApiKey', deepgram:'deepgramApiKey', google_maps:'googleMapsApiKey',
+    twilio:'twilioApiKey', discord:'discordApiKey', slack:'slackApiKey'
+  };
+  for (const [name,inputId] of Object.entries(checks)) {
+    const light=$('#'+inputId+'StatusLight');
+    if (!light) continue;
+    const key=localStorage.getItem('shayn.'+name+'_api_key') || '';
+    light.dataset.state=key.trim() ? 'saved' : 'disconnected';
+    light.title=key.trim() ? 'کلید ذخیره شده؛ برای تأیید اتصال تست کن' : 'کلیدی ثبت نشده است';
+  }
+}
 function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
@@ -1850,6 +1884,7 @@ updatePowerButton();
 updateDeviceControlToggle();
 updateWakeOnVoiceToggle();
 loadKeys();
+refreshApiKeyStatusLights();
 refreshProxyState();
 }
 
@@ -3243,7 +3278,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=235', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=236', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
