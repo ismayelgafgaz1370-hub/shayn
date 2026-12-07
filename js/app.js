@@ -205,8 +205,11 @@ function voiceBtnState(active) {
 
 function speakShayn(text) {
   if (!text) return;
-  try { voiceRecognition?.stop(); } catch (_) {}
   const synth = window.speechSynthesis;
+  // Keep the voice state locked while recognition is stopping; otherwise
+  // the recognition onend handler can restart the microphone and interrupt TTS.
+  voiceSpeaking = true;
+  try { voiceRecognition?.stop(); } catch (_) {}
   if (!synth) {
     notify('خروجی صوتی این مرورگر در دسترس نیست.', true);
     return;
