@@ -387,7 +387,22 @@ async function toggleVoiceConversation() {
   voiceBtnState(true);
   // Prime browser TTS directly from the microphone-button gesture.
   // This avoids Android/Chrome autoplay restrictions after the async AI reply.
-  primeSpeechSynthesis();
+  // Start one real, audible utterance directly from the user's tap.
+  // A silent/cancelled utterance is not enough on Android because it may not
+  // unlock the speech engine for later asynchronous replies.
+  try {
+    const synth = window.speechSynthesis;
+    synth?.cancel();
+    const unlock = new SpeechSynthesisUtterance('مکالمه صوتی شاین فعال شد');
+    unlock.lang = 'fa-IR';
+    unlock.rate = 0.9;
+    unlock.volume = 1;
+    unlock.onstart = () => { voiceSpeaking = true; };
+    unlock.onend = () => { voiceSpeaking = false; };
+    unlock.onerror = () => { voiceSpeaking = false; };
+    synth?.resume?.();
+    synth?.speak(unlock);
+  } catch (_) {}
   try {
     recognition.start();
     notify('مکالمه صوتی بدون توکن فعال شد؛ صحبت کن.');
