@@ -1,7 +1,10 @@
 package com.shayn.agent
 
+import android.app.Activity
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 
@@ -18,6 +21,29 @@ class ShaynNativeBridge(private val context: Context) {
         prefs.edit().putBoolean("enabled", value).apply()
         return value
     }
+    @JavascriptInterface
+    fun isWakeOnVoiceEnabled(): Boolean = prefs.getBoolean("wake_on_voice", false)
+
+    @JavascriptInterface
+    fun setWakeOnVoiceEnabled(value: Boolean): Boolean {
+        prefs.edit().putBoolean("wake_on_voice", value).apply()
+        if (value) {
+            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
+            context.startForegroundService(Intent(context, ShaynWakeVoiceService::class.java))
+        } else {
+            context.stopService(Intent(context, ShaynWakeVoiceService::class.java))
+        }
+        return value
+    }
+
+    @JavascriptInterface
+    fun requestWakeOnVoicePermission(): Boolean {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true
+        val activity = context as? Activity ?: return false
+        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 702)
+        return false
+    }
+
     @JavascriptInterface
     fun openAccessibilitySettings() {
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
