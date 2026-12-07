@@ -758,7 +758,11 @@ async function enrichSearchResultPages(results, limit = 6) {
         method: 'GET', cache: 'no-store', timeoutMs: 10000
       });
       const content = String(page || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-      if (content.length < 180) return row;
+      // Some relays return an HTTP 200 page containing an upstream 400/404 error.
+      // Never use those error pages as search evidence or feed them to the summarizer.
+      const errorPage = /(?:^|\n|\s)(?:400|404|401|403|408|429|500|502|503|504)(?:\s*[:\-]|\s)+(?:bad request|not found|unauthorized|forbidden|too many requests|internal server error|bad gateway|service unavailable)/i.test(content)
+        || /(?:bad request|page not found|internal server error|service unavailable|bad gateway)/i.test(content.slice(0, 900));
+      if (errorPage || content.length < 180) return row;
       return { ...row, url, content: content.slice(0, 5200), articleFetched: true };
     } catch (_) { return row; }
   }));
