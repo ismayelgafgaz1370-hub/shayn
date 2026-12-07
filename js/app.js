@@ -2260,6 +2260,9 @@ bind($('#clearHistory'), 'click', () => {
 bind($('#settingsDrawer'), 'click', (event) => {
   if (event.target.closest('[data-close]')) closeSettings();
 });
+bind($('#settingsDrawer .settings-drawer__panel'), 'click', (event) => {
+  event.stopPropagation();
+});
 
 document.querySelectorAll('.chip[data-prompt]').forEach((chip) => {
   bind(chip, 'click', () => sendMessage(chip.dataset.prompt || ''));
