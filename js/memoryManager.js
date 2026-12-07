@@ -263,13 +263,21 @@ export class MemoryManager {
   }
 
   async getContext(query = '', options = {}) {
+    await this.ready;
     const maxItems = Math.max(1, Math.min(30, options.maxItems || 12));
-    const longTerm = await this.searchMemory(query, null, null, maxItems);
+    const [matched, profile, projects, corrections] = await Promise.all([
+      this.searchMemory(query, null, null, Math.max(maxItems, 12)),
+      this.listMemories('personal_knowledge', 100),
+      this.listMemories('project_context', 100),
+      this.listMemories('learning_correction', 8)
+    ]);
+    const stable = [...profile.memories, ...projects.memories]
+      .sort((a,b) => (Number(b.importance) || 1) - (Number(a.importance) || 1) || b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, Math.min(12, maxItems));
     const recent = [...this.memoryStore.values()].filter(item => item.type === 'conversation')
-      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, Math.min(12, maxItems)).reverse();
-    const corrections = await this.listMemories('learning_correction', 3);
-    const selected = [...longTerm.results.filter(item => item.type !== 'conversation'), ...corrections.memories, ...recent];
-    const unique = [...new Map(selected.map(item => [item.memoryId, item])).values()];
+      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, Math.min(10, maxItems)).reverse();
+    const selected = [...stable, ...matched.results.filter(item => !['conversation','personal_knowledge','project_context'].includes(item.type)), ...corrections.memories, ...recent];
+    const unique = [...new Map(selected.map(item => [item.memoryId, item])).values()].slice(0, maxItems * 2);
     return unique.map(item => {
       const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
       return '- [' + item.type + '] ' + item.key + ': ' + value.slice(0, 1200);
