@@ -1,8 +1,8 @@
 // Shayn Hybrid Intelligence Core
 // Local-first cognition and cloud escalation. This module plans and routes;
 // it never claims that an external action happened unless an executor verifies it.
-import { memoryManager } from './memoryManager.js';
-import { learningEngine } from './learningEngine.js';
+import { memoryManager } from './memoryManager.js?v=158';
+import { learningEngine } from './learningEngine.js?v=158';
 
 const normalize = (value) => String(value || '')
   .normalize('NFKC').toLocaleLowerCase()
