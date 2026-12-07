@@ -61,6 +61,11 @@ class MainActivity: AppCompatActivity() {
  }
  private fun deliverWakeCommand() {
   val command = intent?.getStringExtra("shayn_wake_command") ?: return
+  val km = getSystemService(android.app.KeyguardManager::class.java)
+  if (km?.isDeviceLocked == true) {
+   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) km.requestDismissKeyguard(this, null)
+   return
+  }
   val escaped = org.json.JSONObject.quote(command)
   webView.postDelayed({
    webView.evaluateJavascript("(function(){var c=$escaped; if(window.shaynReceiveWakeCommand && !window.__shaynWakeDelivered){window.__shaynWakeDelivered=true; window.shaynReceiveWakeCommand(c);}})();", null)
