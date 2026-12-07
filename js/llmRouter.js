@@ -101,6 +101,19 @@ async function requestJson(url, init, timeoutMs = 30000) {
   }
 }
 
+function shouldUseDeepReasoning(userText, conversation) {
+  const text = String(userText || '').trim();
+  const normalized = text.normalize('NFKC').toLocaleLowerCase();
+  const complexSignals = [
+    /چرا|چگونه|چطور|تحلیل|بررسی|مقایسه|استدلال|منطقی|تصمیم|برنامه.?ریزی/,
+    /مرحله.?به.?مرحله|از صفر|کامل|عمیق|دقیق|موشکافانه|چند بخش|چند گزینه/,
+    /اگر .* آنگاه|فرض کنیم|سناریو|مزایا|معایب|ریسک|احتمال/,
+    /کد|فرمول|محاسبه|داده|جدول|گزارش/
+  ];
+  const longContext = String(conversation || '').length > 7000;
+  return text.length > 220 || complexSignals.some(pattern => pattern.test(normalized)) || longContext;
+}
+
 function isWeakChatReply(text, userText) {
   const reply = String(text || '').trim();
   const user = String(userText || '').trim();
@@ -273,16 +286,26 @@ export class LLMRouter {
         try {
           const data = await this.call(provider, messages);
           let text = extractText(provider.id, data);
-          if (isWeakChatReply(text, userMessage)) {
+          const conversationForReasoning = messages.map(message => String(message.content || '')).join('\n');
+          const deepReasoning = shouldUseDeepReasoning(userMessage, conversationForReasoning);
+          if (isWeakChatReply(text, userMessage) || deepReasoning) {
             try {
-              const repairMessages = [
+              const qualityPassMessages = [
                 ...messages,
                 {
                   role: 'system',
-                  content: 'پاسخ قبلی کیفیت کافی نداشت. همان درخواست کاربر را دوباره از صفر تحلیل کن؛ متن کاربر را تکرار نکن، نیت و محدودیت‌هایش را دقیق رعایت کن، و یک پاسخ طبیعی، مفید و مستقیم به فارسی بده. فقط پاسخ نهایی را بنویس.'
+                  content: deepReasoning
+                    ? 'این درخواست نیاز به دقت بالاتر دارد. پاسخ پیش‌نویس را در سکوت ارزیابی و اصلاح کن: منظور واقعی کاربر، همه قیود، زمینه قبلی، ابهام‌ها، سازگاری منطقی، صحت محاسبات و کامل‌بودن پاسخ را بررسی کن. اگر چیزی نامطمئن است آن را به‌عنوان واقعیت قطعی بیان نکن. سپس فقط بهترین پاسخ نهایی را بده؛ متن تحلیل داخلی، نقد خودت یا زنجیره فکر را نمایش نده.'
+                    : 'پاسخ قبلی کیفیت کافی نداشت. همان درخواست کاربر را دوباره از صفر تحلیل کن؛ متن کاربر را تکرار نکن، نیت و محدودیت‌هایش را دقیق رعایت کن، و یک پاسخ طبیعی، مفید و مستقیم به فارسی بده. فقط پاسخ نهایی را بنویس.'
                 }
               ];
-              const repaired = await this.call(provider, repairMessages);
+              if (deepReasoning) {
+                qualityPassMessages.push({
+                  role: 'assistant',
+                  content: text
+                });
+              }
+              const repaired = await this.call(provider, qualityPassMessages);
               const repairedText = extractText(provider.id, repaired);
               if (repairedText) text = repairedText;
             } catch (_) {}
