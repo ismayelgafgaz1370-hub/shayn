@@ -2574,6 +2574,11 @@ bind($('#testGeminiKey'), 'click', async () => {
   }
 });
 bind($('#saveOpenrouterKey'), 'click', () => saveApiKey('shayn.openrouter_api_key','openrouterApiKey','OpenRouter'));
+bind($('#getOpenrouterKey'), 'click', () => window.open('https://openrouter.ai/keys', '_blank', 'noopener,noreferrer'));
+bind($('#saveCloudflareAiKey'), 'click', () => saveApiKey('shayn.cloudflare_ai_api_key','cloudflareAiKey','Cloudflare Workers AI'));
+bind($('#getCloudflareAiKey'), 'click', () => window.open('https://dash.cloudflare.com/', '_blank', 'noopener,noreferrer'));
+bind($('#saveNvidiaNimKey'), 'click', () => saveApiKey('shayn.nvidia_nim_api_key','nvidiaNimKey','NVIDIA NIM'));
+bind($('#getNvidiaNimKey'), 'click', () => window.open('https://build.nvidia.com/explore/discover?modal=api-key', '_blank', 'noopener,noreferrer'));
 bind($('#saveDeepseekKey'), 'click', () => saveApiKey('shayn.deepseek_api_key','deepseekApiKey','DeepSeek'));
 bind($('#saveMistralKey'), 'click', () => saveApiKey('shayn.mistral_api_key','mistralApiKey','Mistral'));
 bind($('#savePerplexityKey'), 'click', () => saveApiKey('shayn.perplexity_api_key','perplexityApiKey','Perplexity'));
