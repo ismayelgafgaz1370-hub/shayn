@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=197', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=198', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -204,41 +204,51 @@ function voiceBtnState(active) {
 }
 
 function speakShayn(text) {
-  if (!('speechSynthesis' in window) || !text) return;
+  if (!text) return;
   try { voiceRecognition?.stop(); } catch (_) {}
   const synth = window.speechSynthesis;
-  synth.cancel();
-  const speak = () => {
-    const utterance = new SpeechSynthesisUtterance(String(text));
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-      voices.find(v => /persian|فارسی/i.test(v.name || ''));
-    utterance.lang = faVoice?.lang || 'fa-IR';
-    if (faVoice) utterance.voice = faVoice;
-    utterance.rate = 0.96;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    utterance.onstart = () => { voiceSpeaking = true; };
-    utterance.onend = () => {
-      voiceSpeaking = false;
-      if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 120);
+  if (!synth) {
+    notify('خروجی صوتی این مرورگر در دسترس نیست.', true);
+    return;
+  }
+  try {
+    synth.cancel();
+    const speak = () => {
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+        voices.find(v => /persian|فارسی/i.test(v.name || ''));
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      utterance.lang = faVoice?.lang || 'fa-IR';
+      if (faVoice) utterance.voice = faVoice;
+      utterance.rate = 0.9;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      utterance.onstart = () => { voiceSpeaking = true; };
+      utterance.onend = () => {
+        voiceSpeaking = false;
+        if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 250);
+      };
+      utterance.onerror = (e) => {
+        voiceSpeaking = false;
+        if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 250);
+        if (e?.error && e.error !== 'canceled' && e.error !== 'interrupted') {
+          notify('پخش صدای شاین ناموفق بود.', true);
+        }
+      };
+      synth.resume?.();
+      setTimeout(() => synth.speak(utterance), 120);
     };
-    utterance.onerror = () => {
-      voiceSpeaking = false;
-      if (voiceActive) setTimeout(() => { try { getSpeechRecognition()?.start(); } catch (_) {} }, 120);
-    };
-    synth.resume?.();
-    synth.speak(utterance);
-  };
-  if (synth.getVoices && !synth.getVoices().length) {
-    synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
-    setTimeout(speak, 250);
-  } else {
-    setTimeout(speak, 80);
+    if (synth.getVoices && !synth.getVoices().length) {
+      synth.onvoiceschanged = () => { synth.onvoiceschanged = null; speak(); };
+      setTimeout(speak, 500);
+    } else {
+      speak();
+    }
+  } catch (_) {
+    notify('پخش صدای شاین ناموفق بود.', true);
   }
 }
-
 async function stopVoiceConversation() {
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
@@ -2826,7 +2836,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=197', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=198', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
