@@ -529,8 +529,18 @@ function bind(element, eventName, handler) {
 }
 
 function normalizeAssistantText(message) {
-  let text = String(message ?? '').replace(/\uFFFD/g, '').replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
-  text = text.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  let text = String(message ?? '')
+    .replace(/\uFFFD/g, '')
+    .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
+  // پاسخ قابل نمایش شاین باید فارسی و محاوره‌ای بماند؛ نشانی و ذکر منبع خام را نشان نده.
+  text = text
+    .replace(/https?:\\/\\/[^\\s)]+/gi, '')
+    .replace(/^[ \\t]*(?:منبع(?: داده)?|source|sources?|url)\\s*[:：].*$/gim, '')
+    .replace(/[A-Za-z]/g, '')
+    .replace(/[ \\t]{2,}/g, ' ')
+    .replace(/\\n[ \\t]*\\n[ \\t]*(?:منبع(?: داده)?|source|sources?|url)\\s*[:：].*$/gim, '')
+    .replace(/\\n{3,}/g, '\\n\\n')
+    .trim();
   return text;
 }
 
@@ -949,7 +959,10 @@ async function handleUserInput(userInput, options = {}) {
     if (shaynCore) await shaynCore.rememberConversation('user', originalUserInput);
     const semanticRouter = semanticIntentRouter || await semanticIntentRouterReady;
     const semanticRoute = semanticRouter ? await semanticRouter.classify(originalUserInput, understood) : null;
-    if (semanticRoute && semanticRoute.route === 'web_search') {
+    const semanticWebAllowed =
+      explicitWebSearch ||
+      /(?:اخبار|خبرهای?\\s+(?:جدید|امروز)|آخرین\\s+خبر|جست(?:جو|‌وجو)ی\\s+(?:اینترنت|وب))/i.test(originalUserInput);
+    if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
       renderTitle('در حال جست‌وجو در اینترنت...');
       try {
         const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
