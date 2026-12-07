@@ -1154,12 +1154,54 @@ function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
   const key = normalizeApiKey(input?.value);
   if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
+  // هر سرویس کلید مستقل خودش را دارد؛ ذخیره یک کلید هرگز کلید سرویس دیگری را حذف/جایگزین نمی‌کند.
   localStorage.setItem(storageKey, key);
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
   input.value = '';
+  updateApiKeyIndicator(storageKey, true);
   setApiKeyStatus(label, true, 'ذخیره شد');
   notify('کلید ' + label + ' ذخیره شد.');
+}
+
+const API_KEY_INDICATORS = {
+  saveOpenaiKey:'shayn.openai_api_key', saveGithubKey:'shayn.github_api_key',
+  saveTelegramKey:'shayn.telegram_api_key', saveReplicateKey:'shayn.replicate_api_key',
+  saveTavilyKeyPanel:'shayn.tavily_api_key', saveBraveSearchKey:'shayn.brave_search_api_key',
+  saveGroqKeyPanel:'shayn.groq_api_key', saveGrokKey:'shayn.grok_api_key',
+  saveHiphapKey:'shayn.hiphap_api_key', saveAnthropicKey:'shayn.anthropic_api_key',
+  saveGeminiKey:'shayn.gemini_api_key', saveOpenrouterKey:'shayn.openrouter_api_key',
+  saveCloudflareAiKey:'shayn.cloudflare_ai_api_key', saveNvidiaNimKey:'shayn.nvidia_nim_api_key',
+  saveDeepseekKey:'shayn.deepseek_api_key', saveMistralKey:'shayn.mistral_api_key',
+  savePerplexityKey:'shayn.perplexity_api_key', saveTogetherKey:'shayn.together_api_key',
+  saveFireworksKey:'shayn.fireworks_api_key', saveHuggingfaceKey:'shayn.huggingface_api_key',
+  saveElevenlabsKey:'shayn.elevenlabs_api_key', saveAssemblyaiKey:'shayn.assemblyai_api_key',
+  saveDeepgramKey:'shayn.deepgram_api_key', saveGoogleMapsKey:'shayn.google_maps_api_key',
+  saveTwilioKey:'shayn.twilio_api_key', saveDiscordKey:'shayn.discord_api_key',
+  saveSlackKey:'shayn.slack_api_key'
+};
+
+function updateApiKeyIndicator(storageKey, saved = !!localStorage.getItem(storageKey)) {
+  document.querySelectorAll('[data-api-indicator="' + storageKey + '"]').forEach((el) => {
+    el.dataset.state = saved ? 'on' : 'off';
+    el.title = saved ? 'کلید ذخیره شده است' : 'کلیدی ذخیره نشده است';
+    el.setAttribute('aria-label', saved ? 'کلید ذخیره شده' : 'کلید ذخیره نشده');
+  });
+}
+
+function installApiKeyIndicators() {
+  const drawer = $('#apiKeysDrawer');
+  if (!drawer) return;
+  Object.entries(API_KEY_INDICATORS).forEach(([buttonId, storageKey]) => {
+    const button = $('#' + buttonId);
+    if (!button || button.parentElement?.querySelector('[data-api-indicator="' + storageKey + '"]')) return;
+    const indicator = document.createElement('span');
+    indicator.className = 'api-key-indicator';
+    indicator.dataset.apiIndicator = storageKey;
+    indicator.setAttribute('role', 'status');
+    button.parentElement.insertBefore(indicator, button);
+    updateApiKeyIndicator(storageKey);
+  });
 }
 function setApiKeyStatus(label, ok, detail = '') {
   const box = $('#apiKeysStatus');
@@ -1651,6 +1693,8 @@ function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
   if (groqKey) window.GROQ_API_KEY = groqKey;
+  installApiKeyIndicators();
+  Object.values(API_KEY_INDICATORS).forEach((storageKey) => updateApiKeyIndicator(storageKey));
   const groqInput = $('#groqApiKey');
   if (groqInput) groqInput.value = '';
   const tavilyInput = $('#tavilyApiKey');
