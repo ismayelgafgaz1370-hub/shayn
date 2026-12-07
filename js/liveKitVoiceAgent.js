@@ -49,8 +49,8 @@ export async function connectLiveKit(options = {}) {
   await room.connect(serverUrl, token);
 
   // Publish both tracks so a remote Voice/Vision Agent can receive the live stream.
-  await room.localParticipant.setMicrophoneEnabled(true);
-  await room.localParticipant.setCameraEnabled(true);
+  await room.localParticipant.setMicrophoneEnabled(options.publishMicrophone !== false);
+  await room.localParticipant.setCameraEnabled(options.publishCamera === true);
 
   return { room, livekit, serverUrl, token };
 }
