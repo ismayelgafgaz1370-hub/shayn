@@ -2047,7 +2047,28 @@ function renderMissionDetails(mission) {
 
   const sourceHtml = sources.length ? sources.map(src => '<a class="operation-source" href="' + escapeOperationText(src.url) + '" target="_blank" rel="noopener"><strong>' + escapeOperationText(src.title || 'منبع') + '</strong><span>' + escapeOperationText(src.url) + '</span></a>').join('') : '<div class="operation-empty">منبع وبی ثبت نشده است.</div>';
 
-  return '<div class="operation-detail">' +
+  const currentStepIndex = Number.isInteger(mission.currentStepIndex) ? mission.currentStepIndex : steps.findIndex(step => !['completed','done','success'].includes(String(step?.status || '').toLowerCase()));
+  const currentStep = mission.currentStep || (currentStepIndex >= 0 ? steps[currentStepIndex] : null);
+  const testedWays = attempts.length ? attempts.map(a => a.strategy || 'مسیر اصلی').filter(Boolean) : [];
+  const missionStatus = String(mission.status || '').toLowerCase();
+  const stopped = ['paused','stopped','blocked','cancelled','failed'].includes(missionStatus);
+  const stopReason = mission.stopReason || mission.reason || mission.pauseReason || mission.blockReason || mission.error || (stopped ? 'دلیل توقف ثبت نشده است.' : 'ماموریت متوقف نیست.');
+  const progressStep = currentStepIndex >= 0 ? ('مرحله ' + (currentStepIndex + 1) + ' از ' + Math.max(steps.length, currentStepIndex + 1)) : (mission.progress ? Number(mission.progress) + '٪ پیشرفت' : 'مرحله هنوز ثبت نشده است.');
+  const executionStep = currentStep ? (currentStep.title || currentStep.description || ('مرحله ' + (currentStepIndex + 1))) : (mission.status === 'completed' ? 'تکمیل شده' : 'در انتظار تعیین مرحله');
+  const statusText = stopped ? ('متوقف شده — ' + operationStatusLabel(mission.status)) : (missionStatus === 'completed' ? 'در حال ادامه نیست — تکمیل شده' : 'در حال ادامه');
+  const testedWaysText = testedWays.length ? testedWays.join('، ') : 'هنوز مسیری ثبت نشده است.';
+  const missionLiveBox = '<section class="mission-live-box" aria-label="وضعیت لحظه‌ای مأموریت">' +
+    '<div class="mission-live-box__head"><strong>وضعیت مأموریت</strong><span class="mission-live-box__state ' + (stopped ? 'is-stopped' : 'is-running') + '">' + escapeOperationText(statusText) + '</span></div>' +
+    '<div class="mission-live-box__grid">' +
+    '<div><small>هدف دستور</small><strong>' + escapeOperationText(mission.goal || 'ثبت نشده') + '</strong></div>' +
+    '<div><small>در کدوم مرحله هست</small><strong>' + escapeOperationText(progressStep) + '</strong></div>' +
+    '<div><small>چه راه‌هایی رو تست</small><strong>' + escapeOperationText(testedWaysText) + '</strong></div>' +
+    '<div><small>الان تو کدوم مرحله هست</small><strong>' + escapeOperationText(executionStep) + '</strong></div>' +
+    '<div><small>ماموریت متوقف شده یا در حال ادامه هست</small><strong>' + escapeOperationText(statusText) + '</strong></div>' +
+    '<div><small>اگر متوقف شده دلیلش چیه</small><strong>' + escapeOperationText(stopReason) + '</strong></div>' +
+    '</div></section>';
+
+  return '<div class="operation-detail">' + missionLiveBox +
     '<div class="operation-summary"><strong>' + escapeOperationText(mission.goal || 'دستور') + '</strong>' +
     '<div class="operation-meta"><span>وضعیت: ' + escapeOperationText(operationStatusLabel(mission.status)) + '</span><span>تلاش‌ها: ' + Number(mission.attempts || 0) + '</span><span>پیشرفت: ' + Number(mission.progress || 0) + '٪</span></div>' +
     '<div class="operation-meta"><span>شروع: ' + escapeOperationText(formatOperationTime(mission.createdAt)) + '</span><span>آخرین تغییر: ' + escapeOperationText(formatOperationTime(mission.updatedAt)) + '</span></div></div>' +
