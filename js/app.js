@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=222', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=234', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -10,29 +10,29 @@ if ('serviceWorker' in navigator) {
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=222')
+const voicePipelineReady = import('./voicePipeline.js?v=234').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=234')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=222')
+const proxyPoolReady = import('./proxyPool.js?v=234').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=234')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=234')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
-const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=234').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=222')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=234').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=234')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=222').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=222')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=234').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=234').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=234').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=234')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1238,85 +1238,53 @@ function getCasualChatReply(userInput = '') {
 
 async function handleLocationRequest(userInput, options = {}, shaynCore = null) {
   try {
-    const orchestrator = await multiAgentOrchestratorReady;
-    if (!orchestrator) throw new Error('موتور عامل شاین بارگذاری نشد.');
-    await orchestrator.initialize();
-    const capability = { name: 'Location', enabled: true, requiredPermissions: [] };
-    const locationResult = await orchestrator.delegateTask({ text: userInput }, capability);
-    if (locationResult?.success) {
-      try {
-        const data = JSON.parse(String(locationResult.response));
-        const parts = [];
-        if (data.address) parts.push('آدرس تقریبی: ' + data.address);
-        else if (data.city || data.region || data.country) parts.push('موقعیت تقریبی: ' + [data.city, data.region, data.country].filter(Boolean).join('، '));
-        if (Number.isFinite(Number(data.latitude)) && Number.isFinite(Number(data.longitude))) {
-          parts.push('مختصات: ' + Number(data.latitude).toFixed(6) + '، ' + Number(data.longitude).toFixed(6));
-        }
-        parts.push('روش تشخیص: ' + (data.source || 'خودکار'));
-        if (data.accuracy) parts.push('دقت تقریبی: ' + Math.round(Number(data.accuracy)) + ' متر');
-        const reply = parts.join('\\n');
-        renderMessages(reply || String(locationResult.response), 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
-        if (options.speakReply && voiceActive) speakShayn(reply || String(locationResult.response));
-        return true;
-      } catch (_) {
-        const reply = String(locationResult.response || 'موقعیت دریافت شد.');
-        renderMessages(reply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
-        return true;
+    if (!navigator.geolocation) throw new Error('مرورگر قابلیت موقعیت مکانی را ندارد.');
+    renderMessages('در حال دریافت موقعیت دقیق دستگاه...', 'agent');
+    const position = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 20000
+      });
+    });
+    const latitude = Number(position.coords.latitude);
+    const longitude = Number(position.coords.longitude);
+    let address = '';
+    try {
+      const response = await fetch(
+        'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+        encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude),
+        { headers: { Accept: 'application/json' }, cache: 'no-store' }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        address = data.display_name || data.address?.city || data.address?.town || data.address?.village || '';
       }
-    }
-    const errorReply = locationResult?.error || 'موقعیت قابل دریافت نبود.';
+    } catch (_) {}
+    const reply = [
+      address ? 'آدرس تقریبی: ' + address : 'موقعیت دقیق دستگاه دریافت شد.',
+      'مختصات: ' + latitude.toFixed(6) + '، ' + longitude.toFixed(6),
+      'روش تشخیص: موقعیت دقیق دستگاه',
+      'دقت تقریبی: ' + Math.round(Number(position.coords.accuracy || 0)) + ' متر'
+    ].join('\\n');
+    renderMessages(reply, 'agent');
+    if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
+    if (options.speakReply && voiceActive) speakShayn(reply);
+    return true;
+  } catch (error) {
+    const code = error?.code;
+    const errorReply = code === 1
+      ? 'دسترسی Location داده نشده. اجازه موقعیت مکانی شاین را فعال کن و دوباره بگو «من کجام؟».'
+      : code === 2
+        ? 'دستگاه نتونست موقعیتت رو پیدا کنه. Location و اینترنت دستگاه رو روشن کن و دوباره امتحان کن.'
+        : code === 3
+          ? 'دریافت موقعیت طول کشید و زمانش تمام شد. دوباره امتحان کن.'
+          : 'دریافت موقعیت ناموفق بود: ' + (error?.message || String(error));
     renderMessages(errorReply, 'system_error');
     if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
     return true;
-  } catch (locationError) {
-    // اگر موتور عامل به هر دلیل بارگذاری نشد، موقعیت دقیق دستگاه را مستقیم از مرورگر می‌گیریم.
-    try {
-      if (!navigator.geolocation) throw new Error('مرورگر قابلیت موقعیت مکانی را ندارد.');
-      renderMessages('در حال دریافت موقعیت دقیق دستگاه...', 'agent');
-      const position = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 15000
-        });
-      });
-      const latitude = position.coords.latitude;
-      const longitude = position.coords.longitude;
-      let address = '';
-      try {
-        const response = await fetch(
-          'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
-          encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude),
-          { headers: { Accept: 'application/json' }, cache: 'no-store' }
-        );
-        if (response.ok) {
-          const data = await response.json();
-          address = data.display_name || data.address?.city || data.address?.town || data.address?.village || '';
-        }
-      } catch (_) {}
-      const reply = [
-        address ? 'آدرس تقریبی: ' + address : 'موقعیت دقیق دستگاه دریافت شد.',
-        'مختصات: ' + latitude.toFixed(6) + '، ' + longitude.toFixed(6),
-        'روش تشخیص: موقعیت دقیق دستگاه',
-        'دقت تقریبی: ' + Math.round(position.coords.accuracy) + ' متر'
-      ].join('\n');
-      renderMessages(reply, 'agent');
-      if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
-      return true;
-    } catch (directLocationError) {
-      const code = directLocationError?.code;
-      const errorReply = code === 1
-        ? 'برای پیدا کردن لوکیشن زنده، اجازه دسترسی Location را برای شاین فعال کن و دوباره درخواست بده.'
-        : 'تلاش برای پیدا کردن موقعیت ناموفق بود: ' + (directLocationError?.message || locationError?.message || locationError);
-      renderMessages(errorReply, 'system_error');
-      if (shaynCore) await shaynCore.rememberConversation('assistant', errorReply);
-      return true;
-    }
   }
 }
-
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -1365,6 +1333,56 @@ async function handleUserInput(userInput, options = {}) {
     renderMessages(reply, 'agent');
     renderTitle('گفتگوی جدید');
     renderAll();
+    return;
+  }
+
+  // درخواست‌های ساخت تصویر باید قبل از LLM اجرا شوند تا وارد شفاف‌سازی یا fallback چت نشوند.
+  if (/(?:عکس|تصویر)\\s*(?:.+)?(?:بساز|تولید\\s*کن|ایجاد\\s*کن|درست\\s*کن|بده|بیار)|^(?:یه\\s+|یک\\s+)?(?:عکس|تصویر)\\s+.+$/i.test(originalUserInput.trim())) {
+    renderTitle('در حال ساخت تصویر...');
+    try {
+      const coreForImage = await shaynCoreReady;
+      if (!coreForImage) throw new Error('هسته تولید تصویر شاین بارگذاری نشد.');
+      const rawResult = await coreForImage.execute({
+        text: originalUserInput,
+        originalText: originalUserInput,
+        colloquialIntent: 'image_generation',
+        colloquialConfidence: 1
+      });
+      let result = rawResult;
+      if (typeof rawResult === 'string') {
+        try { result = JSON.parse(rawResult); } catch (_) {}
+      }
+      const prediction = result?.prediction || result;
+      const outputs = Array.isArray(prediction?.output) ? prediction.output : [prediction?.output];
+      const imageUrls = outputs.filter(url => /^https?:\\/\\//i.test(String(url || ''))).map(String);
+      if (imageUrls.length) {
+        const wrap = document.createElement('div');
+        wrap.className = 'shayn-generated-image';
+        wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:8px 0;';
+        imageUrls.forEach(url => {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'تصویر تولیدشده توسط شاین';
+          img.loading = 'eager';
+          img.decoding = 'async';
+          img.style.cssText = 'display:block;max-width:min(100%,520px);height:auto;border-radius:14px;';
+          wrap.appendChild(img);
+        });
+        messagesEl?.appendChild(wrap);
+        messagesEl?.scrollTo?.({top:messagesEl.scrollHeight,behavior:'smooth'});
+        if (coreForImage) await coreForImage.rememberConversation('assistant', 'تصویر با موفقیت تولید شد.');
+        return;
+      }
+      const status = prediction?.status || result?.status;
+      const reason = result?.error || prediction?.error || (status ? 'وضعیت تولید تصویر: ' + status : 'پاسخ معتبر از موتور تولید تصویر دریافت نشد.');
+      throw new Error(String(reason));
+    } catch (imageError) {
+      saveDiagnosticReport({title:'خطای تولید تصویر',message:imageError?.message||String(imageError),request:originalUserInput,section:'ImageGenerationAgent',path:'js/shaynCoreServices.js'});
+      renderMessages('ساخت تصویر انجام نشد: ' + (imageError?.message || String(imageError)), 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
     return;
   }
 
@@ -3191,7 +3209,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=222', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=234', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
