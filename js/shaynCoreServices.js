@@ -1,5 +1,5 @@
-import { memoryManager } from './memoryManager.js?v=165';
-import { learningEngine } from './learningEngine.js?v=165';
+import { memoryManager } from './memoryManager.js?v=167';
+import { learningEngine } from './learningEngine.js?v=167';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 const getKey = (name) => {
@@ -1964,14 +1964,32 @@ export class ShaynCore {
   async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
     if (!text) return { success: false, error: 'empty_conversation_turn' };
+    await this.memoryReady;
     const saved = await this.saveMemory(
       'conversation:' + makeId('turn'),
       { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
       'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
     );
-    if (role !== 'assistant' && /(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن|ترجیح می\s*دهم|ترجیح می\s*دم|من دوست دارم)/i.test(text)) {
-      const fact = text.replace(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن|این را فراموش نکن)\s*[:،-]?\s*/i, '').trim();
-      if (fact) await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
+
+    // Keep durable, useful user context separately from the rolling conversation log.
+    // The memory manager's privacy filter remains the final gate for every candidate.
+    if (role !== 'assistant' && !this.memory._isSensitive(text)) {
+      const explicit = text.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:،-]?\s*(.+)$/i);
+      const stableSignal = /(?:ترجیح\s*می\s*(?:دهم|دم)|دوست\s*دارم|علاقه\s*دارم|هدفم|از\s*این\s*به\s*بعد|همیشه|من\s+.{2,90}(?:هستم|بلدم|کار\s*می\s*کنم|فعالیت\s*می\s*کنم)|مهارتم|شغلم|برای\s*پروژه|پروژه\s*شاین|شاین\s*باید)/i.test(text);
+      const isProjectContext = /(?:پروژه\s*شاین|شاین\s*باید|برای\s*شاین|در\s*شاین|اپلیکیشن\s*شاین)/i.test(text);
+      const candidate = String(explicit?.[1] || text).trim().slice(0, 3000);
+      if (candidate && (explicit || stableSignal)) {
+        const keyPrefix = isProjectContext ? 'project_context:' : 'auto_profile:';
+        const safeKey = keyPrefix + candidate.normalize('NFKC').replace(/\s+/g, ' ').slice(0, 110);
+        await this.saveMemory(
+          safeKey,
+          candidate,
+          isProjectContext ? 'project_context' : 'personal_knowledge',
+          explicit ? 'explicit_user_request' : 'conversation_auto_extract',
+          explicit ? 5 : 4,
+          { extractedAt: stamp(), conversationMetadata: metadata }
+        );
+      }
     }
     return saved;
   }
@@ -2007,6 +2025,7 @@ export class ShaynCore {
         '• ذخیره‌ساز: ' + summary.backend + '\n' +
         '• ماندگار: ' + (summary.persistent ? 'بله' : 'خیر؛ فقط تا زمان باز بودن صفحه') + '\n' +
         '• دانسته‌های شخصی: ' + summary.personalKnowledge + '\n' +
+        '• اطلاعات پروژه‌ها: ' + summary.projectContexts + '\n' +
         '• اصلاحات یادگرفته‌شده: ' + summary.learnedCorrections + '\n' +
         '• بازخوردها: ' + summary.feedbackRecords + '\n' +
         '• نوبت‌های اخیر گفتگو: ' + summary.conversationTurns;
@@ -2064,6 +2083,7 @@ export class ShaynCore {
     ]);
     return {
       personalKnowledge: knowledge.memories.length,
+      projectContexts: (await memoryManager.listMemories('project_context', 5000)).memories.length,
       learnedCorrections: corrections.memories.length,
       feedbackRecords: feedback.memories.length,
       conversationTurns: conversations.memories.length,
