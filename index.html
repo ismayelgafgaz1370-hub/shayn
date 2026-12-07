@@ -9,7 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=227" />
+  <link rel="stylesheet" href="styles.css?v=228" />
 </head>
 <body>
   <div class="app" id="app">
@@ -131,6 +131,30 @@
         </div>
       </div>
     </main>
+  </div>
+
+
+  <div class="voice-call-overlay" id="voiceCallOverlay" hidden aria-hidden="true">
+    <div class="voice-call-overlay__backdrop"></div>
+    <div class="voice-call-overlay__content" role="dialog" aria-modal="true" aria-labelledby="voiceCallTitle">
+      <div class="voice-call-overlay__top">
+        <span class="voice-call-overlay__status" id="voiceCallStatus">در حال اتصال...</span>
+        <button type="button" class="voice-call-overlay__close" id="voiceCallClose" aria-label="بستن تماس صوتی">×</button>
+      </div>
+      <div class="voice-call-orb-wrap" id="voiceCallOrbWrap">
+        <div class="voice-call-orb" id="voiceCallOrb" aria-hidden="true">
+          <div class="voice-call-orb__core"></div>
+          <div class="voice-call-orb__ring voice-call-orb__ring--one"></div>
+          <div class="voice-call-orb__ring voice-call-orb__ring--two"></div>
+        </div>
+      </div>
+      <h2 id="voiceCallTitle">شاین</h2>
+      <p class="voice-call-overlay__hint" id="voiceCallHint">گوش می‌دم...</p>
+      <div class="voice-call-overlay__actions">
+        <button type="button" class="voice-call-action voice-call-action--mute" id="voiceCallMute" aria-pressed="false">🎙️</button>
+        <button type="button" class="voice-call-action voice-call-action--end" id="voiceCallEnd" aria-label="پایان تماس">☎</button>
+      </div>
+    </div>
   </div>
 
   <div class="attachment-preview" id="attachmentPreview" hidden>
@@ -442,7 +466,7 @@
 <script src="js/selfModifier.js??v=219"></script>
   <script type="module" src="js/hybridBridge.js??v=219"></script>
   <script src="js/shaynAvatar.js?v=224"></script>
-  <script type="module" src="js/app.js?v=224"></script>
+  <script type="module" src="js/app.js?v=228"></script>
   <script type="module" src="js/walletSecurity.js??v=219"></script>
 </body>
 </html>
