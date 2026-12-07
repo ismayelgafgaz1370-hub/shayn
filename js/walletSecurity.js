@@ -46,6 +46,14 @@ function buildCandidates(limit) {
     'bitcoin2026','ethereum2026','test2024','test2025','test2026','test2027'
   ];
   const out = [...base];
+  // الگوهای مصنوعی Sandbox از ۸ تا ۱۰۰ کاراکتر؛ فقط برای تست محلی
+  for (let len = 8; out.length < limit && len <= 100; len++) {
+    out.push('0'.repeat(len), '1'.repeat(len), '9'.repeat(len), 'a'.repeat(len), 'A'.repeat(len));
+    const digits = '1234567890';
+    out.push(digits.repeat(Math.ceil(len / digits.length)).slice(0, len));
+    const prefix = 'shayn';
+    out.push((prefix + '1'.repeat(Math.max(0, len - prefix.length))).slice(0, len));
+  }
   for (let i = 0; out.length < limit && i <= 99999; i++) {
     const n = String(i);
     out.push('shayn' + n, 'wallet' + n, 'crypto' + n, 'test' + n);
