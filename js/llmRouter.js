@@ -99,6 +99,8 @@ function isWeakChatReply(text, userText) {
 }
 
 function extractText(provider, data) {
+  if (provider === 'gemini') return String(data?.candidates?.[0]?.content?.parts?.map?.(p => p?.text || '').filter(Boolean).join('\n') || '').trim();
+  if (provider === 'anthropic') return String(data?.content?.map?.(x => x?.text || '').filter(Boolean).join('\n') || '').trim();
   if (provider === 'openai') return String(data?.output_text || data?.output?.flatMap?.(x => x?.content || []).map?.(x => x?.text || '').filter(Boolean).join('\n') || '').trim();
   if (provider === 'grok') return String(data?.output_text || data?.choices?.[0]?.message?.content || '').trim();
   return String(data?.choices?.[0]?.message?.content || data?.output_text || '').trim();
@@ -129,7 +131,15 @@ export class LLMRouter {
     this.providers = [
       { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-astra' },
       { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7' },
-      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' }
+      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' },
+      { id: 'openrouter', key: 'shayn.openrouter_api_key', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-oss-120b' },
+      { id: 'deepseek', key: 'shayn.deepseek_api_key', label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat' },
+      { id: 'mistral', key: 'shayn.mistral_api_key', label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' },
+      { id: 'perplexity', key: 'shayn.perplexity_api_key', label: 'Perplexity', url: 'https://api.perplexity.ai/chat/completions', model: 'sonar' },
+      { id: 'together', key: 'shayn.together_api_key', label: 'Together AI', url: 'https://api.together.xyz/v1/chat/completions', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
+      { id: 'fireworks', key: 'shayn.fireworks_api_key', label: 'Fireworks AI', url: 'https://api.fireworks.ai/inference/v1/chat/completions', model: 'accounts/fireworks/models/llama-v3p1-70b-instruct' },
+      { id: 'gemini', key: 'shayn.gemini_api_key', label: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', model: 'gemini-2.5-flash' },
+      { id: 'anthropic', key: 'shayn.anthropic_api_key', label: 'Anthropic / Claude', url: 'https://api.anthropic.com/v1/messages', model: 'claude-3-5-haiku-latest' }
     ];
   }
 
@@ -154,6 +164,21 @@ export class LLMRouter {
     }
     const headers = { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
     const model = this.providerModel(provider);
+
+    if (provider.id === 'gemini') {
+      const geminiContents = input.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
+      return requestJson(provider.url + '?key=' + encodeURIComponent(apiKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents: geminiContents, generationConfig: { maxOutputTokens: 1800 } })
+      });
+    }
+
+    if (provider.id === 'anthropic') {
+      return requestJson(provider.url, {
+        method: 'POST', headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, system, messages: input.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') })), max_tokens: 1800 })
+      });
+    }
     const system = messages.find(m => m.role === 'system')?.content || '';
     const input = messages.filter(m => m.role !== 'system');
 
