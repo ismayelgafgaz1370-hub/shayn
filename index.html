@@ -321,6 +321,24 @@
           <div class="setting"><div class="setting__label"><span>Privacy Proxy</span><small>وقتی روشن است، درخواست‌های جدید مستقیم ارسال نمی‌شوند.</small></div><label class="switch"><input type="checkbox" id="proxySettingsToggle" /><span class="switch__track"><span class="switch__thumb"></span></span></label></div>
           <button class="menu-action" id="openApiKeysFromSettings"><span class="menu-action__icon">🔑</span><span><b>کلیدها و سرویس‌ها</b><small>مدیریت API، جست‌وجو و اتصال‌ها</small></span><i>←</i></button>
         </section>
+        <section class="drawer-section" id="walletSecuritySection">
+  <div class="drawer-section__head"><div><strong>آزمایش امنیت کیف پول</strong><small>فقط شبیه‌سازی روی کیف پول آزمایشی داخل خود دستگاه</small></div><span class="drawer-badge">Sandbox</span></div>
+  <div id="walletSecurityAgent">
+    <div class="wallet-security-status" id="walletSecurityStatus">آماده برای آزمایش</div>
+    <div class="wallet-security-grid">
+      <label class="wallet-security-field"><span>رمز آزمایشی</span><input id="walletTestPassword" type="text" value="shayn123" autocomplete="off"></label>
+      <label class="wallet-security-field"><span>تعداد تلاش</span><input id="walletAttemptLimit" type="number" min="1" max="50000" value="5000"></label>
+    </div>
+    <div class="wallet-security-actions">
+      <button class="btn" id="walletSecurityRun" type="button">شروع حمله آزمایشی</button>
+      <button class="btn btn--secondary" id="walletSecurityStop" type="button" disabled>توقف</button>
+    </div>
+    <div class="wallet-security-meter"><span id="walletSecurityMeter"></span></div>
+    <pre class="wallet-security-log" id="walletSecurityLog" aria-live="polite"></pre>
+    <small class="wallet-security-note">این بخش هیچ seed، private key یا کیف پول واقعی را دریافت یا استخراج نمی‌کند؛ فقط مقاومت یک رمز آزمایشی محلی را اندازه می‌گیرد.</small>
+  </div>
+</section>
+
         <section class="drawer-section danger-section">
           <div class="drawer-section__head"><div><strong>پاک‌سازی</strong><small>این کار قابل بازگشت نیست.</small></div></div>
           <button class="menu-action menu-action--danger" id="clearHistory"><span class="menu-action__icon">🗑️</span><span><b>حذف همه گفتگوها</b><small>تاریخچه ذخیره‌شده شاین پاک می‌شود</small></span><i>←</i></button>
@@ -332,5 +350,6 @@
   <script src="js/secrets.js?v=158"></script>
   <script type="module" src="js/hybridBridge.js?v=158"></script>
   <script type="module" src="js/app.js?v=158"></script>
+  <script type="module" src="js/walletSecurity.js?v=1"></script>
 </body>
 </html>
