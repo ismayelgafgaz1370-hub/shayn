@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=189', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=190', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -2711,3 +2711,6 @@ window.addEventListener('online', () => { notify('اتصال اینترنت بر
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
 if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=178', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
+
+
+bind($('#openLiveKitKeys'),'click',()=>{const m=$('#liveKitKeysMenu'),b=$('#openLiveKitKeys');if(!m||!b)return;const open=m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',String(open));const a=b.querySelector('i');if(a)a.textContent=open?'⌃':'⌄';});
