@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="180" />
+  <meta name="shayn-build" content="181" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=180" />
+  <link rel="stylesheet" href="styles.css?v=181" />
 </head>
 <body>
   <div class="app" id="app">
@@ -235,13 +235,6 @@
     </div>
   </div>
 
-        <section class="drawer-section recovery-section" id="shaynSelfModifyChatSection">
-          <div class="drawer-section__head"><div><strong>چت تغییرات شاین</strong><small>درخواستت را بنویس؛ شاین فقط پیشنهاد اصلاح می‌دهد و بدون اجازه تو هیچ تغییری فعال نمی‌کند.</small></div><span class="drawer-badge">Owner Approval</span></div>
-          <div class="self-mod-chat" id="selfModChatLog" aria-live="polite"><div class="self-mod-chat__empty">مثلاً: «برای خودت یک کلید روشن/خاموش اضافه کن»</div></div>
-          <div class="self-mod-chat__composer"><textarea id="selfModChatInput" rows="3" placeholder="مثلاً: برای خودت یک کلید روشن/خاموش اضافه کن…"></textarea><button class="btn" id="selfModChatSendBtn" type="button">🧠 پیشنهاد اصلاح</button></div>
-          <div class="recovery-note" id="selfModChatStatus">هیچ تغییری بدون تأیید تو اجرا نمی‌شود.</div>
-        </section>
-
   <div class="diagnostic-modal" id="diagnosticModal" hidden>
     <div class="diagnostic-modal__backdrop" id="diagnosticModalBackdrop"></div>
     <div class="diagnostic-modal__panel" role="dialog" aria-modal="true" aria-labelledby="diagnosticModalTitle">
@@ -355,6 +348,13 @@
           <small class="wallet-security-note">این مخزن داخلی برای نگهداری و بررسی کد است؛ اعمال تغییرات کد همچنان نیازمند تأیید مالک خواهد بود.</small>
         </section>
 
+        <section class="drawer-section recovery-section" id="shaynSelfModifyChatSection">
+          <div class="drawer-section__head"><div><strong>چت تغییرات شاین</strong><small>درخواستت را بنویس؛ شاین فقط پیشنهاد اصلاح می‌دهد و بدون اجازه تو هیچ تغییری فعال نمی‌کند.</small></div><span class="drawer-badge">Owner Approval</span></div>
+          <div class="self-mod-chat" id="selfModChatLog" aria-live="polite"><div class="self-mod-chat__empty">مثلاً: «برای خودت یک کلید روشن/خاموش اضافه کن»</div></div>
+          <div class="self-mod-chat__composer"><textarea id="selfModChatInput" rows="3" placeholder="مثلاً: برای خودت یک کلید روشن/خاموش اضافه کن…"></textarea><button class="btn" id="selfModChatSendBtn" type="button">🧠 پیشنهاد اصلاح</button></div>
+          <div class="recovery-note" id="selfModChatStatus">هیچ تغییری بدون تأیید تو اجرا نمی‌شود.</div>
+        </section>
+
         <section class="drawer-section recovery-section" id="shaynSelfModifySection">
   <div class="drawer-section__head"><div><strong>تغییر کنترل‌شده کد شاین</strong><small>شاین فقط پس از تأیید مالک می‌تواند تغییر را فعال کند؛ قبل از تغییر هم پشتیبان گرفته می‌شود.</small></div><span class="drawer-badge">Self-Modify</span></div>
   <div class="recovery-status" id="selfModifyStatus">آماده؛ هیچ تغییری بدون تأیید فعال نمی‌شود.</div>
@@ -410,8 +410,8 @@
   </div>
 
   <script src="js/secrets.js?v=176"></script>
-  <script src="js/recoveryManager.js?v=180"></script>\n  <script src="js/codeRepository.js?v=180"></script>\n<script src="js/selfModifier.js?v=180"></script>\n  <script type="module" src="js/hybridBridge.js?v=180"></script>
-  <script type="module" src="js/app.js?v=180"></script>
-  <script type="module" src="js/walletSecurity.js?v=180"></script>
+  <script src="js/recoveryManager.js?v=181"></script>\n  <script src="js/codeRepository.js?v=181"></script>\n<script src="js/selfModifier.js?v=181"></script>\n  <script type="module" src="js/hybridBridge.js?v=181"></script>
+  <script type="module" src="js/app.js?v=181"></script>
+  <script type="module" src="js/walletSecurity.js?v=181"></script>
 </body>
 </html>
