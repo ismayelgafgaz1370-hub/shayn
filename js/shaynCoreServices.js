@@ -977,6 +977,18 @@ async function groq(prompt) {
 }
 export class ResearchAgent {
   constructor(){this.jobs=new Map();}
+  async waitForPrediction(job, fetchStatus, timeoutMs=30000) {
+    const terminal=new Set(['succeeded','failed','canceled']);
+    if (!job?.id || terminal.has(String(job.status||'').toLowerCase())) return job;
+    const started=Date.now();
+    let current=job;
+    while (Date.now()-started < timeoutMs) {
+      await new Promise(resolve=>setTimeout(resolve,2000));
+      current=await fetchStatus(job.id);
+      if (terminal.has(String(current?.status||'').toLowerCase())) return current;
+    }
+    return current;
+  }
   async startResearch(query,options={}) {
     const researchId=makeId('research'),job={researchId,query,status:'running',startedAt:stamp()};this.jobs.set(researchId,job);
     try {
@@ -1166,8 +1178,14 @@ export class ImageGenerationAgent {
         const r=await fetch(proxyUrl+'/v1/image',{method:'POST',headers:{'Content-Type':'application/json','X-Shayn-Client':'image-generation'},body:JSON.stringify({model,prompt:enrichedPrompt})});
         const data=await r.json().catch(()=>({}));
         if(!r.ok) throw new Error(data?.detail||data?.error||('Image gateway HTTP '+r.status));
-        const job=data?.prediction||data;
+        let job=data?.prediction||data;
         if(!job?.id) throw new Error('Image gateway returned no prediction id.');
+        job=await this.waitForPrediction(job, async (id) => {
+          const sr=await fetch(proxyUrl+'/v1/image/'+encodeURIComponent(id), {headers:{'X-Shayn-Client':'image-generation'}, cache:'no-store'});
+          const sd=await sr.json().catch(()=>({}));
+          if(!sr.ok) throw new Error(sd?.detail||sd?.error||('Image status HTTP '+sr.status));
+          return sd?.prediction||sd;
+        });
         this.jobs.set(job.id,job);
         return {...job,_provider:'Replicate via Shayn gateway'};
       }catch(error){ proxyError=error; }
@@ -1176,7 +1194,16 @@ export class ImageGenerationAgent {
     try{
       const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
       if(!r.ok){const body=await r.text().catch(()=> '');throw new Error('Replicate error '+r.status+(body?' — '+body.slice(0,300):''));}
-      const job=await r.json();
+      let job=await r.json();
+      job=await this.waitForPrediction(job, async (id) => {
+        const sr=await fetch('https://api.replicate.com/v1/predictions/'+encodeURIComponent(id), {
+          headers:{Authorization:'Bearer '+token},
+          cache:'no-store'
+        });
+        const sd=await sr.json().catch(()=>({}));
+        if(!sr.ok) throw new Error('Replicate status '+sr.status);
+        return sd;
+      });
       this.jobs.set(job.id,job);
       return {...job,_provider:'Replicate direct'};
     }catch(error){
