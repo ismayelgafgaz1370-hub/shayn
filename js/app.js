@@ -2,7 +2,7 @@
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/shayn/sw.js?v=188', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/shayn/sw.js?v=189', { updateViaCache: 'none' })
       .then(registration => { registration.update().catch(() => {}); if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' }); })
       .catch(() => {});
   });
@@ -2313,7 +2313,7 @@ bind($('#showOperationsWindow'), 'click', (event) => {
   requestAnimationFrame(renderExecutionToggleStates);
 });
 bind($('#showDiagnosticWindow'),'click',openDiagnosticWindow);
-bind($('#openShaynSelfManagement'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.hidden=false; requestAnimationFrame(()=>d.classList.add('open')); });
+bind($('#openWalletSecurityMenu'),'click',()=>{ const m=$('#walletSecurityMenu'); const b=$('#openWalletSecurityMenu'); if(!m||!b)return; const open=m.hidden; m.hidden=!open; b.setAttribute('aria-expanded',String(open)); const arrow=b.querySelector('i'); if(arrow)arrow.textContent=open?'⌃':'⌄'; });
 bind($('#shaynSelfManagementBack'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.classList.remove('open'); window.setTimeout(()=>{d.hidden=true;},620); });
 bind($('#shaynSelfManagementBackdrop'),'click',()=>{ const d=$('#shaynSelfManagementDrawer'); if(!d)return; d.classList.remove('open'); window.setTimeout(()=>{d.hidden=true;},620); });
 
