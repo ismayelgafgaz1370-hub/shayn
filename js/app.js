@@ -222,10 +222,34 @@ function voiceBtnState(active) {
 }
 
 let shaynTtsAudio = null;
+const SHAYN_TTS_SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let shaynTtsUnlocked = false;
+
+function unlockShaynAudio() {
+  try {
+    if (!shaynTtsAudio) {
+      shaynTtsAudio = new Audio();
+      shaynTtsAudio.preload = 'auto';
+      shaynTtsAudio.playsInline = true;
+    }
+    shaynTtsAudio.src = SHAYN_TTS_SILENCE;
+    shaynTtsAudio.volume = 0.001;
+    const p = shaynTtsAudio.play();
+    if (p?.then) p.then(() => {
+      shaynTtsAudio.pause();
+      shaynTtsAudio.currentTime = 0;
+      shaynTtsUnlocked = true;
+    }).catch(() => {});
+    return p;
+  } catch (_) {
+    return Promise.resolve();
+  }
+}
+
 let shaynTtsQueue = Promise.resolve();
 
 function splitTtsText(text, maxLength = 180) {
-  const normalized = String(text || '').replace(/\\s+/g, ' ').trim();
+  const normalized = String(text || '').replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
   const sentences = normalized.split(/(?<=[.!?؟،؛:])\\s+/);
   const chunks = [];
@@ -255,21 +279,24 @@ async function speakWithIndependentTts(text) {
   }
   for (const chunk of chunks) {
     const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
-    const audio = new Audio(url);
+    const audio = shaynTtsAudio || new Audio();
     audio.preload = 'auto';
     audio.playsInline = true;
+    audio.src = url;
+    audio.volume = 1;
     shaynTtsAudio = audio;
     await new Promise((resolve, reject) => {
       audio.onended = resolve;
       audio.onerror = () => reject(new Error('TTS audio unavailable'));
-      audio.play().catch(reject);
+      const playPromise = audio.play();
+      if (playPromise?.catch) playPromise.catch(reject);
     });
   }
   return true;
 }
 
 function speakShayn(text) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message || !voiceActive) return;
   voiceSpeaking = true;
   shaynTtsQueue = shaynTtsQueue
@@ -403,6 +430,9 @@ async function toggleVoiceConversation() {
   // Do not enqueue a system/test utterance here. On Android this can
   // trigger the browser's default female voice or an accessibility prompt.
   try {
+    // Unlock the media element during the real microphone-button gesture.
+    // Later TTS playback can then reuse the same media element on Android.
+    unlockShaynAudio();
     recognition.start();
     notify('مکالمه صوتی بدون توکن فعال شد؛ صحبت کن.');
   } catch (error) {
