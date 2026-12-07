@@ -2636,3 +2636,11 @@ svg {
   background: rgba(255,255,255,.16) !important;
   color: #ffffff !important;
 }
+
+
+.api-key-field-wrap{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.api-key-field-wrap .input{flex:1;min-width:0}
+.api-key-status-light{width:9px;height:9px;min-width:9px;border-radius:50%;display:inline-block;background:#9ca3af;box-shadow:0 0 0 2px rgba(156,163,175,.15);transition:background .18s ease,box-shadow .18s ease}
+.api-key-status-light[data-state="saved"]{background:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.16)}
+.api-key-status-light[data-state="connected"]{background:#16a34a;box-shadow:0 0 0 2px rgba(22,163,74,.18)}
+.api-key-status-light[data-state="disconnected"]{background:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.16)}
