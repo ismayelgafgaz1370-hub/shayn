@@ -635,6 +635,11 @@ function openSidebar() {
   if (!sidebar || !scrim) return;
   $('#settingsDrawer')?.classList.remove('open');
   $('#settingsDrawer')?.setAttribute('hidden', '');
+
+  // Keep the slide-out menu above the chat/message stacking context.
+  if (sidebar.parentElement !== document.body) document.body.appendChild(sidebar);
+  if (scrim.parentElement !== document.body) document.body.appendChild(scrim);
+
   sidebar.classList.add('open');
   scrim.hidden = false;
   $('#menuBtn')?.setAttribute('aria-expanded', 'true');
