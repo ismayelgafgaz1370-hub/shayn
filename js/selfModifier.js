@@ -97,7 +97,6 @@ async function approveChange(id) {
     finish();
   });
 
-  if (window.ShaynRecovery?.markHealthy) window.ShaynRecovery.markHealthy();
   return proposal;
 }
 
