@@ -594,62 +594,63 @@ async function toggleVoiceConversation() {
 function startShaynVideo() {
   const video = $('#shaynVideo');
   if (!video || !HTMLCanvasElement.prototype.captureStream) return;
+
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 480;
-  const ctx = canvas.getContext('2d');
+  canvas.width = 720;
+  canvas.height = 720;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const avatar = new Image();
+  avatar.decoding = 'async';
+  avatar.src = window.SHAYN_AVATAR_DATA_URL || '';
   const startedAt = performance.now();
 
   const draw = (now) => {
     const t = (now - startedAt) / 1000;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    const pulse = 1 + Math.sin(t * 2.4) * 0.045;
-    const glow = 115 + Math.sin(t * 2.4) * 15;
-
-    const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 360);
-    bg.addColorStop(0, '#273047');
-    bg.addColorStop(1, '#10131c');
-    ctx.fillStyle = bg;
+    ctx.fillStyle = '#05070b';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(pulse, pulse);
-    const orb = ctx.createRadialGradient(-35, -45, 10, 0, 0, 150);
-    orb.addColorStop(0, '#ffffff');
-    orb.addColorStop(0.18, '#b9f4ff');
-    orb.addColorStop(0.55, '#39c7d9');
-    orb.addColorStop(1, '#176477');
-    ctx.shadowBlur = glow;
-    ctx.shadowColor = '#39c7d9';
-    ctx.fillStyle = orb;
-    ctx.beginPath();
-    ctx.arc(0, 0, 112, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('شاین', 0, 4);
-    ctx.restore();
+    if (avatar.complete && avatar.naturalWidth) {
+      const iw = avatar.naturalWidth;
+      const ih = avatar.naturalHeight;
+      const scale = Math.max(canvas.width / iw, canvas.height / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const speaking = !!voiceSpeaking;
+      const motion = 1 + Math.sin(t * (speaking ? 5.2 : 1.7)) * (speaking ? 0.006 : 0.003);
+      const x = (canvas.width - dw * motion) / 2;
+      const y = (canvas.height - dh * motion) / 2;
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.scale(motion, motion);
+      ctx.translate(-canvas.width / 2, -canvas.height / 2);
+      ctx.drawImage(avatar, x, y, dw, dh);
+      ctx.restore();
 
-    ctx.fillStyle = 'rgba(255,255,255,.72)';
-    ctx.font = '18px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('دستیار هوشمند شاین', cx, 410);
+      if (speaking) {
+        const glow = 0.08 + (Math.sin(t * 7) + 1) * 0.025;
+        ctx.fillStyle = 'rgba(0,210,255,' + glow.toFixed(3) + ')';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    } else {
+      ctx.fillStyle = '#101827';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#58e1ff';
+      ctx.font = 'bold 52px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Shayn', canvas.width / 2, canvas.height / 2);
+    }
+
     shaynVideoAnimation = requestAnimationFrame(draw);
   };
 
   shaynVideoStream?.getTracks().forEach((track) => track.stop());
   shaynVideoStream = canvas.captureStream(24);
   video.srcObject = shaynVideoStream;
+  video.playsInline = true;
+  video.muted = true;
   video.play?.().catch(() => {});
   shaynVideoAnimation = requestAnimationFrame(draw);
 }
-
 function stopShaynVideo() {
   if (shaynVideoAnimation) cancelAnimationFrame(shaynVideoAnimation);
   shaynVideoAnimation = null;
