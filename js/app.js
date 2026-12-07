@@ -195,6 +195,23 @@ function getSpeechRecognition() {
   return voiceRecognition;
 }
 
+function primeSpeechSynthesis() {
+  const synth = window.speechSynthesis;
+  if (!synth) return false;
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance('');
+    u.lang = 'fa-IR';
+    u.volume = 0;
+    synth.speak(u);
+    synth.cancel();
+    synth.resume?.();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function voiceBtnState(active) {
   const button = $('#voiceBtn');
   if (!button) return;
@@ -340,6 +357,9 @@ async function toggleVoiceConversation() {
   voiceReplyMode = true;
   voiceActive = true;
   voiceBtnState(true);
+  // Prime browser TTS directly from the microphone-button gesture.
+  // This avoids Android/Chrome autoplay restrictions after the async AI reply.
+  primeSpeechSynthesis();
   try {
     recognition.start();
     notify('مکالمه صوتی بدون توکن فعال شد؛ صحبت کن.');
