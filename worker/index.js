@@ -82,6 +82,56 @@ async function recordEvent(env, event) {
       .bind(new Date().toISOString(), event.route, event.provider, event.model, event.success ? 1 : 0, event.latencyMs, event.errorCode || null).run();
   } catch (error) { console.warn("Shayn telemetry write failed", error?.message || error); }
 }
+async function handleImageGeneration(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
+  if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded" }, 429, corsHeaders(request, env));
+  const token = env.REPLICATE_API_KEY;
+  if (!token) return json({ error: "replicate_not_configured" }, 503, corsHeaders(request, env));
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return json({ error: "request_too_large" }, 413, corsHeaders(request, env));
+  let input;
+  try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400, corsHeaders(request, env)); }
+  const prompt = String(input.prompt || "").trim();
+  const model = String(input.model || "black-forest-labs/flux-schnell").trim();
+  if (!prompt) return json({ error: "prompt_required" }, 400, corsHeaders(request, env));
+  if (!/^[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(model)) return json({ error: "invalid_model" }, 400, corsHeaders(request, env));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("replicate_timeout"), 25000);
+  try {
+    const response = await fetch("https://api.replicate.com/v1/models/" + model + "/predictions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json", "Prefer": "wait=5" },
+      body: JSON.stringify({ input: { prompt } })
+    });
+    const body = await response.text();
+    if (!response.ok) return json({ error: "replicate_http_" + response.status, detail: body.slice(0, 800) }, response.status >= 400 && response.status < 500 ? response.status : 502, corsHeaders(request, env));
+    let data;
+    try { data = JSON.parse(body); } catch { return json({ error: "replicate_invalid_json" }, 502, corsHeaders(request, env)); }
+    return json({ success: true, prediction: data }, 200, corsHeaders(request, env));
+  } catch (error) {
+    return json({ error: "replicate_network_error", detail: String(error?.message || error).slice(0, 500) }, 502, corsHeaders(request, env));
+  } finally { clearTimeout(timer); }
+}
+async function handleImageStatus(request, env, predictionId) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
+  const token = env.REPLICATE_API_KEY;
+  if (!token) return json({ error: "replicate_not_configured" }, 503, corsHeaders(request, env));
+  const id = String(predictionId || "").trim();
+  if (!/^[a-z0-9_-]+$/i.test(id)) return json({ error: "invalid_prediction_id" }, 400, corsHeaders(request, env));
+  try {
+    const response = await fetch("https://api.replicate.com/v1/predictions/" + encodeURIComponent(id), {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const body = await response.text();
+    if (!response.ok) return json({ error: "replicate_http_" + response.status, detail: body.slice(0, 800) }, response.status >= 400 && response.status < 500 ? response.status : 502, corsHeaders(request, env));
+    let data;
+    try { data = JSON.parse(body); } catch { return json({ error: "replicate_invalid_json" }, 502, corsHeaders(request, env)); }
+    return json({ success: true, prediction: data }, 200, corsHeaders(request, env));
+  } catch (error) {
+    return json({ error: "replicate_network_error", detail: String(error?.message || error).slice(0, 500) }, 502, corsHeaders(request, env));
+  }
+}
 async function handleChat(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
   if (env.SHAYN_GATEWAY_TOKEN) {
@@ -139,6 +189,8 @@ export default {
       return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
     }
     if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
+    if (request.method === "POST" && url.pathname === "/v1/image") return handleImageGeneration(request, env);
+    if (request.method === "GET" && url.pathname.startsWith("/v1/image/")) return handleImageStatus(request, env, url.pathname.split("/").pop());
     return json({ error: "not_found" }, 404, headers);
   }
 };
