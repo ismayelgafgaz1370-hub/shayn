@@ -2262,5 +2262,9 @@ body {
 }
 
 
-/* v133: کمی کوچک‌تر شدن صفحه چت تست، بدون تغییر در چیدمان و عملکرد */
-.chat { zoom: 0.96; }
+/* v134: کمی کوچک‌تر شدن کل محیط تست */
+.chat { zoom: 0.92; }
+
+/* v134 test marker */
+.welcome__circle { background:#2563EB !important; }
+.welcome__circle--second { background:#93C5FD !important; }
