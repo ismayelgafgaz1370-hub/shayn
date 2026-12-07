@@ -2047,8 +2047,9 @@ function renderMissionDetails(mission) {
 
   const sourceHtml = sources.length ? sources.map(src => '<a class="operation-source" href="' + escapeOperationText(src.url) + '" target="_blank" rel="noopener"><strong>' + escapeOperationText(src.title || 'منبع') + '</strong><span>' + escapeOperationText(src.url) + '</span></a>').join('') : '<div class="operation-empty">منبع وبی ثبت نشده است.</div>';
 
-  const currentStepIndex = Number.isInteger(mission.currentStepIndex) ? mission.currentStepIndex : steps.findIndex(step => !['completed','done','success'].includes(String(step?.status || '').toLowerCase()));
-  const currentStep = mission.currentStep || (currentStepIndex >= 0 ? steps[currentStepIndex] : null);
+  const legacyStepIndex = Number.isInteger(mission.currentStep) ? mission.currentStep : -1;
+  const currentStepIndex = Number.isInteger(mission.currentStepIndex) ? mission.currentStepIndex : (legacyStepIndex >= 0 ? legacyStepIndex : steps.findIndex(step => !['completed','done','success'].includes(String(step?.status || '').toLowerCase())));
+  const currentStep = (mission.currentStep && typeof mission.currentStep === 'object') ? mission.currentStep : (currentStepIndex >= 0 ? steps[currentStepIndex] : null);
   const testedWays = attempts.length ? attempts.map(a => a.strategy || 'مسیر اصلی').filter(Boolean) : [];
   const missionStatus = String(mission.status || '').toLowerCase();
   const stopped = ['paused','stopped','blocked','cancelled','failed'].includes(missionStatus);
