@@ -735,7 +735,7 @@ async function enrichSearchResultPages(results, limit = 6) {
       const page = await fetchLiveText('https://r.jina.ai/' + url, {
         method: 'GET', cache: 'no-store', timeoutMs: 10000
       });
-      const content = String(page || '').replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();
+      const content = String(page || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       if (content.length < 180) return row;
       return { ...row, url, content: content.slice(0, 5200), articleFetched: true };
     } catch (_) { return row; }
@@ -746,14 +746,14 @@ async function enrichSearchResultPages(results, limit = 6) {
 
 function fallbackSearchSummary(query, results, fallback = '') {
   const usable = (results || []).map(row => {
-    let body = String(row?.content || '').replace(/\\s+/g, ' ').trim();
-    const title = String(row?.title || '').replace(/\\s+/g, ' ').trim();
+    let body = String(row?.content || '').replace(/\s+/g, ' ').trim();
+    const title = String(row?.title || '').replace(/\s+/g, ' ').trim();
     if (title && body.toLowerCase().startsWith(title.toLowerCase())) body = body.slice(title.length).trim();
     return body;
   }).filter(body => body.length >= 100).slice(0, 3);
-  const supplied = String(fallback || '').replace(/\\s+/g, ' ').trim();
+  const supplied = String(fallback || '').replace(/\s+/g, ' ').trim();
   if (supplied.length >= 80 && !/^(?:نتایج جست.?وجو|اطلاعات جست.?وجو)/i.test(supplied)) return supplied.slice(0, 900);
-  if (usable.length) return 'بر اساس متن صفحات پیدا‌شده: ' + usable.map(x => x.slice(0, 420)).join('\\n\\n');
+  if (usable.length) return 'بر اساس متن صفحات پیدا‌شده: ' + usable.map(x => x.slice(0, 420)).join('\n\n');
   return 'صفحات مرتبط پیدا شدند، اما متن کافی برای پاسخ مطمئن در دسترس نبود. اگر بخواهی، عبارت جست‌وجو را دقیق‌تر می‌کنم.';
 }
 
@@ -764,7 +764,7 @@ async function summarizeSearchResults(query, results, fallback = '') {
   ).join('\\n\\n');
   try {
     const summary = await groq(
-      'تو دستیار پژوهشی فارسی شاین هستی. به سؤال کاربر مستقیم و منسجم پاسخ بده. فقط از شواهد زیر استفاده کن؛ عنوان‌های سئو، تکرارها، تبلیغات و مطالب نامرتبط را حذف کن. متن صفحات را کپی نکن و فهرست خام نتایج نساز. اگر منابع پاسخ کافی نمی‌دهند، محدودیت را روشن بگو. برای توصیه‌های عمومی، پاسخ عملی و متعادل بده؛ برای داده‌های متغیر، زمان و عدم‌قطعیت را ذکر کن. حداکثر 6 جمله و فارسی روان.\\nسؤال: ' + query + '\\nشواهد:\\n' + evidence
+      'تو دستیار پژوهشی فارسی شاین هستی. به سؤال کاربر مستقیم و منسجم پاسخ بده. فقط از شواهد زیر استفاده کن؛ عنوان‌های سئو، تکرارها، تبلیغات و مطالب نامرتبط را حذف کن. متن صفحات را کپی نکن و فهرست خام نتایج نساز. اگر منابع پاسخ کافی نمی‌دهند، محدودیت را روشن بگو. برای توصیه‌های عمومی، پاسخ عملی و متعادل بده؛ برای داده‌های متغیر، زمان و عدم‌قطعیت را ذکر کن. حداکثر 6 جمله و فارسی روان.\nسؤال: ' + query + '\nشواهد:\n' + evidence
     );
     if (summary && summary.trim().length >= 35 && !/^(?:نتایج جست.?وجو|اطلاعات جست.?وجو)/i.test(summary.trim())) return summary.trim();
   } catch (error) {
