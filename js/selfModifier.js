@@ -87,7 +87,7 @@ async function approveChange(id) {
     const finish = async () => {
       try {
         await new Promise(r => setTimeout(r, 120));
-        await window.ShaynCodeRepository?.sync?.();
+        await window.ShaynCodeRepository?.updateLocalFile?.(proposal.path, proposal.content, 'self-modifier-approved');
         proposal.status = 'applied';
         proposal.appliedAt = new Date().toISOString();
         await put(PROPOSAL_STORE, proposal);
