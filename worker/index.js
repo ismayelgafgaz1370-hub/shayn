@@ -127,6 +127,64 @@ async function handleChat(request, env) {
     }
   }
 }
+
+async function handleLiveKitToken(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, corsHeaders(request, env));
+  if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded" }, 429, corsHeaders(request, env));
+
+  const raw = await request.text();
+  if (raw.length > 16 * 1024) return json({ error: "request_too_large" }, 413, corsHeaders(request, env));
+
+  let input = {};
+  try { input = raw ? JSON.parse(raw) : {}; } catch (_) {
+    return json({ error: "invalid_json" }, 400, corsHeaders(request, env));
+  }
+
+  const apiKey = env.LIVEKIT_API_KEY;
+  const apiSecret = env.LIVEKIT_API_SECRET;
+  const serverUrl = env.LIVEKIT_URL;
+  if (!apiKey || !apiSecret || !serverUrl) {
+    return json({ error: "livekit_not_configured" }, 503, corsHeaders(request, env));
+  }
+
+  const roomName = String(input.roomName || "shayn-personal").slice(0, 128);
+  const identity = String(input.participantName || "shayn-user").slice(0, 128);
+  const now = Math.floor(Date.now() / 1000);
+  const ttl = Math.min(21600, Math.max(300, Number(env.LIVEKIT_TOKEN_TTL_SECONDS) || 3600));
+
+  const header = { alg: "HS256", typ: "JWT" };
+  const payload = {
+    iss: apiKey,
+    sub: identity,
+    nbf: now,
+    exp: now + ttl,
+    video: {
+      room: roomName,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true
+    }
+  };
+
+  const base64url = value => btoa(JSON.stringify(value))
+    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const unsigned = base64url(header) + "." + base64url(payload);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(unsigned)));
+  let binary = "";
+  for (const byte of signature) binary += String.fromCharCode(byte);
+  const token = unsigned + "." + btoa(binary)
+    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+
+  return json({ server_url: serverUrl, participant_token: token, expires_at: new Date((now + ttl) * 1000).toISOString() }, 201, corsHeaders(request, env));
+}
+
 export default {
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
@@ -139,6 +197,7 @@ export default {
       return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
     }
     if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
+    if (request.method === "POST" && url.pathname === "/livekit/token") return handleLiveKitToken(request, env);
     return json({ error: "not_found" }, 404, headers);
   }
 };
