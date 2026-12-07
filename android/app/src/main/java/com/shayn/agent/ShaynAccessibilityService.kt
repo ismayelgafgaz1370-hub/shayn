@@ -21,10 +21,12 @@ class ShaynAccessibilityService: AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    fun findText(text: String): AccessibilityNodeInfo? =
-        rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
+    fun findText(text: String): AccessibilityNodeInfo? {
+        if (!controlEnabled()) return null
+        return rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
+    }
 
-    fun clickText(text: String): Boolean { if (!controlEnabled()) return false;  if (!controlEnabled()) return null; 
+    fun clickText(text: String): Boolean { if (!controlEnabled()) return false; 
         val node = findText(text) ?: return false
         return clickNode(node)
     }
