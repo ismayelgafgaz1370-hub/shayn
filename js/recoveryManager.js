@@ -91,7 +91,7 @@ function prepareChange(label = 'تغییر تأییدشده') {
   writeRecovery(r);
   return backup;
 }
-function markHealthy() {
+async function markHealthy() {
   const r = readRecovery();
   if (r.pending) {
     r.lastHealthyAt = new Date().toISOString();
