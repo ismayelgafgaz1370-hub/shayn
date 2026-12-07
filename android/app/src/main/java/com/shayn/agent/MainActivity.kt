@@ -1,11 +1,10 @@
 package com.shayn.agent
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.content.Intent
-import android.os.Bundle
+import android.content.pm.PackageManager
 import android.os.Build
-import android.view.Window
+import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
@@ -13,8 +12,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity: AppCompatActivity() {
+class MainActivity : AppCompatActivity() {
  private lateinit var webView: WebView
+
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -24,6 +24,7 @@ class MainActivity: AppCompatActivity() {
    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
   }
   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
   webView = WebView(this)
   webView.settings.javaScriptEnabled = true
   webView.settings.domStorageEnabled = true
@@ -46,12 +47,14 @@ class MainActivity: AppCompatActivity() {
     }
    }
   }
-  webView.addJavascriptInterface(ShaynNativeBridge(this),"ShaynAndroid")
+  webView.addJavascriptInterface(ShaynNativeBridge(this), "ShaynAndroid")
   setContentView(webView)
+
   if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
       checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
   }
+
   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android")
   if (intent?.getBooleanExtra("shayn_wake", false) == true) {
    window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
@@ -60,6 +63,7 @@ class MainActivity: AppCompatActivity() {
    }
   }
  }
+
  private fun deliverWakeCommand() {
   val command = intent?.getStringExtra("shayn_wake_command") ?: return
   val km = getSystemService(android.app.KeyguardManager::class.java)
@@ -75,12 +79,14 @@ class MainActivity: AppCompatActivity() {
 
  override fun onNewIntent(newIntent: Intent) {
   super.onNewIntent(newIntent)
-  if (newIntent != null) {
-   setIntent(newIntent)
-   if (newIntent.getBooleanExtra("shayn_wake", false)) {
-    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
-    window.decorView.postDelayed({ deliverWakeCommand() }, 500)
+  setIntent(newIntent)
+  if (newIntent.getBooleanExtra("shayn_wake", false)) {
+   window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    getSystemService(android.app.KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
+   }
+   window.decorView.postDelayed({ deliverWakeCommand() }, 500)
+  }
  }
 
  override fun onResume() {
@@ -92,7 +98,7 @@ class MainActivity: AppCompatActivity() {
   }
  }
 
- override fun onRequestPermissionsResult(requestCode:Int, permissions:Array<out String>, grantResults:IntArray) {
+ override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
   super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   if (requestCode == LOCATION_REQUEST) {
    val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
@@ -110,6 +116,7 @@ class MainActivity: AppCompatActivity() {
    }
   }
  }
+
  companion object {
   private const val LOCATION_REQUEST = 701
   private const val WAKE_VOICE_REQUEST = 702
