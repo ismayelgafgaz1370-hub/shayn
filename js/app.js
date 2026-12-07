@@ -231,72 +231,40 @@ function speakShayn(text) {
     return;
   }
 
+  // Use one speech queue only. Android Chrome can produce beeps/duplicate
+  // voices when multiple utterances are queued or recognition is restarted.
   voiceSpeaking = true;
-  // Do NOT stop/restart SpeechRecognition for every reply.
-  // Android Chrome can play a notification beep whenever recognition starts/stops.
-  // While Shayn is speaking, recognition results are simply ignored.
   try { synth.cancel(); } catch (_) {}
 
-  const speakNow = () => {
-    try {
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const faVoice =
-        voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-        voices.find(v => /persian|فارسی/i.test(v.name || ''));
+  const voices = synth.getVoices ? synth.getVoices() : [];
+  const faVoice =
+    voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+    voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+    voices.find(v => /persian|فارسی/i.test(v.name || ''));
 
-      const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = faVoice?.lang || 'fa-IR';
-      if (faVoice) utterance.voice = faVoice;
-      utterance.rate = 0.9;
-      utterance.pitch = 1;
-      utterance.volume = 1;
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = faVoice?.lang || 'fa-IR';
+  if (faVoice) utterance.voice = faVoice;
+  utterance.rate = 0.92;
+  utterance.pitch = 1;
+  utterance.volume = 1;
 
-      utterance.onstart = () => { voiceSpeaking = true; };
-      utterance.onend = () => { voiceSpeaking = false; };
-      utterance.onerror = (event) => {
-        voiceSpeaking = false;
-        console.warn('Shayn TTS:', event?.error || 'unknown');
-        if (event?.error && !['canceled','interrupted'].includes(event.error)) {
-          notify('پخش صدای شاین ناموفق بود.', true);
-        }
-      };
-
-      synth.cancel();
-      synth.resume?.();
-      synth.speak(utterance);
-
-      const keepAlive = setInterval(() => {
-        if (!voiceSpeaking) {
-          clearInterval(keepAlive);
-          return;
-        }
-        try { synth.resume(); } catch (_) {}
-      }, 900);
-    } catch (error) {
-      voiceSpeaking = false;
-      notify('پخش صدای شاین ناموفق بود.', true);
-      console.warn('Shayn TTS exception:', error);
-    }
+  utterance.onstart = () => { voiceSpeaking = true; };
+  utterance.onend = () => { voiceSpeaking = false; };
+  utterance.onerror = (event) => {
+    voiceSpeaking = false;
+    console.warn('Shayn TTS:', event?.error || 'unknown');
   };
 
-  const voices = synth.getVoices ? synth.getVoices() : [];
-  if (!voices.length && 'onvoiceschanged' in synth) {
-    const once = () => {
-      synth.onvoiceschanged = null;
-      speakNow();
-    };
-    synth.onvoiceschanged = once;
-    setTimeout(() => {
-      if (synth.onvoiceschanged === once) {
-        synth.onvoiceschanged = null;
-        speakNow();
-      }
-    }, 700);
-  } else {
-    speakNow();
+  try {
+    synth.resume?.();
+    synth.speak(utterance);
+  } catch (error) {
+    voiceSpeaking = false;
+    console.warn('Shayn TTS exception:', error);
   }
 }
+
 async function stopVoiceConversation() {
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
@@ -387,22 +355,8 @@ async function toggleVoiceConversation() {
   voiceBtnState(true);
   // Prime browser TTS directly from the microphone-button gesture.
   // This avoids Android/Chrome autoplay restrictions after the async AI reply.
-  // Start one real, audible utterance directly from the user's tap.
-  // A silent/cancelled utterance is not enough on Android because it may not
-  // unlock the speech engine for later asynchronous replies.
-  try {
-    const synth = window.speechSynthesis;
-    synth?.cancel();
-    const unlock = new SpeechSynthesisUtterance('مکالمه صوتی شاین فعال شد');
-    unlock.lang = 'fa-IR';
-    unlock.rate = 0.9;
-    unlock.volume = 1;
-    unlock.onstart = () => { voiceSpeaking = true; };
-    unlock.onend = () => { voiceSpeaking = false; };
-    unlock.onerror = () => { voiceSpeaking = false; };
-    synth?.resume?.();
-    synth?.speak(unlock);
-  } catch (_) {}
+  // Do not enqueue a system/test utterance here. On Android this can
+  // trigger the browser's default female voice or an accessibility prompt.
   try {
     recognition.start();
     notify('مکالمه صوتی بدون توکن فعال شد؛ صحبت کن.');
