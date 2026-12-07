@@ -2257,8 +2257,8 @@ bind($('#clearHistory'), 'click', () => {
   localStorage.removeItem('shayn.chat_history');
   notify('گفتگوهای فعلی پاک شدند؛ کلیدهای API حفظ شدند.');
 });
-bind($('#settingsDrawer'), 'click', (event) => {
-  if (event.target.closest('[data-close]')) closeSettings();
+bind($('#settingsDrawer .settings-drawer__backdrop'), 'click', () => {
+  closeSettings();
 });
 bind($('#settingsDrawer .settings-drawer__panel'), 'click', (event) => {
   event.stopPropagation();
