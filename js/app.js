@@ -281,16 +281,26 @@ function getSpeechRecognition() {
       return;
     }
     if (voiceRecognitionRestartTimer) clearTimeout(voiceRecognitionRestartTimer);
-    voiceRecognitionRestartTimer = window.setTimeout(() => {
+
+    // Mobile Chrome/Android SpeechRecognition can end by itself after a short
+    // period even with continuous=true. Keep the conversation alive and retry
+    // after TTS finishes instead of leaving the microphone permanently off.
+    const restart = () => {
       voiceRecognitionRestartTimer = null;
-      if (!voiceRecognitionWanted || shaynVoiceMode !== 'voice' || voiceSpeaking || voiceRecognitionStarting) return;
+      if (!voiceRecognitionWanted || shaynVoiceMode !== 'voice' || voiceRecognitionStarting) return;
+      if (voiceSpeaking) {
+        voiceRecognitionRestartTimer = window.setTimeout(restart, 700);
+        return;
+      }
       try {
         voiceRecognitionStarting = true;
         voiceRecognition.start();
       } catch (_) {
         voiceRecognitionStarting = false;
+        voiceRecognitionRestartTimer = window.setTimeout(restart, 1000);
       }
-    }, 800);
+    };
+    voiceRecognitionRestartTimer = window.setTimeout(restart, 500);
   };
   return voiceRecognition;
 }
