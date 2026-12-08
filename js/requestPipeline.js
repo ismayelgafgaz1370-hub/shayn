@@ -1,4 +1,4 @@
-// Shayn Five-Core Pipeline v2.0.0
+// Shayn Five-Core Pipeline v3.0.0
 // Contract:
 // Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
 // Core 2 = reasoning/intent layer. It decides goal, capability, constraints, priority and route.
@@ -198,10 +198,10 @@ export class ShaynCore2Reasoner {
     this.understanding = options.understanding || null;
     this.semanticRouter = options.semanticRouter || null;
     this.name = 'core-2-reasoner';
-    this.version = '3.0.0';
+    this.version = '3.1.0';
   }
 
-  async decide(request) {
+  async decide(request, context = {}) {
     const explicit = explicitIntent(request.normalized);
     let understood = null;
     if (this.understanding) {
@@ -249,6 +249,15 @@ export class ShaynCore2Reasoner {
       memoryNeed,
       approvalRequired,
       executionMode: approvalRequired ? 'approval-gated' : 'execute',
+      handoff: {
+        fromCore: 1,
+        toCore: 2,
+        normalizedInput: request.normalized,
+        immutableOriginal: request.original,
+        language: request.language,
+        surface: request.surface
+      },
+      memoryContext: context.memoryContext || '',
       successCriteria: [
         'اجرای دقیق هدف کاربر',
         'حفظ زبان و معنای درخواست',
@@ -398,12 +407,32 @@ export class ShaynFiveCorePipeline {
   }
 
   async run(userText, options = {}) {
+    const maxRetries = Math.max(0, Math.min(3, Number(options.maxRetries ?? 2)));
     const c1 = validateCoreContract(1, 'language-adapter-only', this.core1.receive(userText));
-    const c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1));
+    const c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1, { memoryContext: options.memoryContext || '' }));
     const c3 = validateCoreContract(3, 'agent-command', this.core3.compile(c2));
     if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
-    const agentResult = await this.agentExecutor(c3.intent, c3.instruction, options.memoryContext || '', c3);
-    const c4 = validateCoreContract(4, 'validated-result', this.core4.process(c3, agentResult));
+
+    const attempts = [];
+    let c4 = null;
+    let agentResult = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        agentResult = await this.agentExecutor(c3.intent, c3.instruction, options.memoryContext || '', {
+          ...c3,
+          attempt: attempt + 1,
+          retry: attempt > 0,
+          retryReason: attempts.at(-1)?.issues || []
+        });
+        c4 = validateCoreContract(4, 'validated-result', this.core4.process(c3, agentResult));
+        attempts.push({ attempt: attempt + 1, ok: c4.ok, issues: c4.issues });
+        if (c4.ok || !c4.retryRecommended || attempt === maxRetries) break;
+      } catch (error) {
+        attempts.push({ attempt: attempt + 1, ok: false, issues: ['agent_exception'], error: String(error?.message || error) });
+        if (attempt === maxRetries) throw error;
+      }
+    }
+    if (!c4) throw new Error('Core 4 did not produce a validation result.');
     const c5 = validateCoreContract(5, 'chat-render-payload', this.core5.prepare(c4));
 
     this.lastTrace = {
@@ -411,7 +440,7 @@ export class ShaynFiveCorePipeline {
       core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning },
       core3: { agent: c3.agent, instruction: c3.instruction, outputType: c3.outputType },
       agent: { completed: true, name: c3.agent, executionMode: c2.executionMode },
-      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues, retryRecommended: c4.retryRecommended },
+      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues, retryRecommended: c4.retryRecommended, attempts },
       core5: { ok: c5.ok, renderType: c5.renderType, readyForChat: c5.readyForChat }
     };
 
@@ -421,6 +450,7 @@ export class ShaynFiveCorePipeline {
       renderType: c5.renderType,
       value: c5.value,
       trace: this.lastTrace,
+      attempts,
       cores: { core1: c1, core2: c2, core3: c3, core4: c4, core5: c5 }
     };
   }
