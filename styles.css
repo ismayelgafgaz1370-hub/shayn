@@ -2654,3 +2654,9 @@ svg {
 .shayn-audio-test__status{color:var(--muted);font-size:12px}
 #shaynAudioTestStatus{color:var(--muted);font-size:12px;line-height:1.6}
 @media(max-width:480px){.shayn-audio-test{margin-top:14px;padding:9px 10px}.shayn-audio-test__play{width:100%;padding:10px 12px}}
+
+
+/* Shayn media outputs: keep generated audio visible and usable in chat. */
+.msg__audio{display:block;width:min(100%,420px);max-width:100%;margin:2px 0;}
+.msg__video{display:block;width:min(100%,520px);max-width:100%;height:auto;border-radius:12px;}
+.msg__image{display:block;max-width:100%;height:auto;border-radius:12px;}
