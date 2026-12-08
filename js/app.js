@@ -426,27 +426,70 @@ function splitTtsText(text, maxLength = 180) {
   return chunks;
 }
 
+let shaynSpeechQueue = Promise.resolve();
+
+function speakWithNativeFallback(text) {
+  return new Promise((resolve) => {
+    try {
+      if (!('speechSynthesis' in window)) return resolve(false);
+      const clean = String(text || '').replace(/https?:\\/\\/\\S+/gi, ' ').replace(/\\s+/g, ' ').trim();
+      if (!clean) return resolve(false);
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = 'fa-IR';
+      utterance.rate = 0.96;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      utterance.onend = () => resolve(true);
+      utterance.onerror = () => resolve(false);
+      window.speechSynthesis.speak(utterance);
+      window.setTimeout(() => {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+        resolve(false);
+      }, 1200);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
 async function speakShayn(text) {
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\\s+/g, ' ').trim();
   if (!message) return false;
 
-  // Direct path: assistant text -> VITS -> Web Audio -> speaker.
-  voiceSpeaking = true;
-  updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
+  // Single output path: Shayn response text -> TTS -> speaker.
+  // VITS is preferred; native Persian speech is only a local fallback when
+  // the VITS WebAssembly model/runtime cannot initialize or produce audio.
+  shaynSpeechQueue = shaynSpeechQueue.then(async () => {
+    voiceSpeaking = true;
+    updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
 
-  try {
-    const vits = await shaynVitsTtsReady;
-    if (!vits?.speak) throw new Error('VITS TTS is not available');
-    const ok = await vits.speak(message);
+    try {
+      const vits = await shaynVitsTtsReady;
+      if (vits?.speak) {
+        const ok = await vits.speak(message);
+        if (ok) {
+          voiceSpeaking = false;
+          updateVoiceCallOverlay(false, 'آماده');
+          return true;
+        }
+      }
+    } catch (error) {
+      console.warn('VITS TTS failed; using local speech fallback:', error);
+    }
+
+    const fallbackOk = await speakWithNativeFallback(message);
     voiceSpeaking = false;
-    updateVoiceCallOverlay(false, ok ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
-    return !!ok;
-  } catch (error) {
+    updateVoiceCallOverlay(false, fallbackOk ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
+    return fallbackOk;
+  }).catch((error) => {
     voiceSpeaking = false;
     updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
-    console.warn('VITS TTS failed:', error);
+    console.warn('Shayn TTS failed:', error);
     return false;
-  }
+  });
+
+  return shaynSpeechQueue;
 }
 async function stopVoiceConversation() {
   if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
