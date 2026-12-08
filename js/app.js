@@ -1616,7 +1616,7 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        if (renderMediaResult(coreResult, intent === 'image_generation' ? 'image' : 'auto')) {
+        if (renderMediaResult(coreResult, understood?.intent === 'image_generation' ? 'image' : 'auto')) {
           if (shaynCore) await shaynCore.rememberConversation('assistant', 'رسانه تولید و در چت نمایش داده شد.');
           renderTitle('گفتگوی جدید'); renderAll();
           return;
