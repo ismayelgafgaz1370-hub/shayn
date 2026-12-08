@@ -40,6 +40,7 @@ function unique(list) {
 
 function classifyRequestMode(text) {
   const value = cleanText(text);
+  if (/(?:آخرین\s+خبر|جدیدترین\s+خبر|اخبار|خبرهای?\s+(?:جدید|امروز)|اخبار?\s+تکنولوژی|اخبار?\s+فناوری|tech(?:nology)?\s+news|latest\s+news|خبر\s+تکنولوژی|خبر\s+فناوری)/i.test(value)) return 'execution';
   if (explicitIntent(value)) return 'execution';
   const executable = /من\s+کجام|موقعیت|لوکیشن|location|پیدا\s+کن|جستجو\s*کن|جست‌وجو\s*کن|بگرد|بساز|درست\s+کن|تولید\s+کن|باز\s*کن|اجرا\s+کن|ارسال\s+کن|بفرست|ذخیره\s+کن|یادآوری\s+کن|رزرو\s+کن|بخر|بفروش|دانلود\s+کن|آپلود\s+کن|ترجمه\s+کن|خلاصه\s+کن|تبدیل\s+کن/i;
   return executable.test(value) ? 'execution' : 'chat';
@@ -163,7 +164,8 @@ export class ShaynCore2Reasoner {
   }
 
   async decide(request, context = {}) {
-    const explicit = explicitIntent(request.normalized);\n    const forcedWebSearch = /(?:آخرین\\s+خبر|جدیدترین\\s+خبر|اخبار|خبرهای?\\s+(?:جدید|امروز)|اخبار?\\s+تکنولوژی|اخبار?\\s+فناوری|tech(?:nology)?\\s+news|latest\\s+news|خبر\\s+تکنولوژی|خبر\\s+فناوری)/i.test(request.normalized) ? 'web_search' : null;
+    const explicit = explicitIntent(request.normalized);
+    const forcedWebSearch = /(?:آخرین\s+خبر|جدیدترین\s+خبر|اخبار|خبرهای?\s+(?:جدید|امروز)|اخبار?\s+تکنولوژی|اخبار?\s+فناوری|tech(?:nology)?\s+news|latest\s+news|خبر\s+تکنولوژی|خبر\s+فناوری)/i.test(request.normalized) ? 'web_search' : null;
     if (request.requestType === 'chat') return { ...request, core: 2, contract: 'reasoned-plan', route: 'chat', intent: 'chat', goal: request.normalized, agent: null, confidence: 1, reasoning: { selectedBy: 'core1-chat-classification', noAgentRequired: true }, constraints: [], memoryNeed: 'none', approvalRequired: false, executionMode: 'chat', handoff: { fromCore: 1, toCore: 'chat-ui', normalizedInput: request.normalized, immutableOriginal: request.original, language: request.language }, memoryContext: context.memoryContext || '', successCriteria: ['نمایش درخواست در رابط گفت‌وگوی عادی'], priority: 'normal', decidedAt: new Date().toISOString() };
 
     let understood = null;
