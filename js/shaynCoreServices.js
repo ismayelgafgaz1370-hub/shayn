@@ -241,10 +241,22 @@ async function fetchLiveJson(url, options = {}) {
   // Live market feeds must be read-only and resilient to GitHub Pages/browser CORS
   // restrictions. Try the source directly first, then several independent relays.
   // No Shayn API keys are ever sent to these relays.
-  const sourceUrl = String(url).replace(/([?&])_shayn_ts=\d+/g, '$1');
+  // Remove Shayn's cache-buster without using a regex in the live-data path.
+  // This avoids regex-parser failures on some cached/browser runtimes.
+  let sourceUrl = String(url);
+  try {
+    const parsedUrl = new URL(sourceUrl);
+    parsedUrl.searchParams.delete('_shayn_ts');
+    sourceUrl = parsedUrl.toString();
+  } catch (_) {
+    sourceUrl = sourceUrl.split('_shayn_ts=')[0].replace(/[?&]$/, '');
+  }
   // NerkhAra explicitly supports browser CORS. Keep its URL exact instead of
   // appending a query parameter that can cause some CDN/browser paths to fail.
-  const isNerkhAra = /^https:\/\/nerkhara\.com\//i.test(sourceUrl);
+  let isNerkhAra = false;
+  try {
+    isNerkhAra = new URL(sourceUrl).hostname.toLowerCase() === 'nerkhara.com';
+  } catch (_) {}
   const target = isNerkhAra ? sourceUrl : sourceUrl + (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
   let lastError = null;
   try {
