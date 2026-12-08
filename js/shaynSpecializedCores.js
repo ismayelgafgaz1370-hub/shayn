@@ -1,0 +1,127 @@
+// Shayn Specialized Cores
+// Each core owns exactly one media/capability domain.
+// Cross-domain work must return to the core manager instead of leaking raw outputs.
+
+const normalize = (value) => String(value || '')
+  .normalize('NFKC').toLocaleLowerCase()
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+  .replace(/[\u200c\u200d]/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+class SpecializedCore {
+  constructor(id, name, capabilities = []) {
+    this.id = id;
+    this.name = name;
+    this.capabilities = Object.freeze([...capabilities]);
+  }
+  status() {
+    return { id: this.id, name: this.name, capabilities: [...this.capabilities], isolated: true };
+  }
+}
+
+export class ImageCore extends SpecializedCore {
+  constructor() {
+    super('image', 'هسته تصویر', ['تولید تصویر', 'پاکسازی خروجی تصویر', 'تبدیل خروجی به تصویر معتبر', 'نمایش تصویر']);
+  }
+  async generate(prompt, options = {}) {
+    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=258');
+    const raw = await imageGenerationAgent.generateImage(prompt, options);
+    return { type: 'image', source: raw };
+  }
+}
+
+export class VideoCore extends SpecializedCore {
+  constructor() {
+    super('video', 'هسته فیلم', ['دریافت ویدئو', 'پردازش ویدئو', 'تبدیل خروجی ویدئو', 'نمایش ویدئو']);
+  }
+  normalizeResult(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'string') return { type: 'video', urls: [raw] };
+    const urls = Array.isArray(raw?.urls) ? raw.urls : Array.isArray(raw?.output) ? raw.output : [];
+    return { ...raw, type: 'video', urls: urls.filter(Boolean) };
+  }
+}
+
+export class ChatCore extends SpecializedCore {
+  constructor() {
+    super('chat', 'هسته چت', ['گفت‌وگوی متنی', 'درک درخواست', 'پاسخ‌گویی', 'حافظه مکالمه']);
+  }
+  async respond(text, context = {}) {
+    const { llmRouter } = await import('./llmRouter.js?v=170');
+    if (!llmRouter || typeof llmRouter.chat !== 'function') {
+      throw new Error('هسته چت: موتور پاسخ‌گویی در دسترس نیست.');
+    }
+    return llmRouter.chat(text, context);
+  }
+}
+
+export class VoiceCore extends SpecializedCore {
+  constructor() {
+    super('voice', 'هسته صدا', ['تبدیل گفتار به متن', 'تبدیل متن به گفتار', 'مکالمه صوتی', 'مدیریت ورودی میکروفون']);
+  }
+  async statusFromEngine() {
+    try {
+      const mod = await import('./voicePipeline.js?v=170');
+      return { ...this.status(), engine: typeof mod.voicePipeline !== 'undefined' ? 'voicePipeline' : 'browser' };
+    } catch (_) {
+      return { ...this.status(), engine: 'browser' };
+    }
+  }
+}
+
+export class FileCore extends SpecializedCore {
+  constructor() {
+    super('file', 'هسته فایل', ['PDF', 'Word', 'Excel', 'PowerPoint', 'CSV', 'متن', 'تحلیل فایل', 'خلاصه‌سازی']);
+  }
+  async getManager() {
+    const mod = await import('./advancedFileManager.js?v=170');
+    return mod.advancedFileManager || mod.default || mod;
+  }
+}
+
+export class ChartCore extends SpecializedCore {
+  constructor() {
+    super('chart', 'هسته نمودار', ['نمودار میله‌ای', 'نمودار خطی', 'نمودار دایره‌ای', 'نمودار پراکندگی', 'داده‌های جدولی']);
+  }
+  build(spec = {}) {
+    const chartType = ['bar', 'line', 'pie', 'scatter'].includes(spec.chartType) ? spec.chartType : 'bar';
+    return {
+      type: 'chart',
+      chartType,
+      meta: spec.meta || { title: 'نمودار شاین', description: 'نمودار تولیدشده توسط هسته نمودار شاین.' },
+      xKey: spec.xKey || 'category',
+      series: Array.isArray(spec.series) ? spec.series : [],
+      nameKey: spec.nameKey,
+      valueKey: spec.valueKey,
+      data: Array.isArray(spec.data) ? spec.data : []
+    };
+  }
+}
+
+export const shaynSpecializedCores = Object.freeze({
+  image: new ImageCore(),
+  video: new VideoCore(),
+  chat: new ChatCore(),
+  voice: new VoiceCore(),
+  file: new FileCore(),
+  chart: new ChartCore()
+});
+
+export function chooseSpecializedCore(text) {
+  const value = normalize(text);
+  if (/(?:عکس|تصویر|عکس‌|image|نقاشی|پوستر)/i.test(value)) return 'image';
+  if (/(?:فیلم|ویدئو|ویدیو|video|mp4|mov)/i.test(value)) return 'video';
+  if (/(?:صدا|صوت|میکروفون|میکروفن|ویس|voice|tts|stt)/i.test(value)) return 'voice';
+  if (/(?:فایل|pdf|word|docx|excel|xlsx|powerpoint|pptx|csv)/i.test(value)) return 'file';
+  if (/(?:نمودار|چارت|chart|گراف)/i.test(value)) return 'chart';
+  return 'chat';
+}
+
+export function getSpecializedCoreStatus() {
+  return Object.values(shaynSpecializedCores).map(core => core.status());
+}
+
+if (typeof window !== 'undefined') {
+  window.shaynSpecializedCores = shaynSpecializedCores;
+  window.chooseShaynSpecializedCore = chooseSpecializedCore;
+}
