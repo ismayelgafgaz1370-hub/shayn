@@ -14,7 +14,8 @@
 const TARGETS = {
   openai: 'https://api.openai.com/v1/responses',
   groq: 'https://api.groq.com/openai/v1/chat/completions',
-  grok: 'https://api.x.ai/v1/chat/completions'
+  grok: 'https://api.x.ai/v1/chat/completions',
+  replicate: 'https://api.replicate.com/v1/account'
 };
 
 function cors(origin) {
@@ -70,7 +71,7 @@ export default {
       });
     }
 
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok)$/);
+    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
         status: 404,
