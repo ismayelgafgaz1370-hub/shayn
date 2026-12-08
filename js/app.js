@@ -3431,8 +3431,19 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
 
 
 
-/* دکمهٔ تست فایل صوتی شاین در صفحهٔ چت */
+/* دکمهٔ تست فایل صوتی واقعی شاین */
 (function setupShaynAudioTestButton() {
+  const AUDIO_GZIP = './audio/shayn-greeting.wav.gz?v=82';
+  const toArrayBuffer = (bytes) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const loadAudioFile = async () => {
+    const response = await fetch(AUDIO_GZIP, { cache: 'no-store' });
+    if (!response.ok) throw new Error('audio-file-http-' + response.status);
+    const compressed = new Uint8Array(await response.arrayBuffer());
+    if (!('DecompressionStream' in window)) throw new Error('decompression-not-supported');
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const wav = new Uint8Array(await new Response(stream).arrayBuffer());
+    return URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  };
   const setup = () => {
     const button = document.getElementById('shaynAudioTestBtn');
     const status = document.getElementById('shaynAudioTestStatus');
@@ -3442,23 +3453,21 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
       button.dataset.busy = '1';
       button.disabled = true;
       button.textContent = '⏳ در حال پخش...';
-      status.textContent = 'در حال تولید صدای شاین…';
+      status.textContent = 'در حال بارگذاری فایل صوتی…';
+      let url = '';
       try {
-        let ok = false;
-        try {
-          const u = new SpeechSynthesisUtterance('سلام، من شاین هستم.');
-          u.lang = 'fa-IR';
-          u.rate = 0.9;
-          u.pitch = 1;
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(u);
-          ok = true;
-        } catch (_) {}
-        if (!ok) ok = await speakShayn('سلام، من شاین هستم.');
-        status.textContent = ok ? 'صدای شاین پخش شد.' : 'صدای شاین تولید نشد.';
+        url = await loadAudioFile();
+        const audio = new Audio(url);
+        audio.preload = 'auto';
+        audio.volume = 1;
+        audio.playsInline = true;
+        await audio.play();
+        status.textContent = 'فایل صوتی شاین پخش شد.';
+        audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
       } catch (error) {
-        status.textContent = 'پخش صدا ناموفق بود.';
-        console.warn('Shayn audio test failed:', error);
+        if (url) URL.revokeObjectURL(url);
+        status.textContent = 'پخش فایل صوتی ناموفق بود.';
+        console.warn('Shayn audio file test failed:', error);
       } finally {
         button.dataset.busy = '0';
         button.disabled = false;
