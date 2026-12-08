@@ -809,6 +809,27 @@ async function startLiveKitVideoConversation() {
       liveKitAudioElements.push(element);
     }
   });
+  // Attach remote tracks that were already published before listeners were registered.
+  for (const participant of room.remoteParticipants?.values?.() || []) {
+    for (const publication of participant.trackPublications?.values?.() || []) {
+      const track = publication?.track;
+      if (track) {
+        const element = track.attach();
+        element.autoplay = true;
+        element.setAttribute('playsinline', '');
+        if (track.kind === livekit.Track.Kind.Video) {
+          const remoteVideo = $('#shaynVideo');
+          if (remoteVideo) { remoteVideo.srcObject = element.srcObject || null; remoteVideo.autoplay = true; remoteVideo.playsInline = true; remoteVideo.play?.().catch(() => {}); }
+          element.style.display = 'none';
+        } else {
+          document.body.appendChild(element);
+          liveKitAudioElements.push(element);
+          element.play?.().catch(() => {});
+        }
+      }
+    }
+  }
+
   const localVideo = $('#visionVideo');
   if (localVideo) {
     localVideo.srcObject = room.localParticipant.videoTrackPublications?.values?.().next?.().value?.track?.mediaStreamTrack
