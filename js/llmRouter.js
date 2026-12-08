@@ -262,7 +262,7 @@ export class LLMRouter {
     const plan = manager?.executionPlan?.(userMessage, { configuredProviders: available, keylessAvailable: true });
     // انتخاب هوشمند: ابتدا مسیرهای بدون کلید برای درخواست‌های ساده؛ سپس موتورهای ابری
     // بر اساس کیفیت/سرعت/پایداری/هزینه رتبه‌بندی می‌شوند، نه صرفاً ترتیب فهرست.
-    if (plan?.simple) {
+    if (plan?.simple && !options.preferCloud && !options.preferredProvider) {
       const offline = shaynOfflineCore || await offlineCoreReady;
       if (offline) return { text: offline.respond(userMessage), provider: 'offline', model: offline.version, core: 'local', coreDecision: { primary: 'local', reason: 'درخواست ساده بدون نیاز به هسته ابری بود.' } };
     }
