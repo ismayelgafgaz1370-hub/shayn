@@ -1462,6 +1462,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
 
 /* نمایش خروجی رسانه‌ای واقعی در چت */
 function renderMediaResult(value, mediaType = 'auto') {
+  if (window.ShaynOutputCore?.render(value, mediaType)) return true;
   const raw = typeof value === 'string' ? value : JSON.stringify(value || '');
   let parsed = null; try { parsed = JSON.parse(raw); } catch (_) {}
   const output = parsed?.output ?? parsed;
