@@ -328,7 +328,21 @@ export class ShaynCore5PresentationCompiler {
       core: 5,
       contract: 'chat-render-payload',
       ok: true,
-      renderType: detectFinalType(processed.payload),
+      renderType: (() => {
+        const detected = detectFinalType(processed.payload);
+        if (detected !== 'text') return detected;
+        const hasMediaPayload = processed.payload instanceof Blob ||
+          (typeof processed.payload === 'string' && /^(?:data:|https?:\/\/|blob:)/i.test(processed.payload.trim())) ||
+          (processed.payload && typeof processed.payload === 'object' && (
+            processed.payload.output || processed.payload.url || processed.payload.mediaUrl ||
+            processed.payload.image_url || processed.payload.audio_url || processed.payload.video_url
+          ));
+        if (!hasMediaPayload) return 'text';
+        if (processed.intent === 'image_generation' || processed.intent === 'vision') return 'image';
+        if (processed.intent === 'voice' || processed.intent === 'tts') return 'audio';
+        if (processed.intent === 'video_generation') return 'video';
+        return 'file';
+      })(),
       value: processed.payload,
       readyForChat: true,
       metadata: {
