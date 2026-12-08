@@ -1090,14 +1090,16 @@ function renderMessages(message, type = 'assistant') {
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
-  bubble.textContent = normalizeAssistantText(message);
+  const displayText = normalizeAssistantText(message);
+  bubble.textContent = displayText;
   bubble.style.fontSize = getFontSize();
   row.appendChild(bubble);
   messagesEl.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   if (type !== 'user' && type !== 'system_error' && type !== 'system_warning') {
-    const spoken = String(message ?? '').trim();
-    if (spoken) speakShayn(spoken);
+    // دقیقاً همان متنی که کاربر در حباب می‌بیند برای TTS فرستاده شود؛
+    // متن خام API (که ممکن است نام/کد انگلیسی داشته باشد) دیگر وارد صدا نمی‌شود.
+    if (displayText) speakShayn(displayText);
   }
 }
 
