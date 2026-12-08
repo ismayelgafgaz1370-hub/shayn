@@ -760,9 +760,6 @@ async function toggleVoiceConversation() {
   openVoiceCallOverlay('حالت تبدیل متن به صدا فعال است');
   voiceBtnState(true);
   try { unlockShaynAudio(); } catch (_) {}
-  // Prime the native Android TTS path immediately. This is intentionally a
-  // silent test utterance; real replies are spoken after the user sends text.
-  try { window.ShaynAndroid?.speak?.(''); } catch (_) {}
   notify('حالت تبدیل متن به صدا فعال شد؛ میکروفون استفاده نمی‌شود.');
 }
 
