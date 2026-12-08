@@ -1521,7 +1521,8 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Core brain answer failed; falling back to external agents:', coreError?.message || coreError);
         }
       }
-      if (isLiveInformationQuestion(userText)) {
+      const isNewsRequest = /(?:آخرین\s+اخبار|اخبار\s+(?:امروز|جدید|تکنولوژی|فناوری)|خبرهای?\s+(?:امروز|جدید|تکنولوژی|فناوری)|آخرین\s+خبرها|آخرین\s+اخبار\s+(?:تکنولوژی|فناوری))/i.test(userText);
+      if (isLiveInformationQuestion(userText) && !isNewsRequest) {
         try {
           const live = await liveDataRouter.answer(userText);
           if (live) return live;
