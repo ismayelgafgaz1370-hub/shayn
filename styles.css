@@ -2681,3 +2681,29 @@ svg {
   border: 0;
   background: var(--bubble-other);
 }
+
+
+/* v270 — قرمز شدن کامل منوها */
+.settings-drawer__panel,
+.api-keys-drawer__panel,
+.settings-dropdown__menu,
+.shayn-management-menu,
+.settings-drawer__panel .drawer-section,
+.api-keys-drawer__panel .drawer-section,
+.settings-drawer__panel .menu-action,
+.api-keys-drawer__panel .menu-action {
+  border-color:#ef4444 !important;
+}
+.settings-dropdown__menu,
+.shayn-management-menu {
+  background:color-mix(in srgb,var(--panel) 90%,#ef4444 10%) !important;
+}
+.settings-drawer__panel .menu-action:hover,
+.api-keys-drawer__panel .menu-action:hover {
+  border-color:#ef4444 !important;
+  box-shadow:0 0 0 1px rgba(239,68,68,.18) !important;
+}
+.settings-drawer__panel .menu-action__icon,
+.api-keys-drawer__panel .menu-action__icon {
+  color:#ef4444 !important;
+}
