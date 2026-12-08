@@ -1067,6 +1067,32 @@ function renderMessages(message, type = 'assistant') {
   bubble.className = 'msg__bubble';
   bubble.style.fontSize = getFontSize();
 
+  const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
+  if (isSpecialAsset && type !== 'user') {
+    if (message.type === 'image') {
+      const image=document.createElement('img'); image.className='shayn-generated-image'; image.alt='تصویر تولیدشده توسط شاین'; image.src=message.src; bubble.appendChild(image);
+    } else if (message.type === 'video') {
+      const video=document.createElement('video'); video.className='shayn-generated-video'; video.controls=true; video.playsInline=true; video.src=message.urls?.[0] || message.src || ''; bubble.appendChild(video);
+    } else if (message.type === 'audio') {
+      const audio=document.createElement('audio'); audio.className='shayn-generated-audio'; audio.controls=true; audio.preload='metadata'; audio.src=message.src; bubble.appendChild(audio);
+    } else if (message.type === 'file') {
+      const link=document.createElement('a'); link.className='shayn-generated-file'; link.textContent='📎 '+(message.name||'فایل شاین'); link.target='_blank'; link.download=message.name||'shayn-output'; link.href=message.source || (message.blob ? URL.createObjectURL(message.blob) : '#'); bubble.appendChild(link);
+    } else if (message.type === 'chart') {
+      const chart=document.createElement('div'); chart.className='shayn-generated-chart'; chart.textContent='نمودار آماده است'; bubble.appendChild(chart);
+      try {
+        const { chartType, meta, xKey, xAxisScale, series, nameKey, valueKey, data } = message;
+        if (window.ShaynChartRenderer?.render) window.ShaynChartRenderer.render(chart,{chartType,meta,xKey,xAxisScale,series,nameKey,valueKey,data});
+        else {
+          const pre=document.createElement('pre'); pre.textContent=JSON.stringify({chartType,meta,data},null,2); chart.replaceChildren(pre);
+        }
+      } catch(error) {
+        chart.textContent='نمودار آماده شد، اما رندر آن در رابط کاربری انجام نشد.';
+        try{saveDiagnosticReport({title:'خطای نمایش نمودار',message:error?.message||String(error),section:'Chart Renderer',path:'js/app.js'});}catch(_){}
+      }
+    }
+    row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return;
+  }
+
   const isImageAsset = typeof message === 'object' &&
     message.type === 'image' && message.display === true &&
     typeof message.src === 'string' && /^\s*(?:https?:|blob:|data:image\/)/i.test(message.src);
