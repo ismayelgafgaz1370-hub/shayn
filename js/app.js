@@ -3465,9 +3465,7 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
 
 /* دکمهٔ تست فایل صوتی واقعی شاین */
 (function setupShaynAudioTestButton() {
-  const AUDIO_FILE = 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3';
-  const toArrayBuffer = (bytes) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const loadAudioFile = async () => AUDIO_FILE;
+  const AUDIO_FILE = './audio/shayn-greeting.mp3?v=86';
   const setup = () => {
     const button = document.getElementById('shaynAudioTestBtn');
     const status = document.getElementById('shaynAudioTestStatus');
@@ -3477,21 +3475,17 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
       button.dataset.busy = '1';
       button.disabled = true;
       button.textContent = '⏳ در حال پخش...';
-      status.textContent = 'در حال بارگذاری فایل صوتی…';
-      let url = '';
+      status.textContent = 'در حال پخش صدای شاین…';
       try {
-        url = await loadAudioFile();
-        const audio = new Audio(url);
+        const audio = new Audio(AUDIO_FILE);
         audio.preload = 'auto';
         audio.volume = 1;
         audio.playsInline = true;
         await audio.play();
-        status.textContent = 'فایل صوتی شاین پخش شد.';
-        audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
+        status.textContent = 'صدای واقعی شاین پخش شد.';
       } catch (error) {
-        if (url) URL.revokeObjectURL(url);
-        status.textContent = 'پخش فایل صوتی ناموفق بود.';
-        console.warn('Shayn audio file test failed:', error);
+        status.textContent = 'پخش صدای شاین ناموفق بود.';
+        console.warn('Shayn MP3 playback failed:', error);
       } finally {
         button.dataset.busy = '0';
         button.disabled = false;
