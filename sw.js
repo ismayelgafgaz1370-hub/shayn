@@ -9,6 +9,7 @@ const SHELL_FILES = [
   'styles.css',
   'js/outputCore.js',
   'js/app.js',
+  'js/requestPipeline.js',
   'js/vitsTts.js',
   'js/voicePipeline.js',
   'js/colloquialUnderstanding.js',
