@@ -1135,14 +1135,71 @@ function backFromApiKeys() {
 function normalizeApiKey(value) {
   return String(value || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
 }
+const API_KEY_INPUT_MAP = {
+  geminiApiKey:'shayn.gemini_api_key', openrouterApiKey:'shayn.openrouter_api_key', cloudflareAiKey:'shayn.cloudflare_ai_api_key',
+  nvidiaNimKey:'shayn.nvidia_nim_api_key', openaiApiKey:'shayn.openai_api_key', githubApiKey:'shayn.github_api_key',
+  telegramApiKey:'shayn.telegram_api_key', replicateApiKey:'shayn.replicate_api_key', tavilyApiKeyPanel:'shayn.tavily_api_key',
+  braveSearchApiKey:'shayn.brave_search_api_key', groqApiKeyPanel:'shayn.groq_api_key', grokApiKey:'shayn.grok_api_key',
+  hiphapApiKey:'shayn.hiphap_api_key', anthropicApiKey:'shayn.anthropic_api_key', deepseekApiKey:'shayn.deepseek_api_key',
+  mistralApiKey:'shayn.mistral_api_key', perplexityApiKey:'shayn.perplexity_api_key', togetherApiKey:'shayn.together_api_key',
+  fireworksApiKey:'shayn.fireworks_ai_api_key', huggingfaceApiKey:'shayn.huggingface_api_key', elevenlabsApiKey:'shayn.elevenlabs_api_key',
+  assemblyaiApiKey:'shayn.assemblyai_api_key', deepgramApiKey:'shayn.deepgram_api_key', googleMapsApiKey:'shayn.google_maps_api_key',
+  twilioApiKey:'shayn.twilio_api_key', discordApiKey:'shayn.discord_api_key', slackApiKey:'shayn.slack_api_key',
+  customApiKey:''
+};
+const apiKeyConnectionState = new Map();
+
+function getApiKeyLight(inputId) {
+  return document.querySelector('[data-api-key-light-for="' + inputId + '"]');
+}
+function setApiKeyLight(inputId, state) {
+  const light = getApiKeyLight(inputId);
+  if (!light) return;
+  light.dataset.state = state;
+  light.title = state === 'connected' ? 'کلید متصل است' : state === 'saved' ? 'کلید ذخیره شده است' : 'کلیدی ذخیره نشده است';
+  light.setAttribute('aria-label', light.title);
+}
+function getStoredApiKey(storageKey) {
+  if (!storageKey) return '';
+  try {
+    const direct = localStorage.getItem(storageKey) || '';
+    if (direct.trim()) return direct.trim();
+    const mirror = localStorage.getItem('shayn.api_key.' + storageKey.replace(/^shayn\./, '')) || '';
+    return mirror.trim();
+  } catch (_) { return ''; }
+}
+function initApiKeyFields() {
+  Object.entries(API_KEY_INPUT_MAP).forEach(([inputId, storageKey]) => {
+    const input = $('#' + inputId);
+    if (!input) return;
+    let light = getApiKeyLight(inputId);
+    if (!light) {
+      light = document.createElement('span');
+      light.className = 'api-key-light';
+      light.dataset.apiKeyLightFor = inputId;
+      input.insertAdjacentElement('afterend', light);
+    }
+    const saved = getStoredApiKey(storageKey);
+    if (saved && inputId !== 'customApiKey') input.value = saved;
+    setApiKeyLight(inputId, saved ? 'saved' : 'empty');
+  });
+}
 function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
-  const key = normalizeApiKey(input?.value);
-  if (!key) return notify('کلید ' + label + ' را وارد کن.', true);
+  const entered = normalizeApiKey(input?.value);
+  const existing = getStoredApiKey(storageKey);
+  const key = entered || existing;
+  if (!key) {
+    setApiKeyLight(inputId, 'empty');
+    return notify('کلید ' + label + ' را وارد کن.', true);
+  }
+  // هر کلید فقط زیر شناسه مخصوص خودش ذخیره می‌شود؛ ذخیره یک سرویس هیچ کلید سرویس دیگری را لمس نمی‌کند.
   localStorage.setItem(storageKey, key);
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
-  input.value = '';
+  input.value = key;
+  apiKeyConnectionState.set(inputId, false);
+  setApiKeyLight(inputId, 'saved');
   setApiKeyStatus(label, true, 'ذخیره شد');
   notify('کلید ' + label + ' ذخیره شد.');
 }
@@ -1165,7 +1222,11 @@ async function testApiKey(kind, label) {
     slack:'shayn.slack_api_key'
   };
   const key = localStorage.getItem(keyMap[kind]) || '';
-  if (!key) return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
+  if (!key) {
+    const missingId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+    if (missingId) setApiKeyLight(missingId, 'empty');
+    return setApiKeyStatus(label, false, 'کلید ذخیره نشده است');
+  }
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
   try {
     let url = '', init = { method: 'GET', headers };
@@ -1184,8 +1245,13 @@ async function testApiKey(kind, label) {
     const response = await fetch(url, init);
     let data = null; try { data = await response.json(); } catch (_) {}
     if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message ? ' — ' + (data.message || data.error.message) : ''));
+    apiKeyConnectionState.set(Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '', true);
+    const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+    if (connectedId) setApiKeyLight(connectedId, 'connected');
     setApiKeyStatus(label, true, 'اتصال موفق');
   } catch (error) {
+    const failedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+    if (failedId) setApiKeyLight(failedId, 'saved');
     setApiKeyStatus(label, false, 'اتصال ناموفق: ' + (error?.message || 'خطای شبکه'));
   }
 }
@@ -2893,6 +2959,7 @@ bind($('#apiKeysDrawer'), 'click', (event) => {
 });
 bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
 bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });
+initApiKeyFields();
 bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
