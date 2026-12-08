@@ -110,9 +110,20 @@
     // When the URL has no media extension (common with CDN/API signed URLs),
     // Core 5's media type is authoritative.
     if (!kind && hint && hint !== 'auto') {
-      if (hint === 'image' || hint === 'audio' || hint === 'video' || hint === 'file') {
-        return renderOne(s, hint, container);
+      if (hint === 'image') {
+        const img=document.createElement('img'); img.className='msg__image'; img.src=s; img.alt='تصویر خروجی شاین'; img.loading='lazy';
+        if(typeof window.openImageViewer==='function') img.addEventListener('click',()=>window.openImageViewer(s,'shayn-output-image'));
+        addNode(container,img); return true;
       }
+      if (hint === 'audio') {
+        const audio=document.createElement('audio'); audio.className='msg__audio'; audio.controls=true; audio.preload='metadata'; audio.src=s;
+        addNode(container,audio); return true;
+      }
+      if (hint === 'video') {
+        const video=document.createElement('video'); video.className='msg__video'; video.controls=true; video.playsInline=true; video.preload='metadata'; video.src=s;
+        addNode(container,video); return true;
+      }
+      if (hint === 'file') { addFile(container,s); return true; }
     }
     if(kind==='image'){
       const img=document.createElement('img'); img.className='msg__image'; img.src=s; img.alt='تصویر خروجی شاین'; img.loading='lazy';
