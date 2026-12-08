@@ -18,7 +18,7 @@ function readConfig() {
 export function isConfigured() {
   const config = readConfig();
   const tokenEndpoint = String(config.tokenEndpoint || '').trim();
-  const isDevTokenServer = /\\.sandbox\\.livekit\\.io$/i.test(tokenEndpoint);
+  const isDevTokenServer = /\.sandbox\.livekit\.io$/i.test(tokenEndpoint);
   return Boolean(config.tokenEndpoint && (config.serverUrl || isDevTokenServer));
 }
 
