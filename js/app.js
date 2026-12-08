@@ -2764,7 +2764,7 @@ bind($('#cameraBtn'), 'click', async () => {
     await startVisionConversation();
   }
 });
-bind($('#visionMicBtn'), 'click', toggleVisionMic);
+// Test mode v25: video-call microphone button intentionally disconnected.
 bind($('#visionCloseBtn'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
 bind($('#visionCloseBackdrop'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
 bind($('#visionStopBtn'), 'click', () => liveKitSession ? stopLiveKitVideoConversation() : stopVisionConversation());
