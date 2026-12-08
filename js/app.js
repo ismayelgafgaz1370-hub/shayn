@@ -932,7 +932,7 @@ async function startLiveKitVideoConversation() {
       if (status === 'active') notify('تماس تصویری شاین از طریق LiveKit فعال شد.');
     }
   });
-  const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: true, publishCamera: true });
+  const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: false, publishCamera: true });
   liveKitSession = session;
   shaynVoiceMode = 'video';
   voiceActive = false;
@@ -1019,13 +1019,12 @@ async function startVisionConversation() {
   try {
     visionStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user' },
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: false
     });
     const video = $('#visionVideo');
     if (!video) throw new Error('نمایشگر دوربین پیدا نشد.');
     video.srcObject = visionStream;
-    visionAudioTrack = visionStream.getAudioTracks()[0] || null;
-    setVisionMic(!!visionAudioTrack);
+    visionAudioTrack = null;
     startShaynVideo();
 
     visionActive = true;
@@ -1033,8 +1032,8 @@ async function startVisionConversation() {
     $('#visionDrawer')?.classList.add('open');
     $('#visionDrawer')?.removeAttribute('hidden');
     $('#visionAskBtn')?.removeAttribute('disabled');
-    $('#visionStatus').textContent = 'دوربین و میکروفون روشن است؛ مکالمه تصویری آماده است.';
-    notify('مکالمه تصویری فعال شد؛ دوربین و میکروفون هر دو روشن هستند.');
+    $('#visionStatus').textContent = 'دوربین روشن است؛ میکروفون تماس تصویری عمداً غیرفعال است.';
+    notify('مکالمه تصویری فعال شد؛ میکروفون در این تست کاملاً غیرفعال است.');
 
     const recognition = getSpeechRecognition();
     if (recognition) {
