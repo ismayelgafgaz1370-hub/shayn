@@ -515,14 +515,15 @@ function speakShayn(text) {
     .catch(() => {})
     .then(async () => {
       try {
-        await speakWithIndependentTts(message);
-        return;
+        const spoken = await speakWithIndependentTts(message);
+        if (spoken) return;
       } catch (error) {
         console.warn('Independent Shayn TTS failed; browser fallback:', error);
       }
       const synth = window.speechSynthesis;
       if (!synth) throw new Error('No TTS engine available');
       try { synth.cancel(); } catch (_) {}
+      try { synth.resume?.(); } catch (_) {}
       const voices = synth.getVoices ? synth.getVoices() : [];
       const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
         voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
