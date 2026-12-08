@@ -7,57 +7,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
-import android.speech.tts.TextToSpeech
-import java.util.Locale
-
-class ShaynNativeBridge(private val context: Context) : TextToSpeech.OnInitListener {
-    private var tts: TextToSpeech? = TextToSpeech(context.applicationContext, this)
-    private var ttsReady = false
-    private var pendingSpeech: String? = null
-
-    override fun onInit(status: Int) {
-        ttsReady = status == TextToSpeech.SUCCESS
-        if (ttsReady) {
-            val result = tts?.setLanguage(Locale("fa", "IR"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.language = Locale.getDefault()
-            }
-            tts?.setSpeechRate(0.92f)
-            pendingSpeech?.let {
-                speakNow(it)
-                pendingSpeech = null
-            }
-        }
-    }
-
-    private fun speakNow(text: String) {
-        try {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "shayn-" + System.currentTimeMillis())
-        } catch (_: Exception) {}
-    }
+class ShaynNativeBridge(private val context: Context) {
 
     @JavascriptInterface
-    fun isTtsReady(): Boolean = ttsReady
+    fun isTtsReady(): Boolean = VitsTtsManager.isReady(context)
 
     @JavascriptInterface
-    fun speak(text: String): Boolean {
-        val value = text.trim()
-        if (value.isEmpty()) return true
-        if (!ttsReady) {
-            pendingSpeech = value
-            return true
-        }
-        speakNow(value)
-        return true
-    }
+    fun speak(text: String): Boolean = VitsTtsManager.speak(context, text.trim())
 
     @JavascriptInterface
-    fun stopSpeaking(): Boolean {
-        return try {
-            tts?.stop()
-            true
-        } catch (_: Exception) { false }
-    }
+    fun stopSpeaking(): Boolean = VitsTtsManager.stop()
 
     private val prefs = context.getSharedPreferences("shayn_device_control", Context.MODE_PRIVATE)
 
