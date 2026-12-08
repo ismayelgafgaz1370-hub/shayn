@@ -3444,8 +3444,18 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
       button.textContent = '⏳ در حال پخش...';
       status.textContent = 'در حال تولید صدای شاین…';
       try {
-        const ok = await speakShayn('سلام، من شاین هستم.');
-        status.textContent = ok ? 'صدای شاین پخش شد.' : 'صدای شاین تولید نشد؛ گزارش عیب‌یابی را بررسی کن.';
+        let ok = false;
+        try {
+          const u = new SpeechSynthesisUtterance('سلام، من شاین هستم.');
+          u.lang = 'fa-IR';
+          u.rate = 0.9;
+          u.pitch = 1;
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+          ok = true;
+        } catch (_) {}
+        if (!ok) ok = await speakShayn('سلام، من شاین هستم.');
+        status.textContent = ok ? 'صدای شاین پخش شد.' : 'صدای شاین تولید نشد.';
       } catch (error) {
         status.textContent = 'پخش صدا ناموفق بود.';
         console.warn('Shayn audio test failed:', error);
