@@ -2641,3 +2641,15 @@ svg {
 .setting__field > .api-key-light { align-self: center; order: 0; }
  .setting__field > input + .api-key-light { order: 1; }
 .setting__field > button { order: 2; }
+
+
+/* Generated image asset rendering */
+.shayn-generated-image {
+  display: block;
+  width: auto;
+  max-width: min(100%, 520px);
+  max-height: 70vh;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+}
