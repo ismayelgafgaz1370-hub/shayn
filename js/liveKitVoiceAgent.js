@@ -9,9 +9,9 @@ async function getLiveKitModule() {
 
 function readConfig() {
   return {
-    serverUrl: localStorage.getItem('shayn.livekit_server_url') || '',
-    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || '/v1/livekit/token',
-    agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent'
+    serverUrl: localStorage.getItem('shayn.livekit_server_url') || 'wss://shayn-cq64t65.livekit.cloud',
+    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || 'https://shayn-token.jackliuon1991.workers.dev/livekit/token',
+    agentName: localStorage.getItem('shayn.livekit_agent_name') || 'shayn'
   };
 }
 
