@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=102', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=103', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -37,7 +37,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=102')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=103')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
@@ -1576,12 +1576,14 @@ async function handleUserInput(userInput, options = {}) {
   try {
     const pipeline = shaynFiveCorePipeline || await shaynFiveCorePipelineReady;
     if (pipeline) {
-      pipeline.understanding = colloquialUnderstanding;
-      pipeline.semanticRouter = semanticIntentRouter || await semanticIntentRouterReady;
+      pipeline.setReasoningTools({
+        understanding: colloquialUnderstanding,
+        semanticRouter: semanticIntentRouter || await semanticIntentRouterReady
+      });
       const pipelineCore = await shaynCoreReady;
       const memoryForPipeline = pipelineCore?.getMemoryContext ? await pipelineCore.getMemoryContext(originalUserInput, { maxItems: 10 }).catch(() => '') : '';
       const preview = await pipeline.understand(pipeline.receive(originalUserInput));
-      const shouldPipeline = preview.intent !== 'chat' || imageGenerationRequest;
+      // The five-core architecture is now authoritative for normal user instructions.\n      // Core 1 -> Core 2 -> Core 3 -> Agent -> Core 4 -> Core 5.\n      const shouldPipeline = true;
       if (shouldPipeline) {
         renderTitle('در حال پردازش چندمرحله‌ای...');
         const result = await pipeline.run(originalUserInput, { memoryContext: memoryForPipeline });
