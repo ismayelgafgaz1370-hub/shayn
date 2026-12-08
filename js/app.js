@@ -456,9 +456,9 @@ function speakWithNativeFallback(text) {
 }
 
 async function speakShayn(text) {
-  // Voice mode intentionally speaks a fixed Shayn identity sentence instead of
-  // reading the entire chat response aloud.
-  const message = 'سلام، من شاین هستم.';
+  // Speak the actual Shayn reply. The generated audio is kept in memory
+  // and played through an invisible HTMLAudioElement; no MP3 is shown in chat.
+  const message = String(text || '').trim();
   if (!message) return false;
 
   shaynSpeechQueue = shaynSpeechQueue.then(async () => {
@@ -3465,7 +3465,7 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
 
 /* دکمهٔ تست فایل صوتی واقعی شاین */
 (function setupShaynAudioTestButton() {
-  const AUDIO_FILE = './audio/shayn-greeting.mp3?v=86';
+  const AUDIO_FILE = './audio/shayn-greeting.mp3?v=87';
   const setup = () => {
     const button = document.getElementById('shaynAudioTestBtn');
     const status = document.getElementById('shaynAudioTestStatus');
