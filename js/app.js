@@ -199,6 +199,9 @@ async function flushOfflineQueue() {
 let sending = false;
 let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
+let voiceRecognitionWanted = false;
+let voiceRecognitionStarting = false;
+let voiceRecognitionRestartTimer = null;
 let voiceActive = false;
 let voiceSpeaking = false;
 let liveKitSession = null;
@@ -229,6 +232,11 @@ function getSpeechRecognition() {
   voiceRecognition.maxAlternatives = 1;
 
   voiceRecognition.onstart = () => {
+    voiceRecognitionStarting = false;
+    if (!voiceRecognitionWanted || shaynVoiceMode !== 'voice') {
+      try { voiceRecognition.stop(); } catch (_) {}
+      return;
+    }
     voiceActive = true;
     voiceBtnState(true);
     notify('مکالمه صوتی فعال شد؛ صحبت کن.');
@@ -256,7 +264,9 @@ function getSpeechRecognition() {
     }
   };
   voiceRecognition.onerror = (event) => {
+    voiceRecognitionStarting = false;
     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      voiceRecognitionWanted = false;
       voiceActive = false;
       voiceBtnState(false);
       notify('دسترسی میکروفون داده نشد.', true);
@@ -265,11 +275,22 @@ function getSpeechRecognition() {
     if (event.error !== 'aborted') console.warn('Shayn voice recognition:', event.error);
   };
   voiceRecognition.onend = () => {
-    if (voiceActive && !voiceSpeaking) {
-      try { voiceRecognition.start(); } catch (_) {}
-    } else {
+    voiceRecognitionStarting = false;
+    if (!voiceRecognitionWanted || shaynVoiceMode !== 'voice') {
       voiceBtnState(false);
+      return;
     }
+    if (voiceRecognitionRestartTimer) clearTimeout(voiceRecognitionRestartTimer);
+    voiceRecognitionRestartTimer = window.setTimeout(() => {
+      voiceRecognitionRestartTimer = null;
+      if (!voiceRecognitionWanted || shaynVoiceMode !== 'voice' || voiceSpeaking || voiceRecognitionStarting) return;
+      try {
+        voiceRecognitionStarting = true;
+        voiceRecognition.start();
+      } catch (_) {
+        voiceRecognitionStarting = false;
+      }
+    }, 800);
   };
   return voiceRecognition;
 }
@@ -555,23 +576,37 @@ function speakShayn(text) {
 
 async function stopVoiceConversation() {
   if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
+  voiceRecognitionWanted = false;
+  if (voiceRecognitionRestartTimer) {
+    clearTimeout(voiceRecognitionRestartTimer);
+    voiceRecognitionRestartTimer = null;
+  }
+  voiceRecognitionStarting = false;
+  voiceActive = false;
+  voiceReplyMode = false;
+  voiceSpeaking = false;
+  if (!liveKitSession && !visionActive) shaynVoiceMode = 'idle';
+  try { voiceRecognition?.stop(); } catch (_) {}
   if (voiceAgent) {
     try { await voiceAgent.stop(); } catch (_) {}
   }
   if (liveKitSession) {
     try { await stopLiveKitVoiceConversation(); } catch (_) {}
   }
-  voiceActive = false;
-  voiceReplyMode = false;
-  voiceSpeaking = false;
-  if (!liveKitSession && !visionActive) shaynVoiceMode = 'idle';
-  try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
 }
 
 async function startLiveKitVoiceConversation() {
+  voiceRecognitionWanted = false;
+  if (voiceRecognitionRestartTimer) {
+    clearTimeout(voiceRecognitionRestartTimer);
+    voiceRecognitionRestartTimer = null;
+  }
+  voiceRecognitionStarting = false;
+  try { voiceRecognition?.stop(); } catch (_) {}
+
   const module = await voiceAgentReady;
   if (!module?.voiceAgent) return false;
   voiceAgent = module.voiceAgent;
@@ -691,6 +726,8 @@ async function startLiveKitVoiceConversation() {
     console.warn('LiveKit voice failed:', error);
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
     try { await voiceAgent?.stop?.(); } catch (_) {}
+    try { await stopLiveKitVoiceConversation(); } catch (_) {}
+    await new Promise(resolve => setTimeout(resolve, 750));
     liveKitSession = null;
     voiceActive = false;
     closeVoiceCallOverlay();
@@ -716,8 +753,7 @@ async function stopLiveKitVoiceConversation() {
 
 async function toggleVoiceConversation() {
   if (liveKitSession) {
-    await stopLiveKitVoiceConversation();
-    shaynVoiceMode = 'idle';
+    await stopVoiceConversation();
     return;
   }
   if (visionActive) stopVisionConversation();
@@ -746,6 +782,8 @@ async function toggleVoiceConversation() {
   voiceReplyMode = true;
   voiceActive = true;
   shaynVoiceMode = 'voice';
+  voiceRecognitionWanted = true;
+  voiceRecognitionStarting = true;
   openVoiceCallOverlay('گوش می‌دم...');
   voiceBtnState(true);
   try {
@@ -753,6 +791,8 @@ async function toggleVoiceConversation() {
     recognition.start();
     notify('حالت مکالمه صوتی پشتیبان فعال شد؛ صحبت کن.');
   } catch (error) {
+    voiceRecognitionStarting = false;
+    voiceRecognitionWanted = false;
     voiceActive = false;
     voiceReplyMode = false;
     voiceBtnState(false);
