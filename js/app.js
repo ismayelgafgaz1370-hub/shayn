@@ -447,10 +447,9 @@ async function speakWithIndependentTts(text) {
 
   if (window.ShaynAndroid && typeof window.ShaynAndroid.speak === 'function') {
     try {
-      const nativeReady = typeof window.ShaynAndroid.isTtsReady === 'function'
-        ? window.ShaynAndroid.isTtsReady()
-        : true;
-      if (nativeReady && window.ShaynAndroid.speak(chunks.join(' '))) return true;
+      // Android TTS may initialize asynchronously. Always hand the text to the
+      // native bridge; the bridge queues it until TextToSpeech is ready.
+      if (window.ShaynAndroid.speak(chunks.join(' '))) return true;
     } catch (error) {
       console.warn('Native Android TTS failed:', error);
     }
@@ -795,6 +794,9 @@ async function toggleVoiceConversation() {
   openVoiceCallOverlay('حالت تبدیل متن به صدا فعال است');
   voiceBtnState(true);
   try { unlockShaynAudio(); } catch (_) {}
+  // Prime the native Android TTS path immediately. This is intentionally a
+  // silent test utterance; real replies are spoken after the user sends text.
+  try { window.ShaynAndroid?.speak?.(''); } catch (_) {}
   notify('حالت تبدیل متن به صدا فعال شد؛ میکروفون استفاده نمی‌شود.');
 }
 
