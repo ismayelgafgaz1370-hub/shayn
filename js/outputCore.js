@@ -107,6 +107,13 @@
     }
     if(!/^(?:https?:\/\/|blob:|data:)/i.test(s)) return false;
     const kind=typeFor(s,hint);
+    // When the URL has no media extension (common with CDN/API signed URLs),
+    // Core 5's media type is authoritative.
+    if (!kind && hint && hint !== 'auto') {
+      if (hint === 'image' || hint === 'audio' || hint === 'video' || hint === 'file') {
+        return renderOne(s, hint, container);
+      }
+    }
     if(kind==='image'){
       const img=document.createElement('img'); img.className='msg__image'; img.src=s; img.alt='تصویر خروجی شاین'; img.loading='lazy';
       if(typeof window.openImageViewer==='function') img.addEventListener('click',()=>window.openImageViewer(s,'shayn-output-image'));
