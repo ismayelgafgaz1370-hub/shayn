@@ -1251,6 +1251,58 @@ async function pollinationsImageGeneration(prompt, options = {}) {
   return { id: makeId('pollinations_image'), status: 'succeeded', provider: 'Pollinations', output: [url], urls: [url] };
 }
 
+async function huggingFaceImageGeneration(prompt, options = {}) {
+  const token = getKey('shayn.huggingface_api_key');
+  if (!token) {
+    const e = new Error('کلید Hugging Face تنظیم نشده است.');
+    e.provider = 'Hugging Face';
+    e.status = 0;
+    throw e;
+  }
+  const model = options.huggingFaceModel || 'black-forest-labs/FLUX.1-schnell';
+  const endpoint = 'https://router.huggingface.co/hf-inference/models/' + model;
+  const response = await browserNetworkFetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      Accept: 'image/*'
+    },
+    body: JSON.stringify({
+      inputs: String(prompt),
+      parameters: {
+        num_inference_steps: Number(options.num_inference_steps) || 4,
+        ...(Number.isFinite(Number(options.width)) ? { width: Number(options.width) } : {}),
+        ...(Number.isFinite(Number(options.height)) ? { height: Number(options.height) } : {})
+      }
+    })
+  });
+  const raw = await response.arrayBuffer();
+  if (!response.ok) {
+    let detail = '';
+    try { detail = new TextDecoder().decode(raw).slice(0, 1200); } catch (_) {}
+    const e = new Error('Hugging Face error ' + response.status + ': ' + detail);
+    e.provider = 'Hugging Face';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = detail;
+    throw e;
+  }
+  const blob = new Blob([raw], { type: response.headers.get('content-type') || 'image/png' });
+  if (!blob.type.startsWith('image/')) {
+    const e = new Error('Hugging Face returned a non-image payload.');
+    e.provider = 'Hugging Face';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = 'content-type=' + blob.type;
+    throw e;
+  }
+  const output = URL.createObjectURL(blob);
+  return { id: makeId('huggingface_image'), status: 'succeeded', provider: 'Hugging Face', output: [output], urls: [output] };
+}
+
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
@@ -1287,7 +1339,22 @@ export class ImageGenerationAgent {
         const modelName=encodeURIComponent(parts[1]);
         const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');
         const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
-        const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+        let r=await browserNetworkFetch(url,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+        // A static GitHub/Pages host may expose /api/replicate as GET-only and return 405.
+        // In that case, retry the official Replicate endpoint directly; if browser CORS blocks it,
+        // continue to the next provider instead of ending the whole image request.
+        if(r.status===405 && !proxy){
+          const directUrl='https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
+          try {
+            r=await browserNetworkFetch(directUrl,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+          } catch (directError) {
+            directError.provider='Replicate';
+            directError.status=0;
+            directError.endpoint=directUrl;
+            directError.method='POST';
+            throw directError;
+          }
+        }
         if(!r.ok){
           let detail=''; try{detail=(await r.text()).trim();}catch(_){}
           let message='Replicate error '+r.status;
@@ -1333,6 +1400,13 @@ export class ImageGenerationAgent {
     }
 
     try{
+      const result=await huggingFaceImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider);
+      this.jobs.set(result.id,result);
+      return result;
+    }catch(error){ recordFailure('Hugging Face',error); }
+
+    try{
       const result=await cloudflareImageGeneration(enrichedPrompt,options);
       result.fallbackFrom=attempts.map(x=>x.provider);
       this.jobs.set(result.id,result);
@@ -1346,16 +1420,16 @@ export class ImageGenerationAgent {
     finalError.provider='Image Generation Fallback Chain';
     finalError.attempts=attempts.length;
     finalError.details=attempts;
-    finalError.context={providers:['Pollinations','Replicate','Cloudflare Workers AI'],model};
+    finalError.context={providers:['Pollinations','Replicate','Hugging Face','Cloudflare Workers AI'],model};
     throw finalError;
   }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
   getImageCapabilities(){return {
-    providers:['Pollinations','Replicate','Cloudflare Workers AI'],
+    providers:['Pollinations','Replicate','Hugging Face','Cloudflare Workers AI'],
     primary:'Pollinations',
-    fallback:['Replicate','Cloudflare Workers AI'],
+    fallback:['Replicate','Hugging Face','Cloudflare Workers AI'],
     ready:!!(getKey('shayn.replicate_api_key')||getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_account_id'))
   };}
 }
