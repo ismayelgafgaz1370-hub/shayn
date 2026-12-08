@@ -74,7 +74,6 @@ window.shaynAndroid = {
   startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
-  speak: (text) => window.ShaynAndroid?.speak?.(String(text || '')) ?? window.ShaynAndroid?.speakText?.(String(text || '')) ?? false,
   stopSpeaking: () => window.ShaynAndroid?.stopSpeaking?.() ?? false,
   installedApps: () => {
     try { return JSON.parse(window.ShaynAndroid?.installedAppsJson?.() || '[]'); } catch (_) { return []; }
