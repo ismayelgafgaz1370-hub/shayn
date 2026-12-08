@@ -1175,13 +1175,144 @@ export class IncomeAgent {
 }
 export const incomeAgent = new IncomeAgent();
 
+async function cloudflareImageGeneration(prompt, options = {}) {
+  const accountId = getKey('shayn.cloudflare_account_id');
+  const apiToken = getKey('shayn.cloudflare_api_token') || getKey('shayn.cloudflare_api_key');
+  if (!accountId || !apiToken) {
+    const e = new Error('Cloudflare Workers AI credentials are not configured.');
+    e.provider = 'Cloudflare Workers AI';
+    e.endpoint = 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell';
+    e.status = 0;
+    throw e;
+  }
+  const endpoint = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/run/@cf/black-forest-labs/flux-1-schnell';
+  const response = await browserNetworkFetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: String(prompt), num_steps: Number(options.num_steps) || 4 })
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    const e = new Error('Cloudflare Workers AI error ' + response.status + ': ' + raw.slice(0, 1000));
+    e.provider = 'Cloudflare Workers AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = raw;
+    throw e;
+  }
+  let data;
+  try { data = JSON.parse(raw); } catch (_) {
+    const e = new Error('Cloudflare Workers AI returned a non-JSON response.');
+    e.provider = 'Cloudflare Workers AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.rawResponse = raw.slice(0, 2000);
+    throw e;
+  }
+  const image = data?.result?.image || data?.image || data?.result?.images?.[0] || '';
+  if (!image) {
+    const e = new Error('Cloudflare Workers AI completed without an image payload.');
+    e.provider = 'Cloudflare Workers AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.rawResponse = raw.slice(0, 4000);
+    throw e;
+  }
+  const output = String(image).startsWith('data:') ? image : 'data:image/png;base64,' + image;
+  return { id: makeId('cf_image'), status: 'succeeded', provider: 'Cloudflare Workers AI', output: [output], urls: [output] };
+}
+
+async function pollinationsImageGeneration(prompt) {
+  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(String(prompt));
+  const response = await browserNetworkFetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
+  if (!response.ok) {
+    const raw = await response.text().catch(() => '');
+    const e = new Error('Pollinations error ' + response.status + ': ' + raw.slice(0, 500));
+    e.provider = 'Pollinations';
+    e.status = response.status;
+    e.endpoint = url;
+    e.method = 'GET';
+    e.rawResponse = raw;
+    throw e;
+  }
+  return { id: makeId('pollinations_image'), status: 'succeeded', provider: 'Pollinations', output: [url], urls: [url] };
+}
+
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const proxy=getShaynProxyUrl();const parts=String(model).split('/');if(parts.length!==2)throw new Error('مدل Replicate باید به شکل owner/model باشد.');const owner=encodeURIComponent(parts[0]);const modelName=encodeURIComponent(parts[1]);const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok){let detail='';try{detail=(await r.text()).trim();}catch(_){};let message='Replicate error '+r.status;if(detail){try{const data=JSON.parse(detail);message += ': '+(data.detail||data.error||data.message||detail);}catch(_){message += ': '+detail.slice(0,500);}}throw new Error(message);}const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}){
+    const model=options.model||'black-forest-labs/flux-schnell';
+    const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');
+    const attempts=[];
+    const recordFailure=(provider,error)=>{
+      attempts.push({
+        provider,
+        status:error?.status||0,
+        endpoint:error?.endpoint||'',
+        method:error?.method||'',
+        message:error?.message||String(error),
+        rawResponse:error?.rawResponse||'',
+        cause:error?.cause?.message||''
+      });
+    };
+
+    const token=getKey('shayn.replicate_api_key');
+    if(token){
+      try{
+        const proxy=getShaynProxyUrl();
+        const parts=String(model).split('/');
+        if(parts.length!==2) throw new Error('مدل Replicate باید به شکل owner/model باشد.');
+        const owner=encodeURIComponent(parts[0]);
+        const modelName=encodeURIComponent(parts[1]);
+        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');
+        const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+        const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+        if(!r.ok){
+          let detail=''; try{detail=(await r.text()).trim();}catch(_){}
+          let message='Replicate error '+r.status;
+          if(detail){try{const data=JSON.parse(detail);message += ': '+(data.detail||data.error||data.message||detail);}catch(_){message += ': '+detail.slice(0,1000);}}
+          const e=new Error(message); e.provider='Replicate'; e.status=r.status; e.endpoint=url; e.method='POST'; e.rawResponse=detail; throw e;
+        }
+        const job=await r.json(); this.jobs.set(job.id,job); return job;
+      }catch(error){ recordFailure('Replicate',error); }
+    } else {
+      recordFailure('Replicate', new Error('کلید Replicate تنظیم نشده است.'));
+    }
+
+    try{
+      const result=await cloudflareImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider);
+      this.jobs.set(result.id,result);
+      return result;
+    }catch(error){ recordFailure('Cloudflare Workers AI',error); }
+
+    try{
+      const result=await pollinationsImageGeneration(enrichedPrompt);
+      result.fallbackFrom=attempts.map(x=>x.provider);
+      this.jobs.set(result.id,result);
+      return result;
+    }catch(error){ recordFailure('Pollinations',error); }
+
+    const finalError=new Error(
+      'همه مسیرهای تولید تصویر شکست خوردند.\n' +
+      attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n')
+    );
+    finalError.provider='Image Generation Fallback Chain';
+    finalError.attempts=attempts.length;
+    finalError.details=attempts;
+    finalError.context={providers:['Replicate','Cloudflare Workers AI','Pollinations'],model};
+    throw finalError;
+  }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
-  getImageCapabilities(){return {provider:'Replicate',ready:!!getKey('shayn.replicate_api_key')};}
+  getImageCapabilities(){return {
+    providers:['Replicate','Cloudflare Workers AI','Pollinations'],
+    primary:'Replicate',
+    fallback:['Cloudflare Workers AI','Pollinations'],
+    ready:!!(getKey('shayn.replicate_api_key')||getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_account_id'))
+  };}
 }
 export const imageGenerationAgent = new ImageGenerationAgent();
 
