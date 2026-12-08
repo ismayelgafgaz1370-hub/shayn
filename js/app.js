@@ -23,7 +23,7 @@ let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m)
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const voicePipelineReady = import('./voicePipeline.js?v=283').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -44,10 +44,10 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=275').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=222')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=283').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=283').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=283').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=283')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -244,7 +244,8 @@ function getSpeechRecognition() {
       await pipeline.runTurn({
         transcript: finalText.trim(),
         speak: true,
-        processText: (text, options) => sendMessage(text, { ...(options || {}), sourceType: 'audio' })
+        speakText: speakShayn,
+        processText: (text, options) => sendMessage(text, { ...(options || {}), sourceType: 'audio', speakReply: true })
       });
     } catch (error) {
       console.warn('Shayn unified voice pipeline failed:', error);
