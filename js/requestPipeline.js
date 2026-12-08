@@ -1,4 +1,4 @@
-// Shayn Five-Core Pipeline v4.1.0
+// Shayn Five-Core Pipeline v4.2.0
 // Contract:
 // Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
 // Core 2 = Shayn's main brain. It interprets the normalized request and produces the execution plan. It never selects an Agent.
@@ -163,7 +163,7 @@ export class ShaynCore2Reasoner {
   }
 
   async decide(request, context = {}) {
-    const explicit = explicitIntent(request.normalized);
+    const explicit = explicitIntent(request.normalized);\n    const forcedWebSearch = /(?:آخرین\\s+خبر|جدیدترین\\s+خبر|اخبار|خبرهای?\\s+(?:جدید|امروز)|اخبار?\\s+تکنولوژی|اخبار?\\s+فناوری|tech(?:nology)?\\s+news|latest\\s+news|خبر\\s+تکنولوژی|خبر\\s+فناوری)/i.test(request.normalized) ? 'web_search' : null;
     if (request.requestType === 'chat') return { ...request, core: 2, contract: 'reasoned-plan', route: 'chat', intent: 'chat', goal: request.normalized, agent: null, confidence: 1, reasoning: { selectedBy: 'core1-chat-classification', noAgentRequired: true }, constraints: [], memoryNeed: 'none', approvalRequired: false, executionMode: 'chat', handoff: { fromCore: 1, toCore: 'chat-ui', normalizedInput: request.normalized, immutableOriginal: request.original, language: request.language }, memoryContext: context.memoryContext || '', successCriteria: ['نمایش درخواست در رابط گفت‌وگوی عادی'], priority: 'normal', decidedAt: new Date().toISOString() };
 
     let understood = null;
@@ -171,7 +171,7 @@ export class ShaynCore2Reasoner {
       try { understood = this.understanding.understand(request.normalized); } catch (_) { understood = null; }
     }
 
-    let intent = explicit || understood?.intent || 'unknown';
+    let intent = explicit || forcedWebSearch || understood?.intent || 'unknown';
     if (!explicit && /(?:من\s+کجام|موقعیت(?:\s+من)?|لوکیشن(?:\s+من)?|location)/i.test(request.normalized)) intent = 'location';
     let routeEvidence = [];
     if (!explicit && this.semanticRouter) {
@@ -183,7 +183,7 @@ export class ShaynCore2Reasoner {
       } catch (_) {}
     }
     if (!intent || intent === 'unknown') intent = fallbackIntent(request.normalized);
-    if (explicit) intent = explicit;
+    if (explicit || forcedWebSearch) intent = explicit || forcedWebSearch;
 
     const canonicalText = cleanText(understood?.canonicalText || request.normalized);
     const constraints = extractConstraints(request.normalized, understood);
@@ -401,7 +401,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '4.1.0';
+    this.version = '4.2.0';
     this.lastTrace = null;
   }
 
