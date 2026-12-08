@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=43', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=44', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,6 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const tinyAvaTtsReady = import('./tinyAvaTts.js?v=1').then(m => m.tinyAvaTts || null).catch(error => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -480,37 +481,32 @@ async function speakWithIndependentTts(text) {
   }
 }
 function speakShayn(text) {
-  // APK-only offline neural TTS: Sherpa-ONNX + Persian VITS.
-  // Never use Android TextToSpeech or browser speechSynthesis here.
   const message = String(text || '').replace(/\\s+/g, ' ').trim();
   if (!message) return false;
-  const bridge = window.ShaynAndroid;
-  if (!bridge || typeof bridge.speak !== 'function') {
-    console.warn('Persian VITS TTS is available in the Shayn APK only.');
-    return false;
-  }
-  try {
-    voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین با صدای VITS در حال صحبت است...');
-    const accepted = bridge.speak(message);
-    if (!accepted) {
-      voiceSpeaking = false;
-      updateVoiceCallOverlay(true, 'موتور VITS آماده نیست');
+  const run = async () => {
+    const tts = await tinyAvaTtsReady;
+    if (!tts) {
+      console.warn('Tiny-Ava TTS is not available.');
       return false;
     }
-    // The native VITS engine owns playback. Keep the chat response independent.
-    window.setTimeout(() => {
-      if (voiceSpeaking && !voiceActive) {
-        voiceSpeaking = false;
-        updateVoiceCallOverlay(false, 'آماده');
-      }
-    }, Math.max(1200, Math.min(30000, message.length * 90)));
-    return true;
-  } catch (error) {
-    voiceSpeaking = false;
-    console.warn('Persian VITS TTS unavailable:', error);
-    return false;
-  }
+    try {
+      voiceSpeaking = true;
+      updateVoiceCallOverlay(true, 'شاین با صدای Tiny-Ava در حال صحبت است...');
+      await tts.speak(message, {
+        voice: localStorage.getItem('shayn.tiny_ava_voice') || 'mana',
+        speed: Number(localStorage.getItem('shayn.tiny_ava_speed') || '1')
+      });
+      return true;
+    } catch (error) {
+      console.warn('Tiny-Ava TTS failed:', error);
+      return false;
+    } finally {
+      voiceSpeaking = false;
+      updateVoiceCallOverlay(false, 'آماده');
+    }
+  };
+  run().catch(error => console.warn('Tiny-Ava TTS error:', error));
+  return true;
 }
 
 async function stopVoiceConversation() {
@@ -532,6 +528,7 @@ async function stopVoiceConversation() {
   if (liveKitSession) {
     try { await stopLiveKitVoiceConversation(); } catch (_) {}
   }
+  try { window.tinyAvaTts?.stop?.(); } catch (_) {}
   try { window.ShaynAndroid?.stopSpeaking?.(); } catch (_) {}
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
@@ -3383,7 +3380,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=43', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=44', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
