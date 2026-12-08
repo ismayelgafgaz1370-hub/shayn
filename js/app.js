@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=77', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=78', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const shaynVitsTtsReady = import('./vitsTts.js?v=77').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=78').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -3360,6 +3360,38 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
     if (!s.width || !t.width) return;
     setPosition(t.left - s.left, t.top - s.top);
   });
+})();
+
+
+/* پخش خوش‌آمدگویی شاین هنگام باز شدن صفحه */
+(function setupShaynOpeningGreeting() {
+  let started = false;
+  const greet = async () => {
+    if (started || !shaynPoweredOn) return;
+    started = true;
+    try {
+      await speakShayn('سلام، من شاین هستم.');
+    } catch (error) {
+      started = false;
+      console.warn('Shayn opening greeting failed:', error);
+    }
+  };
+
+  // تلاش مستقیم هنگام باز شدن صفحه.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(greet, 300), { once: true });
+  } else {
+    setTimeout(greet, 300);
+  }
+
+  // اگر مرورگر پخش خودکار صوتی را مسدود کرد، اولین لمس/کلیک همان جمله را
+  // بدون نیاز به دکمه جداگانه پخش می‌کند.
+  const retry = () => {
+    if (!started) greet();
+  };
+  window.addEventListener('pointerdown', retry, { once: true, passive: true });
+  window.addEventListener('touchstart', retry, { once: true, passive: true });
+  window.addEventListener('keydown', retry, { once: true });
 })();
 
 window.shaynReceiveWakeCommand = (command) => {
