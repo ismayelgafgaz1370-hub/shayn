@@ -37,7 +37,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=113')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=117')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
