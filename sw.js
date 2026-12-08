@@ -1,5 +1,5 @@
-const CACHE_NAME = 'shayn-shell-v229';
-const STABLE_CACHE = 'shayn-stable-v229';
+const CACHE_NAME = 'shayn-shell-v230';
+const STABLE_CACHE = 'shayn-stable-v230';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
 const cacheUrl = (file) => new URL(file + '??v=228', BASE).href;
@@ -8,6 +8,7 @@ const SHELL_FILES = [
   'index.html',
   'styles.css',
   'js/app.js',
+  'js/interfaceInputCore.js',
   'js/voicePipeline.js',
   'js/colloquialUnderstanding.js',
   'js/shaynCoreServices.js',
