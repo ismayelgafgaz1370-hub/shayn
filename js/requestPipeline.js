@@ -236,7 +236,7 @@ export class ShaynCore2Reasoner {
       contract: 'reasoned-plan',
       goal: canonicalText,
       intent,
-      agent: AGENT_ALIASES[intent] || AGENT_ALIASES.chat,
+      agent: null, // Core 2 does not choose an Agent; Core 3 does.
       outputType: outputTypeFor(intent),
       confidence: Math.min(1, confidence),
       reasoning: {
@@ -270,23 +270,24 @@ export class ShaynCore2Reasoner {
 }
 
 export class ShaynCore3AgentCompiler {
-  constructor() { this.name = 'core-3-agent-compiler'; this.version = '2.0.0'; }
+  constructor() { this.name = 'core-3-agent-selector'; this.version = '3.0.0'; }
 
   compile(plan) {
+    const selectedAgent = AGENT_ALIASES[plan.intent] || AGENT_ALIASES.chat;
     const instruction = [
       'نقش Agent: اجرای تخصصی همین مأموریت.',
       'هدف کاربر: ' + plan.goal,
       'نوع خروجی مورد انتظار: ' + plan.outputType,
       'معیارهای موفقیت: ' + plan.successCriteria.join('؛ '),
       plan.constraints.length ? 'محدودیت‌ها: ' + plan.constraints.join('؛ ') : '',
-      'مهم: درخواست را دوباره مسیریابی نکن؛ فقط مأموریت تخصصی ابلاغ‌شده را اجرا کن.',
+      'انتخاب Agent توسط هسته ۳ انجام شده است: ' + selectedAgent,\n      'مهم: درخواست را دوباره مسیریابی نکن؛ فقط مأموریت تخصصی ابلاغ‌شده را اجرا کن.',
       'مهم: اگر خروجی رسانه‌ای است، خود رسانه یا داده قابل رندر آن را برگردان.'
     ].filter(Boolean).join('\n');
 
     return {
       core: 3,
       contract: 'agent-command',
-      agent: plan.agent,
+      agent: selectedAgent,
       intent: plan.intent,
       instruction,
       goal: plan.goal,
@@ -396,7 +397,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '3.1.0';
+    this.version = '3.3.0';
     this.lastTrace = null;
   }
 
