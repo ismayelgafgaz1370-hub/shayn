@@ -1150,11 +1150,65 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);let job=await r.json();this.jobs.set(job.id,job);const deadline=Date.now()+120000;while(job.status==='starting'||job.status==='processing'){if(Date.now()>deadline)throw new Error('تولید تصویر بیش از زمان مجاز طول کشید.');await new Promise(r=>setTimeout(r,1500));const sr=await fetch('https://api.replicate.com/v1/predictions/'+job.id,{headers:{Authorization:'Bearer '+token}});if(!sr.ok)throw new Error('Replicate status error '+sr.status);job=await sr.json();this.jobs.set(job.id,job);}if(job.status==='failed'||job.status==='canceled')throw new Error(job.error||'تولید تصویر ناموفق بود.');return job;}
+  proxySettings(){
+    try {
+      return {
+        enabled: localStorage.getItem('shayn.proxy_enabled') === '1',
+        url: String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\\/$/, '')
+      };
+    } catch (_) { return { enabled: false, url: '' }; }
+  }
+  async replicateRequest(path, init, token) {
+    const proxy = this.proxySettings();
+    const directUrl = 'https://api.replicate.com/v1/' + path;
+    // A configured Shayn relay is used when enabled. Otherwise fetch follows the
+    // Android device's active VPN/system proxy automatically.
+    const url = proxy.enabled && proxy.url ? proxy.url + '/v1/replicate/' + path : directUrl;
+    let response;
+    try {
+      response = await fetch(url, {
+        ...init,
+        headers: { ...(init?.headers || {}), Authorization: 'Bearer ' + token }
+      });
+    } catch (error) {
+      const route = proxy.enabled && proxy.url ? 'پروکسی شاین' : 'اتصال شبکه گوشی';
+      throw new Error('اتصال Replicate از مسیر «' + route + '» برقرار نشد: ' + (error?.message || error));
+    }
+    let data = null;
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) {
+      const detail = data?.detail || data?.error || data?.message || ('HTTP ' + response.status);
+      throw new Error('Replicate HTTP ' + response.status + ': ' + String(detail));
+    }
+    return data || {};
+  }
+  async generateImage(prompt,options={}){
+    const token=getKey('shayn.replicate_api_key');
+    if(!token)throw new Error('کلید Replicate تنظیم نشده است.');
+    const model=options.model||'black-forest-labs/flux-schnell';
+    const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');
+    let job=await this.replicateRequest('models/'+model+'/predictions',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({input:{prompt:enrichedPrompt}})
+    },token);
+    this.jobs.set(job.id,job);
+    const deadline=Date.now()+120000;
+    while(job.status==='starting'||job.status==='processing'){
+      if(Date.now()>deadline)throw new Error('تولید تصویر بیش از زمان مجاز طول کشید.');
+      await new Promise(r=>setTimeout(r,1500));
+      job=await this.replicateRequest('predictions/'+job.id,{method:'GET'},token);
+      this.jobs.set(job.id,job);
+    }
+    if(job.status==='failed'||job.status==='canceled')throw new Error(job.error||'تولید تصویر ناموفق بود.');
+    return job;
+  }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
-  getImageCapabilities(){return {provider:'Replicate',ready:!!getKey('shayn.replicate_api_key')};}
+  getImageCapabilities(){
+    const proxy=this.proxySettings();
+    return {provider:'Replicate',ready:!!getKey('shayn.replicate_api_key'),transport:proxy.enabled&&proxy.url?'shayn-relay':'device-network',proxyConfigured:!!(proxy.enabled&&proxy.url)};
+  }
 }
 export const imageGenerationAgent = new ImageGenerationAgent();
 
