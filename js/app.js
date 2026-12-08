@@ -1298,6 +1298,11 @@ async function testApiKey(kind, label) {
     } finally {
       clearTimeout(timeoutId);
     }
+  } catch (error) {
+    const failedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+    if (failedId) setApiKeyLight(failedId, 'saved');
+    setApiKeyStatus(label, false, 'خطای داخلی تست اتصال: ' + (error?.message || 'نامشخص'));
+  }
 }
 
 function openSettings(fromSidebar = true) {
