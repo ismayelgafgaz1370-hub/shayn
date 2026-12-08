@@ -2252,6 +2252,15 @@ export class ShaynCore {
     return true;
   }
 
+  // Agent bridge used by the five-core pipeline. Core 3 has already selected
+  // the specialist; execute only that specialist here, without re-routing the request.
+  async executeAgentCommand(intent, userText, memoryContext = '') {
+    const safeIntent = String(intent || '').trim() || 'chat';
+    const safeText = String(userText || '').trim();
+    if (!safeText) throw new Error('دستور Agent خالی است.');
+    return executeCoreIntent(safeIntent, safeText, memoryContext);
+  }
+
   async execute(requestData) {
     const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
