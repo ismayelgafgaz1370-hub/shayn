@@ -69,7 +69,7 @@ class MainActivity : AppCompatActivity() {
   webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
   webView.clearCache(true)
   webView.clearHistory()
-  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=30")
+  webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=31")
   if (intent?.getBooleanExtra("shayn_wake", false) == true) {
    window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
   """.trimIndent(), null)
   webView.postDelayed({
    webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=30&cache-reset=1&ts=" + System.currentTimeMillis())
+   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=31&cache-reset=1&ts=" + System.currentTimeMillis())
   }, 350)
  }
 
