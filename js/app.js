@@ -37,7 +37,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=111')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=112')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
@@ -67,7 +67,7 @@ let memoryManagerReady = import('./memoryManager.js?v=1')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=1').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=1').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=1').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=111')
+let shaynCoreReady = import('./shaynCoreServices.js?v=112')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
