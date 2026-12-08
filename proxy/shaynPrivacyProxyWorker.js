@@ -15,7 +15,7 @@ const TARGETS = {
   openai: 'https://api.openai.com/v1/responses',
   groq: 'https://api.groq.com/openai/v1/chat/completions',
   grok: 'https://api.x.ai/v1/chat/completions',
-  replicate: 'https://api.replicate.com/v1/account'
+  replicate: 'https://api.replicate.com'
 };
 
 function cors(origin) {
@@ -71,7 +71,7 @@ export default {
       });
     }
 
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)$/);
+    const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)(?:\/models\/[^/]+\/predictions)?$/);
     if (!match) {
       return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
         status: 404,
@@ -79,7 +79,12 @@ export default {
       });
     }
 
-    const target = TARGETS[match[1]];
+    let target = TARGETS[match[1]];
+    if (match[1] === 'replicate') {
+      const modelPath = url.pathname.match(/^\/v1\/replicate\/models\/([A-Za-z0-9._-]+)\/predictions$/);
+      if (!modelPath) return new Response(JSON.stringify({ error: { message: 'Replicate model route required.' } }), { status: 400, headers: { ...headers, 'Content-Type': 'application/json' } });
+      target += '/v1/models/' + modelPath[1] + '/predictions';
+    }
     const upstreamHeaders = cleanHeaders(request);
     const body = await request.arrayBuffer();
 
