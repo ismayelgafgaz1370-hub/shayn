@@ -480,29 +480,37 @@ async function speakWithIndependentTts(text) {
   }
 }
 function speakShayn(text) {
-  // آفلاین: فقط پاسخ خود شاین را با صدای فارسی بخوان.
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+  // APK-only offline neural TTS: Sherpa-ONNX + Persian VITS.
+  // Never use Android TextToSpeech or browser speechSynthesis here.
+  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  if (!message) return false;
+  const bridge = window.ShaynAndroid;
+  if (!bridge || typeof bridge.speak !== 'function') {
+    console.warn('Persian VITS TTS is available in the Shayn APK only.');
+    return false;
+  }
   try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    synth.resume?.();
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-      voices.find(v => /persian|فارسی|iran/i.test((v.name || '') + ' ' + (v.lang || ''))) || null;
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = 'fa-IR';
-    if (faVoice) utterance.voice = faVoice;
-    utterance.rate = 0.9;
-    utterance.pitch = 1;
-    utterance.volume = 1;
     voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
-    utterance.onend = () => { voiceSpeaking = false; if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...'); };
-    utterance.onerror = (event) => { voiceSpeaking = false; console.warn('Persian offline TTS failed:', event?.error || 'unknown'); if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...'); };
-    synth.speak(utterance);
-  } catch (error) { voiceSpeaking = false; console.warn('Persian offline TTS unavailable:', error); }
+    updateVoiceCallOverlay(true, 'شاین با صدای VITS در حال صحبت است...');
+    const accepted = bridge.speak(message);
+    if (!accepted) {
+      voiceSpeaking = false;
+      updateVoiceCallOverlay(true, 'موتور VITS آماده نیست');
+      return false;
+    }
+    // The native VITS engine owns playback. Keep the chat response independent.
+    window.setTimeout(() => {
+      if (voiceSpeaking && !voiceActive) {
+        voiceSpeaking = false;
+        updateVoiceCallOverlay(false, 'آماده');
+      }
+    }, Math.max(1200, Math.min(30000, message.length * 90)));
+    return true;
+  } catch (error) {
+    voiceSpeaking = false;
+    console.warn('Persian VITS TTS unavailable:', error);
+    return false;
+  }
 }
 
 async function stopVoiceConversation() {
@@ -524,7 +532,7 @@ async function stopVoiceConversation() {
   if (liveKitSession) {
     try { await stopLiveKitVoiceConversation(); } catch (_) {}
   }
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  try { window.ShaynAndroid?.stopSpeaking?.(); } catch (_) {}
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
 }
