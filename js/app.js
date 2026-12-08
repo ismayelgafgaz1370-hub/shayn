@@ -759,46 +759,43 @@ async function stopLiveKitVoiceConversation() {
 }
 
 async function toggleVoiceConversation() {
-  if (liveKitSession) {
-    await stopVoiceConversation();
-    return;
-  }
-  if (visionActive) stopVisionConversation();
+  // Voice mode is intentionally TTS-only: it never opens the microphone,
+  // SpeechRecognition, or LiveKit. Any Shayn text reply is spoken aloud.
   if (voiceActive) {
-    await stopVoiceConversation();
-    return;
-  }
-
-  // اگر LiveKit تنظیم شده باشد، مسیر اصلی تماس صوتی از LiveKit استفاده می‌کند.
-  // در صورت شکست، همان لحظه به موتور صوتی محلی مرورگر برمی‌گردیم.
-  // Use the browser voice path first for a reliable working conversation.
-  // LiveKit remains available for video/advanced integrations, but it must not
-  // block the basic voice conversation when its agent is unavailable.
-  const recognition = getSpeechRecognition();
-  if (!recognition) {
-    notify('تماس زنده در دسترس نبود و تبدیل گفتار به متن این مرورگر هم پشتیبانی نمی‌شود.', true);
-    return;
-  }
-
-  voiceReplyMode = true;
-  voiceActive = true;
-  shaynVoiceMode = 'voice';
-  voiceRecognitionWanted = true;
-  voiceRecognitionStarting = true;
-  openVoiceCallOverlay('گوش می‌دم...');
-  voiceBtnState(true);
-  try {
-    unlockShaynAudio();
-    recognition.start();
-    notify('حالت مکالمه صوتی پشتیبان فعال شد؛ صحبت کن.');
-  } catch (error) {
-    voiceRecognitionStarting = false;
-    voiceRecognitionWanted = false;
     voiceActive = false;
     voiceReplyMode = false;
+    voiceSpeaking = false;
+    shaynVoiceMode = 'idle';
+    voiceRecognitionWanted = false;
+    if (voiceRecognitionRestartTimer) {
+      clearTimeout(voiceRecognitionRestartTimer);
+      voiceRecognitionRestartTimer = null;
+    }
+    voiceRecognitionStarting = false;
+    try { voiceRecognition?.stop(); } catch (_) {}
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    closeVoiceCallOverlay();
     voiceBtnState(false);
-    notify('شروع میکروفون ناموفق بود: ' + (error?.message || error), true);
+    notify('حالت تبدیل متن به صدا خاموش شد.');
+    return;
   }
+
+  voiceActive = true;
+  voiceReplyMode = true;
+  shaynVoiceMode = 'voice';
+  voiceRecognitionWanted = false;
+  voiceRecognitionStarting = false;
+  if (voiceRecognitionRestartTimer) {
+    clearTimeout(voiceRecognitionRestartTimer);
+    voiceRecognitionRestartTimer = null;
+  }
+  try { voiceRecognition?.stop(); } catch (_) {}
+  openVoiceCallOverlay('حالت تبدیل متن به صدا فعال است');
+  voiceBtnState(true);
+  try { unlockShaynAudio(); } catch (_) {}
+  notify('حالت تبدیل متن به صدا فعال شد؛ میکروفون استفاده نمی‌شود.');
 }
 
 function startShaynVideo() {
@@ -1489,7 +1486,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
         const reply = parts.join('\\n');
         renderMessages(reply || String(locationResult.response), 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
-        if (options.speakReply && voiceActive) speakShayn(reply || String(locationResult.response));
+        if (voiceActive) speakShayn(reply || String(locationResult.response));
         return true;
       } catch (_) {
         const reply = String(locationResult.response || 'موقعیت دریافت شد.');
@@ -1635,7 +1632,7 @@ async function handleUserInput(userInput, options = {}) {
     renderMessages(casualReply, 'agent');
     const shaynCoreForChat = await shaynCoreReady;
     if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
-    if (options.speakReply && voiceActive) speakShayn(casualReply);
+    if (voiceActive) speakShayn(casualReply);
     renderTitle('گفتگوی جدید');
     renderAll();
     return;
@@ -1681,7 +1678,7 @@ async function handleUserInput(userInput, options = {}) {
         const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
-        if (options.speakReply && voiceActive) speakShayn(coreReply);
+        if (voiceActive) speakShayn(coreReply);
         return;
       }
     }
@@ -1709,7 +1706,7 @@ async function handleUserInput(userInput, options = {}) {
             .trim());
           renderMessages(naturalLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
-          if (options.speakReply && voiceActive) speakShayn(liveDataText);
+          if (voiceActive) speakShayn(liveDataText);
           return;
         }
         if (liveDataError && /(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe|usd|eur|gbp|try|usdt)/i.test(routingText)) {
@@ -1728,7 +1725,7 @@ async function handleUserInput(userInput, options = {}) {
         const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
-        if (options.speakReply && voiceActive) speakShayn(liveReply);
+        if (voiceActive) speakShayn(liveReply);
       } catch (liveError) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
         const diagnostic = [coreExecutionError, liveError]
@@ -1836,7 +1833,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (options.speakReply || (voiceActive && voiceReplyMode)) { speakShayn(assistantReply); }
+    if (voiceActive) { speakShayn(assistantReply); }
   } catch (error) {
     saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
   } finally {
@@ -1853,7 +1850,7 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   if (sendBtn) sendBtn.disabled = true;
   const beforeCount = messagesEl?.children?.length || 0;
   try {
-    voiceReplyMode = !!options.speakReply && voiceActive;
+    voiceReplyMode = !!voiceActive;
     await handleUserInput(message, options);
   } finally {
     voiceReplyMode = false;
