@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=74', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=75', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const shaynVitsTtsReady = import('./vitsTts.js?v=74').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=75').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -456,15 +456,14 @@ function speakWithNativeFallback(text) {
 }
 
 async function speakShayn(text) {
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
+  // Voice mode intentionally speaks a fixed Shayn identity sentence instead of
+  // reading the entire chat response aloud.
+  const message = 'سلام، من شاین هستم.';
   if (!message) return false;
 
-  // Single output path: Shayn response text -> TTS -> speaker.
-  // VITS is preferred; native Persian speech is only a local fallback when
-  // the VITS WebAssembly model/runtime cannot initialize or produce audio.
   shaynSpeechQueue = shaynSpeechQueue.then(async () => {
     voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
+    updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
 
     try {
       const vits = await shaynVitsTtsReady;
@@ -482,11 +481,11 @@ async function speakShayn(text) {
 
     const fallbackOk = await speakWithNativeFallback(message);
     voiceSpeaking = false;
-    updateVoiceCallOverlay(false, fallbackOk ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
+    updateVoiceCallOverlay(false, fallbackOk ? 'آماده' : 'تبدیل جمله به صوت ناموفق بود');
     return fallbackOk;
   }).catch((error) => {
     voiceSpeaking = false;
-    updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
+    updateVoiceCallOverlay(false, 'تبدیل جمله به صوت ناموفق بود');
     console.warn('Shayn TTS failed:', error);
     return false;
   });
