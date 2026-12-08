@@ -1566,7 +1566,6 @@ async function handleUserInput(userInput, options = {}) {
   }
 
 
-  const originalUserInput = String(userInput).trim();
   const imageGenerationRequest = /(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)|^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(String(userInput).trim());
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
