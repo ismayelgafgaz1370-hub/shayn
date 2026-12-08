@@ -30,23 +30,41 @@ function waitForVitsRuntime(timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
     if (shaynVitsInstance) return resolve(shaynVitsInstance);
     const started = Date.now();
+
+    const initialize = () => {
+      if (shaynVitsInstance) return true;
+      try {
+        if (typeof window.initSherpaOnnxOfflineTts !== 'function') return false;
+        const tts = window.initSherpaOnnxOfflineTts();
+        if (!tts || tts.numSpeakers < 1) throw new Error('VITS model did not initialize');
+        shaynVitsInstance = tts;
+        resolve(tts);
+        return true;
+      } catch (error) {
+        reject(error);
+        return true;
+      }
+    };
+
     const previous = window.Module?.onRuntimeInitialized;
     window.Module = window.Module || {};
     window.Module.onRuntimeInitialized = function () {
       try { previous?.(); } catch (_) {}
-      try {
-        shaynVitsInstance = window.initSherpaOnnxOfflineTts();
-        if (!shaynVitsInstance || shaynVitsInstance.numSpeakers < 1) throw new Error('VITS model did not initialize');
-        resolve(shaynVitsInstance);
-      } catch (error) {
-        reject(error);
-      }
+      initialize();
     };
+
+    if (window.Module.calledRun || window.Module.runtimeInitialized) initialize();
+
     const timer = setInterval(() => {
       if (shaynVitsInstance) {
         clearInterval(timer);
-        resolve(shaynVitsInstance);
-      } else if (Date.now() - started > timeoutMs) {
+        return;
+      }
+      if (initialize()) {
+        clearInterval(timer);
+        return;
+      }
+      if (Date.now() - started > timeoutMs) {
         clearInterval(timer);
         reject(new Error('VITS WebAssembly initialization timeout'));
       }
@@ -57,14 +75,20 @@ function waitForVitsRuntime(timeoutMs = 120000) {
 async function ensureShaynVits() {
   if (shaynVitsReady) return shaynVitsReady;
   shaynVitsReady = (async () => {
-    // The tiny browser wrapper is kept outside Shayn; only the VITS engine is used.
     window.Module = {};
     window.Module.locateFile = (file) => SHAYN_VITS_BASE + file;
+
+    // Register the callback BEFORE loading Emscripten so we never miss
+    // onRuntimeInitialized.
+    const runtimeReady = waitForVitsRuntime();
+
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx.js');
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx-wasm-main.js');
-    return await waitForVitsRuntime();
+
+    return await runtimeReady;
   })().catch(error => {
     shaynVitsReady = null;
+    console.warn('Shayn VITS initialization failed:', error);
     throw error;
   });
   return shaynVitsReady;
