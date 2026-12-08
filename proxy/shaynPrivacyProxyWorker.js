@@ -64,6 +64,12 @@ export default {
       });
     }
 
+    if (match && match[1] === 'replicate' && request.method === 'GET' && url.pathname === '/v1/replicate/account') {
+      const response = await fetch('https://api.replicate.com/v1/account', { method:'GET', headers: cleanHeaders(request) });
+      const responseHeaders = new Headers(response.headers); responseHeaders.set('Access-Control-Allow-Origin', origin || '*'); responseHeaders.set('Vary','Origin');
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers:responseHeaders});
+    }
+
     if (request.method !== 'POST') {
       return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
         status: 405,
