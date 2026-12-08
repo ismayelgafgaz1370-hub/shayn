@@ -7,25 +7,6 @@
 // Core 4 = verifier. It only validates the Agent result and reports whether it is usable.
 // Core 5 = output presenter. It alone detects final output type and prepares text/image/audio/video/file delivery.
 
-const OUTPUT_TYPES = Object.freeze({
-  image_generation: 'image',
-  voice: 'audio',
-  tts: 'audio',
-  video_generation: 'video',
-  file_management: 'file',
-  vision: 'text',
-  web_search: 'text',
-  research: 'text',
-  shopping: 'text',
-  travel: 'text',
-  income: 'text',
-  finance: 'text',
-  calendar: 'text',
-  device_control: 'text',
-  communication: 'text',
-  chat: 'text'
-});
-
 const AGENT_ALIASES = Object.freeze({
   image_generation: 'image-generation-agent',
   voice: 'voice-agent',
@@ -142,18 +123,6 @@ function unwrapResult(value) {
   return current;
 }
 
-function surfaceHints(text) {
-  // Core 1 only extracts surface language facts. It does NOT interpret their meaning.
-  const value = cleanText(text);
-  return {
-    hasQuestionMark: /[؟?]/.test(value),
-    hasImperativeMarker: /\b(?:لطفاً|لطفا|بده|بساز|کن|بگو|بیار|پیدا|بررسی|انجام)\b/i.test(value),
-    hasMediaWord: /\b(?:عکس|تصویر|صدا|صوت|ویدیو|ویدئو|فیلم|فایل)\b/i.test(value),
-    hasWebWord: /\b(?:اینترنت|وب|جستجو|جست‌وجو|خبر|اخبار)\b/i.test(value),
-    tokenCount: value ? value.split(/\s+/).length : 0
-  };
-}
-
 export class ShaynCore1LanguageAdapter {
   constructor() { this.name = 'core-1-language-adapter'; this.version = '2.0.0'; }
 
@@ -167,8 +136,7 @@ export class ShaynCore1LanguageAdapter {
       original,
       normalized,
       language: /[\u0600-\u06FF]/.test(original) ? 'fa' : 'unknown',
-      surface: surfaceHints(original),
-      // Core 1 deliberately exposes no intent, agent or execution decision.
+      // Core 1 deliberately exposes no intent, agent, execution, validation or presentation decision.
       decision: null,
       agent: null,
       receivedAt: new Date().toISOString()
