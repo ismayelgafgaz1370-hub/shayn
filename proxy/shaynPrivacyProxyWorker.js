@@ -21,7 +21,7 @@ function cors(origin) {
   return {
     'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Vary': 'Origin'
   };
 }
@@ -63,30 +63,24 @@ export default {
       });
     }
 
-    if (request.method !== 'POST') {
-      return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
-        status: 405,
-        headers: { ...headers, 'Content-Type': 'application/json' }
-      });
-    }
-
-    const match = url.pathname.match(/^\/v1\/(openai|groq|grok)$/);
-    if (!match) {
-      return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
+    const aiMatch = url.pathname.match(/^\/v1\/(openai|groq|grok)$/);
+    const replicateMatch = url.pathname.match(/^\/v1\/replicate\/(.+)$/);
+    const isReplicate = !!replicateMatch;
+    if ((!aiMatch && !replicateMatch) || !['GET', 'POST'].includes(request.method)) {
+      return new Response(JSON.stringify({ error: { message: 'Unsupported Shayn proxy route or method.' } }), {
         status: 404,
         headers: { ...headers, 'Content-Type': 'application/json' }
       });
     }
 
-    const target = TARGETS[match[1]];
+    const target = isReplicate
+      ? 'https://api.replicate.com/v1/' + replicateMatch[1]
+      : TARGETS[aiMatch[1]];
     const upstreamHeaders = cleanHeaders(request);
-    const body = await request.arrayBuffer();
+    const init = { method: request.method, headers: upstreamHeaders };
+    if (request.method !== 'GET') init.body = await request.arrayBuffer();
 
-    const response = await fetch(target, {
-      method: 'POST',
-      headers: upstreamHeaders,
-      body
-    });
+    const response = await fetch(target, init);
 
     const responseHeaders = new Headers(response.headers);
     responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
