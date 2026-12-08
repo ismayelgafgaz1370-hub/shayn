@@ -129,14 +129,24 @@ async function speakWithShaynVits(text) {
 
   const tts = await ensureShaynVits();
   if (!shaynVitsAudioContext) {
-    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 22050 });
+    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: tts.sampleRate || 22050 });
   }
-  await shaynVitsAudioContext.resume();
+  if (shaynVitsAudioContext.state !== 'running') {
+    await shaynVitsAudioContext.resume();
+  }
+  if (shaynVitsAudioContext.state !== 'running') {
+    throw new Error('VITS AudioContext is not running');
+  }
 
   const generated = [];
   let sampleRate = tts.sampleRate || 22050;
   for (const chunk of chunks) {
-    const audio = tts.generate({ text: chunk, sid: 0, speed: 1 });
+    let audio;
+    if (typeof tts.generateAsync === 'function') {
+      audio = await tts.generateAsync({ text: chunk, sid: 0, speed: 1 });
+    } else {
+      audio = tts.generate({ text: chunk, sid: 0, speed: 1 });
+    }
     if (!audio?.samples?.length) continue;
     sampleRate = audio.sampleRate || sampleRate;
     generated.push(audio.samples);
@@ -161,17 +171,38 @@ async function speakWithShaynVits(text) {
   source.buffer = buffer;
   source.connect(shaynVitsAudioContext.destination);
   shaynVitsSource = source;
-  source.onended = () => {
-    if (shaynVitsSource === source) shaynVitsSource = null;
-  };
-  source.start(0);
-  return true;
+
+  return await new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      if (shaynVitsSource === source) shaynVitsSource = null;
+      resolve(ok);
+    };
+    source.onended = () => finish(true);
+    try {
+      source.start(0);
+    } catch (error) {
+      if (shaynVitsSource === source) shaynVitsSource = null;
+      reject(error);
+    }
+  });
 }
 
 export const shaynVitsTts = {
   ready: ensureShaynVits,
   speak: speakWithShaynVits,
   stop: stopShaynVits,
+  resume: async () => {
+    if (!shaynVitsAudioContext) return false;
+    try {
+      await shaynVitsAudioContext.resume();
+      return shaynVitsAudioContext.state === 'running';
+    } catch (_) {
+      return false;
+    }
+  },
 };
 window.shaynVitsTts = shaynVitsTts;
 
