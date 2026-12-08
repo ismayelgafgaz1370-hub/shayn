@@ -2670,3 +2670,14 @@ svg {
 .settings-drawer__panel .menu-action,.api-keys-drawer__panel .menu-action{border-color:rgba(20,184,166,.45)}
 .settings-drawer__panel .menu-action:hover,.api-keys-drawer__panel .menu-action:hover{border-color:#14b8a6;box-shadow:0 0 0 1px rgba(20,184,166,.16)}
 .settings-drawer__panel .menu-action__icon,.api-keys-drawer__panel .menu-action__icon{color:#14b8a6}
+
+
+/* v269 — کادر پیام‌های کاربر سبز؛ پیام‌های شاین ساده */
+.msg--user .msg__bubble {
+  border: 1px solid #22c55e;
+  background: var(--bubble-me);
+}
+.msg--assistant .msg__bubble {
+  border: 0;
+  background: var(--bubble-other);
+}
