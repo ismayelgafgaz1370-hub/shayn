@@ -79,6 +79,39 @@ function fallbackIntent(text) {
   return 'chat';
 }
 
+function extractConstraints(text, understanding = null) {
+  const value = cleanText(text);
+  const constraints = [];
+  if (/(?:فارسی|به\s+فارسی|زبان\s+فارسی)/i.test(value)) constraints.push('پاسخ به فارسی');
+  if (/(?:کوتاه|مختصر)/i.test(value)) constraints.push('مختصر و مستقیم');
+  if (/(?:کامل|جامع|با جزئیات)/i.test(value)) constraints.push('کامل و با جزئیات');
+  if (/(?:فقط|تنها)/i.test(value)) constraints.push('فقط خروجی درخواست‌شده');
+  if (/(?:بدون\s+لینک|لینک\s+نده)/i.test(value)) constraints.push('بدون لینک');
+  for (const item of (Array.isArray(understanding?.constraints) ? understanding.constraints : [])) {
+    if (typeof item === 'string' && item.trim()) constraints.push(item.trim());
+  }
+  return unique(constraints);
+}
+
+function inferMemoryNeed(text, understanding = null) {
+  const value = cleanText(text);
+  if (/(?:یادت|یادآوری|به\s+خاطر\s+بسپار|ذخیره\s+کن|حافظه)/i.test(value)) return 'required';
+  if (understanding?.memory === true || understanding?.requiresMemory === true) return 'required';
+  return 'none';
+}
+
+function inferApprovalNeed(intent, text) {
+  const value = cleanText(text);
+  if (['shopping','travel','calendar','communication','device_control'].includes(intent) && /(?:بخر|رزرو\s+کن|ارسال\s+کن|حذف\s+کن|تماس\s+بگیر|پرداخت)/i.test(value)) return true;
+  return false;
+}
+
+function validateCoreContract(core, contract, value) {
+  if (!value || typeof value !== 'object') throw new Error('قرارداد هسته '+core+' نامعتبر است.');
+  if (value.core !== core || value.contract !== contract) throw new Error('خروجی هسته '+core+' با قرارداد مورد انتظار مطابقت ندارد.');
+  return value;
+}
+
 function outputTypeFor(intent) {
   return OUTPUT_TYPES[intent] || 'text';
 }
@@ -165,7 +198,7 @@ export class ShaynCore2Reasoner {
     this.understanding = options.understanding || null;
     this.semanticRouter = options.semanticRouter || null;
     this.name = 'core-2-reasoner';
-    this.version = '2.0.0';
+    this.version = '3.0.0';
   }
 
   async decide(request) {
@@ -189,6 +222,9 @@ export class ShaynCore2Reasoner {
     if (explicit) intent = explicit;
 
     const canonicalText = cleanText(understood?.canonicalText || request.normalized);
+    const constraints = extractConstraints(request.normalized, understood);
+    const memoryNeed = inferMemoryNeed(request.normalized, understood);
+    const approvalRequired = inferApprovalNeed(intent, request.normalized);
     const confidence = explicit ? 1 : Math.max(
       Number(understood?.confidence || 0),
       intent === 'chat' ? 0.55 : 0.45
@@ -209,7 +245,10 @@ export class ShaynCore2Reasoner {
         semanticSignals: unique(routeEvidence),
         selectedBy: explicit ? 'explicit-signal' : understood?.intent ? 'understanding' : 'fallback'
       },
-      constraints: [],
+      constraints,
+      memoryNeed,
+      approvalRequired,
+      executionMode: approvalRequired ? 'approval-gated' : 'execute',
       successCriteria: [
         'اجرای دقیق هدف کاربر',
         'حفظ زبان و معنای درخواست',
@@ -296,7 +335,8 @@ export class ShaynCore4ResultInspector {
       payload,
       unwrapped,
       issues,
-      repairable: issues.includes('media_expected_but_not_detected') === false,
+      repairable: issues.length > 0 && !issues.includes('agent_empty_result'),
+      retryRecommended: issues.includes('agent_empty_result') || issues.includes('media_expected_but_not_detected'),
       processedAt: new Date().toISOString()
     };
   }
@@ -347,7 +387,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '2.0.0';
+    this.version = '3.0.0';
     this.lastTrace = null;
   }
 
@@ -358,24 +398,25 @@ export class ShaynFiveCorePipeline {
   }
 
   async run(userText, options = {}) {
-    const c1 = this.core1.receive(userText);
-    const c2 = await this.core2.decide(c1);
-    const c3 = this.core3.compile(c2);
+    const c1 = validateCoreContract(1, 'language-adapter-only', this.core1.receive(userText));
+    const c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1));
+    const c3 = validateCoreContract(3, 'agent-command', this.core3.compile(c2));
     if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
     const agentResult = await this.agentExecutor(c3.intent, c3.instruction, options.memoryContext || '', c3);
-    const c4 = this.core4.process(c3, agentResult);
-    const c5 = this.core5.prepare(c4);
+    const c4 = validateCoreContract(4, 'validated-result', this.core4.process(c3, agentResult));
+    const c5 = validateCoreContract(5, 'chat-render-payload', this.core5.prepare(c4));
 
     this.lastTrace = {
       core1: { normalized: c1.normalized, language: c1.language, surface: c1.surface },
       core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning },
       core3: { agent: c3.agent, instruction: c3.instruction, outputType: c3.outputType },
-      agent: { completed: true },
-      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues },
+      agent: { completed: true, name: c3.agent, executionMode: c2.executionMode },
+      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues, retryRecommended: c4.retryRecommended },
       core5: { ok: c5.ok, renderType: c5.renderType, readyForChat: c5.readyForChat }
     };
 
     return {
+      pipelineVersion: this.version,
       ok: c5.ok,
       renderType: c5.renderType,
       value: c5.value,
