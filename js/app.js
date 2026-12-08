@@ -380,7 +380,7 @@ let shaynTtsAudio = null;
 const SHAYN_TTS_SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let shaynTtsUnlocked = false;
 
-async async function unlockShaynAudio() {
+async function unlockShaynAudio() {
   try {
     try { await shaynVitsTtsReady.then(v => v?.resume?.()); } catch (_) {}
     if (!shaynTtsAudio) {
