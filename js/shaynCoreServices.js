@@ -1284,7 +1284,7 @@ export class ImageGenerationAgent {
             : '/api/replicate?path='+encodeURIComponent('/v1/predictions/'+job.id);
           const started=Date.now();
           let current=job;
-          while (Date.now()-started < Number(options.timeoutMs) || 90000) {
+          while (Date.now()-started < (Number(options.timeoutMs) || 90000)) {
             const poll=await browserNetworkFetch(pollUrl,{method:'GET',headers});
             const rawPoll=await poll.text();
             if(!poll.ok){
