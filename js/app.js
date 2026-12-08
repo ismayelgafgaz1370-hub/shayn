@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=99', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=100', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -37,14 +37,14 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=99')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=100')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
-    agentExecutor: async (intent, instruction, memoryContext) => {
+    agentExecutor: async (intent, instruction, memoryContext, command) => {
       const core = await shaynCoreReady;
       if (!core?.executeAgentCommand) throw new Error('پل Agent به هسته شاین در دسترس نیست.');
-      return core.executeAgentCommand(intent, instruction, memoryContext);
+      return core.executeAgentCommand(intent, instruction, memoryContext, command);
     }
   }))
   .then(pipeline => { shaynFiveCorePipeline = pipeline; return pipeline; })
