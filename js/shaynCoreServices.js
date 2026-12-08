@@ -1230,8 +1230,14 @@ async function pollinationsImageGeneration(prompt, options = {}) {
   const params = new URLSearchParams({ model });
   if (Number.isFinite(Number(options.width))) params.set('width', String(options.width));
   if (Number.isFinite(Number(options.height))) params.set('height', String(options.height));
-  const url = 'https://gen.pollinations.ai/image/' + encodeURIComponent(String(prompt)) + '?' + params.toString();
-  const response = await browserNetworkFetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
+  const key = options.pollinationsApiKey || getKey('shayn.pollinations_api_key') || getKey('pollinations_api_key');
+  const cleanPrompt = String(prompt)
+    .replace(/\\nRelevant saved preferences[\\s\\S]*$/i, '')
+    .trim();
+  const url = 'https://gen.pollinations.ai/image/' + encodeURIComponent(cleanPrompt) + '?' + params.toString();
+  const headers = { Accept: 'image/*' };
+  if (key) headers.Authorization = 'Bearer ' + key;
+  const response = await browserNetworkFetch(url, { method: 'GET', headers });
   if (!response.ok) {
     const raw = await response.text().catch(() => '');
     const e = new Error('Pollinations error ' + response.status + ': ' + raw.slice(0, 500));
@@ -1249,7 +1255,8 @@ export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const model=options.model||'black-forest-labs/flux-schnell';
-    const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');
+    // Image generation must receive only the user's visual request, not conversation-memory blobs.
+    const enrichedPrompt=String(prompt).trim();
     const attempts=[];
     const recordFailure=(provider,error)=>{
       attempts.push({
