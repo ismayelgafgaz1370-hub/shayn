@@ -1175,6 +1175,87 @@ export class IncomeAgent {
 }
 export const incomeAgent = new IncomeAgent();
 
+async function localDreamImageGeneration(prompt, options = {}) {
+  const enabled = (() => { try { return localStorage.getItem('shayn.local_dream_enabled') !== '0'; } catch (_) { return true; } })();
+  if (!enabled) throw Object.assign(new Error('Local Dream غیرفعال است.'), {provider:'Local Dream', status:0});
+  let base = '';
+  try { base = String(localStorage.getItem('shayn.local_dream_url') || 'http://127.0.0.1:8081').trim().replace(/\/$/, ''); } catch (_) {}
+  if (!base) base = 'http://127.0.0.1:8081';
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), Number(options.localDreamTimeoutMs) || 2500);
+  try {
+    const health = await browserNetworkFetch(base + '/health', {method:'GET', cache:'no-store', signal:controller.signal, headers:{Accept:'application/json'}});
+    if (!health.ok) throw new Error('HTTP ' + health.status);
+  } catch (error) {
+    const e = new Error('Local Dream در دسترس نیست: ' + (error?.name === 'AbortError' ? 'timeout' : (error?.message || error)));
+    e.provider='Local Dream'; e.status=0; e.endpoint=base+'/health'; e.method='GET'; throw e;
+  } finally { window.clearTimeout(timeout); }
+
+  const body = {
+    prompt:String(prompt),
+    negative_prompt:String(options.negativePrompt || ''),
+    steps:Number(options.steps) || 20,
+    cfg:Number(options.cfg) || 7,
+    width:Math.max(256,Math.min(2048,Number(options.width)||512)),
+    height:Math.max(256,Math.min(2048,Number(options.height)||512))
+  };
+  if (Number.isFinite(Number(options.seed))) body.seed=Number(options.seed);
+  if (options.scheduler) body.scheduler=String(options.scheduler);
+
+  const response = await browserNetworkFetch(base + '/generate', {
+    method:'POST', cache:'no-store',
+    headers:{'Content-Type':'application/json',Accept:'text/event-stream, application/json'},
+    body:JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const raw=await response.text().catch(()=>'');
+    const e=new Error('Local Dream error '+response.status+': '+raw.slice(0,1000));
+    e.provider='Local Dream'; e.status=response.status; e.endpoint=base+'/generate'; e.method='POST'; e.rawResponse=raw; throw e;
+  }
+
+  const toDataUrl=(value)=>{
+    if(!value) return '';
+    if(typeof value==='string') return value.startsWith('data:') ? value : 'data:image/png;base64,'+value;
+    if(typeof value==='object') return toDataUrl(value.base64 || value.data || value.image || '');
+    return '';
+  };
+  const consume=(obj)=>{
+    if(!obj || typeof obj!=='object') return '';
+    if(obj.type==='error') throw new Error(obj.message || obj.error || 'Local Dream generation error');
+    return toDataUrl(obj.image || obj.result?.image || obj.output?.image || obj.data?.image);
+  };
+
+  const contentType=response.headers.get('content-type')||'';
+  if(!contentType.includes('text/event-stream') || !response.body){
+    const raw=await response.text();
+    try { const image=consume(JSON.parse(raw)); if(image) return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image]}; } catch (_) {}
+    throw new Error('Local Dream پاسخ تصویر قابل استفاده‌ای برنگرداند.');
+  }
+
+  const reader=response.body.getReader();
+  const decoder=new TextDecoder();
+  let buffer='', image='';
+  while(true){
+    const {value,done}=await reader.read();
+    buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+    const chunks=buffer.split(/\r?\n\r?\n/);
+    buffer=chunks.pop()||'';
+    for(const chunk of chunks){
+      const lines=chunk.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim());
+      if(!lines.length) continue;
+      const payload=lines.join('\n');
+      if(payload==='[DONE]') continue;
+      try { const found=consume(JSON.parse(payload)); if(found) image=found; } catch(error) {
+        if(error?.message && /Local Dream generation error/.test(error.message)) throw error;
+      }
+    }
+    if(done) break;
+  }
+  if(!image) throw new Error('Local Dream generation completed without an image payload.');
+  return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image]};
+}
+
 async function cloudflareImageGeneration(prompt, options = {}) {
   const accountId = getKey('shayn.cloudflare_account_id');
   const apiToken = getKey('shayn.cloudflare_api_token') || getKey('shayn.cloudflare_api_key');
@@ -1307,27 +1388,17 @@ export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const model=options.model||'black-forest-labs/flux-schnell';
-    // Image generation must receive only the user's visual request, not conversation-memory blobs.
     const enrichedPrompt=String(prompt).trim();
     const attempts=[];
-    const recordFailure=(provider,error)=>{
-      attempts.push({
-        provider,
-        status:error?.status||0,
-        endpoint:error?.endpoint||'',
-        method:error?.method||'',
-        message:error?.message||String(error),
-        rawResponse:error?.rawResponse||'',
-        cause:error?.cause?.message||''
-      });
-    };
+    const recordFailure=(provider,error)=>attempts.push({
+      provider,status:error?.status||0,endpoint:error?.endpoint||'',method:error?.method||'',
+      message:error?.message||String(error),rawResponse:error?.rawResponse||'',cause:error?.cause?.message||''
+    });
 
     try{
-      const result=await pollinationsImageGeneration(enrichedPrompt,options);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Pollinations',error); }
+      const result=await localDreamImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider); this.jobs.set(result.id,result); return result;
+    }catch(error){recordFailure('Local Dream',error);}
 
     const token=getKey('shayn.replicate_api_key');
     if(token){
@@ -1335,102 +1406,74 @@ export class ImageGenerationAgent {
         const proxy=getShaynProxyUrl();
         const parts=String(model).split('/');
         if(parts.length!==2) throw new Error('مدل Replicate باید به شکل owner/model باشد.');
-        const owner=encodeURIComponent(parts[0]);
-        const modelName=encodeURIComponent(parts[1]);
+        const owner=encodeURIComponent(parts[0]), modelName=encodeURIComponent(parts[1]);
         const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');
         const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
         let r=await browserNetworkFetch(url,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
-        // A static GitHub/Pages host may expose /api/replicate as GET-only and return 405.
-        // In that case, retry the official Replicate endpoint directly; if browser CORS blocks it,
-        // continue to the next provider instead of ending the whole image request.
-        if(r.status===405 && !proxy){
+        if(r.status===405&&!proxy){
           const directUrl='https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
-          try {
-            r=await browserNetworkFetch(directUrl,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
-          } catch (directError) {
-            directError.provider='Replicate';
-            directError.status=0;
-            directError.endpoint=directUrl;
-            directError.method='POST';
-            throw directError;
-          }
+          try{r=await browserNetworkFetch(directUrl,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});}
+          catch(directError){directError.provider='Replicate';directError.endpoint=directUrl;directError.method='POST';throw directError;}
         }
         if(!r.ok){
-          let detail=''; try{detail=(await r.text()).trim();}catch(_){}
+          let detail='';try{detail=(await r.text()).trim();}catch(_){}
           let message='Replicate error '+r.status;
-          if(detail){try{const data=JSON.parse(detail);message += ': '+(data.detail||data.error||data.message||detail);}catch(_){message += ': '+detail.slice(0,1000);}}
-          const e=new Error(message); e.provider='Replicate'; e.status=r.status; e.endpoint=url; e.method='POST'; e.rawResponse=detail; throw e;
+          if(detail){try{const data=JSON.parse(detail);message+=': '+(data.detail||data.error||data.message||detail);}catch(_){message+=': '+detail.slice(0,1000);}}
+          const e=new Error(message);e.provider='Replicate';e.status=r.status;e.endpoint=url;e.method='POST';e.rawResponse=detail;throw e;
         }
-        const job=await r.json();
-        this.jobs.set(job.id,job);
-        // Replicate predictions are asynchronous. Resolve the prediction to a final
-        // image output before handing it to Image Output Normalizer.
-        if (job?.id && /^(starting|processing)$/i.test(String(job.status || ''))) {
-          const pollUrl=proxy
-            ? proxy+'/v1/replicate/predictions/'+encodeURIComponent(job.id)
-            : '/api/replicate?path='+encodeURIComponent('/v1/predictions/'+job.id);
-          const started=Date.now();
-          let current=job;
-          while (Date.now()-started < (Number(options.timeoutMs) || 90000)) {
-            const poll=await browserNetworkFetch(pollUrl,{method:'GET',headers});
-            const rawPoll=await poll.text();
-            if(!poll.ok){
-              const e=new Error('Replicate polling error '+poll.status+': '+rawPoll.slice(0,1000));
-              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll; throw e;
-            }
-            try { current=JSON.parse(rawPoll); } catch (_) {
-              const e=new Error('Replicate polling returned invalid JSON.');
-              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll.slice(0,2000); throw e;
-            }
-            this.jobs.set(current.id || job.id,current);
-            if (/^(succeeded|failed|canceled|cancelled)$/i.test(String(current.status || ''))) break;
+        const job=await r.json();this.jobs.set(job.id,job);
+        if(job?.id&&/^(starting|processing)$/i.test(String(job.status||''))){
+          const pollUrl=proxy?proxy+'/v1/replicate/predictions/'+encodeURIComponent(job.id):'/api/replicate?path='+encodeURIComponent('/v1/predictions/'+job.id);
+          const started=Date.now();let current=job;
+          while(Date.now()-started<(Number(options.timeoutMs)||90000)){
+            const poll=await browserNetworkFetch(pollUrl,{method:'GET',headers});const rawPoll=await poll.text();
+            if(!poll.ok){const e=new Error('Replicate polling error '+poll.status+': '+rawPoll.slice(0,1000));e.provider='Replicate';e.status=poll.status;e.endpoint=pollUrl;e.method='GET';e.rawResponse=rawPoll;throw e;}
+            try{current=JSON.parse(rawPoll);}catch(_){throw Object.assign(new Error('Replicate polling returned invalid JSON.'),{provider:'Replicate',status:poll.status,endpoint:pollUrl,method:'GET',rawResponse:rawPoll.slice(0,2000)});}
+            this.jobs.set(current.id||job.id,current);
+            if(/^(succeeded|failed|canceled|cancelled)$/i.test(String(current.status||''))) break;
             await new Promise(resolve=>setTimeout(resolve,1200));
           }
-          if(!/^(succeeded)$/i.test(String(current.status || ''))) {
-            const e=new Error('Replicate prediction did not finish successfully: '+String(current.status || 'unknown'));
-            e.provider='Replicate'; e.status=200; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=JSON.stringify(current);
-            throw e;
-          }
+          if(!/^(succeeded)$/i.test(String(current.status||''))) throw Object.assign(new Error('Replicate prediction did not finish successfully: '+String(current.status||'unknown')),{provider:'Replicate',status:200,endpoint:pollUrl,method:'GET',rawResponse:JSON.stringify(current)});
           return current;
         }
         return job;
-      }catch(error){ recordFailure('Replicate',error); }
-    } else {
-      recordFailure('Replicate', new Error('کلید Replicate تنظیم نشده است.'));
-    }
+      }catch(error){recordFailure('Replicate',error);}
+    }else recordFailure('Replicate',new Error('کلید Replicate تنظیم نشده است.'));
 
-    try{
-      const result=await huggingFaceImageGeneration(enrichedPrompt,options);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Hugging Face',error); }
+    if(getKey('shayn.cloudflare_account_id')&&getKey('shayn.cloudflare_api_token')){
+      try{
+        const result=await cloudflareImageGeneration(enrichedPrompt,options);
+        result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+      }catch(error){recordFailure('Cloudflare Workers AI',error);}
+    }else recordFailure('Cloudflare Workers AI',new Error('کلید/شناسه حساب Cloudflare تنظیم نشده است.'));
 
-    try{
-      const result=await cloudflareImageGeneration(enrichedPrompt,options);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Cloudflare Workers AI',error); }
+    if(getKey('shayn.huggingface_api_key')){
+      try{
+        const result=await huggingFaceImageGeneration(enrichedPrompt,options);
+        result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+      }catch(error){recordFailure('Hugging Face',error);}
+    }else recordFailure('Hugging Face',new Error('کلید Hugging Face تنظیم نشده است.'));
 
-    const finalError=new Error(
-      'همه مسیرهای تولید تصویر شکست خوردند.\n' +
-      attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n')
-    );
-    finalError.provider='Image Generation Fallback Chain';
-    finalError.attempts=attempts.length;
-    finalError.details=attempts;
-    finalError.context={providers:['Pollinations','Replicate','Hugging Face','Cloudflare Workers AI'],model};
+    if(getKey('shayn.pollinations_api_key')){
+      try{
+        const result=await pollinationsImageGeneration(enrichedPrompt,options);
+        result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+      }catch(error){recordFailure('Pollinations',error);}
+    }else recordFailure('Pollinations',new Error('کلید Pollinations تنظیم نشده است؛ از مسیر کلیددار عبور شد.'));
+
+    const finalError=new Error('همه مسیرهای تولید تصویر شکست خوردند.\n'+attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n'));
+    finalError.provider='Image Generation Fallback Chain';finalError.attempts=attempts.length;finalError.details=attempts;
+    finalError.context={providers:['Local Dream','Replicate','Cloudflare Workers AI','Hugging Face','Pollinations'],model};
     throw finalError;
   }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
   getImageCapabilities(){return {
-    providers:['Pollinations','Replicate','Hugging Face','Cloudflare Workers AI'],
-    primary:'Pollinations',
-    fallback:['Replicate','Hugging Face','Cloudflare Workers AI'],
-    ready:!!(getKey('shayn.replicate_api_key')||getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_account_id'))
+    providers:['Local Dream','Replicate','Cloudflare Workers AI','Hugging Face','Pollinations'],
+    primary:'Local Dream',
+    fallback:['Replicate','Cloudflare Workers AI','Hugging Face','Pollinations'],
+    ready:true
   };}
 }
 export const imageGenerationAgent = new ImageGenerationAgent();
