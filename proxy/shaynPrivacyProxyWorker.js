@@ -70,21 +70,14 @@ export default {
       return new Response(response.body,{status:response.status,statusText:response.statusText,headers:responseHeaders});
     }
 
-    if (request.method !== 'POST') {
-      return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), {
-        status: 405,
-        headers: { ...headers, 'Content-Type': 'application/json' }
-      });
-    }
-
     const match = url.pathname.match(/^\/v1\/(openai|groq|grok|replicate)(?:\/models\/[^/]+\/predictions)?$/);
-    if (!match) {
-      return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), {
-        status: 404,
-        headers: { ...headers, 'Content-Type': 'application/json' }
-      });
+    if (match && match[1] === 'replicate' && request.method === 'GET' && url.pathname === '/v1/replicate/account') {
+      const response = await fetch('https://api.replicate.com/v1/account', { method:'GET', headers: cleanHeaders(request) });
+      const responseHeaders = new Headers(response.headers); responseHeaders.set('Access-Control-Allow-Origin', origin || '*'); responseHeaders.set('Vary','Origin');
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers:responseHeaders});
     }
-
+    if (request.method !== 'POST') return new Response(JSON.stringify({ error: { message: 'Only POST is allowed.' } }), { status: 405, headers: { ...headers, 'Content-Type': 'application/json' } });
+    if (!match) return new Response(JSON.stringify({ error: { message: 'Unknown Shayn proxy route.' } }), { status: 404, headers: { ...headers, 'Content-Type': 'application/json' } });
     let target = TARGETS[match[1]];
     if (match[1] === 'replicate') {
       const modelPath = url.pathname.match(/^\/v1\/replicate\/models\/([A-Za-z0-9._-]+)\/predictions$/);
@@ -93,12 +86,7 @@ export default {
     }
     const upstreamHeaders = cleanHeaders(request);
     const body = await request.arrayBuffer();
-
-    const response = await fetch(target, {
-      method: 'POST',
-      headers: upstreamHeaders,
-      body
-    });
+    const response = await fetch(target, { method: 'POST', headers: upstreamHeaders, body });
 
     const responseHeaders = new Headers(response.headers);
     responseHeaders.set('Access-Control-Allow-Origin', origin || '*');
