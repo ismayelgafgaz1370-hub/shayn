@@ -1458,6 +1458,33 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
   }
 }
 
+
+
+/* نمایش خروجی رسانه‌ای واقعی در چت */
+function renderMediaResult(value) {
+  const raw = typeof value === 'string' ? value : JSON.stringify(value || '');
+  let parsed = null; try { parsed = JSON.parse(raw); } catch (_) {}
+  const output = parsed?.output ?? parsed;
+  const urls = Array.isArray(output) ? output : (typeof output === 'string' ? [output] : []);
+  const mediaUrls = urls.filter(u => /^https?:\/\//i.test(String(u)));
+  if (!mediaUrls.length) return false;
+  $('#welcome')?.remove();
+  mediaUrls.forEach((url) => {
+    const row=document.createElement('div'); row.className='msg msg--agent';
+    const bubble=document.createElement('div'); bubble.className='msg__bubble';
+    const clean=String(url).split('?')[0].toLowerCase();
+    if (/\.(png|jpe?g|webp|gif|avif)(?:$|\.)/.test(clean)) {
+      const img=document.createElement('img'); img.className='msg__image'; img.src=url; img.alt='تصویر تولیدشده توسط شاین'; img.loading='lazy'; img.addEventListener('click',()=>openImageViewer(url,'shayn-generated-image')); bubble.appendChild(img);
+    } else if (/\.(mp4|webm|mov|m4v|ogg)(?:$|\.)/.test(clean)) {
+      const video=document.createElement('video'); video.className='msg__video'; video.controls=true; video.playsInline=true; video.preload='metadata'; video.src=url; bubble.appendChild(video);
+    } else {
+      const link=document.createElement('a'); link.href=url; link.target='_blank'; link.rel='noopener'; link.textContent='باز کردن رسانه تولیدشده توسط شاین'; bubble.appendChild(link);
+    }
+    row.appendChild(bubble); messagesEl?.appendChild(row);
+  });
+  if (messagesEl) messagesEl.scrollTop=messagesEl.scrollHeight;
+  return true;
+}
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -1587,6 +1614,11 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
+        if (renderMediaResult(coreResult)) {
+          if (shaynCore) await shaynCore.rememberConversation('assistant', 'رسانه تولید و در چت نمایش داده شد.');
+          renderTitle('گفتگوی جدید'); renderAll();
+          return;
+        }
         const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
