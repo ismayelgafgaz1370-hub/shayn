@@ -155,7 +155,10 @@ async function speakWithShaynVits(text) {
     throw error;
   }
   if (!shaynVitsAudioContext) {
-    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: tts.sampleRate || 22050 });
+    // Let Android/Chrome choose its native output sample rate. The generated
+    // VITS buffer keeps its own sample rate, so forcing 22050 Hz here is not
+    // necessary and can make some mobile audio outputs fail silently.
+    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
   }
   if (shaynVitsAudioContext.state !== 'running') {
     await shaynVitsAudioContext.resume();
@@ -227,7 +230,13 @@ async function speakWithShaynVits(text) {
   }
   const source = shaynVitsAudioContext.createBufferSource();
   source.buffer = buffer;
-  source.connect(shaynVitsAudioContext.destination);
+
+  // Use an explicit gain node so the generated samples are routed through a
+  // real Web Audio output node at full volume on mobile Chrome.
+  const gain = shaynVitsAudioContext.createGain();
+  gain.gain.value = 1;
+  source.connect(gain);
+  gain.connect(shaynVitsAudioContext.destination);
   shaynVitsSource = source;
 
   return await new Promise((resolve, reject) => {
@@ -246,8 +255,17 @@ async function speakWithShaynVits(text) {
     };
     const playbackTimeout = setTimeout(() => finish(true), playbackTimeoutMs);
     try {
+      if (shaynVitsAudioContext.state !== 'running') {
+        throw new Error('AudioContext stopped before VITS playback');
+      }
       source.start(0);
-      recordVitsDiagnostic({ stage: 'playback-started', bufferDuration: buffer.duration, contextState: shaynVitsAudioContext.state });
+      recordVitsDiagnostic({
+        stage: 'playback-started',
+        bufferDuration: buffer.duration,
+        contextState: shaynVitsAudioContext.state,
+        destinationChannels: shaynVitsAudioContext.destination?.channelCount || 0,
+        destinationMaxChannels: shaynVitsAudioContext.destination?.maxChannelCount || 0
+      });
     } catch (error) {
       if (shaynVitsSource === source) shaynVitsSource = null;
       recordVitsDiagnostic({ stage: 'playback-error', error: error?.message || String(error) });
