@@ -1741,6 +1741,9 @@ async function handleUserInput(userInput, options = {}) {
       renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
     }
     renderMessages(assistantReply, 'agent');
+    // هر پاسخ متنی شاین، بعد از نمایش در چت، خودکار با صدای فارسی خوانده می‌شود.
+    try { await unlockShaynAudio(); } catch (_) {}
+    speakShayn(assistantReply);
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
 
   } catch (error) {
