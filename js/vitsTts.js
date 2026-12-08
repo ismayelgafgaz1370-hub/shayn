@@ -58,12 +58,11 @@ async function ensureShaynVits() {
   if (shaynVitsReady) return shaynVitsReady;
   shaynVitsReady = (async () => {
     // The tiny browser wrapper is kept outside Shayn; only the VITS engine is used.
-    window.Module = window.Module || {};
+    window.Module = {};
     window.Module.locateFile = (file) => SHAYN_VITS_BASE + file;
-    const runtimeReady = waitForVitsRuntime();
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx.js');
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx-wasm-main.js');
-    return runtimeReady;
+    return await waitForVitsRuntime();
   })().catch(error => {
     shaynVitsReady = null;
     throw error;
@@ -106,7 +105,7 @@ async function speakWithShaynVits(text) {
 
   const tts = await ensureShaynVits();
   if (!shaynVitsAudioContext) {
-    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 22050 });
   }
   await shaynVitsAudioContext.resume();
 
