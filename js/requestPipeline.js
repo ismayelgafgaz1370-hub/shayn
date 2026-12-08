@@ -205,7 +205,6 @@ export class ShaynCore2Reasoner {
         normalizedInput: request.normalized,
         immutableOriginal: request.original,
         language: request.language,
-        surface: request.surface
       },
       memoryContext: context.memoryContext || '',
       successCriteria: [
@@ -417,7 +416,7 @@ export class ShaynFiveCorePipeline {
 
     this.lastTrace = {
       tree: 'user->core1->core2->core3->agent->core4->core5->user',
-      core1: { normalized: c1.normalized, language: c1.language, surface: c1.surface },
+      core1: { normalized: c1.normalized, language: c1.language },
       core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning, retryContext: c2.memoryContext || '' },
       core3: { agent: c3.agent, instruction: c3.instruction },
       agent: { completed: true, name: c3.agent, executionMode: c2.executionMode },
