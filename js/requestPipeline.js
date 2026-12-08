@@ -1,4 +1,4 @@
-// Shayn Five-Core Pipeline v4.0.0
+// Shayn Five-Core Pipeline v4.1.0
 // Contract:
 // Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
 // Core 2 = Shayn's main brain. It interprets the normalized request and produces the execution plan. It never selects an Agent.
@@ -298,7 +298,27 @@ export class ShaynCore5PresentationCompiler {
   prepare(processed) {
     const detectFinalType = (value) => {
       const raw = typeof value === 'string' ? value.trim() : '';
-      const candidate = typeof unwrapResult(value) === 'string' ? unwrapResult(value).trim() : '';
+      const unwrapForDetection = (input, depth = 0) => {
+        if (depth > 8 || input == null) return '';
+        if (typeof input === 'string') return input.trim();
+        if (Array.isArray(input)) {
+          for (const item of input) {
+            const found = unwrapForDetection(item, depth + 1);
+            if (found) return found;
+          }
+          return '';
+        }
+        if (typeof input === 'object') {
+          for (const key of ['output','url','mediaUrl','image_url','audio_url','video_url','file_url','download_url']) {
+            if (input[key] != null) {
+              const found = unwrapForDetection(input[key], depth + 1);
+              if (found) return found;
+            }
+          }
+        }
+        return '';
+      };
+      const candidate = unwrapForDetection(value);
       const text = candidate || raw;
       if (/^data:image\//i.test(text) || /\.(?:png|jpe?g|gif|webp|svg)(?:\?|#|$)/i.test(text)) return 'image';
       if (/^data:audio\//i.test(text) || /\.(?:mp3|wav|ogg|m4a|aac)(?:\?|#|$)/i.test(text)) return 'audio';
@@ -332,6 +352,7 @@ export class ShaynCore5PresentationCompiler {
         const detected = detectFinalType(processed.payload);
         if (detected !== 'text') return detected;
         const hasMediaPayload = processed.payload instanceof Blob ||
+          Array.isArray(processed.payload) ||
           (typeof processed.payload === 'string' && /^(?:data:|https?:\/\/|blob:)/i.test(processed.payload.trim())) ||
           (processed.payload && typeof processed.payload === 'object' && (
             processed.payload.output || processed.payload.url || processed.payload.mediaUrl ||
