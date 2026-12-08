@@ -1171,6 +1171,69 @@ function setApiKeyLight(inputId, state) {
   light.title = state === 'connected' ? 'کلید متصل است' : state === 'saved' ? 'کلید ذخیره شده است' : 'کلیدی ذخیره نشده است';
   light.setAttribute('aria-label', light.title);
 }
+const SHAYN_KEY_VAULT_DB = 'shayn-key-vault-v1';
+const SHAYN_KEY_VAULT_STORE = 'keys';
+
+function openShaynKeyVault() {
+  return new Promise((resolve, reject) => {
+    try {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const request = indexedDB.open(SHAYN_KEY_VAULT_DB, 1);
+      request.onupgradeneeded = () => {
+        try {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(SHAYN_KEY_VAULT_STORE)) {
+            db.createObjectStore(SHAYN_KEY_VAULT_STORE);
+          }
+        } catch (error) { reject(error); }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Key vault open failed'));
+    } catch (error) { reject(error); }
+  });
+}
+async function setPersistentApiKey(storageKey, value) {
+  if (!storageKey) return;
+  try {
+    const db = await openShaynKeyVault();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHAYN_KEY_VAULT_STORE, 'readwrite');
+      tx.objectStore(SHAYN_KEY_VAULT_STORE).put(String(value || ''), storageKey);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Key vault write failed'));
+      tx.onabort = () => reject(tx.error || new Error('Key vault write aborted'));
+    });
+    db.close();
+  } catch (_) {}
+}
+async function getPersistentApiKey(storageKey) {
+  if (!storageKey) return '';
+  try {
+    const db = await openShaynKeyVault();
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHAYN_KEY_VAULT_STORE, 'readonly');
+      const request = tx.objectStore(SHAYN_KEY_VAULT_STORE).get(storageKey);
+      request.onsuccess = () => resolve(request.result || '');
+      request.onerror = () => reject(request.error || new Error('Key vault read failed'));
+    });
+    db.close();
+    return String(value || '').trim();
+  } catch (_) { return ''; }
+}
+async function deletePersistentApiKey(storageKey) {
+  if (!storageKey) return;
+  try {
+    const db = await openShaynKeyVault();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHAYN_KEY_VAULT_STORE, 'readwrite');
+      tx.objectStore(SHAYN_KEY_VAULT_STORE).delete(storageKey);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Key vault delete failed'));
+      tx.onabort = () => reject(tx.error || new Error('Key vault delete aborted'));
+    });
+    db.close();
+  } catch (_) {}
+}
 function getStoredApiKey(storageKey) {
   if (!storageKey) return '';
   try {
@@ -1179,6 +1242,30 @@ function getStoredApiKey(storageKey) {
     const mirror = localStorage.getItem('shayn.api_key.' + storageKey.replace(/^shayn\./, '')) || '';
     return mirror.trim();
   } catch (_) { return ''; }
+}
+async function hydrateApiKeyFieldsFromVault() {
+  for (const [inputId, storageKey] of Object.entries(API_KEY_INPUT_MAP)) {
+    if (!storageKey || inputId === 'customApiKey') continue;
+    const input = $('#' + inputId);
+    if (!input) continue;
+    let saved = getStoredApiKey(storageKey);
+    if (!saved) {
+      saved = await getPersistentApiKey(storageKey);
+      if (saved) {
+        try {
+          localStorage.setItem(storageKey, saved);
+          localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), saved);
+        } catch (_) {}
+      }
+    } else {
+      setPersistentApiKey(storageKey, saved);
+    }
+    if (saved) {
+      input.value = saved;
+      if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = saved;
+      setApiKeyLight(inputId, 'saved');
+    }
+  }
 }
 function initApiKeyFields() {
   Object.entries(API_KEY_INPUT_MAP).forEach(([inputId, storageKey]) => {
@@ -1207,6 +1294,7 @@ function saveApiKey(storageKey, inputId, label) {
     if (storageKey) {
       localStorage.removeItem(storageKey);
       localStorage.removeItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''));
+      deletePersistentApiKey(storageKey);
     }
     if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = '';
     if (input) input.value = '';
@@ -1220,6 +1308,7 @@ function saveApiKey(storageKey, inputId, label) {
   // هر کلید فقط زیر شناسه مخصوص خودش ذخیره می‌شود؛ ذخیره یک سرویس هیچ کلید سرویس دیگری را لمس نمی‌کند.
   localStorage.setItem(storageKey, entered);
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), entered);
+  setPersistentApiKey(storageKey, entered);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = entered;
   input.value = entered;
   apiKeyConnectionState.set(inputId, false);
@@ -3071,7 +3160,9 @@ bind($('#saveCustomApiKey'), 'click', () => {
   const name = ($('#customApiKeyName')?.value || '').trim();
   const key = ($('#customApiKey')?.value || '').trim();
   if (!name || !key) return notify('نام سرویس و کلید را وارد کن.', true);
-  localStorage.setItem('shayn.custom_api_key.' + name.toLowerCase().replace(/[^a-z0-9_-]+/g,'_'), key);
+  const customStorageKey = 'shayn.custom_api_key.' + name.toLowerCase().replace(/[^a-z0-9_-]+/g,'_');
+  localStorage.setItem(customStorageKey, key);
+  setPersistentApiKey(customStorageKey, key);
   $('#customApiKeyName').value = ''; $('#customApiKey').value = '';
   notify('کلید سرویس سفارشی ذخیره شد.');
 });
@@ -3186,6 +3277,7 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
 })();
 
 loadKeys();
+hydrateApiKeyFieldsFromVault().catch(() => {});
 applyTheme(localStorage.getItem('shayn.dark_mode') === null
   ? ($('#darkToggle')?.checked ?? true)
   : localStorage.getItem('shayn.dark_mode') === '1');
