@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="107" />
+  <meta name="shayn-build" content="109" />
   <title>شاین</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=43" />
   <link rel="apple-touch-icon" href="favicon.svg?v=43" />
@@ -98,7 +98,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="شماره نسخه تست: 108">نسخه تست <strong>108</strong></div>
+          <div class="welcome__change-number" id="buildVersionMarker" aria-label="شماره نسخه تست">نسخه تست <strong>109</strong></div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -495,6 +495,9 @@
 
 <script>
 (() => { const v=document.getElementById('shaynDemoVideo'); if(!v)return; const stop=()=>{if(v.currentTime>=3){v.pause();v.currentTime=3;}}; v.addEventListener('timeupdate',stop); v.addEventListener('loadedmetadata',()=>{if(v.duration<3) v.setAttribute('data-duration',String(v.duration));}); })();
+</script>
+<script>
+(() => { const syncBuildMarker = () => { const version = document.querySelector('meta[name="shayn-build"]')?.content; const marker = document.getElementById("buildVersionMarker"); if (version && marker) { marker.querySelector("strong").textContent = version; marker.setAttribute("aria-label", `شماره نسخه تست: ${version}`); } }; syncBuildMarker(); document.addEventListener("DOMContentLoaded", syncBuildMarker); })();
 </script>
 </body>
 </html>
