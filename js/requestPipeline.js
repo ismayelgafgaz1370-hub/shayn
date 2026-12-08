@@ -37,6 +37,13 @@ function unique(list) {
   return [...new Set((Array.isArray(list) ? list : []).map(cleanText).filter(Boolean))];
 }
 
+function classifyRequestMode(text) {
+  const value = cleanText(text);
+  if (explicitIntent(value)) return 'execution';
+  const executable = /من\s+کجام|موقعیت|لوکیشن|location|پیدا\s+کن|جستجو\s*کن|جست‌وجو\s*کن|بگرد|بساز|درست\s+کن|تولید\s+کن|باز\s*کن|اجرا\s+کن|ارسال\s+کن|بفرست|ذخیره\s+کن|یادآوری\s+کن|رزرو\s+کن|بخر|بفروش|دانلود\s+کن|آپلود\s+کن|ترجمه\s+کن|خلاصه\s+کن|تبدیل\s+کن/i;
+  return executable.test(value) ? 'execution' : 'chat';
+}
+
 function explicitIntent(text) {
   const value = cleanText(text);
   // This is a deterministic safety net for obvious executable media commands.
@@ -137,6 +144,7 @@ export class ShaynCore1LanguageAdapter {
       normalized,
       language: /[\u0600-\u06FF]/.test(original) ? 'fa' : 'unknown',
       // Core 1 deliberately exposes no intent, agent, execution, validation or presentation decision.
+      requestType: classifyRequestMode(normalized),
       decision: null,
       agent: null,
       receivedAt: new Date().toISOString()
@@ -154,6 +162,8 @@ export class ShaynCore2Reasoner {
 
   async decide(request, context = {}) {
     const explicit = explicitIntent(request.normalized);
+    if (request.requestType === 'chat') return { ...request, core: 2, contract: 'reasoned-plan', route: 'chat', intent: 'chat', goal: request.normalized, agent: null, confidence: 1, reasoning: { selectedBy: 'core1-chat-classification', noAgentRequired: true }, constraints: [], memoryNeed: 'none', approvalRequired: false, executionMode: 'chat', handoff: { fromCore: 1, toCore: 'chat-ui', normalizedInput: request.normalized, immutableOriginal: request.original, language: request.language }, memoryContext: context.memoryContext || '', successCriteria: ['نمایش درخواست در رابط گفت‌وگوی عادی'], priority: 'normal', decidedAt: new Date().toISOString() };
+
     let understood = null;
     if (this.understanding) {
       try { understood = this.understanding.understand(request.normalized); } catch (_) { understood = null; }
@@ -388,7 +398,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '4.0.0';
+    this.version = '4.1.0';
     this.lastTrace = null;
   }
 
@@ -417,6 +427,10 @@ export class ShaynFiveCorePipeline {
         retryAttempt: attempt + 1
       };
       c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1, retryContext));
+      if (c2.route === 'chat') {
+        this.lastTrace = { tree: 'user->core1->core2->chat-ui', core1: { normalized: c1.normalized, language: c1.language, requestType: c1.requestType }, core2: { route: 'chat', intent: 'chat', reasoning: c2.reasoning }, core3: { skipped: true }, agent: { skipped: true }, core4: { skipped: true }, core5: { skipped: true } };
+        return { pipelineVersion: this.version, ok: true, directToChat: true, chatInput: c1.original, trace: this.lastTrace, cores: { core1: c1, core2: c2 } };
+      }
       c3 = validateCoreContract(3, 'agent-command', this.core3.compile(c2));
 
       try {
