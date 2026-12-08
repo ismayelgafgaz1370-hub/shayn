@@ -380,8 +380,9 @@ let shaynTtsAudio = null;
 const SHAYN_TTS_SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let shaynTtsUnlocked = false;
 
-function unlockShaynAudio() {
+async function unlockShaynAudio() {
   try {
+    try { await shaynVitsTtsReady.then(v => v?.resume?.()); } catch (_) {}
     if (!shaynTtsAudio) {
       shaynTtsAudio = new Audio();
       shaynTtsAudio.preload = 'auto';
@@ -454,7 +455,7 @@ function speakWithNativeFallback(text) {
 }
 
 async function speakShayn(text) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
 
   // Single output path: Shayn response text -> TTS -> speaker.
