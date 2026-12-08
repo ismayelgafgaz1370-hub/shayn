@@ -8,7 +8,7 @@ let nextPlayTime = 0;
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./js/tinyAvaTtsWorker.js?v=1');
+  worker = new Worker('./js/tinyAvaTtsWorker.js?v=2');
   return worker;
 }
 function stopAudio() {
@@ -31,6 +31,16 @@ function enqueue(samples, sampleRate) {
   activeAudio.push(source);
   source.onended = () => { activeAudio = activeAudio.filter(x => x !== source); };
 }
+function unlockAudio() {
+  try {
+    if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  } catch (_) {}
+}
+window.addEventListener('pointerdown', unlockAudio, {passive:true});
+window.addEventListener('touchstart', unlockAudio, {passive:true});
+window.addEventListener('keydown', unlockAudio, {passive:true});
+
 function ensureReady() {
   if (readyPromise) return readyPromise;
   const w = getWorker();
@@ -87,6 +97,7 @@ export const tinyAvaTts = {
     stopAudio();
     return true;
   },
-  load() { return ensureReady(); }
+  load() { return ensureReady(); },
+  unlock() { unlockAudio(); return true; }
 };
 window.tinyAvaTts = tinyAvaTts;
