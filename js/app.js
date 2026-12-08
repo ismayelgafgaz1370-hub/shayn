@@ -1247,7 +1247,7 @@ function normalizeApiKey(value) {
 const API_KEY_INPUT_MAP = {
   geminiApiKey:'shayn.gemini_api_key', openrouterApiKey:'shayn.openrouter_api_key', cloudflareAiKey:'shayn.cloudflare_ai_api_key',
   nvidiaNimKey:'shayn.nvidia_nim_api_key', openaiApiKey:'shayn.openai_api_key', githubApiKey:'shayn.github_api_key',
-  telegramApiKey:'shayn.telegram_api_key', replicateApiKey:'shayn.replicate_api_key', tavilyApiKeyPanel:'shayn.tavily_api_key',
+  telegramApiKey:'shayn.telegram_api_key', replicateApiKey:'shayn.replicate_api_key', pollinationsApiKey:'shayn.pollinations_api_key', tavilyApiKeyPanel:'shayn.tavily_api_key',
   braveSearchApiKey:'shayn.brave_search_api_key', groqApiKeyPanel:'shayn.groq_api_key', grokApiKey:'shayn.grok_api_key',
   hiphapApiKey:'shayn.hiphap_api_key', anthropicApiKey:'shayn.anthropic_api_key', deepseekApiKey:'shayn.deepseek_api_key',
   mistralApiKey:'shayn.mistral_api_key', perplexityApiKey:'shayn.perplexity_api_key', togetherApiKey:'shayn.together_api_key',
@@ -1422,7 +1422,7 @@ function setApiKeyStatus(label, ok, detail = '') {
 async function testApiKey(kind, label) {
   const keyMap = {
     openai:'shayn.openai_api_key', github:'shayn.github_api_key', telegram:'shayn.telegram_api_key',
-    replicate:'shayn.replicate_api_key', tavily:'shayn.tavily_api_key', braveSearch:'shayn.brave_search_api_key', groq:'shayn.groq_api_key',
+    replicate:'shayn.replicate_api_key', pollinations:'shayn.pollinations_api_key', tavily:'shayn.tavily_api_key', braveSearch:'shayn.brave_search_api_key', groq:'shayn.groq_api_key',
     grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key',
     anthropic:'shayn.anthropic_api_key', gemini:'shayn.gemini_api_key', openrouter:'shayn.openrouter_api_key',
     deepseek:'shayn.deepseek_api_key', mistral:'shayn.mistral_api_key', perplexity:'shayn.perplexity_api_key',
@@ -1445,6 +1445,7 @@ async function testApiKey(kind, label) {
     if (kind === 'groq') url = 'https://api.groq.com/openai/v1/models';
     if (kind === 'github') url = 'https://api.github.com/user';
     if (kind === 'telegram') { url = 'https://api.telegram.org/bot' + key + '/getMe'; init = { method:'GET' }; }
+    if (kind === 'pollinations') { url = 'https://gen.pollinations.ai/image/test?model=black-forest-labs%2Fflux.1-schnell'; }
     if (kind === 'replicate') { const proxy = getProxyUrl(); url = proxy ? proxy + '/v1/replicate/account' : '/api/replicate?path=/v1/account'; }
     if (kind === 'tavily') {
       url = 'https://api.tavily.com/search';
@@ -3220,7 +3221,7 @@ initApiKeyFields();
 bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
-bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate'));
+bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate')); bind($('#savePollinationsKey'), 'click', () => saveApiKey('shayn.pollinations_api_key','pollinationsApiKey','Pollinations')); bind($('#testPollinationsKey'), 'click', () => testApiKey('pollinations','Pollinations'));
 bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily'));
 bind($('#saveBraveSearchKey'), 'click', () => saveApiKey('shayn.brave_search_api_key','braveSearchApiKey','Brave Search')); bind($('#testTavilyKey'), 'click', () => testApiKey('tavily','Tavily'));
 bind($('#testBraveSearchKey'), 'click', () => testApiKey('braveSearch','Brave Search'));
