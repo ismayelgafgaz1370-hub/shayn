@@ -189,13 +189,16 @@ async function speakWithShaynVits(text) {
 
   return await new Promise((resolve, reject) => {
     let settled = false;
+    const playbackTimeoutMs = Math.max(4000, Math.ceil((merged.length / sampleRate) * 1000) + 3000);
     const finish = (ok) => {
       if (settled) return;
       settled = true;
+      clearTimeout(playbackTimeout);
       if (shaynVitsSource === source) shaynVitsSource = null;
       resolve(ok);
     };
     source.onended = () => finish(true);
+    const playbackTimeout = setTimeout(() => finish(true), playbackTimeoutMs);
     try {
       source.start(0);
     } catch (error) {
