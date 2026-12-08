@@ -608,10 +608,10 @@ async function startLiveKitVoiceConversation() {
       voiceAgent.start({
         roomName: 'shayn-personal',
         participantName: 'shayn-user',
-        publishMicrophone: false,
+        publishMicrophone: true,
         publishCamera: false
       }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال LiveKit بیش از حد طول کشید')), 7000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال LiveKit بیش از حد طول کشید')), 10000))
     ]);
 
     const { room, livekit } = liveKitSession;
@@ -678,33 +678,11 @@ async function startLiveKitVoiceConversation() {
     voiceBtnState(true);
 
     // A real live call requires BOTH a remote Voice Agent and a remote audio track.
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    await new Promise(resolve => setTimeout(resolve, 6000));
     if (!remoteAgentDetected) throw new Error('Voice Agent شاین وارد Room نشد');
     if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
 
-    // خوشامد اولیه قبل از باز کردن میکروفون پخش می‌شود تا صدای شاین وارد میکروفون نشود.
-    try {
-      const greeting = 'سلام، شاین وصله. آماده‌ام، بگو چه کاری انجام بدم.';
-      voiceSpeaking = true;
-      updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
-      await speakShayn(greeting);
-    } catch (_) {
-      // اگر TTS مرورگر در دسترس نبود، اتصال همچنان ادامه پیدا می‌کند.
-    } finally {
-      voiceSpeaking = false;
-    }
-
-    // بعد از خوشامد، میکروفون را برای مکالمه دوطرفه روشن می‌کنیم.
-    try {
-      await room.localParticipant.setMicrophoneEnabled(true, {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      });
-    } catch (_) {
-      await room.localParticipant.setMicrophoneEnabled(true).catch(() => {});
-    }
-
+    // میکروفون از لحظه اتصال فعال است تا Agent بتواند STT را شروع کند و پاسخ صوتی برگرداند.
     settled = true;
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
 
@@ -738,7 +716,8 @@ async function stopLiveKitVoiceConversation() {
 
 async function toggleVoiceConversation() {
   if (liveKitSession) {
-    await stopLiveKitVideoConversation();
+    await stopLiveKitVoiceConversation();
+    shaynVoiceMode = 'idle';
     return;
   }
   if (visionActive) stopVisionConversation();
@@ -747,7 +726,17 @@ async function toggleVoiceConversation() {
     return;
   }
 
-  // مکالمه پایه شاین مستقل از LiveKit اجرا می‌شود تا پاسخ صوتی محلی مستقیماً پخش شود.
+  // اگر LiveKit تنظیم شده باشد، مسیر اصلی تماس صوتی از LiveKit استفاده می‌کند.
+  // در صورت شکست، همان لحظه به موتور صوتی محلی مرورگر برمی‌گردیم.
+  const liveKit = await liveKitReady;
+  if (liveKit?.isConfigured?.()) {
+    const connected = await startLiveKitVoiceConversation();
+    if (connected) {
+      shaynVoiceMode = 'voice';
+      return;
+    }
+  }
+
   const recognition = getSpeechRecognition();
   if (!recognition) {
     notify('تماس زنده در دسترس نبود و تبدیل گفتار به متن این مرورگر هم پشتیبانی نمی‌شود.', true);
