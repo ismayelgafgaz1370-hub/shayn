@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: shayn-replicate-relay
+    runtime: node
+    rootDir: render-relay
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://ismayelgafgaz1370-hub.github.io
