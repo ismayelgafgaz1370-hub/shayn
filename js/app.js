@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=70', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=71', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const shaynVitsTtsReady = import('./vitsTts.js?v=61').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=62').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -436,6 +436,7 @@ function speakWithNativeFallback(text) {
       const clean = String(text || '').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) return resolve(false);
       window.speechSynthesis.cancel();
+      window.speechSynthesis.resume?.();
       const utterance = new SpeechSynthesisUtterance(clean);
       utterance.lang = 'fa-IR';
       utterance.rate = 0.96;
@@ -1742,9 +1743,6 @@ async function handleUserInput(userInput, options = {}) {
       renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
     }
     renderMessages(assistantReply, 'agent');
-    // هر پاسخ متنی شاین، بعد از نمایش در چت، خودکار با صدای فارسی خوانده می‌شود.
-    try { await unlockShaynAudio(); } catch (_) {}
-    speakShayn(assistantReply);
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
 
   } catch (error) {
