@@ -1004,7 +1004,28 @@ function renderDiagnosticReports(){
   const body=$('#diagnosticModalBody'), count=$('#diagnosticCount'); if(!body)return;
   const reports=getDiagnosticReports(); if(count)count.textContent=reports.length+' گزارش';
   if(!reports.length){body.innerHTML='<div class="diagnostic-empty">هنوز گزارش عیب‌یابی ثبت نشده است.</div>';return;}
-  body.innerHTML=reports.map(r=>'<article class="diagnostic-report diagnostic-report--'+escapeOperationText(r.level)+'"><div class="diagnostic-report__head"><strong>'+escapeOperationText(r.title)+'</strong><time>'+escapeOperationText(formatOperationTime(r.time))+'</time></div>'+(r.request?'<div class="diagnostic-report__row"><b>درخواست:</b> '+escapeOperationText(r.request)+'</div>':'')+(r.section?'<div class="diagnostic-report__row"><b>بخش مشکل‌دار:</b> '+escapeOperationText(r.section)+'</div>':'')+(r.path?'<div class="diagnostic-report__row"><b>فایل مرتبط:</b> '+escapeOperationText(r.path)+'</div>':'')+'<div class="diagnostic-report__message">'+escapeOperationText(r.message).replace(/\n/g,'<br>')+'</div>'+(r.details.length?'<div class="diagnostic-report__details">'+r.details.map(d=>'<div>• '+escapeOperationText(d)+'</div>').join('')+'</div>':'')+'</article>').join('');
+  body.innerHTML=reports.map(r=>{
+    const meta=[];
+    if(r.provider)meta.push('سرویس: '+r.provider);
+    if(r.status)meta.push('کد HTTP: '+r.status);
+    if(r.method)meta.push('روش: '+r.method);
+    if(r.endpoint)meta.push('مسیر سرویس: '+r.endpoint);
+    if(r.file)meta.push('فایل: '+r.file);
+    if(r.functionName)meta.push('تابع: '+r.functionName);
+    if(r.attempts)meta.push('تعداد تلاش‌ها: '+r.attempts);
+    if(r.cause)meta.push('علت داخلی: '+r.cause);
+    const raw=r.rawResponse?'<div class="diagnostic-report__row"><b>پاسخ خام سرویس:</b> '+escapeOperationText(r.rawResponse).replace(/\\n/g,'<br>')+'</div>':'';
+    const stack=r.stack?'<details class="diagnostic-report__row"><summary>ردیابی فنی</summary><pre style="white-space:pre-wrap">'+escapeOperationText(r.stack)+'</pre></details>':'';
+    const context=r.context&&Object.keys(r.context).length?'<details class="diagnostic-report__row"><summary>زمینه فنی</summary><pre style="white-space:pre-wrap">'+escapeOperationText(JSON.stringify(r.context,null,2))+'</pre></details>':'';
+    return '<article class="diagnostic-report diagnostic-report--'+escapeOperationText(r.level)+'"><div class="diagnostic-report__head"><strong>'+escapeOperationText(r.title)+'</strong><time>'+escapeOperationText(formatOperationTime(r.time))+'</time></div>'
+      +(r.request?'<div class="diagnostic-report__row"><b>درخواست:</b> '+escapeOperationText(r.request)+'</div>':'')
+      +(r.section?'<div class="diagnostic-report__row"><b>بخش مشکل‌دار:</b> '+escapeOperationText(r.section)+'</div>':'')
+      +(meta.length?'<div class="diagnostic-report__details">'+meta.map(x=>'<div>• '+escapeOperationText(x)+'</div>').join('')+'</div>':'')
+      +'<div class="diagnostic-report__message">'+escapeOperationText(r.message).replace(/\\n/g,'<br>')+'</div>'
+      +raw+context+stack
+      +(r.details.length?'<div class="diagnostic-report__details">'+r.details.map(d=>'<div>• '+escapeOperationText(d)+'</div>').join('')+'</div>':'')
+      +'</article>';
+  }).join('');
 }
 function openDiagnosticWindow(){const modal=$('#diagnosticModal');if(!modal)return;closeSettings();renderDiagnosticReports();modal.removeAttribute('hidden');requestAnimationFrame(()=>modal.classList.add('open'));}
 function closeDiagnosticWindow(){const modal=$('#diagnosticModal');if(!modal)return;modal.classList.remove('open');setTimeout(()=>modal.setAttribute('hidden',''),180);}
