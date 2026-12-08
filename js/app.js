@@ -28,6 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const tinyAvaTtsReady = import('./tinyAvaTts.js?v=51').then(m => m.tinyAvaTts || window.tinyAvaTts || null).catch((error) => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -482,76 +483,48 @@ async function speakWithIndependentTts(text) {
   }
 }
 async function speakShayn(text) {
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\\s+/g, ' ').trim();
   if (!message) return false;
 
-  // Shayn Cloud TTS: the assistant response is sent to the configured TTS
-  // engine, the generated audio is returned to Shayn, and Shayn plays it.
-  // Android native TTS is kept only as an optional APK bridge; it is not
-  // required for the GitHub web build.
-  const key = String(localStorage.getItem('shayn.elevenlabs_api_key') || '').trim();
-  if (!key) {
-    console.warn('Shayn TTS: ElevenLabs API key is not configured.');
-    updateVoiceCallOverlay(false, 'کلید TTS شاین تنظیم نشده است');
-    return false;
+  // Automatic assistant-reply TTS:
+  // 1) Tiny-Ava local voice (no API key required)
+  // 2) Android native bridge when running inside the APK
+  // 3) Browser Persian TTS as a final fallback
+  try {
+    voiceSpeaking = true;
+    updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
+    const tinyAva = await tinyAvaTtsReady;
+    if (tinyAva?.speak) {
+      const ok = await tinyAva.speak(message, { speed: 1 });
+      if (ok) {
+        updateVoiceCallOverlay(false, 'آماده');
+        voiceSpeaking = false;
+        return true;
+      }
+    }
+  } catch (error) {
+    console.warn('Tiny-Ava TTS failed; trying fallback:', error);
   }
 
   try {
-    voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین در حال تبدیل پاسخ به صوت است...');
-
-    const response = await fetch('https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL/stream', {
-      method: 'POST',
-      headers: {
-        'xi-api-key': key,
-        'Content-Type': 'application/json',
-        'Accept': 'audio/mpeg'
-      },
-      body: JSON.stringify({
-        text: message,
-        model_id: 'eleven_multilingual_v2',
-        voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true }
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('TTS HTTP ' + response.status);
+    const native = window.ShaynAndroid;
+    if (native?.speak) {
+      const ok = native.speak(message);
+      if (ok !== false) {
+        voiceSpeaking = false;
+        updateVoiceCallOverlay(false, 'آماده');
+        return true;
+      }
     }
-
-    const blob = await response.blob();
-    if (!blob.size) throw new Error('TTS returned empty audio');
-
-    if (shaynTtsAudio) {
-      try { shaynTtsAudio.pause(); } catch (_) {}
-      try { URL.revokeObjectURL(shaynTtsAudio.dataset?.objectUrl || ''); } catch (_) {}
-    }
-
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.preload = 'auto';
-    audio.volume = 1;
-    shaynTtsAudio = audio;
-    audio.dataset.objectUrl = url;
-
-    await audio.play();
-
-    await new Promise((resolve) => {
-      audio.onended = resolve;
-      audio.onerror = resolve;
-    });
-
-    try { URL.revokeObjectURL(url); } catch (_) {}
-    return true;
   } catch (error) {
-    console.warn('Shayn Cloud TTS failed:', error);
-    updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
-    return false;
-  } finally {
-    voiceSpeaking = false;
-    updateVoiceCallOverlay(false, 'آماده');
+    console.warn('Android native TTS failed; trying browser TTS:', error);
   }
-}
 
+  const browserOk = await speakWithIndependentTts(message);
+  voiceSpeaking = false;
+  updateVoiceCallOverlay(false, browserOk ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
+  return browserOk;
+}
 async function stopVoiceConversation() {
   if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
   voiceRecognitionWanted = false;
