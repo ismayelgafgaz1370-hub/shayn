@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
   """.trimIndent(), null)
   webView.postDelayed({
    webView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=23&cache-reset=1&ts=" + System.currentTimeMillis())
+   webView.loadUrl("https://ismayelgafgaz1370-hub.github.io/shayn/?platform=android&v=24&cache-reset=1&ts=" + System.currentTimeMillis())
   }, 350)
  }
 
