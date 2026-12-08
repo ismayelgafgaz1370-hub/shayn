@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=79', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=81', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const shaynVitsTtsReady = import('./vitsTts.js?v=79').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=81').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -3429,3 +3429,33 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
   });
 })();
 
+
+
+/* دکمهٔ تست فایل صوتی شاین در صفحهٔ چت */
+(function setupShaynAudioTestButton() {
+  const setup = () => {
+    const button = document.getElementById('shaynAudioTestBtn');
+    const status = document.getElementById('shaynAudioTestStatus');
+    if (!button || !status) return;
+    button.addEventListener('click', async () => {
+      if (button.dataset.busy === '1') return;
+      button.dataset.busy = '1';
+      button.disabled = true;
+      button.textContent = '⏳ در حال پخش...';
+      status.textContent = 'در حال تولید صدای شاین…';
+      try {
+        const ok = await speakShayn('سلام، من شاین هستم.');
+        status.textContent = ok ? 'صدای شاین پخش شد.' : 'صدای شاین تولید نشد؛ گزارش عیب‌یابی را بررسی کن.';
+      } catch (error) {
+        status.textContent = 'پخش صدا ناموفق بود.';
+        console.warn('Shayn audio test failed:', error);
+      } finally {
+        button.dataset.busy = '0';
+        button.disabled = false;
+        button.textContent = '▶ پخش صدای شاین';
+      }
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup, { once: true });
+  else setup();
+})();
