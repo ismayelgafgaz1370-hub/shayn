@@ -2,8 +2,8 @@
 // Browser-native TTS, Android TTS, Tiny-Ava and LiveKit are not used by this path.
 
 const SHAYN_VITS_BASE = 'https://raw.githubusercontent.com/gyroing/Persian-Piper-TTS-WebAssembly/master/';
-const SHAYN_VITS_INIT_TIMEOUT = 12000;
-const SHAYN_VITS_GENERATE_TIMEOUT = 15000;
+const SHAYN_VITS_INIT_TIMEOUT = 120000;
+const SHAYN_VITS_GENERATE_TIMEOUT = 30000;
 const SHAYN_VITS_DIAGNOSTIC_KEY = 'shayn.vits.last_diagnostic';
 
 function recordVitsDiagnostic(data) {
