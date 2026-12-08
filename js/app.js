@@ -1763,6 +1763,12 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   if (sendBtn) sendBtn.disabled = true;
   const beforeCount = messagesEl?.children?.length || 0;
   try {
+    // باز کردن خروجی صوتی در همان کلیک کاربر؛ بعد از پاسخ، VITS می‌تواند بدون کلیک دوم پخش کند.
+    try {
+      if (window.shaynVitsTts?.resume) await window.shaynVitsTts.resume();
+      else await shaynVitsTtsReady.then(v => v?.resume?.());
+    } catch (_) {}
+    try { await unlockShaynAudio(); } catch (_) {}
     voiceReplyMode = !!voiceActive;
     await handleUserInput(message, options);
   } finally {
