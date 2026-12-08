@@ -1501,6 +1501,19 @@ async function handleUserInput(userInput, options = {}) {
   let understood = firstUnderstood;
   let routingText = understood.canonicalText || originalUserInput;
 
+  // Explicit image requests must stay on the image-generation path.
+  // Do this before semantic/web routing so phrases like «عکس ... بده»
+  // cannot be misclassified as ordinary web search.
+  if (imageGenerationRequest) {
+    understood = {
+      ...understood,
+      intent: 'image_generation',
+      confidence: 1,
+      canonicalText: originalUserInput
+    };
+    routingText = originalUserInput;
+  }
+
   // Memory commands must bypass the LLM completely. This is a safe fallback
   // so a failed Shayn Core module cannot turn a memory request into a generic answer.
   const memoryManagerDirect = await memoryManagerReady;
