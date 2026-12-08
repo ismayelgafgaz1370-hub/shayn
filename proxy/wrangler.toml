@@ -1,0 +1,7 @@
+name = "shayn-replicate-relay"
+main = "shaynPrivacyProxyWorker.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://ismayelgafgaz1370-hub.github.io"
