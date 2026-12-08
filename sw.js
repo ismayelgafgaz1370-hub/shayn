@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shayn-shell-v295';
+const CACHE_NAME = 'shayn-shell-v296';
 const STABLE_CACHE = 'shayn-stable-v241';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
