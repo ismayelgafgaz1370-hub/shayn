@@ -2639,4 +2639,5 @@ svg {
   box-shadow: 0 0 0 2px rgba(32,178,107,.16);
 }
 .setting__field > .api-key-light { align-self: center; order: 0; }
-.setting__field > input + .api-key-light { order: 1; }
+ .setting__field > input + .api-key-light { order: 1; }
+.setting__field > button { order: 2; }
