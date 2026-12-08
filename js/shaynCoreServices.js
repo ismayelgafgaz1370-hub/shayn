@@ -2451,6 +2451,7 @@ export class ShaynCore {
   async execute(requestData) {
     const inputEnvelope = requestData?.inputEnvelope || null;
     const userText = String(inputEnvelope?.normalizedText || requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
     // Interface Input Core is the only layer allowed to prepare raw user inputs
@@ -2515,7 +2516,11 @@ export class ShaynCore {
     }
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
-    const memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+    let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+    if (semanticInstruction) {
+      memoryContext += '\n\n' + semanticInstruction +
+        '\nهسته اصلی: این بخش فقط برای فهم دقیق درخواست است؛ تصمیم نهایی مسیر اجرا را خودت بگیر و متن اصلی کاربر را حفظ کن.';
+    }
     const earlyCorrections = await this.learning.getRelevantCorrections(userText, 6).catch(() => []);
     if (earlyCorrections.length) {
       memoryContext += '\nاصلاحات یادگرفته‌شده مرتبط:\n' + earlyCorrections.map(x => '- اصلاح: ' + x.correctedText).join('\n');
