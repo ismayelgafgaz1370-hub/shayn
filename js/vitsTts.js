@@ -59,6 +59,7 @@ async function ensureShaynVits() {
   shaynVitsReady = (async () => {
     // The tiny browser wrapper is kept outside Shayn; only the VITS engine is used.
     window.Module = window.Module || {};
+    window.Module.locateFile = (file) => SHAYN_VITS_BASE + file;
     const runtimeReady = waitForVitsRuntime();
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx.js');
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx-wasm-main.js');
