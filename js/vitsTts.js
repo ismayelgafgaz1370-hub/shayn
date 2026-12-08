@@ -71,16 +71,16 @@ async function ensureShaynVits() {
 
 function normalizeVitsText(text) {
   return String(text || '')
-    .replace(/https?:\\/\\/[^\\s]+/gi, ' ')
-    .replace(/[\\u200b\\ufeff]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/[\u200b\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function splitVitsText(text, max = 700) {
   const clean = normalizeVitsText(text);
   if (!clean) return [];
-  const sentences = clean.split(/(?<=[.!؟?…])\\s+/).filter(Boolean);
+  const sentences = clean.split(/(?<=[.!؟?…])\s+/).filter(Boolean);
   const chunks = [];
   let current = '';
   for (const sentence of sentences) {
@@ -149,3 +149,10 @@ export const shaynVitsTts = {
   stop: stopShaynVits,
 };
 window.shaynVitsTts = shaynVitsTts;
+
+// Prime the audio output without downloading the model. User interaction resumes it.
+try {
+  shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+  const resume = () => { shaynVitsAudioContext?.resume?.().catch?.(() => {}); };
+  ['pointerdown', 'touchstart', 'keydown'].forEach(type => window.addEventListener(type, resume, { passive: true }));
+} catch (_) {}
