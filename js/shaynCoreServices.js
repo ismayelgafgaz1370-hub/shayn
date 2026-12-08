@@ -2253,8 +2253,28 @@ export class ShaynCore {
   }
 
   async execute(requestData) {
-    const userText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    const inputEnvelope = requestData?.inputEnvelope || null;
+    const userText = String(inputEnvelope?.normalizedText || requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
     if (!userText) return null;
+
+    // Interface Input Core is the only layer allowed to prepare raw user inputs
+    // before this central execution core. The central core receives the structured
+    // envelope and is responsible for the actual capability/agent decision.
+    if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
+      try {
+        const module = await import('./visionAgent.js?v=1');
+        const vision = module?.visionAgent;
+        if (vision?.analyzeImage) {
+          return await vision.analyzeImage(
+            inputEnvelope.payload.dataUrl,
+            inputEnvelope.normalizedText || 'این تصویر را برای کاربر کوتاه و دقیق تحلیل کن.'
+          );
+        }
+      } catch (error) {
+        throw new Error('تحلیل تصویر از مسیر هسته دوم انجام نشد: ' + (error?.message || error));
+      }
+      return null;
+    }
     const securityCheck = await securityGuard.checkSecurity({ request: userText });
     if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
     if (emergencyStop.isEmergencyStopped() && !/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText)) {
