@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const tinyAvaTtsReady = import('./tinyAvaTts.js?v=51').then(m => m.tinyAvaTts || window.tinyAvaTts || null).catch((error) => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=56').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -427,117 +427,27 @@ function splitTtsText(text, maxLength = 180) {
   return chunks;
 }
 
-async function speakWithIndependentTts(text) {
-  const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message) return false;
-
-  // Browser/Android offline TTS: speak exactly the assistant reply.
-  // Do not inspect the user's words or use any hard-coded trigger phrase.
-  const synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return false;
-
-  try {
-    synth.cancel();
-    synth.resume?.();
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    const faVoice =
-      voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-      voices.find(v => /persian|فارسی/i.test(v.name || '')) ||
-      null;
-
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = faVoice?.lang || 'fa-IR';
-    if (faVoice) utterance.voice = faVoice;
-    utterance.rate = 0.9;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-
-    await new Promise((resolve, reject) => {
-      let finished = false;
-      const timer = setTimeout(() => {
-        if (finished) return;
-        finished = true;
-        reject(new Error('TTS timeout'));
-      }, Math.max(10000, Math.min(30000, message.length * 120)));
-
-      utterance.onend = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        resolve();
-      };
-      utterance.onerror = (event) => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        reject(new Error('TTS failed: ' + (event?.error || 'unknown')));
-      };
-      synth.speak(utterance);
-    });
-    return true;
-  } catch (error) {
-    console.warn('Offline TTS failed:', error);
-    try { synth.cancel(); } catch (_) {}
-    return false;
-  }
-}
 async function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
 
-  // Automatic assistant-reply TTS:
-  // 1) Android native TTS when available
-  // 2) Browser Persian TTS (works directly on the GitHub test page)
-  // 3) Tiny-Ava local TTS as the final fallback
+  // Direct path: assistant text -> VITS -> Web Audio -> speaker.
   voiceSpeaking = true;
   updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
 
   try {
-    const native = window.ShaynAndroid;
-    if (native?.speak) {
-      const ok = native.speak(message);
-      if (ok !== false) {
-        voiceSpeaking = false;
-        updateVoiceCallOverlay(false, 'آماده');
-        return true;
-      }
-    }
+    const vits = await shaynVitsTtsReady;
+    if (!vits?.speak) throw new Error('VITS TTS is not available');
+    const ok = await vits.speak(message);
+    voiceSpeaking = false;
+    updateVoiceCallOverlay(false, ok ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
+    return !!ok;
   } catch (error) {
-    console.warn('Android native TTS failed:', error);
+    voiceSpeaking = false;
+    updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
+    console.warn('VITS TTS failed:', error);
+    return false;
   }
-
-  try {
-    const browserOk = await speakWithIndependentTts(message);
-    if (browserOk) {
-      voiceSpeaking = false;
-      updateVoiceCallOverlay(false, 'آماده');
-      return true;
-    }
-  } catch (error) {
-    console.warn('Browser TTS failed:', error);
-  }
-
-  try {
-    const tinyAva = await Promise.race([
-      tinyAvaTtsReady,
-      new Promise(resolve => setTimeout(() => resolve(null), 3000))
-    ]);
-    if (tinyAva?.speak) {
-      const ok = await tinyAva.speak(message, { speed: 1 });
-      if (ok) {
-        voiceSpeaking = false;
-        updateVoiceCallOverlay(false, 'آماده');
-        return true;
-      }
-    }
-  } catch (error) {
-    console.warn('Tiny-Ava TTS failed:', error);
-  }
-
-  voiceSpeaking = false;
-  updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
-  return false;
 }
 async function stopVoiceConversation() {
   if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
@@ -729,9 +639,7 @@ async function toggleVoiceConversation() {
     }
     voiceRecognitionStarting = false;
     try { voiceRecognition?.stop(); } catch (_) {}
-    if ('speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch (_) {}
-    }
+    try { window.shaynVitsTts?.stop?.(); } catch (_) {}
     closeVoiceCallOverlay();
     voiceBtnState(false);
     notify('حالت تبدیل متن به صدا خاموش شد.');
