@@ -1271,17 +1271,18 @@ async function testApiKey(kind, label) {
     try {
       init = { ...init, cache: 'no-store', credentials: 'omit', mode: 'cors', signal: controller.signal };
       const response = await fetch(url, init);
-      let data = null; try { data = await response.json(); } catch (_) {}
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
       if (!response.ok) {
         const apiMessage = data?.message || data?.error?.message || data?.detail || '';
         if (response.status === 401 || response.status === 403) {
           throw new Error('کلید نامعتبر یا بدون دسترسی (HTTP ' + response.status + ')' + (apiMessage ? ' — ' + apiMessage : ''));
         }
-        if (response.status === 429) throw new Error('محدودیت درخواست Replicate (HTTP 429)');
+        if (response.status === 429) throw new Error('محدودیت درخواست سرویس (HTTP 429)');
         throw new Error('پاسخ سرویس HTTP ' + response.status + (apiMessage ? ' — ' + apiMessage : ''));
       }
-      apiKeyConnectionState.set(Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '', true);
-      const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+      const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '';
+      apiKeyConnectionState.set(connectedId, true);
       if (connectedId) setApiKeyLight(connectedId, 'connected');
       setApiKeyStatus(label, true, 'اتصال موفق');
     } catch (error) {
@@ -1292,7 +1293,7 @@ async function testApiKey(kind, label) {
         : (error?.message || '');
       const networkFailure = /failed to fetch|networkerror|load failed/i.test(message);
       setApiKeyStatus(label, false, networkFailure
-        ? 'اتصال شبکه/ CORS به Replicate برقرار نشد؛ کلید لزوماً خراب نیست'
+        ? 'اتصال شبکه/CORS برقرار نشد؛ کلید لزوماً خراب نیست'
         : 'اتصال ناموفق: ' + (message || 'خطای شبکه'));
     } finally {
       clearTimeout(timeoutId);
