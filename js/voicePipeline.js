@@ -27,7 +27,7 @@ export function stopSpeechToText(recognition) {
 }
 
 export async function textToSpeech(text, options = {}) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
   if (!supportsTextToSpeech()) throw new Error('تبدیل متن به صوت در این مرورگر پشتیبانی نمی‌شود.');
   const synth = window.speechSynthesis;
