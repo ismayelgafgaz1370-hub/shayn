@@ -247,25 +247,28 @@ export class LLMRouter {
     if (coreStatusQuestion) {
       const manager = shaynCoreManager || await coreManagerReady;
       const decision = manager?.choose?.(userMessage, { cloudAvailable: available.length > 0, cloudCount: available.length });
-      return { text: 'انتخاب هسته برای این پرسش محلی انجام شد؛ برای درخواست‌های عادی، شاین ابتدا موتور آنلاین تنظیم‌شده را امتحان می‌کند.', provider: 'offline', model: 'local', core: 'local', coreDecision: { ...(decision || {}), primary: 'local' } };
+      return {
+        text: available.length ? 'موتور آنلاین تنظیم‌شده برای پاسخ‌گویی استفاده می‌شود.' : 'هیچ موتور آنلاین تنظیم‌شده‌ای در دسترس نیست.',
+        provider: available.length ? 'cloud' : 'unavailable',
+        model: available.length ? (decision?.model || 'online') : 'none',
+        core: available.length ? 'cloud' : 'unavailable',
+        coreDecision: { ...(decision || {}), primary: available.length ? 'cloud' : 'unavailable' }
+      };
     }
 
     if (!available.length) {
-      const offline = shaynOfflineCore || await offlineCoreReady;
-      return offline
-        ? { text: offline.respond(userMessage), provider: 'offline', model: offline.version, core: 'local' }
-        : { text: 'موتور محلی شاین هنوز آماده نشده است؛ لطفاً دوباره تلاش کن.', provider: 'offline-loading', model: 'fallback', core: 'local' };
+      return {
+        text: 'موتورهای آنلاین شاین در دسترس نیستند. هسته آفلاین فعلاً از مسیر پاسخ‌گویی خارج شده است.',
+        provider: 'unavailable',
+        model: 'none',
+        core: 'unavailable'
+      };
     }
 
     const preferred = options.preferredProvider;
     const manager = shaynCoreManager || await coreManagerReady;
     const plan = manager?.executionPlan?.(userMessage, { configuredProviders: available, keylessAvailable: true });
-    // انتخاب هوشمند: ابتدا مسیرهای بدون کلید برای درخواست‌های ساده؛ سپس موتورهای ابری
-    // بر اساس کیفیت/سرعت/پایداری/هزینه رتبه‌بندی می‌شوند، نه صرفاً ترتیب فهرست.
-    if (plan?.simple) {
-      const offline = shaynOfflineCore || await offlineCoreReady;
-      if (offline) return { text: offline.respond(userMessage), provider: 'offline', model: offline.version, core: 'local', coreDecision: { primary: 'local', reason: 'درخواست ساده بدون نیاز به هسته ابری بود.' } };
-    }
+    // مسیر هسته آفلاین عمداً در این نسخه از پاسخ‌گویی جدا شده است؛ فایل آن حذف نشده و برای فعال‌سازی آینده باقی می‌ماند.
     const now = Date.now();
     const active = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) <= now);
     const cooling = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) > now);
@@ -317,32 +320,19 @@ export class LLMRouter {
       }
     }
 
-    const offline = shaynOfflineCore || await offlineCoreReady;
-    if (!offline) {
-      return {
-        text: 'موتورهای آنلاین در دسترس نبودند و موتور محلی هم هنوز آماده نشده است.',
-        provider: 'offline-loading',
-        model: 'fallback',
-        core: 'local',
-        cloudErrors: errors
-      };
-    }
-
-    const problemReport = {
-      hasProblem: true,
-      section: 'موتورهای هوش ابری',
-      title: 'همه موتورهای ابری ناموفق بودند',
-      details: errors,
-      message: 'شاین ابتدا موتورهای آنلاین تنظیم‌شده را امتحان کرد؛ چون همه ناموفق بودند، پاسخ با هسته محلی ادامه داده شد.'
-    };
     return {
-      text: offline.respond(userMessage),
-      provider: 'offline',
-      model: offline.version,
-      core: 'local',
-      coreDecision: { primary: 'local', reason: 'همه موتورهای آنلاین تنظیم‌شده شکست خوردند.' },
+      text: 'موتورهای آنلاین شاین موفق به پاسخ‌گویی نشدند. هسته آفلاین فعلاً از مسیر پاسخ‌گویی خارج است.',
+      provider: 'unavailable',
+      model: 'none',
+      core: 'unavailable',
       cloudErrors: errors,
-      problemReport
+      problemReport: {
+        hasProblem: true,
+        section: 'موتورهای هوش ابری',
+        title: 'همه موتورهای ابری ناموفق بودند',
+        details: errors,
+        message: 'شاین فقط مسیر آنلاین را امتحان کرد؛ هسته آفلاین حذف نشده اما فعلاً در مسیر پاسخ‌گویی فعال نیست.'
+      }
     };
   }
 }
