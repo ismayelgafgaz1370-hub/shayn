@@ -761,15 +761,9 @@ async function toggleVoiceConversation() {
 
   // اگر LiveKit تنظیم شده باشد، مسیر اصلی تماس صوتی از LiveKit استفاده می‌کند.
   // در صورت شکست، همان لحظه به موتور صوتی محلی مرورگر برمی‌گردیم.
-  const liveKit = await liveKitReady;
-  if (liveKit?.isConfigured?.()) {
-    const connected = await startLiveKitVoiceConversation();
-    if (connected) {
-      shaynVoiceMode = 'voice';
-      return;
-    }
-  }
-
+  // Use the browser voice path first for a reliable working conversation.
+  // LiveKit remains available for video/advanced integrations, but it must not
+  // block the basic voice conversation when its agent is unavailable.
   const recognition = getSpeechRecognition();
   if (!recognition) {
     notify('تماس زنده در دسترس نبود و تبدیل گفتار به متن این مرورگر هم پشتیبانی نمی‌شود.', true);
