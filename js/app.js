@@ -601,7 +601,6 @@ async function startLiveKitVoiceConversation() {
     if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
 
     settled = true;
-    cleanup.forEach(fn => { try { fn(); } catch (_) {} });
     return true;
   } catch (error) {
     console.warn('LiveKit voice failed:', error);
