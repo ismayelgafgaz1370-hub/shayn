@@ -461,26 +461,20 @@
   </div>
 
   <script>
-/* Shayn emergency service-worker reset: v240 */
-(async () => {
-  try {
-    if (!sessionStorage.getItem('shayn-sw-reset-v240')) {
-      sessionStorage.setItem('shayn-sw-reset-v240', '1');
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        for (const reg of regs) {
-          const url = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
-          if (url.includes('/shayn/')) await reg.unregister().catch(() => {});
-        }
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.filter(k => k.includes('shayn-shell-') || k.includes('shayn-stable-')).map(k => caches.delete(k)));
-      }
-      setTimeout(() => location.reload(), 80);
-    }
-  } catch (_) {}
-})();
+/* Shayn hard SW bypass v241 */
+try {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(reg => {
+        const u = (reg.active && reg.active.scriptURL) || (reg.waiting && reg.waiting.scriptURL) || (reg.installing && reg.installing.scriptURL) || '';
+        if (u.indexOf('/shayn/') !== -1) reg.unregister();
+      });
+    }).catch(()=>{});
+  }
+  if ('caches' in window) {
+    caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(()=>{});
+  }
+} catch (_) {}
 </script>
 <script src="js/secrets.js??v=219"></script>
   <script src="js/recoveryManager.js??v=219"></script>
@@ -488,7 +482,7 @@
 <script src="js/selfModifier.js??v=219"></script>
   <script type="module" src="js/hybridBridge.js??v=219"></script>
   <script src="js/shaynAvatar.js?v=224"></script>
-  <script type="module" src="js/app.js?v=240"></script>
+  <script type="module" src="js/app.js?v=241"></script>
   <script type="module" src="js/walletSecurity.js??v=219"></script>
 </body>
 </html>
