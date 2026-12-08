@@ -2998,7 +2998,7 @@ bind($('#saveAnthropicKey'), 'click', () => saveApiKey('shayn.anthropic_api_key'
 bind($('#saveGeminiKey'), 'click', () => saveApiKey('shayn.gemini_api_key','geminiApiKey','Google Gemini'));
 bind($('#getGeminiKey'), 'click', () => {
   const url = 'https://aistudio.google.com/apikey';
-  const opened = window.open(url, '_blank', 'noopener,noreferrer');
+  window.location.assign(url);
   if (opened) {
     notify('صفحه رسمی Gemini باز شد. اگر CAPTCHA آمد، خودت حلش کن؛ بعد کلید را در همین پنجره وارد کن.');
   } else {
@@ -3023,11 +3023,11 @@ bind($('#testGeminiKey'), 'click', async () => {
   }
 });
 bind($('#saveOpenrouterKey'), 'click', () => saveApiKey('shayn.openrouter_api_key','openrouterApiKey','OpenRouter'));
-bind($('#getOpenrouterKey'), 'click', () => window.open('https://openrouter.ai/keys', '_blank', 'noopener,noreferrer'));
+bind($('#getOpenrouterKey'), 'click', () => window.location.assign('https://openrouter.ai/keys'));
 bind($('#saveCloudflareAiKey'), 'click', () => saveApiKey('shayn.cloudflare_ai_api_key','cloudflareAiKey','Cloudflare Workers AI'));
-bind($('#getCloudflareAiKey'), 'click', () => window.open('https://dash.cloudflare.com/', '_blank', 'noopener,noreferrer'));
+bind($('#getCloudflareAiKey'), 'click', () => window.location.assign('https://dash.cloudflare.com/profile/api-tokens'));
 bind($('#saveNvidiaNimKey'), 'click', () => saveApiKey('shayn.nvidia_nim_api_key','nvidiaNimKey','NVIDIA NIM'));
-bind($('#getNvidiaNimKey'), 'click', () => window.open('https://build.nvidia.com/explore/discover?modal=api-key', '_blank', 'noopener,noreferrer'));
+bind($('#getNvidiaNimKey'), 'click', () => window.location.assign('https://build.nvidia.com/explore/discover?modal=api-key'));
 bind($('#saveDeepseekKey'), 'click', () => saveApiKey('shayn.deepseek_api_key','deepseekApiKey','DeepSeek'));
 bind($('#saveMistralKey'), 'click', () => saveApiKey('shayn.mistral_api_key','mistralApiKey','Mistral'));
 bind($('#savePerplexityKey'), 'click', () => saveApiKey('shayn.perplexity_api_key','perplexityApiKey','Perplexity'));
