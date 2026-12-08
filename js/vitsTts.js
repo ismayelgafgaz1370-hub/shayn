@@ -1,7 +1,7 @@
 // Shayn VITS TTS — direct text -> VITS -> Web Audio -> speaker.
 // Browser-native TTS, Android TTS, Tiny-Ava and LiveKit are not used by this path.
 
-const SHAYN_VITS_BASE = 'https://cdn.jsdelivr.net/gh/gyroing/Persian-Piper-TTS-WebAssembly@master/';
+const SHAYN_VITS_BASE = 'https://raw.githubusercontent.com/gyroing/Persian-Piper-TTS-WebAssembly/master/';
 let shaynVitsInstance = null;
 let shaynVitsReady = null;
 let shaynVitsAudioContext = null;
@@ -59,9 +59,10 @@ async function ensureShaynVits() {
   shaynVitsReady = (async () => {
     // The tiny browser wrapper is kept outside Shayn; only the VITS engine is used.
     window.Module = window.Module || {};
+    const runtimeReady = waitForVitsRuntime();
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx.js');
     await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx-wasm-main.js');
-    return waitForVitsRuntime();
+    return runtimeReady;
   })().catch(error => {
     shaynVitsReady = null;
     throw error;
