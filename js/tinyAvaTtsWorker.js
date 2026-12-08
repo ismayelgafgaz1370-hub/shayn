@@ -16,7 +16,7 @@ const SAMPLE_RATE = 24000;
 const PEAK = 0.99;
 const SYMBOLS = ["<pad>","<bos>","<eos>","<sp>","<unk>",",",".","?","!",";",":","\"","'","(",")","—","…","p","b","t","d","k","ɡ","f","v","θ","ð","s","z","ʃ","ʒ","h","m","n","ŋ","l","ɹ","j","w","tʃ","dʒ","ɾ","ʔ","q","x","r","ə","ɐ","ɚ","ᵻ","ɪ","i","iː","ɛ","æ","ʌ","ɑː","ɔ","ɔː","ʊ","uː","ɜː","eɪ","aɪ","ɔɪ","oʊ","aʊ","iə","oː","ɑːɹ","ɔːɹ","oːɹ","ɪɹ","ɛɹ","ʊɹ","aɪɚ","aɪə","əl","n̩","a","e","o","u","ɑ"];
 const BOS="<bos>", EOS="<eos>", SP="<sp>", UNK="<unk>";
-const PUNCTUATION=new Set([",",".","?","!",";",":",'"',"("," )".trim(),"—","…"]);
+const PUNCTUATION=new Set([",",".","?","!",";",":",'"',"(",")","—","…"]);
 const SYMBOL_TO_ID=Object.fromEntries(SYMBOLS.map((s,i)=>[s,i]));
 const PHONE_SET=new Set(SYMBOLS.slice(17));
 const VOWELS=new Set(SYMBOLS.slice(46));
