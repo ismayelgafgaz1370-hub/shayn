@@ -1,11 +1,11 @@
-// Shayn Five-Core Pipeline v3.2.0
+// Shayn Five-Core Pipeline v4.0.0
 // Contract:
 // Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
-// Core 2 = reasoning/intent layer. It decides goal, capability, constraints, priority and route.
-// Core 3 = specialist-command compiler. It turns Core 2's plan into an executable Agent instruction.
+// Core 2 = Shayn's main brain. It interprets the normalized request and produces the execution plan. It never selects an Agent.
+// Core 3 = Agent selector. It selects exactly one Agent and builds only that Agent's executable command.
 // Agent = executes only the selected specialist capability.
-// Core 4 = result inspector. It validates, repairs and normalizes Agent output.
-// Core 5 = presentation compiler. It creates a render-ready chat payload.
+// Core 4 = verifier. It only validates the Agent result and reports whether it is usable.
+// Core 5 = output presenter. It alone detects final output type and prepares text/image/audio/video/file delivery.
 
 const OUTPUT_TYPES = Object.freeze({
   image_generation: 'image',
@@ -112,10 +112,6 @@ function validateCoreContract(core, contract, value) {
   return value;
 }
 
-function outputTypeFor(intent) {
-  return OUTPUT_TYPES[intent] || 'text';
-}
-
 function isUsableResult(value) {
   if (value === null || value === undefined || value === false) return false;
   if (typeof value === 'string') return value.trim().length > 0;
@@ -144,19 +140,6 @@ function unwrapResult(value) {
     current = parseJsonSafely(current[key]);
   }
   return current;
-}
-
-function detectMedia(value, hintedType = 'text') {
-  const type = String(hintedType || 'text');
-  const raw = typeof value === 'string' ? value.trim() : '';
-  const candidate = typeof unwrapResult(value) === 'string' ? unwrapResult(value).trim() : '';
-  const text = candidate || raw;
-  if (type !== 'text') return type;
-  if (/^data:image\//i.test(text) || /\.(?:png|jpe?g|gif|webp|svg)(?:\?|#|$)/i.test(text)) return 'image';
-  if (/^data:audio\//i.test(text) || /\.(?:mp3|wav|ogg|m4a|aac)(?:\?|#|$)/i.test(text)) return 'audio';
-  if (/^data:video\//i.test(text) || /\.(?:mp4|webm|mov|m4v)(?:\?|#|$)/i.test(text)) return 'video';
-  if (/^https?:\/\//i.test(text)) return 'file';
-  return 'text';
 }
 
 function surfaceHints(text) {
@@ -237,7 +220,6 @@ export class ShaynCore2Reasoner {
       goal: canonicalText,
       intent,
       agent: null, // Core 2 does not choose an Agent; Core 3 does.
-      outputType: outputTypeFor(intent),
       confidence: Math.min(1, confidence),
       reasoning: {
         explicitSignal: explicit || null,
@@ -277,11 +259,11 @@ export class ShaynCore3AgentCompiler {
     const instruction = [
       'نقش Agent: اجرای تخصصی همین مأموریت.',
       'هدف کاربر: ' + plan.goal,
-      'نوع خروجی مورد انتظار: ' + plan.outputType,
       'معیارهای موفقیت: ' + plan.successCriteria.join('؛ '),
       plan.constraints.length ? 'محدودیت‌ها: ' + plan.constraints.join('؛ ') : '',
-      'انتخاب Agent توسط هسته ۳ انجام شده است: ' + selectedAgent,\n      'مهم: درخواست را دوباره مسیریابی نکن؛ فقط مأموریت تخصصی ابلاغ‌شده را اجرا کن.',
-      'مهم: اگر خروجی رسانه‌ای است، خود رسانه یا داده قابل رندر آن را برگردان.'
+      'انتخاب Agent توسط هسته ۳ انجام شده است: ' + selectedAgent,
+      'مهم: درخواست را دوباره مسیریابی نکن؛ فقط مأموریت تخصصی ابلاغ‌شده را اجرا کن.',
+      'مهم: نتیجه خام اجرای مأموریت را برگردان.'
     ].filter(Boolean).join('\n');
 
     return {
@@ -291,7 +273,6 @@ export class ShaynCore3AgentCompiler {
       intent: plan.intent,
       instruction,
       goal: plan.goal,
-      outputType: plan.outputType,
       originalRequest: plan.original,
       confidence: plan.confidence,
       priority: plan.priority,
@@ -309,13 +290,9 @@ export class ShaynCore4ResultInspector {
     const parsed = parseJsonSafely(agentResult);
     const unwrapped = unwrapResult(parsed);
     const usable = isUsableResult(parsed);
-    const mediaType = detectMedia(parsed, command.outputType);
     const issues = [];
 
     if (!usable) issues.push('agent_empty_result');
-    if (command.outputType !== 'text' && mediaType === 'text' && usable) {
-      issues.push('media_expected_but_not_detected');
-    }
 
     // Keep the full original object for Output Core, but attach a machine-readable inspection.
     let payload = parsed;
@@ -326,8 +303,6 @@ export class ShaynCore4ResultInspector {
           core: 4,
           agent: command.agent,
           intent: command.intent,
-          expectedType: command.outputType,
-          detectedType: mediaType,
           valid: usable,
           issues
         }
@@ -340,13 +315,11 @@ export class ShaynCore4ResultInspector {
       ok: usable,
       agent: command.agent,
       intent: command.intent,
-      expectedType: command.outputType,
-      detectedType: mediaType,
       payload,
       unwrapped,
       issues,
       repairable: issues.length > 0 && !issues.includes('agent_empty_result'),
-      retryRecommended: issues.includes('agent_empty_result') || issues.includes('media_expected_but_not_detected'),
+      retryRecommended: issues.includes('agent_empty_result'),
       processedAt: new Date().toISOString()
     };
   }
@@ -356,6 +329,23 @@ export class ShaynCore5PresentationCompiler {
   constructor() { this.name = 'core-5-presentation-compiler'; this.version = '2.0.0'; }
 
   prepare(processed) {
+    const detectFinalType = (value) => {
+      const raw = typeof value === 'string' ? value.trim() : '';
+      const candidate = typeof unwrapResult(value) === 'string' ? unwrapResult(value).trim() : '';
+      const text = candidate || raw;
+      if (/^data:image\//i.test(text) || /\.(?:png|jpe?g|gif|webp|svg)(?:\?|#|$)/i.test(text)) return 'image';
+      if (/^data:audio\//i.test(text) || /\.(?:mp3|wav|ogg|m4a|aac)(?:\?|#|$)/i.test(text)) return 'audio';
+      if (/^data:video\//i.test(text) || /\.(?:mp4|webm|mov|m4v)(?:\?|#|$)/i.test(text)) return 'video';
+      if (/^https?:\/\//i.test(text)) return 'file';
+      if (value instanceof Blob) {
+        const mime = String(value.type || '');
+        if (mime.startsWith('image/')) return 'image';
+        if (mime.startsWith('audio/')) return 'audio';
+        if (mime.startsWith('video/')) return 'video';
+        if (mime) return 'file';
+      }
+      return 'text';
+    };
     if (!processed.ok) {
       return {
         core: 5,
@@ -371,14 +361,13 @@ export class ShaynCore5PresentationCompiler {
       core: 5,
       contract: 'chat-render-payload',
       ok: true,
-      renderType: processed.detectedType || processed.expectedType || 'text',
+      renderType: detectFinalType(processed.payload),
       value: processed.payload,
       readyForChat: true,
       metadata: {
         agent: processed.agent,
         intent: processed.intent,
-        expectedType: processed.expectedType,
-        detectedType: processed.detectedType,
+        detectedType: detectFinalType(processed.payload),
         issues: processed.issues
       },
       preparedAt: new Date().toISOString()
@@ -397,7 +386,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '3.3.0';
+    this.version = '4.0.0';
     this.lastTrace = null;
   }
 
@@ -462,9 +451,9 @@ export class ShaynFiveCorePipeline {
       tree: 'user->core1->core2->core3->agent->core4->core5->user',
       core1: { normalized: c1.normalized, language: c1.language, surface: c1.surface },
       core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning, retryContext: c2.memoryContext || '' },
-      core3: { agent: c3.agent, instruction: c3.instruction, outputType: c3.outputType },
+      core3: { agent: c3.agent, instruction: c3.instruction },
       agent: { completed: true, name: c3.agent, executionMode: c2.executionMode },
-      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues, retryRecommended: c4.retryRecommended, attempts },
+      core4: { ok: c4.ok, issues: c4.issues, retryRecommended: c4.retryRecommended, attempts },
       core5: { ok: c5.ok, renderType: c5.renderType, readyForChat: c5.readyForChat }
     };
 
