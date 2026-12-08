@@ -501,41 +501,7 @@ async function speakWithIndependentTts(text) {
     }
   }
 
-  const openaiKey = String(localStorage.getItem('shayn.openai_api_key') || '').trim();
-  if (openaiKey) {
-    for (const chunk of chunks) {
-      let url = '';
-      try {
-        const response = await fetch('https://api.openai.com/v1/audio/speech', {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: 'alloy', input: chunk, response_format: 'mp3' }),
-          cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('OpenAI TTS HTTP ' + response.status);
-        const blob = await response.blob();
-        if (!blob.size) throw new Error('OpenAI TTS audio is empty');
-        url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.preload = 'auto';
-        audio.playsInline = true;
-        audio.volume = 1;
-        shaynTtsAudio = audio;
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('OpenAI TTS timeout')), 12000);
-          audio.onended = () => { clearTimeout(timer); resolve(); };
-          audio.onerror = () => { clearTimeout(timer); reject(new Error('OpenAI TTS playback failed')); };
-          audio.play().catch(error => { clearTimeout(timer); reject(error); });
-        });
-        URL.revokeObjectURL(url);
-      } catch (error) {
-        if (url) URL.revokeObjectURL(url);
-        console.warn('OpenAI TTS failed:', error);
-        return false;
-      }
-    }
-    return true;
-  }
+  // Offline-only TTS: never call an online speech API.
   return false;
 }
 
@@ -1106,7 +1072,7 @@ async function analyzeVisionFrame(imageData) {
     if (reply && visionActive) {
       renderMessages(reply, 'agent');
       if (shaynServices?.shaynCore) await shaynServices.shaynCore.rememberConversation('assistant', reply);
-      if (voiceActive && !liveKitSession) speakShayn(reply);
+      if (!liveKitSession) speakShayn(reply);
       if (status) status.textContent = 'Vision Agent تصویر را تحلیل کرد و آماده نگاه بعدی است.';
     }
   } catch (error) {
@@ -1488,7 +1454,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
         const reply = parts.join('\\n');
         renderMessages(reply || String(locationResult.response), 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
-        if (voiceActive) speakShayn(reply || String(locationResult.response));
+        speakShayn(reply || String(locationResult.response));
         return true;
       } catch (_) {
         const reply = String(locationResult.response || 'موقعیت دریافت شد.');
@@ -1634,7 +1600,7 @@ async function handleUserInput(userInput, options = {}) {
     renderMessages(casualReply, 'agent');
     const shaynCoreForChat = await shaynCoreReady;
     if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
-    if (voiceActive) speakShayn(casualReply);
+    speakShayn(casualReply);
     renderTitle('گفتگوی جدید');
     renderAll();
     return;
@@ -1680,7 +1646,7 @@ async function handleUserInput(userInput, options = {}) {
         const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
-        if (voiceActive) speakShayn(coreReply);
+        speakShayn(coreReply);
         return;
       }
     }
@@ -1708,7 +1674,7 @@ async function handleUserInput(userInput, options = {}) {
             .trim());
           renderMessages(naturalLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
-          if (voiceActive) speakShayn(liveDataText);
+          speakShayn(liveDataText);
           return;
         }
         if (liveDataError && /(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe|usd|eur|gbp|try|usdt)/i.test(routingText)) {
@@ -1727,7 +1693,7 @@ async function handleUserInput(userInput, options = {}) {
         const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
-        if (voiceActive) speakShayn(liveReply);
+        speakShayn(liveReply);
       } catch (liveError) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
         const diagnostic = [coreExecutionError, liveError]
@@ -1835,7 +1801,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (voiceActive) { speakShayn(assistantReply); }
+    speakShayn(assistantReply);
   } catch (error) {
     saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
   } finally {
