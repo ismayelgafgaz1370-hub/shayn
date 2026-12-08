@@ -396,7 +396,7 @@ export class ShaynFiveCorePipeline {
     this.core4 = new ShaynCore4ResultInspector();
     this.core5 = new ShaynCore5PresentationCompiler();
     this.agentExecutor = options.agentExecutor || null;
-    this.version = '3.0.0';
+    this.version = '3.1.0';
     this.lastTrace = null;
   }
 
