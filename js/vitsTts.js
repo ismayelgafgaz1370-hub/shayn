@@ -2,6 +2,15 @@
 // Browser-native TTS, Android TTS, Tiny-Ava and LiveKit are not used by this path.
 
 const SHAYN_VITS_BASE = 'https://raw.githubusercontent.com/gyroing/Persian-Piper-TTS-WebAssembly/master/';
+const SHAYN_VITS_INIT_TIMEOUT = 12000;
+const SHAYN_VITS_GENERATE_TIMEOUT = 15000;
+
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms))
+  ]);
+}
 let shaynVitsInstance = null;
 let shaynVitsReady = null;
 let shaynVitsAudioContext = null;
@@ -119,6 +128,7 @@ function splitVitsText(text, max = 700) {
 
 function stopShaynVits() {
   try { shaynVitsSource?.stop?.(); } catch (_) {}
+  try { if (shaynVitsAudioContext.state !== 'running') await shaynVitsAudioContext.resume(); } catch (_) {}
   shaynVitsSource = null;
   try { shaynVitsAudioContext?.suspend?.(); } catch (_) {}
 }
@@ -127,7 +137,7 @@ async function speakWithShaynVits(text) {
   const chunks = splitVitsText(text);
   if (!chunks.length) return false;
 
-  const tts = await ensureShaynVits();
+  const tts = await withTimeout(ensureShaynVits(), SHAYN_VITS_INIT_TIMEOUT, 'VITS initialization timeout');
   if (!shaynVitsAudioContext) {
     shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: tts.sampleRate || 22050 });
   }
@@ -143,9 +153,9 @@ async function speakWithShaynVits(text) {
   for (const chunk of chunks) {
     let audio;
     if (typeof tts.generateAsync === 'function') {
-      audio = await tts.generateAsync({ text: chunk, sid: 0, speed: 1 });
+      audio = await withTimeout(tts.generateAsync({ text: chunk, sid: 0, speed: 1 }), SHAYN_VITS_GENERATE_TIMEOUT, 'VITS generation timeout');
     } else {
-      audio = tts.generate({ text: chunk, sid: 0, speed: 1 });
+      audio = await withTimeout(Promise.resolve(tts.generate({ text: chunk, sid: 0, speed: 1 })), SHAYN_VITS_GENERATE_TIMEOUT, 'VITS generation timeout');
     }
     if (!audio?.samples?.length) continue;
     sampleRate = audio.sampleRate || sampleRate;
