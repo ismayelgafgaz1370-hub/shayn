@@ -23,6 +23,8 @@ const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
+let interfaceInputCore = null;
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=1').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
@@ -1323,13 +1325,18 @@ async function handleUserInput(userInput, options = {}) {
 
 
   const originalUserInput = String(userInput).trim();
+  const inputCore = interfaceInputCore || await interfaceInputCoreReady;
+  const inputEnvelope = inputCore
+    ? inputCore.understand({ kind: options.sourceType || 'text', text: originalUserInput, payload: options.payload || null, fileMeta: options.fileMeta || null })
+    : null;
+  const normalizedInput = inputEnvelope?.normalizedText || originalUserInput;
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
     ? colloquialUnderstanding.understand(originalUserInput)
     : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
   let understood = firstUnderstood;
-  let routingText = understood.canonicalText || originalUserInput;
+  let routingText = understood.canonicalText || normalizedInput || originalUserInput;
 
   // Memory commands must bypass the LLM completely. This is a safe fallback
   // so a failed Shayn Core module cannot turn a memory request into a generic answer.
@@ -1439,7 +1446,7 @@ async function handleUserInput(userInput, options = {}) {
     let coreExecutionError = null;
     if (shaynCore) {
       try {
-        coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
+        coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, inputEnvelope, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
       } catch (coreError) {
         coreExecutionError = coreError;
         if (!needsLiveData) throw coreError;
@@ -2107,18 +2114,44 @@ async function sendPendingAttachment() {
       renderImageAttachment(attachment.file, attachment.dataUrl, attachment.marked);
       const module = await visionAgentReady;
       visionAgent = module?.visionAgent || visionAgent;
-      if (visionAgent) {
-        try {
-          const reply = await visionAgent.analyzeImage(attachment.dataUrl, 'این عکس را برای کاربر کوتاه و دقیق توضیح بده.');
-          if (reply) renderMessages(reply, 'agent');
-        } catch (error) {
-          notify('عکس ارسال شد؛ تحلیل تصویر انجام نشد: ' + (error?.message || error), true);
-        }
+      try {
+        const core = await shaynCoreReady;
+        const inputCore = interfaceInputCore || await interfaceInputCoreReady;
+        const envelope = inputCore?.understand({
+          kind: 'image',
+          text: 'این تصویر را تحلیل کن.',
+          payload: { dataUrl: attachment.dataUrl },
+          fileMeta: { name: attachment.file?.name || 'image', type: attachment.file?.type || 'image/*', size: attachment.file?.size || 0 }
+        });
+        const reply = core && envelope ? await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText }) : null;
+        if (reply) renderMessages(typeof reply === 'string' ? reply : JSON.stringify(reply), 'agent');
+      } catch (error) {
+        notify('تصویر دریافت شد؛ ارسال آن به هسته دوم ناموفق بود: ' + (error?.message || error), true);
       }
     } else if (attachment.isVideo) {
       renderVideoAttachment(attachment.file, URL.createObjectURL(attachment.file), attachment.marked);
+      try {
+        const core = await shaynCoreReady;
+        const inputCore = interfaceInputCore || await interfaceInputCoreReady;
+        const envelope = inputCore?.understand({
+          kind: 'video',
+          text: 'این ویدیو را بررسی و تحلیل کن.',
+          fileMeta: { name: attachment.file?.name || 'video', type: attachment.file?.type || 'video/*', size: attachment.file?.size || 0 }
+        });
+        if (core && envelope) await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+      } catch (error) { notify('ویدیو دریافت شد؛ ارسال به هسته دوم ناموفق بود: ' + (error?.message || error), true); }
     } else {
       renderFileAttachment(attachment.file, attachment.marked);
+      try {
+        const core = await shaynCoreReady;
+        const inputCore = interfaceInputCore || await interfaceInputCoreReady;
+        const envelope = inputCore?.understand({
+          kind: 'file',
+          text: 'این فایل را برای تحلیل بررسی کن.',
+          fileMeta: { name: attachment.file?.name || 'file', type: attachment.file?.type || 'application/octet-stream', size: attachment.file?.size || 0 }
+        });
+        if (core && envelope) await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+      } catch (error) { notify('فایل دریافت شد؛ ارسال به هسته دوم ناموفق بود: ' + (error?.message || error), true); }
     }
   }
 }
