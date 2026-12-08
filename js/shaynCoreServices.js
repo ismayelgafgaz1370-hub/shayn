@@ -1166,7 +1166,7 @@ export class ImageGenerationAgent {
     try {
       return {
         enabled: localStorage.getItem('shayn.proxy_enabled') === '1',
-        url: String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\\/$/, '')
+        url: String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, '')
       };
     } catch (_) { return { enabled: false, url: '' }; }
   }
