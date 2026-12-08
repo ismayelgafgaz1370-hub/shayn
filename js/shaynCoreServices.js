@@ -250,39 +250,52 @@ async function fetchLiveText(url, options = {}) {
   }
 }
 
+// Iranian destinations are deliberately kept direct: no Shayn relay/proxy.
+// Every non-Iranian web destination is also direct from the browser, so when the
+// user's device/browser has a VPN enabled, that request follows the user's VPN path.
+// This prevents a relay from replacing the user's VPN exit IP.
+function isIranianWebUrl(url) {
+  try {
+    const host = new URL(String(url)).hostname.toLowerCase().replace(/^www\./, '');
+    return host === 'ir' || host.endsWith('.ir') || /(?:^|\\.)ir(?:$|\\.)/.test(host);
+  } catch (_) {
+    return false;
+  }
+}
 async function fetchLiveJson(url, options = {}) {
-  // Live market feeds must be read-only and resilient to GitHub Pages/browser CORS
-  // restrictions. Try the source directly first, then several independent relays.
-  // No Shayn API keys are ever sent to these relays.
   const sourceUrl = String(url).replace(/([?&])_shayn_ts=\d+/g, '$1');
-  // NerkhAra explicitly supports browser CORS. Keep its URL exact instead of
-  // appending a query parameter that can cause some CDN/browser paths to fail.
   const isNerkhAra = /^https:\/\/nerkhara\.com\//i.test(sourceUrl);
   const target = isNerkhAra ? sourceUrl : sourceUrl + (sourceUrl.includes('?') ? '&' : '?') + '_shayn_ts=' + Date.now();
-  let lastError = null;
+
   try {
     return await fetchJson(target, { ...options, cache: 'no-store', timeoutMs: options.timeoutMs || 9000 });
   } catch (error) {
-    lastError = error;
-  }
+    // Non-Iranian traffic must never fall back to a third-party relay, because
+    // that would make the destination see the relay instead of the user's VPN exit.
+    if (!isIranianWebUrl(target)) throw error;
 
-  const relays = [
-    'https://api.allorigins.win/raw?url=',
-    'https://api.codetabs.com/v1/proxy?quest=',
-    'https://corsproxy.io/?url='
-  ];
-  for (const relay of relays) {
-    try {
-      return await fetchJson(relay + encodeURIComponent(target), {
-        method: 'GET',
-        cache: 'no-store',
-        timeoutMs: 9000
-      });
-    } catch (error) {
-      lastError = error;
+    // Iranian sites may use a relay only as a last-resort CORS compatibility path.
+    // The relay itself is contacted by the browser, but the Iranian destination
+    // remains outside Shayn's VPN-routing policy.
+    let lastError = error;
+    const relays = [
+      'https://api.allorigins.win/raw?url=',
+      'https://api.codetabs.com/v1/proxy?quest=',
+      'https://corsproxy.io/?url='
+    ];
+    for (const relay of relays) {
+      try {
+        return await fetchJson(relay + encodeURIComponent(target), {
+          method: 'GET',
+          cache: 'no-store',
+          timeoutMs: 9000
+        });
+      } catch (relayError) {
+        lastError = relayError;
+      }
     }
+    throw lastError || new Error('live_source_unavailable');
   }
-  throw lastError || new Error('live_source_unavailable');
 }
 
 export class LiveDataRouter {
