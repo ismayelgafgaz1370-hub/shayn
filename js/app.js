@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=35', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=41', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -480,48 +480,42 @@ async function speakWithIndependentTts(text) {
   }
 }
 function speakShayn(text) {
+  // Offline TTS is strictly response-only: the exact assistant text is spoken.
+  // Never queue, prime, or derive speech from the user's message.
   const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message) return;
-  voiceSpeaking = true;
-  updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
-  shaynTtsQueue = shaynTtsQueue
-    .catch(() => {})
-    .then(async () => {
-      try {
-        const spoken = await speakWithIndependentTts(message);
-        if (spoken) return;
-      } catch (error) {
-        console.warn('Independent Shayn TTS failed; browser fallback:', error);
-      }
-      const synth = window.speechSynthesis;
-      if (!synth) throw new Error('No TTS engine available');
-      try { synth.cancel(); } catch (_) {}
-      try { synth.resume?.(); } catch (_) {}
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-        voices.find(v => /persian|فارسی/i.test(v.name || ''));
-      const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = faVoice?.lang || 'fa-IR';
-      if (faVoice) utterance.voice = faVoice;
-      utterance.rate = 0.92;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-      await new Promise((resolve, reject) => {
-        utterance.onend = resolve;
-        utterance.onerror = () => reject(new Error('Browser TTS failed'));
-        synth.resume?.();
-        synth.speak(utterance);
-      });
-    })
-    .catch(error => {
-      console.warn('Shayn TTS failed:', error);
-      notify('پخش صدای شاین در این مرورگر ممکن نشد؛ متن پاسخ همچنان در چت موجود است.', true);
-    })
-    .finally(() => {
+  if (!message || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    synth.resume?.();
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+      voices.find(v => /persian|فارسی/i.test(v.name || '')) || null;
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = faVoice?.lang || 'fa-IR';
+    if (faVoice) utterance.voice = faVoice;
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    voiceSpeaking = true;
+    updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
+    utterance.onend = () => {
       voiceSpeaking = false;
       if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
-    });
+    };
+    utterance.onerror = (event) => {
+      voiceSpeaking = false;
+      console.warn('Offline TTS failed:', event?.error || 'unknown');
+      if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
+    };
+    // Fire-and-forget: TTS failure can never block or alter the chat response.
+    synth.speak(utterance);
+  } catch (error) {
+    voiceSpeaking = false;
+    console.warn('Offline TTS unavailable:', error);
+  }
 }
 
 async function stopVoiceConversation() {
@@ -3394,7 +3388,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=35', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=41', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
