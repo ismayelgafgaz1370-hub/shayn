@@ -25,8 +25,9 @@ export class ImageCore extends SpecializedCore {
   }
   async generate(prompt, options = {}) {
     const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=259');
+    const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=259');
     const raw = await imageGenerationAgent.generateImage(prompt, options);
-    return { type: 'image', source: raw };
+    return normalizeImageOutput(raw, { provider: raw?.provider || 'image-generation' });
   }
 }
 
@@ -34,11 +35,9 @@ export class VideoCore extends SpecializedCore {
   constructor() {
     super('video', 'هسته فیلم', ['دریافت ویدئو', 'پردازش ویدئو', 'تبدیل خروجی ویدئو', 'نمایش ویدئو']);
   }
-  normalizeResult(raw) {
-    if (!raw) return null;
-    if (typeof raw === 'string') return { type: 'video', urls: [raw] };
-    const urls = Array.isArray(raw?.urls) ? raw.urls : Array.isArray(raw?.output) ? raw.output : [];
-    return { ...raw, type: 'video', urls: urls.filter(Boolean) };
+  async normalizeResult(raw) {
+    const { normalizeVideoOutput } = await import('./specializedOutputNormalizer.js?v=259');
+    return normalizeVideoOutput(raw);
   }
 }
 
@@ -51,13 +50,19 @@ export class ChatCore extends SpecializedCore {
     if (!llmRouter || typeof llmRouter.chat !== 'function') {
       throw new Error('هسته چت: موتور پاسخ‌گویی در دسترس نیست.');
     }
-    return llmRouter.generate([{ role: 'user', content: String(text || '') }], context || {});
+    const raw = await llmRouter.generate([{ role: 'user', content: String(text || '') }], context || {});
+    const { normalizeChatOutput } = await import('./specializedOutputNormalizer.js?v=259');
+    return normalizeChatOutput(raw);
   }
 }
 
 export class VoiceCore extends SpecializedCore {
   constructor() {
     super('voice', 'هسته صدا', ['تبدیل گفتار به متن', 'تبدیل متن به گفتار', 'مکالمه صوتی', 'مدیریت ورودی میکروفون']);
+  }
+  async synthesize(raw) {
+    const { normalizeVoiceOutput } = await import('./specializedOutputNormalizer.js?v=259');
+    return normalizeVoiceOutput(raw);
   }
   async statusFromEngine() {
     try {
@@ -77,16 +82,24 @@ export class FileCore extends SpecializedCore {
     const mod = await import('./advancedFileManager.js?v=170');
     return mod.advancedFileManager || mod.default || mod;
   }
+  async normalizeResult(raw) {
+    const { normalizeFileOutput } = await import('./specializedOutputNormalizer.js?v=259');
+    return normalizeFileOutput(raw);
+  }
 }
 
 export class ChartCore extends SpecializedCore {
   constructor() {
     super('chart', 'هسته نمودار', ['نمودار میله‌ای', 'نمودار خطی', 'نمودار دایره‌ای', 'نمودار پراکندگی', 'داده‌های جدولی']);
   }
+  normalizeResult(spec = {}) {
+    return this.build(spec);
+  }
   build(spec = {}) {
     const chartType = ['bar', 'line', 'pie', 'scatter'].includes(spec.chartType) ? spec.chartType : 'bar';
     return {
       type: 'chart',
+      display: true,
       chartType,
       meta: spec.meta || { title: 'نمودار شاین', description: 'نمودار تولیدشده توسط هسته نمودار شاین.' },
       xKey: spec.xKey || 'category',
