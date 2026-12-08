@@ -10,7 +10,7 @@ async function getLiveKitModule() {
 function readConfig() {
   return {
     serverUrl: localStorage.getItem('shayn.livekit_server_url') || '',
-    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || '',
+    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || '/v1/livekit/token',
     agentName: localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent'
   };
 }
