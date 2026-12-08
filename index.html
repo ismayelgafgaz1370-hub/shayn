@@ -20,7 +20,7 @@
     const params = new URLSearchParams(location.search);
     if (!params.has('fresh')) {
       const url = new URL(location.href);
-      url.searchParams.set('v','91');
+      url.searchParams.set('v','92');
       url.searchParams.set('fresh', String(Date.now()));
       location.replace(url.href);
     }
@@ -98,7 +98,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="شماره نسخه تست: 91">نسخه تست <strong>91</strong></div>
+          <div class="welcome__change-number" aria-label="شماره نسخه تست: 92">نسخه تست <strong>92</strong></div>
           <div class="welcome__mark" aria-hidden="true">✦</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
@@ -489,7 +489,8 @@
 <script src="js/selfModifier.js??v=50"></script>
   <script type="module" src="js/hybridBridge.js??v=50"></script>
   <script src="js/shaynAvatar.js?v=50"></script>
-  <script src="js/outputCore.js?v=92"></script>\n  <script type="module" src="js/app.js?v=92"></script>
+  <script src="js/outputCore.js?v=92"></script>
+  <script type="module" src="js/app.js?v=92"></script>
   <script type="module" src="js/walletSecurity.js??v=50"></script>
 
 <script>
