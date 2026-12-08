@@ -23,7 +23,7 @@ let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m)
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=283').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const voicePipelineReady = import('./voicePipeline.js?v=285').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -44,9 +44,9 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=283').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=283').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=283').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=285').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=285').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=285').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=284')
   .then((module) => {
     shaynServices = module;
@@ -518,7 +518,11 @@ async function startLiveKitVoiceConversation() {
     document.body.appendChild(element);
     liveKitAudioElements.push(element);
     const play = element.play?.();
-    if (play?.catch) play.catch(() => notify('صدای برگشتی دریافت شد اما پخش خودکار مرورگر مسدود شد.', true));
+    if (play?.catch) play.catch(async () => {
+      try { await unlockShaynAudio(); await element.play?.(); } catch (_) {
+        notify('صدای برگشتی دریافت شد اما مرورگر اجازه پخش خودکار نداد.', true);
+      }
+    });
     notify('صدای زنده شاین وصل شد.');
   };
 
@@ -786,64 +790,79 @@ async function startLiveKitVideoConversation() {
       if (status === 'active') notify('تماس تصویری شاین از طریق LiveKit فعال شد.');
     }
   });
-  const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: true, publishCamera: true });
+
+  const session = await Promise.race([
+    voiceAgent.start({
+      roomName: 'shayn-personal',
+      participantName: 'shayn-user',
+      publishMicrophone: true,
+      publishCamera: true
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('اتصال تماس تصویری بیش از حد طول کشید')), 9000))
+  ]);
+
   liveKitSession = session;
   const { room, livekit } = session;
-  room.on(livekit.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+  const localVideo = $('#visionVideo');
+  const attachRemoteTrack = (track) => {
+    if (!track) return;
     const element = track.attach();
     element.autoplay = true;
     element.setAttribute('playsinline', '');
+    element.muted = track.kind === livekit.Track.Kind.Video;
     element.setAttribute('aria-label', track.kind === livekit.Track.Kind.Video ? 'تصویر پاسخ شاین' : 'صدای پاسخ شاین');
+
     if (track.kind === livekit.Track.Kind.Video) {
       const shaynVideo = $('#shaynVideo');
       if (shaynVideo) {
         stopShaynVideo();
-        shaynVideo.srcObject = element.srcObject || null;
+        shaynVideo.srcObject = element.srcObject || new MediaStream([track.mediaStreamTrack]);
+        shaynVideo.autoplay = true;
+        shaynVideo.playsInline = true;
+        shaynVideo.muted = true;
+        shaynVideo.style.display = 'block';
         shaynVideo.play?.().catch(() => {});
         element.style.display = 'none';
-      } else {
-        document.body.appendChild(element);
       }
     } else {
+      element.muted = false;
+      element.volume = 1;
       document.body.appendChild(element);
       liveKitAudioElements.push(element);
+      element.play?.().catch(() => unlockShaynAudio().then(() => element.play?.()).catch(() => {}));
     }
-  });
-  // Attach remote tracks that were already published before listeners were registered.
+  };
+
+  const onTrackSubscribed = (track) => attachRemoteTrack(track);
+  room.on(livekit.RoomEvent.TrackSubscribed, onTrackSubscribed);
+
+  // The local camera must always be visible in the user's tile.
+  const localCameraPub = [...(room.localParticipant.videoTrackPublications?.values?.() || [])]
+    .find(p => p?.track?.mediaStreamTrack);
+  if (localVideo && localCameraPub?.track?.mediaStreamTrack) {
+    localVideo.srcObject = new MediaStream([localCameraPub.track.mediaStreamTrack]);
+    localVideo.muted = true;
+    localVideo.autoplay = true;
+    localVideo.playsInline = true;
+    localVideo.play?.().catch(() => {});
+  }
+
+  // Remote tracks may already exist before TrackSubscribed listener registration.
   for (const participant of room.remoteParticipants?.values?.() || []) {
     for (const publication of participant.trackPublications?.values?.() || []) {
-      const track = publication?.track;
-      if (track) {
-        const element = track.attach();
-        element.autoplay = true;
-        element.setAttribute('playsinline', '');
-        if (track.kind === livekit.Track.Kind.Video) {
-          const remoteVideo = $('#shaynVideo');
-          if (remoteVideo) { remoteVideo.srcObject = element.srcObject || null; remoteVideo.autoplay = true; remoteVideo.playsInline = true; remoteVideo.play?.().catch(() => {}); }
-          element.style.display = 'none';
-        } else {
-          document.body.appendChild(element);
-          liveKitAudioElements.push(element);
-          element.play?.().catch(() => {});
-        }
+      if (publication?.track) attachRemoteTrack(publication.track);
+      else if (publication?.setSubscribed) {
+        try { publication.setSubscribed(true); } catch (_) {}
       }
     }
   }
 
-  const localVideo = $('#visionVideo');
-  if (localVideo) {
-    localVideo.srcObject = room.localParticipant.videoTrackPublications?.values?.().next?.().value?.track?.mediaStreamTrack
-      ? new MediaStream([room.localParticipant.videoTrackPublications.values().next().value.track.mediaStreamTrack])
-      : null;
-    localVideo.muted = true;
-    localVideo.play?.().catch(() => {});
-  }
   visionActive = true;
   visionMicActive = true;
   $('#visionDrawer')?.classList.add('open');
   $('#visionDrawer')?.removeAttribute('hidden');
   $('#visionAskBtn')?.setAttribute('disabled', '');
-  $('#visionStatus') && ($('#visionStatus').textContent = 'تماس تصویری زنده برقرار است.');
+  $('#visionStatus') && ($('#visionStatus').textContent = 'تماس تصویری زنده برقرار است؛ تصویر و صدای شاین آماده است.');
   $('#visionMicStatus') && ($('#visionMicStatus').textContent = 'میکروفون فعال است');
   const mic = $('#visionMicBtn');
   if (mic) {
@@ -853,7 +872,6 @@ async function startLiveKitVideoConversation() {
   notify('تماس تصویری زنده برقرار شد.');
   return true;
 }
-
 async function stopLiveKitVideoConversation() {
   if (!liveKitSession) return;
   try {
@@ -879,7 +897,20 @@ async function startVisionConversation() {
     notify('مرورگر این دستگاه از دوربین و میکروفون پشتیبانی نمی‌کند.', true);
     return;
   }
-  if (visionActive) return;
+  if (visionActive || liveKitSession) return;
+
+  // First try the real video-call path. A failure must fall back to the local camera
+  // immediately instead of leaving the button apparently inactive.
+  try {
+    await unlockShaynAudio();
+    const liveStarted = await startLiveKitVideoConversation();
+    if (liveStarted && liveKitSession) return;
+  } catch (error) {
+    console.warn('Live video unavailable; using local vision fallback:', error);
+    try { await voiceAgent?.stop?.(); } catch (_) {}
+    liveKitSession = null;
+  }
+
   try {
     visionStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user' },
@@ -888,6 +919,9 @@ async function startVisionConversation() {
     const video = $('#visionVideo');
     if (!video) throw new Error('نمایشگر دوربین پیدا نشد.');
     video.srcObject = visionStream;
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
     visionAudioTrack = visionStream.getAudioTracks()[0] || null;
     setVisionMic(!!visionAudioTrack);
     startShaynVideo();
@@ -897,7 +931,7 @@ async function startVisionConversation() {
     $('#visionDrawer')?.removeAttribute('hidden');
     $('#visionAskBtn')?.removeAttribute('disabled');
     $('#visionStatus').textContent = 'دوربین و میکروفون روشن است؛ مکالمه تصویری آماده است.';
-    notify('مکالمه تصویری فعال شد؛ دوربین و میکروفون هر دو روشن هستند.');
+    notify('مکالمه تصویری محلی فعال شد؛ دوربین و میکروفون هر دو روشن هستند.');
 
     const recognition = getSpeechRecognition();
     if (recognition) {
@@ -912,7 +946,6 @@ async function startVisionConversation() {
     notify('دسترسی به دوربین یا میکروفون ناموفق بود: ' + (error?.message || error), true);
   }
 }
-
 function stopVisionConversation() {
   visionActive = false;
   visionBusy = false;
