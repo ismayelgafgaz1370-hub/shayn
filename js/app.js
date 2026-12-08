@@ -1188,16 +1188,28 @@ function saveApiKey(storageKey, inputId, label) {
   const input = $('#' + inputId);
   const entered = normalizeApiKey(input?.value);
   const existing = getStoredApiKey(storageKey);
-  const key = entered || existing;
-  if (!key) {
+
+  // اگر فیلد عمداً خالی شده و «ذخیره» زده شود، کلید قبلی واقعاً حذف می‌شود.
+  // هر دو محل ذخیره حذف می‌شوند تا مقدار قدیمی دوباره از mirror برنگردد.
+  if (!entered) {
+    if (storageKey) {
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''));
+    }
+    if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = '';
+    if (input) input.value = '';
+    apiKeyConnectionState.set(inputId, false);
     setApiKeyLight(inputId, 'empty');
-    return notify('کلید ' + label + ' را وارد کن.', true);
+    setApiKeyStatus(label, false, existing ? 'کلید حذف شد' : 'کلیدی ذخیره نیست');
+    notify(existing ? 'کلید ' + label + ' حذف شد.' : 'کلید ' + label + ' ذخیره نیست.');
+    return;
   }
+
   // هر کلید فقط زیر شناسه مخصوص خودش ذخیره می‌شود؛ ذخیره یک سرویس هیچ کلید سرویس دیگری را لمس نمی‌کند.
-  localStorage.setItem(storageKey, key);
-  localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), key);
-  if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = key;
-  input.value = key;
+  localStorage.setItem(storageKey, entered);
+  localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), entered);
+  if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = entered;
+  input.value = entered;
   apiKeyConnectionState.set(inputId, false);
   setApiKeyLight(inputId, 'saved');
   setApiKeyStatus(label, true, 'ذخیره شد');
