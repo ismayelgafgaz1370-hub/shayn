@@ -15,7 +15,19 @@
 </head>
 <body>
 <script>
-(async()=>{try{const k="shayn-force-refresh-84";if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");const regs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(regs.map(r=>r.unregister()));const keys=await caches?.keys?.()||[];await Promise.all(keys.map(x=>caches.delete(x)));location.replace(location.pathname+"?v=87&fresh="+Date.now())}}catch(e){}})();
+<script>
+(() => {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('fresh')) {
+      const url = new URL(location.href);
+      url.searchParams.set('v','88');
+      url.searchParams.set('fresh', String(Date.now()));
+      location.replace(url.href);
+    }
+  } catch (_) {}
+})();
+</script>
 </script>
   <div class="app" id="app">
 
