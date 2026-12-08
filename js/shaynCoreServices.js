@@ -2,6 +2,19 @@ import { memoryManager } from './memoryManager.js?v=170';
 import { learningEngine } from './learningEngine.js?v=170';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
+//
+// Network policy: Shayn's web/live-data requests are browser-originated. When Shayn is
+// opened on a device with a VPN enabled, the browser/VPN network path is used naturally.
+// Keep this path direct and uncached; do not route search traffic through a Shayn proxy
+// unless the user explicitly enables the Privacy Proxy setting.
+const browserNetworkFetch = async (url, options = {}) => {
+  const requestOptions = {
+    ...options,
+    cache: 'no-store',
+    credentials: options.credentials || 'omit'
+  };
+  return fetch(url, requestOptions);
+};
 const getKey = (name) => {
   try {
     const direct = localStorage.getItem(name);
@@ -177,7 +190,7 @@ async function tavily(query, options={}) {
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
   try {
-    const response=await fetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'advanced',include_answer:true,include_raw_content:false})});
+    const response=await browserNetworkFetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:apiKey,query,max_results:Math.min(20,options.max_results||20),search_depth:options.search_depth||'advanced',include_answer:true,include_raw_content:false})});
     if(!response.ok) throw new Error('Tavily error '+response.status);
     const data=await response.json();
     return {...data, _provider:'Tavily'};
@@ -192,7 +205,7 @@ async function braveSearch(query, options={}) {
     const offset=Math.max(0,Math.min(9,Number(options.offset)||0));
     const params=new URLSearchParams({q:query,count:'20',offset:String(offset),safesearch:'moderate'});
     if (options.freshness) params.set('freshness', options.freshness);
-    const response=await fetch('https://api.search.brave.com/res/v1/web/search?'+params.toString(),{signal:controller.signal,headers:{Accept:'application/json','X-Subscription-Token':apiKey}});
+    const response=await browserNetworkFetch('https://api.search.brave.com/res/v1/web/search?'+params.toString(),{signal:controller.signal,headers:{Accept:'application/json','X-Subscription-Token':apiKey}});
     if(!response.ok) throw new Error('Brave error '+response.status);
     const data=await response.json();
     return {_provider:'Brave',moreResultsAvailable:!!data.query?.more_results_available,results:(data.web?.results||[]).map(r=>({title:r.title,url:r.url,content:[r.description,r.extra_snippets?.join(' ')].filter(Boolean).join('\n'),score:r.score}))};
@@ -217,7 +230,7 @@ async function fetchJson(url, options = {}) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 15000);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal, headers: { Accept: 'application/json', ...(options.headers || {}) } });
+    const response = await browserNetworkFetch(url, { ...options, signal: controller.signal, headers: { Accept: 'application/json', ...(options.headers || {}) } });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.json();
   } finally {
@@ -229,7 +242,7 @@ async function fetchLiveText(url, options = {}) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 15000);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+    const response = await browserNetworkFetch(url, { ...options, signal: controller.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.text();
   } finally {
