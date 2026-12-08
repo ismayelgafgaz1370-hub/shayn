@@ -971,7 +971,31 @@ async function submitSelfModChat(){const input=$('#selfModChatInput'),status=$('
 const DIAGNOSTIC_REPORTS_KEY = 'shayn.diagnostic_reports.v1';
 function getDiagnosticReports() { try { const v=JSON.parse(localStorage.getItem(DIAGNOSTIC_REPORTS_KEY)||'[]'); return Array.isArray(v)?v:[]; } catch (_) { return []; } }
 function saveDiagnosticReport(report={}) {
-  const item={id:'diag_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),time:new Date().toISOString(),level:report.level||'error',title:String(report.title||'خطای شاین'),message:String(report.message||''),request:String(report.request||''),section:String(report.section||''),path:String(report.path||''),details:Array.isArray(report.details)?report.details.map(String):[]};
+  const message=String(report.message||'');
+  const rawDetails=Array.isArray(report.details)?report.details.map(String):[];
+  const diagnosticLines=message.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+  const item={
+    id:'diag_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),
+    time:new Date().toISOString(),
+    level:report.level||'error',
+    title:String(report.title||'خطای شاین'),
+    message,
+    request:String(report.request||''),
+    section:String(report.section||''),
+    path:String(report.path||''),
+    provider:String(report.provider||''),
+    status:report.status??null,
+    endpoint:String(report.endpoint||''),
+    method:String(report.method||''),
+    functionName:String(report.functionName||''),
+    file:String(report.file||''),
+    cause:String(report.cause||''),
+    rawResponse:String(report.rawResponse||''),
+    stack:String(report.stack||''),
+    attempts:Number(report.attempts||0),
+    details:[...rawDetails,...diagnosticLines].filter((x,i,a)=>a.indexOf(x)===i).slice(0,200),
+    context:report.context&&typeof report.context==='object'?report.context:{}
+  };
   try { localStorage.setItem(DIAGNOSTIC_REPORTS_KEY,JSON.stringify([item,...getDiagnosticReports()].slice(0,100))); } catch (_) {}
   window.dispatchEvent(new CustomEvent('shayn:diagnostic-added',{detail:item})); return item;
 }
@@ -1801,7 +1825,28 @@ async function handleUserInput(userInput, options = {}) {
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
   } catch (error) {
-    saveDiagnosticReport({title:'خطا در ارسال پیام',message:error?.message||String(error),request:originalUserInput,section:'مسیر اجرای درخواست',path:'نامشخص'}); renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات را از تنظیمات ببین.','system_warning');
+    const errorMessage=error?.message||String(error);
+    const diagnostics={
+      title:'خطا در ارسال پیام',
+      message:errorMessage,
+      request:originalUserInput,
+      section:'مسیر اجرای درخواست',
+      path:error?.file || error?.path || 'نامشخص',
+      file:error?.file || '',
+      functionName:error?.functionName || '',
+      provider:error?.provider || (/Replicate/i.test(errorMessage)?'Replicate':''),
+      status:error?.status || ((errorMessage.match(/\\bHTTP\\s+(\\d{3})\\b/)||errorMessage.match(/\\b(?:error|خطا)\\s+(\\d{3})\\b/i)||[])[1] || null),
+      endpoint:error?.endpoint || '',
+      method:error?.method || '',
+      cause:error?.cause?.message || '',
+      rawResponse:error?.rawResponse || '',
+      stack:error?.stack || '',
+      attempts:error?.attempts || 0,
+      details:error?.details || [],
+      context:error?.context || {}
+    };
+    saveDiagnosticReport(diagnostics);
+    renderMessages('خطا در بخش عیب‌یابی ثبت شد. جزئیات کامل در گزارش خطا ذخیره شد.','system_warning');
   } finally {
     renderTitle('گفتگوی جدید');
     renderAll();
