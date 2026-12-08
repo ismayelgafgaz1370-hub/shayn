@@ -425,69 +425,60 @@ function splitTtsText(text, maxLength = 180) {
 }
 
 async function speakWithIndependentTts(text) {
-  const chunks = splitTtsText(text);
-  if (!chunks.length) return false;
+  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  if (!message) return false;
 
-  if (window.ShaynAndroid && typeof window.ShaynAndroid.speak === 'function') {
-    try {
-      // Android TTS may initialize asynchronously. Always hand the text to the
-      // native bridge; the bridge queues it until TextToSpeech is ready.
-      if (window.ShaynAndroid.speak(chunks.join(' '))) return true;
-    } catch (error) {
-      console.warn('Native Android TTS failed:', error);
-    }
-  }
-
+  // Browser/Android offline TTS: speak exactly the assistant reply.
+  // Do not inspect the user's words or use any hard-coded trigger phrase.
   const synth = window.speechSynthesis;
-  if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
-    try {
-      try { synth.cancel(); } catch (_) {}
-      if (typeof synth.getVoices === 'function' && synth.getVoices().length === 0) {
-        await new Promise(resolve => {
-          let done = false;
-          const finish = () => { if (!done) { done = true; resolve(); } };
-          synth.onvoiceschanged = finish;
-          setTimeout(finish, 800);
-          try { synth.getVoices(); } catch (_) { finish(); }
-        });
-      }
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
-        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-        voices.find(v => /persian|فارسی/i.test(v.name || ''));
-      for (const chunk of chunks) {
-        await new Promise((resolve, reject) => {
-          let done = false;
-          const finish = (error) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            error ? reject(error) : resolve();
-          };
-          const timer = setTimeout(() => finish(new Error('Browser TTS timeout')), 7000);
-          const utterance = new SpeechSynthesisUtterance(chunk);
-          utterance.lang = faVoice?.lang || 'fa-IR';
-          if (faVoice) utterance.voice = faVoice;
-          utterance.rate = 0.92;
-          utterance.pitch = 1;
-          utterance.volume = 1;
-          utterance.onend = () => finish();
-          utterance.onerror = (event) => finish(new Error('Browser TTS failed: ' + (event?.error || 'unknown')));
-          synth.resume?.();
-          synth.speak(utterance);
-        });
-      }
-      return true;
-    } catch (error) {
-      console.warn('Browser TTS failed:', error);
-      try { synth.cancel(); } catch (_) {}
-    }
+  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return false;
+
+  try {
+    synth.cancel();
+    synth.resume?.();
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const faVoice =
+      voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+      voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+      voices.find(v => /persian|فارسی/i.test(v.name || '')) ||
+      null;
+
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = faVoice?.lang || 'fa-IR';
+    if (faVoice) utterance.voice = faVoice;
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+
+    await new Promise((resolve, reject) => {
+      let finished = false;
+      const timer = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        reject(new Error('TTS timeout'));
+      }, Math.max(10000, Math.min(30000, message.length * 120)));
+
+      utterance.onend = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      utterance.onerror = (event) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        reject(new Error('TTS failed: ' + (event?.error || 'unknown')));
+      };
+      synth.speak(utterance);
+    });
+    return true;
+  } catch (error) {
+    console.warn('Offline TTS failed:', error);
+    try { synth.cancel(); } catch (_) {}
+    return false;
   }
-
-  // Offline-only TTS: never call an online speech API.
-  return false;
 }
-
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return;
