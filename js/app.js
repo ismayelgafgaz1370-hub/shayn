@@ -1266,18 +1266,37 @@ async function testApiKey(kind, label) {
     }
     if (kind === 'braveSearch') { url = 'https://api.search.brave.com/res/v1/web/search?q=Shayn&count=1'; init = { method:'GET', headers:{Accept:'application/json','X-Subscription-Token':key} }; }
     if (kind === 'hiphap') return setApiKeyStatus(label, true, 'ذخیره شده؛ API رسمی این سرویس در پروژه مشخص نشده است');
-    const response = await fetch(url, init);
-    let data = null; try { data = await response.json(); } catch (_) {}
-    if (!response.ok) throw new Error('HTTP ' + response.status + (data?.message || data?.error?.message ? ' — ' + (data.message || data.error.message) : ''));
-    apiKeyConnectionState.set(Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '', true);
-    const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
-    if (connectedId) setApiKeyLight(connectedId, 'connected');
-    setApiKeyStatus(label, true, 'اتصال موفق');
-  } catch (error) {
-    const failedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
-    if (failedId) setApiKeyLight(failedId, 'saved');
-    setApiKeyStatus(label, false, 'اتصال ناموفق: ' + (error?.message || 'خطای شبکه'));
-  }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    try {
+      init = { ...init, cache: 'no-store', credentials: 'omit', mode: 'cors', signal: controller.signal };
+      const response = await fetch(url, init);
+      let data = null; try { data = await response.json(); } catch (_) {}
+      if (!response.ok) {
+        const apiMessage = data?.message || data?.error?.message || data?.detail || '';
+        if (response.status === 401 || response.status === 403) {
+          throw new Error('کلید نامعتبر یا بدون دسترسی (HTTP ' + response.status + ')' + (apiMessage ? ' — ' + apiMessage : ''));
+        }
+        if (response.status === 429) throw new Error('محدودیت درخواست Replicate (HTTP 429)');
+        throw new Error('پاسخ سرویس HTTP ' + response.status + (apiMessage ? ' — ' + apiMessage : ''));
+      }
+      apiKeyConnectionState.set(Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '', true);
+      const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+      if (connectedId) setApiKeyLight(connectedId, 'connected');
+      setApiKeyStatus(label, true, 'اتصال موفق');
+    } catch (error) {
+      const failedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
+      if (failedId) setApiKeyLight(failedId, 'saved');
+      const message = error?.name === 'AbortError'
+        ? 'عدم پاسخ شبکه در ۱۲ ثانیه؛ VPN/فیلترشکن یا مسیر اتصال را بررسی کن'
+        : (error?.message || '');
+      const networkFailure = /failed to fetch|networkerror|load failed/i.test(message);
+      setApiKeyStatus(label, false, networkFailure
+        ? 'اتصال شبکه/ CORS به Replicate برقرار نشد؛ کلید لزوماً خراب نیست'
+        : 'اتصال ناموفق: ' + (message || 'خطای شبکه'));
+    } finally {
+      clearTimeout(timeoutId);
+    }
 }
 
 function openSettings(fromSidebar = true) {
