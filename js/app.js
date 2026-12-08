@@ -487,24 +487,11 @@ async function speakShayn(text) {
   if (!message) return false;
 
   // Automatic assistant-reply TTS:
-  // 1) Tiny-Ava local voice (no API key required)
-  // 2) Android native bridge when running inside the APK
-  // 3) Browser Persian TTS as a final fallback
-  try {
-    voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
-    const tinyAva = await tinyAvaTtsReady;
-    if (tinyAva?.speak) {
-      const ok = await tinyAva.speak(message, { speed: 1 });
-      if (ok) {
-        updateVoiceCallOverlay(false, 'آماده');
-        voiceSpeaking = false;
-        return true;
-      }
-    }
-  } catch (error) {
-    console.warn('Tiny-Ava TTS failed; trying fallback:', error);
-  }
+  // 1) Android native TTS when available
+  // 2) Browser Persian TTS (works directly on the GitHub test page)
+  // 3) Tiny-Ava local TTS as the final fallback
+  voiceSpeaking = true;
+  updateVoiceCallOverlay(true, 'شاین در حال خواندن پاسخ است...');
 
   try {
     const native = window.ShaynAndroid;
@@ -517,13 +504,40 @@ async function speakShayn(text) {
       }
     }
   } catch (error) {
-    console.warn('Android native TTS failed; trying browser TTS:', error);
+    console.warn('Android native TTS failed:', error);
   }
 
-  const browserOk = await speakWithIndependentTts(message);
+  try {
+    const browserOk = await speakWithIndependentTts(message);
+    if (browserOk) {
+      voiceSpeaking = false;
+      updateVoiceCallOverlay(false, 'آماده');
+      return true;
+    }
+  } catch (error) {
+    console.warn('Browser TTS failed:', error);
+  }
+
+  try {
+    const tinyAva = await Promise.race([
+      tinyAvaTtsReady,
+      new Promise(resolve => setTimeout(() => resolve(null), 3000))
+    ]);
+    if (tinyAva?.speak) {
+      const ok = await tinyAva.speak(message, { speed: 1 });
+      if (ok) {
+        voiceSpeaking = false;
+        updateVoiceCallOverlay(false, 'آماده');
+        return true;
+      }
+    }
+  } catch (error) {
+    console.warn('Tiny-Ava TTS failed:', error);
+  }
+
   voiceSpeaking = false;
-  updateVoiceCallOverlay(false, browserOk ? 'آماده' : 'تبدیل پاسخ به صوت ناموفق بود');
-  return browserOk;
+  updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
+  return false;
 }
 async function stopVoiceConversation() {
   if (shaynVoiceMode === 'video' && !voiceActive && !liveKitSession) return;
