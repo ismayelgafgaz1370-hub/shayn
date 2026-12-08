@@ -15,6 +15,7 @@ const browserNetworkFetch = async (url, options = {}) => {
   };
   return fetch(url, requestOptions);
 };
+const getShaynProxyUrl = () => { try { return String(localStorage.getItem('shayn.proxy_url') || '').trim().replace(/\/$/, ''); } catch (_) { return ''; } };
 const getKey = (name) => {
   try {
     const direct = localStorage.getItem(name);
@@ -1176,7 +1177,7 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await browserNetworkFetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const proxy=getShaynProxyUrl();const url=proxy?proxy+'/v1/replicate':'https://api.replicate.com/v1/models/'+model+'/predictions';const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
