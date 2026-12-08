@@ -37,7 +37,7 @@ const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 let interfaceInputCore = null;
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=1').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=2').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
