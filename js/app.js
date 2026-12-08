@@ -1521,16 +1521,8 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    let localReasoningContext = '';
-    try {
-      const localBrain = await localIntelligenceReady;
-      if (localBrain) {
-        const localDecision = await localBrain.analyze(originalUserInput);
-        localReasoningContext = await localBrain.buildContext(originalUserInput, localDecision);
-      }
-    } catch (localReasoningError) {
-      console.warn('Local reasoning skipped; cloud chat continues:', localReasoningError?.message || localReasoningError);
-    }
+    // هسته هوش آفلاین فعلاً از مسیر پاسخ‌گویی جداست؛ ماژول آن حذف نشده و برای آینده باقی می‌ماند.
+    const localReasoningContext = '';
     const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '') +
       (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
     let recentConversation = '';
