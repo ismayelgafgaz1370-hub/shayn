@@ -2641,3 +2641,7 @@ svg {
 .livekit-inner .setting__field .input{flex:1 1 180px;min-width:0}
 .livekit-inner .setting__field .api-key-indicator{flex:0 0 11px}
 .livekit-inner .setting__hint{display:block;color:var(--muted);font-size:11px;line-height:1.7;margin-top:4px}
+
+/* menu icon cleanup: remove any stray text character beside the hamburger */
+#menuBtn{font-size:0!important;color:inherit!important;text-indent:-9999px!important;overflow:hidden!important;}
+#menuBtn::before,#menuBtn::after{content:none!important;}
