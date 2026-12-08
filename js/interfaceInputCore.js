@@ -10,9 +10,52 @@ const normalizeText = (value) => String(value ?? '')
 
 const hasAny = (text, pattern) => pattern.test(text);
 
+const colloquialMap = [
+  { intent:'image_generation', patterns:[/عکس(?:ش)?\s*(?:رو|و)?\s*(?:بده|بیار|میخوام|می‌خوام)/i, /یه\s+(?:عکس|تصویر)\s+/i, /عکس\s+(?:از|یه|یک)\s+/i] },
+  { intent:'live_web_or_news', patterns:[/چه\s+خبر/i, /خبر(?:ها)?\s+چیه/i, /چی\s+خبره/i, /آخر(?:ین|ش)\s+خبر/i, /ببین\s+چه\s+خبره/i, /یه\s+سر(?:ی)?\s+بزن\s+(?:به\s+)?(?:نت|اینترنت|وب)/i, /تو\s+نت\s+(?:بگرد|ببین|پیدا\s+کن)/i, /یه\s+نگاهی\s+به\s+(?:نت|اینترنت|وب)/i] },
+  { intent:'live_data', patterns:[/(?:دلار|یورو|پوند|تتر|طلا|سکه)\s*(?:الان|امروز)?\s*(?:چنده|چقدره|چقد\s+شده)/i, /(?:دلار|یورو|تتر)\s+چنده/i, /قیمت(?:ش)?\s*(?:چنده|چقدره)/i] },
+  { intent:'memory_or_reminder', patterns:[/یادت\s+(?:بمونه|باشه|نره)/i, /تو\s+ذهن(?:ت)?\s+نگه(?:ش)?\s+دار/i, /فراموش(?:ش)?\s+نکن/i, /بعداً\s+یادم\s+بنداز/i, /یادم\s+بنداز/i] },
+  { intent:'image_analysis', patterns:[/این\s+عکس(?:و|رو)?\s*(?:ببین|نگاه\s+کن|بررسی\s+کن)/i, /ببین\s+این\s+عکس\s+چی\s+داره/i] },
+  { intent:'file_analysis', patterns:[/این\s+فایل(?:و|رو)?\s*(?:بخون|بررسی\s+کن|نگاه\s+کن)/i, /این\s+پی\s*دی\s*اف(?:و|رو)?/i] },
+  { intent:'action_request', patterns:[/خودت\s+(?:انجامش|درستش|بازش)\s+کن/i, /یه\s+کاری\s+کن/i, /برو\s+(?:بازش|پیداش|درستش)\s+کن/i, /دست\s+به\s+کار\s+شو/i] },
+  { intent:'conversation', patterns:[/چه\s+خبر\s*(?:از\s+تو)?/i, /خوبی(?:\s+تو)?/i, /چه\s+کار(?:ا|ی)?\s+می\s+کنی/i, /حالت\s+چطوره/i] }
+];
+
+function detectColloquialIntent(value) {
+  const matches = [];
+  for (const item of colloquialMap) {
+    for (const pattern of item.patterns) {
+      if (pattern.test(value)) { matches.push(item.intent); break; }
+    }
+  }
+  if (!matches.length) return null;
+  const priority = ['image_generation','image_analysis','file_analysis','live_web_or_news','live_data','memory_or_reminder','action_request','conversation'];
+  return priority.find(x => matches.includes(x)) || matches[0];
+}
+
+function colloquialFeatures(value) {
+  return {
+    normalizedColloquial: value,
+    contractions: /(?:میخوام|می‌خوام|میخام|میخای|می‌تونی|میتونی|نمیشه|نمیشد|نمیخوام|نمی‌خوام)/i.test(value),
+    informalPronouns: /(?:تو|من|ش|رو|و|ت)/i.test(value),
+    colloquialMarkers: (value.match(/(?:یه|یکم|الان|خب|آخه|راستی|اصلاً|کلاً|همونو|همین|اون|این|ببین|بده|بیار|درستش|خودت)/gi) || []).slice(0,20),
+    requestStyle: /(?:میخوام|می‌خوام|بده|بیار|بساز|درستش کن|یه کاری کن|ببین|چک کن|برام|واسه‌م|واسم)/i.test(value) ? 'محاوره‌ای' : 'رسمی/خنثی'
+  };
+}
+
 function classifyText(text) {
   const value = normalizeText(text);
   if (!value) return { type: 'empty', intent: 'unknown', confidence: 1 };
+
+  const colloquialIntent = detectColloquialIntent(value);
+  if (colloquialIntent) {
+    return {
+      type: colloquialIntent === 'conversation' ? 'simple_chat' : 'command',
+      intent: colloquialIntent,
+      confidence: 0.96,
+      colloquial: true
+    };
+  }
 
   if (/^(?:سلام|درود|صبح بخیر|شب بخیر|خوبی|چطوری|چه خبر|مرسی|ممنون|دمت گرم|باشه|اوکی|آره|اره)\b/i.test(value)) {
     return { type: 'simple_chat', intent: 'conversation', confidence: 0.99 };
@@ -123,6 +166,7 @@ export class InterfaceInputCore {
     const classification = kind === 'text'
       ? classifyText(originalText)
       : { type: 'command', intent: mediaIntent(kind, originalText), confidence: 0.99 };
+    const languageFeatures = colloquialFeatures(originalText);
 
     let normalizedText = originalText || ({
       image: 'ورودی تصویری کاربر برای تحلیل تصویر دریافت شد.',
@@ -141,18 +185,23 @@ export class InterfaceInputCore {
       if (!/(?:تحلیل|بررسی|توضیح)/i.test(normalizedText)) normalizedText += ' تحلیل و توصیف کن.';
     }
 
-    const semanticInstruction = buildSemanticInstruction(originalText, classification, normalizedText);
+    const semanticInstruction = buildSemanticInstruction(originalText, classification, normalizedText) +
+      '\nسبک گفتار: ' + languageFeatures.requestStyle +
+      '\nویژگی‌های محاوره‌ای: ' + JSON.stringify(languageFeatures.colloquialMarkers) +
+      '\nقانون فهم محاوره: واژه‌هایی مثل «یه»، «رو»، «و»، «ش»، «بده»، «بیار»، «میخوام»، «می‌خوام»، «برام»، «واسه‌م»، «همونو»، «این»، «اون»، «ببین»، «چک کن» را در متن اصلی معنا کن؛ صرفاً به‌خاطر محاوره‌ای بودن، درخواست را مبهم یا چت ساده فرض نکن.';
     const entities = [];
     const subject = classification.intent === 'image_generation' ? extractSubject(originalText) : '';
     if (subject) entities.push({ type: 'subject', value: subject });
 
     return Object.freeze({
-      version: 2,
+      version: 3,
       source: 'interface_input_core',
       inputType: kind,
       messageType: classification.type,
       intent: classification.intent,
       confidence: classification.confidence || 0,
+      colloquial: !!classification.colloquial,
+      languageFeatures,
       originalText,
       normalizedText,
       semanticInstruction,
