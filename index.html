@@ -15,7 +15,7 @@
 </head>
 <body>
 <script>
-(async()=>{try{const k="shayn-force-refresh-84";if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");const regs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(regs.map(r=>r.unregister()));const keys=await caches?.keys?.()||[];await Promise.all(keys.map(x=>caches.delete(x)));location.replace(location.pathname+"?v=84&fresh="+Date.now())}}catch(e){}})();
+(async()=>{try{const k="shayn-force-refresh-84";if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");const regs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(regs.map(r=>r.unregister()));const keys=await caches?.keys?.()||[];await Promise.all(keys.map(x=>caches.delete(x)));location.replace(location.pathname+"?v=85&fresh="+Date.now())}}catch(e){}})();
 </script>
   <div class="app" id="app">
 
@@ -96,7 +96,7 @@
         <div class="shayn-media-demo" aria-label="نمونه رسانه‌های شاین" style="display:grid;gap:12px;margin:14px 0;padding:12px;border-radius:16px;background:rgba(255,255,255,.04);">
           <div><div style="margin-bottom:6px;font-weight:600;">📷 عکس انسان واقعی</div><img src="https://commons.wikimedia.org/wiki/Special:Redirect/file/Official_portrait_of_Barack_Obama.jpg" alt="عکس واقعی یک انسان" loading="lazy" style="display:block;width:min(100%,260px);max-height:320px;object-fit:cover;border-radius:14px;"></div>
           <div><div style="margin-bottom:6px;font-weight:600;">🎬 ویدیوی ۳ ثانیه‌ای</div><video id="shaynDemoVideo" controls playsinline preload="metadata" style="display:block;width:min(100%,320px);border-radius:14px;"><source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4"></video></div>
-          <div><div style="margin-bottom:6px;font-weight:600;">🔊 فایل صوتی</div><audio controls preload="metadata" style="width:min(100%,320px);"><source src="https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3" type="audio/mpeg"></audio></div>
+          <div><div style="margin-bottom:6px;font-weight:600;">🔊 فایل صوتی</div><audio id="shaynDemoAudio" controls preload="auto" style="width:min(100%,320px);"><source src="https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3" type="audio/mpeg"></audio></div>
         </div>
 <div class="shayn-audio-test" aria-label="تست صدای شاین"><button type="button" class="shayn-audio-test__play" id="shaynAudioTestBtn">▶ پخش صدای شاین</button><span id="shaynAudioTestStatus">سلام، من شاین هستم.</span></div>
           <div class="welcome__chips">
