@@ -1461,7 +1461,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
 
 
 /* نمایش خروجی رسانه‌ای واقعی در چت */
-function renderMediaResult(value) {
+function renderMediaResult(value, mediaType = 'auto') {
   const raw = typeof value === 'string' ? value : JSON.stringify(value || '');
   let parsed = null; try { parsed = JSON.parse(raw); } catch (_) {}
   const output = parsed?.output ?? parsed;
@@ -1473,7 +1473,7 @@ function renderMediaResult(value) {
     const row=document.createElement('div'); row.className='msg msg--agent';
     const bubble=document.createElement('div'); bubble.className='msg__bubble';
     const clean=String(url).split('?')[0].toLowerCase();
-    if (/\.(png|jpe?g|webp|gif|avif)(?:$|\.)/.test(clean)) {
+    if (mediaType === 'image' || /\.(png|jpe?g|webp|gif|avif)(?:$|\.)/.test(clean)) {
       const img=document.createElement('img'); img.className='msg__image'; img.src=url; img.alt='تصویر تولیدشده توسط شاین'; img.loading='lazy'; img.addEventListener('click',()=>openImageViewer(url,'shayn-generated-image')); bubble.appendChild(img);
     } else if (/\.(mp4|webm|mov|m4v|ogg)(?:$|\.)/.test(clean)) {
       const video=document.createElement('video'); video.className='msg__video'; video.controls=true; video.playsInline=true; video.preload='metadata'; video.src=url; bubble.appendChild(video);
@@ -1491,6 +1491,7 @@ async function handleUserInput(userInput, options = {}) {
 
 
   const originalUserInput = String(userInput).trim();
+  const imageGenerationRequest = /(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)|^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(String(userInput).trim());
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
@@ -1614,7 +1615,7 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        if (renderMediaResult(coreResult)) {
+        if (renderMediaResult(coreResult, intent === 'image_generation' ? 'image' : 'auto')) {
           if (shaynCore) await shaynCore.rememberConversation('assistant', 'رسانه تولید و در چت نمایش داده شد.');
           renderTitle('گفتگوی جدید'); renderAll();
           return;
