@@ -1503,6 +1503,68 @@ async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
 
+  // STRICT FIVE-CORE ARCHITECTURE:
+  // Core 1 -> Core 2 -> Core 3 -> Agent -> Core 4 -> Core 5 -> User.
+  // No legacy router, memory shortcut, web shortcut, image shortcut, or location
+  // shortcut is allowed to bypass the five-core contract.
+  const originalUserInput = String(userInput).trim();
+  try {
+    const pipeline = shaynFiveCorePipeline || await shaynFiveCorePipelineReady;
+    if (!pipeline) throw new Error('موتور پنج‌هسته‌ای شاین در دسترس نیست.');
+
+    const [understanding, semanticRouter, pipelineCore] = await Promise.all([
+      colloquialUnderstandingReady,
+      semanticIntentRouterReady,
+      shaynCoreReady
+    ]);
+    pipeline.setReasoningTools({ understanding, semanticRouter });
+
+    const memoryForPipeline = pipelineCore?.getMemoryContext
+      ? await pipelineCore.getMemoryContext(originalUserInput, { maxItems: 10 }).catch(() => '')
+      : '';
+
+    renderTitle('در حال پردازش چندمرحله‌ای...');
+    const result = await pipeline.run(originalUserInput, {
+      memoryContext: memoryForPipeline,
+      maxRetries: 2
+    });
+
+    if (!result.ok) {
+      renderMessages('نتیجه پس از راستی‌آزمایی هسته چهارم قابل تأیید نبود.', 'system_warning');
+      renderTitle('گفتگوی جدید');
+      renderAll();
+      return;
+    }
+
+    if (renderMediaResult(result.value, result.renderType === 'image' ? 'image' : 'auto')) {
+      if (pipelineCore) await pipelineCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
+      renderTitle('گفتگوی جدید');
+      renderAll();
+      return;
+    }
+
+    const pipelineReply = normalizeAssistantText(
+      typeof result.value === 'string' ? result.value : JSON.stringify(result.value)
+    );
+    renderMessages(pipelineReply || 'خروجی آماده نشد.', 'agent');
+    if (pipelineCore) await pipelineCore.rememberConversation('assistant', pipelineReply);
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  } catch (pipelineError) {
+    saveDiagnosticReport({
+      title: 'خطا در معماری پنج‌هسته‌ای',
+      message: pipelineError?.message || String(pipelineError),
+      request: originalUserInput,
+      section: 'مسیر پنج هسته',
+      path: 'Core 1 → Core 2 → Core 3 → Agent → Core 4 → Core 5'
+    });
+    renderMessages('مسیر پنج‌هسته‌ای شاین در اجرای این درخواست خطا داد؛ درخواست از مسیر دیگری عبور داده نشد.', 'system_warning');
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
+
 
   const originalUserInput = String(userInput).trim();
   const imageGenerationRequest = /(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)|^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(String(userInput).trim());
