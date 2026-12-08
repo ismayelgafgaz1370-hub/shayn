@@ -42,7 +42,11 @@ class ShaynNativeBridge(private val context: Context) : TextToSpeech.OnInitListe
     @JavascriptInterface
     fun speak(text: String): Boolean {
         val value = text.trim()
-        if (value.isEmpty() || !ttsReady) return false
+        if (value.isEmpty()) return true
+        if (!ttsReady) {
+            pendingSpeech = value
+            return true
+        }
         speakNow(value)
         return true
     }
