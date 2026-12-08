@@ -234,14 +234,7 @@ function getSpeechRecognition() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
-    const transcript = finalText.trim();
-    if (voiceSpeaking || !transcript || sending) return;
-    // خنده/صدای غیرکلامی نباید به موتور گفتگو فرستاده شود.
-    const laughterOnly = /^(?:ها+|هه+|خنده|خندیدن|خنده کردن|قهقهه|lol|😂|🤣|😄|😅|ایسمایل|اسمایل|خخ+)[\s!,.؟،؛:]*$/iu.test(transcript);
-    if (laughterOnly) {
-      notify('صدای خنده تشخیص داده شد؛ پیام ارسال نشد.');
-      return;
-    }
+    if (voiceSpeaking || !finalText.trim() || sending) return;
     const pipeline = await voicePipelineReady;
     if (!pipeline) {
       await sendMessage(finalText.trim(), { speakReply: true, voicePipeline: true, sourceType: 'audio' });
@@ -399,109 +392,70 @@ function splitTtsText(text, maxLength = 180) {
   for (const sentence of sentences) {
     if (!sentence) continue;
     if ((current + ' ' + sentence).trim().length <= maxLength) {
-      current = (current + ' ' + sentence).trim();async function speakWithIndependentTts(text) {
+      current = (current + ' ' + sentence).trim();
+    } else {
+      if (current) chunks.push(current);
+      if (sentence.length <= maxLength) current = sentence;
+      else {
+        for (let i = 0; i < sentence.length; i += maxLength) chunks.push(sentence.slice(i, i + maxLength));
+        current = '';
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
 
-  // روی Android/Chrome فهرست صداها ممکن است چند لحظه بعد از load آماده شود.
+  // Use browser TTS first for the actual conversation. The old Google endpoint
+  // is kept only as a last-resort fallback because it can return a blocked/empty
+  // response on mobile browsers while still producing the call notification sound.
   const synth = window.speechSynthesis;
   if (synth) {
     try {
-      let voices = synth.getVoices?.() || [];
-      if (!voices.length) {
-        voices = await new Promise(resolve => {
-          let done = false;
-          const finish = () => {
-            if (done) return;
-            done = true;
-            resolve(synth.getVoices?.() || []);
-          };
-          const timer = setTimeout(finish, 1800);
-          const handler = () => {
-            clearTimeout(timer);
-            synth.removeEventListener?.('voiceschanged', handler);
-            finish();
-          };
-          synth.addEventListener?.('voiceschanged', handler);
-          try { synth.resume?.(); } catch (_) {}
-        });
-      }
+      synth.cancel();
+      synth.resume?.();
+      const voices = synth.getVoices?.() || [];
       const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
         voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
         voices.find(v => /persian|فارسی/i.test(v.name || ''));
-
-      if (faVoice) {
-        for (const chunk of chunks) {
-          await new Promise((resolve, reject) => {
-            let settled = false;
-            const startedAt = performance.now();
-            const finish = (fn, value) => {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timeout);
-              fn(value);
-            };
-            const utterance = new SpeechSynthesisUtterance(chunk);
-            utterance.lang = faVoice.lang || 'fa-IR';
-            utterance.voice = faVoice;
-            utterance.rate = 0.9;
-            utterance.pitch = 1;
-            utterance.volume = 1;
-            const minExpectedMs = Math.max(450, Math.min(1400, chunk.length * 22));
-            const timeout = setTimeout(() => finish(reject, new Error('Browser Persian TTS timeout')), Math.max(8000, chunk.length * 120));
-            utterance.onend = () => {
-              if (performance.now() - startedAt < minExpectedMs) {
-                finish(reject, new Error('Browser Persian TTS ended too early'));
-              } else {
-                finish(resolve);
-              }
-            };
-            utterance.onerror = () => finish(reject, new Error('Browser Persian TTS failed'));
-            try {
-              synth.cancel();
-              synth.resume?.();
-              synth.speak(utterance);
-            } catch (error) {
-              finish(reject, error);
-            }
-          });
-        }
-        return true;
+      for (const chunk of chunks) {
+        await new Promise((resolve, reject) => {
+          const utterance = new SpeechSynthesisUtterance(chunk);
+          utterance.lang = faVoice?.lang || 'fa-IR';
+          if (faVoice) utterance.voice = faVoice;
+          utterance.rate = 0.92;
+          utterance.pitch = 1;
+          utterance.volume = 1;
+          utterance.onend = resolve;
+          utterance.onerror = () => reject(new Error('Browser TTS failed'));
+          synth.resume?.();
+          synth.speak(utterance);
+        });
       }
+      return true;
     } catch (error) {
-      console.warn('Browser Persian TTS unavailable/silent:', error);
+      console.warn('Browser Persian TTS failed:', error);
       try { synth.cancel(); } catch (_) {}
     }
   }
 
-  // اگر صدای فارسی دستگاه در دسترس نبود یا WebView بی‌صدا بود،
-  // از خروجی صوتی مستقیم استفاده می‌کنیم.
   if (!shaynTtsAudio) {
     shaynTtsAudio = new Audio();
     shaynTtsAudio.preload = 'auto';
     shaynTtsAudio.playsInline = true;
   }
   for (const chunk of chunks) {
-    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&total=1&idx=0&prev=input&q=' + encodeURIComponent(chunk);
-    shaynTtsAudio.pause();
-    shaynTtsAudio.currentTime = 0;
+    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
     shaynTtsAudio.src = url;
     shaynTtsAudio.volume = 1;
-    shaynTtsAudio.load();
     await new Promise((resolve, reject) => {
-      let settled = false;
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeout);
-        shaynTtsAudio.onended = null;
-        shaynTtsAudio.onerror = null;
-        fn(value);
-      };
-      const timeout = setTimeout(() => finish(reject, new Error('Direct Persian TTS timeout')), 12000);
-      shaynTtsAudio.onended = () => finish(resolve);
-      shaynTtsAudio.onerror = () => finish(reject, new Error('Direct Persian TTS audio error'));
-      Promise.resolve(shaynTtsAudio.play()).catch(error => finish(reject, error));
+      shaynTtsAudio.onended = resolve;
+      shaynTtsAudio.onerror = () => reject(new Error('TTS audio unavailable'));
+      Promise.resolve(shaynTtsAudio.play()).catch(reject);
     });
   }
   return true;
