@@ -2655,3 +2655,10 @@ svg {
 }
 
 .shayn-generated-video{display:block;width:min(100%,560px);max-height:70vh;border-radius:14px}.shayn-generated-audio{display:block;width:min(100%,520px)}.shayn-generated-file{display:inline-block;padding:10px 14px;border-radius:12px}.shayn-generated-chart{width:100%;min-height:180px;overflow:auto}.shayn-generated-chart pre{white-space:pre-wrap;direction:ltr;text-align:left}
+
+
+/* v267 — یکسان‌سازی اندازه همه منوهای کشویی سمت راست با منوی اصلی */
+.settings-drawer__panel,
+.api-keys-drawer__panel {
+  width: min(380px, 92vw);
+}
