@@ -1,0 +1,13 @@
+{
+  "name": "shayn-replicate-relay",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Shayn privacy relay for Replicate and supported AI providers",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
