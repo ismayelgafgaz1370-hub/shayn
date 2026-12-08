@@ -1,0 +1,151 @@
+// Shayn VITS TTS — direct text -> VITS -> Web Audio -> speaker.
+// Browser-native TTS, Android TTS, Tiny-Ava and LiveKit are not used by this path.
+
+const SHAYN_VITS_BASE = 'https://cdn.jsdelivr.net/gh/gyroing/Persian-Piper-TTS-WebAssembly@master/';
+let shaynVitsInstance = null;
+let shaynVitsReady = null;
+let shaynVitsAudioContext = null;
+let shaynVitsSource = null;
+
+function loadVitsScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-shayn-vits-src="' + src + '"]');
+    if (existing) {
+      if (existing.dataset.loaded === '1') return resolve();
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('VITS script load failed: ' + src)), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = false;
+    script.dataset.shaynVitsSrc = src;
+    script.addEventListener('load', () => { script.dataset.loaded = '1'; resolve(); }, { once: true });
+    script.addEventListener('error', () => reject(new Error('VITS script load failed: ' + src)), { once: true });
+    document.head.appendChild(script);
+  });
+}
+
+function waitForVitsRuntime(timeoutMs = 120000) {
+  return new Promise((resolve, reject) => {
+    if (shaynVitsInstance) return resolve(shaynVitsInstance);
+    const started = Date.now();
+    const previous = window.Module?.onRuntimeInitialized;
+    window.Module = window.Module || {};
+    window.Module.onRuntimeInitialized = function () {
+      try { previous?.(); } catch (_) {}
+      try {
+        shaynVitsInstance = window.initSherpaOnnxOfflineTts();
+        if (!shaynVitsInstance || shaynVitsInstance.numSpeakers < 1) throw new Error('VITS model did not initialize');
+        resolve(shaynVitsInstance);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    const timer = setInterval(() => {
+      if (shaynVitsInstance) {
+        clearInterval(timer);
+        resolve(shaynVitsInstance);
+      } else if (Date.now() - started > timeoutMs) {
+        clearInterval(timer);
+        reject(new Error('VITS WebAssembly initialization timeout'));
+      }
+    }, 100);
+  });
+}
+
+async function ensureShaynVits() {
+  if (shaynVitsReady) return shaynVitsReady;
+  shaynVitsReady = (async () => {
+    // The tiny browser wrapper is kept outside Shayn; only the VITS engine is used.
+    window.Module = window.Module || {};
+    await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx.js');
+    await loadVitsScript(SHAYN_VITS_BASE + 'sherpa-onnx-wasm-main.js');
+    return waitForVitsRuntime();
+  })().catch(error => {
+    shaynVitsReady = null;
+    throw error;
+  });
+  return shaynVitsReady;
+}
+
+function normalizeVitsText(text) {
+  return String(text || '')
+    .replace(/https?:\\/\\/[^\\s]+/gi, ' ')
+    .replace(/[\\u200b\\ufeff]/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+
+function splitVitsText(text, max = 700) {
+  const clean = normalizeVitsText(text);
+  if (!clean) return [];
+  const sentences = clean.split(/(?<=[.!؟?…])\\s+/).filter(Boolean);
+  const chunks = [];
+  let current = '';
+  for (const sentence of sentences) {
+    if (!current) { current = sentence; continue; }
+    if ((current + ' ' + sentence).length <= max) current += ' ' + sentence;
+    else { chunks.push(current); current = sentence; }
+  }
+  if (current) chunks.push(current);
+  return chunks.length ? chunks : [clean.slice(0, max)];
+}
+
+function stopShaynVits() {
+  try { shaynVitsSource?.stop?.(); } catch (_) {}
+  shaynVitsSource = null;
+  try { shaynVitsAudioContext?.suspend?.(); } catch (_) {}
+}
+
+async function speakWithShaynVits(text) {
+  const chunks = splitVitsText(text);
+  if (!chunks.length) return false;
+
+  const tts = await ensureShaynVits();
+  if (!shaynVitsAudioContext) {
+    shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  await shaynVitsAudioContext.resume();
+
+  const generated = [];
+  let sampleRate = tts.sampleRate || 22050;
+  for (const chunk of chunks) {
+    const audio = tts.generate({ text: chunk, sid: 0, speed: 1 });
+    if (!audio?.samples?.length) continue;
+    sampleRate = audio.sampleRate || sampleRate;
+    generated.push(audio.samples);
+  }
+  if (!generated.length) return false;
+
+  let total = 0;
+  for (const samples of generated) total += samples.length;
+  const silence = Math.round(sampleRate * 0.08);
+  const merged = new Float32Array(total + silence * Math.max(0, generated.length - 1));
+  let offset = 0;
+  generated.forEach((samples, index) => {
+    merged.set(samples, offset);
+    offset += samples.length;
+    if (index < generated.length - 1) offset += silence;
+  });
+
+  try { shaynVitsSource?.stop?.(); } catch (_) {}
+  const buffer = shaynVitsAudioContext.createBuffer(1, merged.length, sampleRate);
+  buffer.copyToChannel(merged, 0);
+  const source = shaynVitsAudioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(shaynVitsAudioContext.destination);
+  shaynVitsSource = source;
+  source.onended = () => {
+    if (shaynVitsSource === source) shaynVitsSource = null;
+  };
+  source.start(0);
+  return true;
+}
+
+export const shaynVitsTts = {
+  ready: ensureShaynVits,
+  speak: speakWithShaynVits,
+  stop: stopShaynVits,
+};
+window.shaynVitsTts = shaynVitsTts;
