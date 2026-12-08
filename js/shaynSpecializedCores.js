@@ -51,7 +51,7 @@ export class ChatCore extends SpecializedCore {
     if (!llmRouter || typeof llmRouter.chat !== 'function') {
       throw new Error('هسته چت: موتور پاسخ‌گویی در دسترس نیست.');
     }
-    return llmRouter.chat(text, context);
+    return llmRouter.generate([{ role: 'user', content: String(text || '') }], context || {});
   }
 }
 
@@ -62,7 +62,7 @@ export class VoiceCore extends SpecializedCore {
   async statusFromEngine() {
     try {
       const mod = await import('./voicePipeline.js?v=170');
-      return { ...this.status(), engine: typeof mod.voicePipeline !== 'undefined' ? 'voicePipeline' : 'browser' };
+      return { ...this.status(), engine: typeof mod.shaynVoicePipeline !== 'undefined' ? 'voicePipeline' : 'browser' };
     } catch (_) {
       return { ...this.status(), engine: 'browser' };
     }
