@@ -712,12 +712,9 @@ async function startLiveKitVoiceConversation() {
     openVoiceCallOverlay('در حال اتصال به شاین...');
     voiceBtnState(true);
 
-    // A real live call requires BOTH a remote Voice Agent and a remote audio track.
-    await new Promise(resolve => setTimeout(resolve, 6000));
-    if (!remoteAgentDetected) throw new Error('Voice Agent شاین وارد Room نشد');
-    if (!remoteAudioReceived) throw new Error('Voice Agent وصل شد اما صدای برگشتی دریافت نشد');
-
-    // میکروفون از لحظه اتصال فعال است تا Agent بتواند STT را شروع کند و پاسخ صوتی برگرداند.
+    // Keep the LiveKit microphone session alive once the room connects.
+    // Do not tear it down after a short remote-agent/audio check: doing so causes
+    // the Android microphone privacy indicator to blink and the microphone to cut.
     settled = true;
     cleanup.forEach(fn => { try { fn(); } catch (_) {} });
 
