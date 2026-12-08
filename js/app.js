@@ -483,7 +483,7 @@ async function speakWithIndependentTts(text) {
   }
 }
 async function speakShayn(text) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
 
   // Automatic assistant-reply TTS:
