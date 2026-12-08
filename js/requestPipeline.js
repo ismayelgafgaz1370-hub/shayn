@@ -1,4 +1,4 @@
-// Shayn Five-Core Pipeline v3.0.0
+// Shayn Five-Core Pipeline v3.2.0
 // Contract:
 // Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
 // Core 2 = reasoning/intent layer. It decides goal, capability, constraints, priority and route.
@@ -198,7 +198,7 @@ export class ShaynCore2Reasoner {
     this.understanding = options.understanding || null;
     this.semanticRouter = options.semanticRouter || null;
     this.name = 'core-2-reasoner';
-    this.version = '3.1.0';
+    this.version = '3.2.0';
   }
 
   async decide(request, context = {}) {
@@ -408,36 +408,59 @@ export class ShaynFiveCorePipeline {
 
   async run(userText, options = {}) {
     const maxRetries = Math.max(0, Math.min(3, Number(options.maxRetries ?? 2)));
+    // Tree contract: Core 1 -> Core 2 -> Core 3 -> Agent -> Core 4 -> Core 5.
+    // Core 4 failures route back to Core 2/3 for a fresh decision/command, not directly to the Agent.
     const c1 = validateCoreContract(1, 'language-adapter-only', this.core1.receive(userText));
-    const c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1, { memoryContext: options.memoryContext || '' }));
-    const c3 = validateCoreContract(3, 'agent-command', this.core3.compile(c2));
     if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
 
     const attempts = [];
+    let c2 = null;
+    let c3 = null;
     let c4 = null;
     let agentResult = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const retryContext = {
+        memoryContext: options.memoryContext || '',
+        validationIssues: attempts.at(-1)?.issues || [],
+        retryAttempt: attempt + 1
+      };
+      c2 = validateCoreContract(2, 'reasoned-plan', await this.core2.decide(c1, retryContext));
+      c3 = validateCoreContract(3, 'agent-command', this.core3.compile(c2));
+
       try {
         agentResult = await this.agentExecutor(c3.intent, c3.instruction, options.memoryContext || '', {
           ...c3,
           attempt: attempt + 1,
           retry: attempt > 0,
-          retryReason: attempts.at(-1)?.issues || []
+          retryReason: retryContext.validationIssues
         });
         c4 = validateCoreContract(4, 'validated-result', this.core4.process(c3, agentResult));
-        attempts.push({ attempt: attempt + 1, ok: c4.ok, issues: c4.issues });
+        attempts.push({
+          attempt: attempt + 1,
+          ok: c4.ok,
+          issues: c4.issues,
+          route: attempt > 0 ? 'core4->core2->core3->agent' : 'core2->core3->agent'
+        });
         if (c4.ok || !c4.retryRecommended || attempt === maxRetries) break;
       } catch (error) {
-        attempts.push({ attempt: attempt + 1, ok: false, issues: ['agent_exception'], error: String(error?.message || error) });
+        attempts.push({
+          attempt: attempt + 1,
+          ok: false,
+          issues: ['agent_exception'],
+          error: String(error?.message || error),
+          route: attempt > 0 ? 'core4->core2->core3->agent' : 'core2->core3->agent'
+        });
         if (attempt === maxRetries) throw error;
       }
     }
     if (!c4) throw new Error('Core 4 did not produce a validation result.');
+
     const c5 = validateCoreContract(5, 'chat-render-payload', this.core5.prepare(c4));
 
     this.lastTrace = {
+      tree: 'user->core1->core2->core3->agent->core4->core5->user',
       core1: { normalized: c1.normalized, language: c1.language, surface: c1.surface },
-      core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning },
+      core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning, retryContext: c2.memoryContext || '' },
       core3: { agent: c3.agent, instruction: c3.instruction, outputType: c3.outputType },
       agent: { completed: true, name: c3.agent, executionMode: c2.executionMode },
       core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues, retryRecommended: c4.retryRecommended, attempts },
