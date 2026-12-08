@@ -4,7 +4,7 @@
 const ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
 importScripts(ORT_CDN + "ort.wasm.min.js");
 
-const CACHE_NAME = "shayn-tiny-ava-v2-prod-2";
+const CACHE_NAME = "shayn-tiny-ava-v2-prod-3";
 const BASE_GITHUB = "https://raw.githubusercontent.com/mallahyari/tiny-ava/main/demo/";
 const CACHE_URLS = [
   BASE_GITHUB + "assets/g2p/g2p_encoder.onnx",
@@ -119,10 +119,10 @@ async function loadAll() {
   ort.env.wasm.wasmPaths = ORT_CDN;
   ort.env.wasm.numThreads = 1;
 
-  const encBytes = await fetchBytes("assets/g2p/g2p_encoder.onnx", "Loading Persian G2P encoder (3.5 MB)", 0.0, 0.12);
-  const decBytes = await fetchBytes("assets/g2p/g2p_decoder.onnx", "Loading Persian G2P decoder (5.3 MB)", 0.12, 0.16);
-  const lexBytes = await fetchBytes("assets/lexicon_en.tsv", "Loading English lexicon (3.3 MB)", 0.28, 0.10);
-  const ttsBytes = await fetchBytes("assets/tiny-ava-v2.onnx", "Loading tiny-ava v2 4-voice model (34.4 MB)", 0.38, 0.54);
+  const encBytes = await fetchBytes(BASE_GITHUB + "assets/g2p/g2p_encoder.onnx", "Loading Persian G2P encoder (3.5 MB)", 0.0, 0.12);
+  const decBytes = await fetchBytes(BASE_GITHUB + "assets/g2p/g2p_decoder.onnx", "Loading Persian G2P decoder (5.3 MB)", 0.12, 0.16);
+  const lexBytes = await fetchBytes(BASE_GITHUB + "assets/lexicon_en.tsv", "Loading English lexicon (3.3 MB)", 0.28, 0.10);
+  const ttsBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-v2.onnx", "Loading tiny-ava v2 4-voice model (34.4 MB)", 0.38, 0.54);
 
   sendStatus("Initializing ONNX Runtime Web...", 0.94);
   enLex = new Map();
