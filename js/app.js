@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=111', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=113', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -29,7 +29,7 @@ let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const shaynVitsTtsReady = import('./vitsTts.js?v=93').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
-const llmRouterReady = import('./llmRouter.js?v=1')
+const llmRouterReady = import('./llmRouter.js?v=113')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
 const proxyPoolReady = import('./proxyPool.js?v=1').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
@@ -37,7 +37,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=112')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=113')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
@@ -1633,17 +1633,6 @@ async function handleUserInput(userInput, options = {}) {
     }
     return;
   }
-
-  const casualReply = getCasualChatReply(originalUserInput);
-  if (casualReply) {
-    renderMessages(casualReply, 'agent');
-    const shaynCoreForChat = await shaynCoreReady;
-    if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
-
-    renderTitle('گفتگوی جدید');
-    renderAll();
-    return;
-  }
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
@@ -1826,7 +1815,7 @@ async function handleUserInput(userInput, options = {}) {
       llmResult = await router.generate([
         { role: 'system', content: systemPrompt },
         { role: 'user', content: originalUserInput }
-      ]);
+      ], { preferredProvider: 'groq', preferCloud: true });
     } catch (llmError) {
       if (!navigator.onLine) {
         queueOfflineMessage(userInput);
