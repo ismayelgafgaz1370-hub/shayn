@@ -1274,7 +1274,39 @@ export class ImageGenerationAgent {
           if(detail){try{const data=JSON.parse(detail);message += ': '+(data.detail||data.error||data.message||detail);}catch(_){message += ': '+detail.slice(0,1000);}}
           const e=new Error(message); e.provider='Replicate'; e.status=r.status; e.endpoint=url; e.method='POST'; e.rawResponse=detail; throw e;
         }
-        const job=await r.json(); this.jobs.set(job.id,job); return job;
+        const job=await r.json();
+        this.jobs.set(job.id,job);
+        // Replicate predictions are asynchronous. Resolve the prediction to a final
+        // image output before handing it to Image Output Normalizer.
+        if (job?.id && /^(starting|processing)$/i.test(String(job.status || ''))) {
+          const pollUrl=proxy
+            ? proxy+'/v1/replicate/predictions/'+encodeURIComponent(job.id)
+            : '/api/replicate?path='+encodeURIComponent('/v1/predictions/'+job.id);
+          const started=Date.now();
+          let current=job;
+          while (Date.now()-started < Number(options.timeoutMs) || 90000) {
+            const poll=await browserNetworkFetch(pollUrl,{method:'GET',headers});
+            const rawPoll=await poll.text();
+            if(!poll.ok){
+              const e=new Error('Replicate polling error '+poll.status+': '+rawPoll.slice(0,1000));
+              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll; throw e;
+            }
+            try { current=JSON.parse(rawPoll); } catch (_) {
+              const e=new Error('Replicate polling returned invalid JSON.');
+              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll.slice(0,2000); throw e;
+            }
+            this.jobs.set(current.id || job.id,current);
+            if (/^(succeeded|failed|canceled|cancelled)$/i.test(String(current.status || ''))) break;
+            await new Promise(resolve=>setTimeout(resolve,1200));
+          }
+          if(!/^(succeeded)$/i.test(String(current.status || ''))) {
+            const e=new Error('Replicate prediction did not finish successfully: '+String(current.status || 'unknown'));
+            e.provider='Replicate'; e.status=200; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=JSON.stringify(current);
+            throw e;
+          }
+          return current;
+        }
+        return job;
       }catch(error){ recordFailure('Replicate',error); }
     } else {
       recordFailure('Replicate', new Error('کلید Replicate تنظیم نشده است.'));
