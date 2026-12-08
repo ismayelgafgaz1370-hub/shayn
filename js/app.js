@@ -481,28 +481,70 @@ async function speakWithIndependentTts(text) {
     return false;
   }
 }
-function speakShayn(text) {
+async function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
 
-  const nativeSpeak = window.ShaynAndroid?.speak || window.ShaynAndroid?.speakText;
-  if (typeof nativeSpeak !== 'function') {
-    console.warn('Android TextToSpeech bridge is not available.');
-    updateVoiceCallOverlay(false, 'Android TextToSpeech در این محیط در دسترس نیست');
+  // Shayn Cloud TTS: the assistant response is sent to the configured TTS
+  // engine, the generated audio is returned to Shayn, and Shayn plays it.
+  // Android native TTS is kept only as an optional APK bridge; it is not
+  // required for the GitHub web build.
+  const key = String(localStorage.getItem('shayn.elevenlabs_api_key') || '').trim();
+  if (!key) {
+    console.warn('Shayn TTS: ElevenLabs API key is not configured.');
+    updateVoiceCallOverlay(false, 'کلید TTS شاین تنظیم نشده است');
     return false;
   }
 
   try {
     voiceSpeaking = true;
-    updateVoiceCallOverlay(true, 'شاین با Android TextToSpeech در حال صحبت است...');
-    const result = nativeSpeak.call(window.ShaynAndroid, message);
-    if (result === false) {
-      console.warn('Android TextToSpeech rejected the speech request.');
-      return false;
+    updateVoiceCallOverlay(true, 'شاین در حال تبدیل پاسخ به صوت است...');
+
+    const response = await fetch('https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL/stream', {
+      method: 'POST',
+      headers: {
+        'xi-api-key': key,
+        'Content-Type': 'application/json',
+        'Accept': 'audio/mpeg'
+      },
+      body: JSON.stringify({
+        text: message,
+        model_id: 'eleven_multilingual_v2',
+        voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true }
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('TTS HTTP ' + response.status);
     }
+
+    const blob = await response.blob();
+    if (!blob.size) throw new Error('TTS returned empty audio');
+
+    if (shaynTtsAudio) {
+      try { shaynTtsAudio.pause(); } catch (_) {}
+      try { URL.revokeObjectURL(shaynTtsAudio.dataset?.objectUrl || ''); } catch (_) {}
+    }
+
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.preload = 'auto';
+    audio.volume = 1;
+    shaynTtsAudio = audio;
+    audio.dataset.objectUrl = url;
+
+    await audio.play();
+
+    await new Promise((resolve) => {
+      audio.onended = resolve;
+      audio.onerror = resolve;
+    });
+
+    try { URL.revokeObjectURL(url); } catch (_) {}
     return true;
   } catch (error) {
-    console.warn('Android TextToSpeech failed:', error);
+    console.warn('Shayn Cloud TTS failed:', error);
+    updateVoiceCallOverlay(false, 'تبدیل پاسخ به صوت ناموفق بود');
     return false;
   } finally {
     voiceSpeaking = false;
