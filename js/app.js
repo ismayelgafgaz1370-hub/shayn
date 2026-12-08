@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const tinyAvaTtsReady = import('./tinyAvaTts.js?v=1').then(m => m.tinyAvaTts || null).catch(error => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
+const tinyAvaTtsReady = import('./tinyAvaTts.js?v=2').then(m => m.tinyAvaTts || null).catch(error => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
