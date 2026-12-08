@@ -480,11 +480,9 @@ async function speakWithIndependentTts(text) {
   }
 }
 function speakShayn(text) {
-  // Offline TTS is strictly response-only: the exact assistant text is spoken.
-  // Never queue, prime, or derive speech from the user's message.
+  // آفلاین: فقط پاسخ خود شاین را با صدای فارسی بخوان.
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
-
   try {
     const synth = window.speechSynthesis;
     synth.cancel();
@@ -492,30 +490,19 @@ function speakShayn(text) {
     const voices = synth.getVoices ? synth.getVoices() : [];
     const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
       voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
-      voices.find(v => /persian|فارسی/i.test(v.name || '')) || null;
+      voices.find(v => /persian|فارسی|iran/i.test((v.name || '') + ' ' + (v.lang || ''))) || null;
     const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = faVoice?.lang || 'fa-IR';
+    utterance.lang = 'fa-IR';
     if (faVoice) utterance.voice = faVoice;
     utterance.rate = 0.9;
     utterance.pitch = 1;
     utterance.volume = 1;
     voiceSpeaking = true;
     updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
-    utterance.onend = () => {
-      voiceSpeaking = false;
-      if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
-    };
-    utterance.onerror = (event) => {
-      voiceSpeaking = false;
-      console.warn('Offline TTS failed:', event?.error || 'unknown');
-      if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
-    };
-    // Fire-and-forget: TTS failure can never block or alter the chat response.
+    utterance.onend = () => { voiceSpeaking = false; if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...'); };
+    utterance.onerror = (event) => { voiceSpeaking = false; console.warn('Persian offline TTS failed:', event?.error || 'unknown'); if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...'); };
     synth.speak(utterance);
-  } catch (error) {
-    voiceSpeaking = false;
-    console.warn('Offline TTS unavailable:', error);
-  }
+  } catch (error) { voiceSpeaking = false; console.warn('Persian offline TTS unavailable:', error); }
 }
 
 async function stopVoiceConversation() {
