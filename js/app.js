@@ -42,6 +42,10 @@ const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=111')
     understanding: null,
     semanticRouter: null,
     agentExecutor: async (intent, instruction, memoryContext, command) => {
+      if (intent === 'location') {
+        await handleLocationRequest(command?.originalRequest || instruction, {}, await shaynCoreReady);
+        return 'LOCATION_HANDLED_BY_LOCATION_AGENT';
+      }
       const core = await shaynCoreReady;
       if (!core?.executeAgentCommand) throw new Error('پل Agent به هسته شاین در دسترس نیست.');
       return core.executeAgentCommand(intent, command?.originalRequest || command?.goal || instruction, memoryContext, command);
@@ -1501,7 +1505,8 @@ function renderMediaResult(value, mediaType = 'auto') {
 }
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
-  renderMessages(userInput, 'user');
+  const originalUserInput = String(userInput).trim();
+  renderMessages(originalUserInput, 'user');
 
   const imageGenerationRequest = /(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)|^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(String(userInput).trim());
   const colloquialUnderstanding = await colloquialUnderstandingReady;
@@ -1577,6 +1582,9 @@ async function handleUserInput(userInput, options = {}) {
       if (result.directToChat) {
         // Core 2 routed ordinary conversation straight to the chat UI; no Agent is invoked.
       } else if (result.ok) {
+          if (result.cores?.core2?.intent === 'location') {
+            renderTitle('گفتگوی جدید'); renderAll(); return;
+          }
           if (renderMediaResult(result.value, result.renderType === 'image' ? 'image' : 'auto')) {
             if (pipelineCore) await pipelineCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
             renderTitle('گفتگوی جدید'); renderAll();
