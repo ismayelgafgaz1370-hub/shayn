@@ -425,7 +425,7 @@ function splitTtsText(text, maxLength = 180) {
 }
 
 async function speakWithIndependentTts(text) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
 
   // Browser/Android offline TTS: speak exactly the assistant reply.
