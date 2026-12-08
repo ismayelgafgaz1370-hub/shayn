@@ -224,14 +224,14 @@ function getSpeechRecognition() {
     if (voiceSpeaking || !finalText.trim() || sending) return;
     const pipeline = await voicePipelineReady;
     if (!pipeline) {
-      await sendMessage(finalText.trim(), { speakReply: true, voicePipeline: true });
+      await sendMessage(finalText.trim(), { speakReply: true, voicePipeline: true, sourceType: 'audio' });
       return;
     }
     try {
       await pipeline.runTurn({
         transcript: finalText.trim(),
         speak: true,
-        processText: (text, options) => sendMessage(text, options)
+        processText: (text, options) => sendMessage(text, { ...(options || {}), sourceType: 'audio' })
       });
     } catch (error) {
       console.warn('Shayn unified voice pipeline failed:', error);
@@ -1405,16 +1405,8 @@ async function handleUserInput(userInput, options = {}) {
     return;
   }
 
-  const casualReply = getCasualChatReply(originalUserInput);
-  if (casualReply) {
-    renderMessages(casualReply, 'agent');
-    const shaynCoreForChat = await shaynCoreReady;
-    if (shaynCoreForChat) await shaynCoreForChat.rememberConversation('assistant', casualReply);
-    if (options.speakReply && voiceActive) speakShayn(casualReply);
-    renderTitle('گفتگوی جدید');
-    renderAll();
-    return;
-  }
+  // Simple chat is also forwarded through the same Interface Input Core → Shayn Core boundary.
+  // The central core decides whether it should answer conversationally or execute a capability.
   renderTitle('در حال پردازش...');
   try {
     const shaynCore = await shaynCoreReady;
