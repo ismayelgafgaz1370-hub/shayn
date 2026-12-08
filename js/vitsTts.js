@@ -128,7 +128,6 @@ function splitVitsText(text, max = 700) {
 
 function stopShaynVits() {
   try { shaynVitsSource?.stop?.(); } catch (_) {}
-  try { if (shaynVitsAudioContext.state !== 'running') await shaynVitsAudioContext.resume(); } catch (_) {}
   shaynVitsSource = null;
   try { shaynVitsAudioContext?.suspend?.(); } catch (_) {}
 }
@@ -162,6 +161,12 @@ async function speakWithShaynVits(text) {
     generated.push(audio.samples);
   }
   if (!generated.length) return false;
+  // Detect a silent/invalid model result before trying to play it.
+  let peak = 0;
+  for (const samples of generated) {
+    for (let i = 0; i < samples.length; i += Math.max(1, Math.floor(samples.length / 2000))) peak = Math.max(peak, Math.abs(samples[i] || 0));
+  }
+  if (!Number.isFinite(peak) || peak < 0.0001) return false;
 
   let total = 0;
   for (const samples of generated) total += samples.length;
