@@ -3184,15 +3184,38 @@ bind($('#saveTavilyKey'), 'click', () => {
 bind($('#saveLiveKitApiKey'), 'click', () => saveApiKey('shayn.livekit_api_key','livekitApiKey','LiveKit API Key'));
 bind($('#saveLiveKitApiSecret'), 'click', () => saveApiKey('shayn.livekit_api_secret','livekitApiSecret','LiveKit API Secret'));
 
-bind($('#saveLiveKitConfig'), 'click', () => {
+bind($('#saveLiveKitConfig'), 'click', async () => {
   const serverUrl = $('#livekitServerUrl')?.value.trim() || '';
   const tokenEndpoint = $('#livekitTokenEndpoint')?.value.trim() || '';
   const agentName = $('#livekitAgentName')?.value.trim() || 'ShaynVoiceAgent';
-  if (!serverUrl || !tokenEndpoint) return notify('آدرس سرور و Token Endpoint لایوکیت را وارد کن.', true);
+  if (!tokenEndpoint || (!serverUrl && !/\.sandbox\.livekit\.io$/i.test(tokenEndpoint))) {
+    return notify('Token Endpoint معتبر و در صورت نیاز LiveKit Server URL را وارد کن.', true);
+  }
   localStorage.setItem('shayn.livekit_server_url', serverUrl);
   localStorage.setItem('shayn.livekit_token_endpoint', tokenEndpoint);
   localStorage.setItem('shayn.livekit_agent_name', agentName);
-  notify('تنظیمات LiveKit ذخیره شد.');
+  notify('تنظیمات LiveKit ذخیره شد؛ در حال تست اتصال...');
+  try {
+    const liveKit = await liveKitReady;
+    if (!liveKit?.connectLiveKit) throw new Error('موتور LiveKit بارگذاری نشد.');
+    const testSession = await liveKit.connectLiveKit({
+      roomName: 'shayn-config-test',
+      participantName: 'shayn-config-check',
+      agentName,
+      publishMicrophone: false,
+      publishCamera: false
+    });
+    await liveKit.disconnectLiveKit?.(testSession);
+    updateApiKeyIndicator('shayn.livekit_api_key', 'active');
+    updateApiKeyIndicator('shayn.livekit_api_secret', 'active');
+    setApiKeyStatus('LiveKit', true, 'اتصال موفق شد؛ چراغ LiveKit سبز شد.');
+    notify('اتصال LiveKit موفق شد؛ چراغ‌های LiveKit سبز شدند.');
+  } catch (error) {
+    updateApiKeyIndicator('shayn.livekit_api_key', localStorage.getItem('shayn.livekit_api_key') ? 'saved' : 'empty');
+    updateApiKeyIndicator('shayn.livekit_api_secret', localStorage.getItem('shayn.livekit_api_secret') ? 'saved' : 'empty');
+    setApiKeyStatus('LiveKit', false, error?.message || 'اتصال ناموفق بود');
+    notify('اتصال LiveKit هنوز برقرار نشد: ' + (error?.message || error), true);
+  }
 });
 
 bind($('#darkToggle'), 'change', (event) => applyTheme(event.target.checked));
