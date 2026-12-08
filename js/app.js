@@ -432,7 +432,7 @@ function speakWithNativeFallback(text) {
   return new Promise((resolve) => {
     try {
       if (!('speechSynthesis' in window)) return resolve(false);
-      const clean = String(text || '').replace(/https?:\\/\\/\\S+/gi, ' ').replace(/\\s+/g, ' ').trim();
+      const clean = String(text || '').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) return resolve(false);
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(clean);
