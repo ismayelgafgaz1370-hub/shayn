@@ -3370,7 +3370,8 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
     if (started || !shaynPoweredOn) return;
     started = true;
     try {
-      await speakShayn('سلام، من شاین هستم.');
+      const ok = await speakShayn('سلام، من شاین هستم.');
+      if (!ok) started = false;
     } catch (error) {
       started = false;
       console.warn('Shayn opening greeting failed:', error);
@@ -3386,8 +3387,9 @@ if (sendBtn) sendBtn.disabled = !inputEl?.value.trim();
 
   // اگر مرورگر پخش خودکار صوتی را مسدود کرد، اولین لمس/کلیک همان جمله را
   // بدون نیاز به دکمه جداگانه پخش می‌کند.
-  const retry = () => {
-    if (!started) greet();
+  const retry = async () => {
+    if (started) return;
+    await greet();
   };
   window.addEventListener('pointerdown', retry, { once: true, passive: true });
   window.addEventListener('touchstart', retry, { once: true, passive: true });
