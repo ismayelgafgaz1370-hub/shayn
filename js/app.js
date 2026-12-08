@@ -932,6 +932,11 @@ async function startLiveKitVideoConversation() {
       if (status === 'active') notify('تماس تصویری شاین از طریق LiveKit فعال شد.');
     }
   });
+  voiceRecognitionWanted = false;
+  clearTimeout(voiceRecognitionRestartTimer);
+  voiceRecognitionRestartTimer = null;
+  voiceRecognitionStarting = false;
+  try { voiceRecognition?.stop(); } catch (_) {}
   const session = await voiceAgent.start({ roomName: 'shayn-personal', participantName: 'shayn-user', publishMicrophone: false, publishCamera: true });
   liveKitSession = session;
   shaynVoiceMode = 'video';
@@ -968,16 +973,16 @@ async function startLiveKitVideoConversation() {
     localVideo.play?.().catch(() => {});
   }
   visionActive = true;
-  visionMicActive = true;
+  visionMicActive = false;
   $('#visionDrawer')?.classList.add('open');
   $('#visionDrawer')?.removeAttribute('hidden');
   $('#visionAskBtn')?.setAttribute('disabled', '');
   $('#visionStatus') && ($('#visionStatus').textContent = 'تماس تصویری زنده برقرار است.');
-  $('#visionMicStatus') && ($('#visionMicStatus').textContent = 'میکروفون فعال است');
+  $('#visionMicStatus') && ($('#visionMicStatus').textContent = 'میکروفون خاموش است');
   const mic = $('#visionMicBtn');
   if (mic) {
     mic.dataset.active = '1';
-    mic.textContent = '🎙️ میکروفون روشن';
+    mic.textContent = '🔇 میکروفون غیرفعال';
   }
   notify('تماس تصویری زنده برقرار شد.');
   return true;
@@ -1035,11 +1040,12 @@ async function startVisionConversation() {
     $('#visionStatus').textContent = 'دوربین روشن است؛ میکروفون تماس تصویری عمداً غیرفعال است.';
     notify('مکالمه تصویری فعال شد؛ میکروفون در این تست کاملاً غیرفعال است.');
 
-    const recognition = getSpeechRecognition();
-    if (recognition) {
-      voiceActive = true;
-      try { recognition.start(); } catch (_) {}
-    }
+    voiceRecognitionWanted = false;
+    clearTimeout(voiceRecognitionRestartTimer);
+    voiceRecognitionRestartTimer = null;
+    voiceRecognitionStarting = false;
+    try { voiceRecognition?.stop(); } catch (_) {}
+    voiceActive = false;
 
     captureVisionFrame();
     visionTimer = window.setInterval(captureVisionFrame, 7000);
