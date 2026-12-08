@@ -1145,7 +1145,7 @@ function renderMessages(message, type = 'assistant') {
   messagesEl.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   if (type !== 'user' && type !== 'system_error' && type !== 'system_warning') {
-    const spoken = normalizeAssistantText(message);
+    const spoken = String(message ?? '').trim();
     if (spoken) speakShayn(spoken);
   }
 }
