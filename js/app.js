@@ -19,6 +19,7 @@ if ('serviceWorker' in navigator) {
     })();
   });
 }
+let shaynChartRendererReady = import('./shaynChartRenderer.js?v=259').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
