@@ -2662,3 +2662,11 @@ svg {
 .api-keys-drawer__panel {
   width: min(380px, 92vw);
 }
+
+
+/* v268 — فیروزه‌ای شدن همه منوهای کشویی سمت راست */
+.settings-drawer__panel,.api-keys-drawer__panel{border-left-color:var(--accent,#14b8a6)}
+.settings-drawer__panel .drawer-section,.api-keys-drawer__panel .drawer-section,.settings-dropdown__menu,.shayn-management-menu{border-color:rgba(20,184,166,.55);background:color-mix(in srgb,var(--panel) 94%,#14b8a6 6%)}
+.settings-drawer__panel .menu-action,.api-keys-drawer__panel .menu-action{border-color:rgba(20,184,166,.45)}
+.settings-drawer__panel .menu-action:hover,.api-keys-drawer__panel .menu-action:hover{border-color:#14b8a6;box-shadow:0 0 0 1px rgba(20,184,166,.16)}
+.settings-drawer__panel .menu-action__icon,.api-keys-drawer__panel .menu-action__icon{color:#14b8a6}
