@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=81', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=90', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -28,7 +28,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const shaynVitsTtsReady = import('./vitsTts.js?v=81').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
+const shaynVitsTtsReady = import('./vitsTts.js?v=90').then(m => m.shaynVitsTts || window.shaynVitsTts || null).catch((error) => { console.warn('VITS TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -380,7 +380,7 @@ let shaynTtsAudio = null;
 const SHAYN_TTS_SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let shaynTtsUnlocked = false;
 
-async function unlockShaynAudio() {
+async async function unlockShaynAudio() {
   try {
     try { await shaynVitsTtsReady.then(v => v?.resume?.()); } catch (_) {}
     if (!shaynTtsAudio) {
