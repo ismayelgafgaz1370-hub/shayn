@@ -42,9 +42,9 @@ const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=97')
     understanding: null,
     semanticRouter: null,
     agentExecutor: async (intent, instruction, memoryContext) => {
-      const services = shaynServices || await shaynCoreReady;
-      if (!services?.shaynToolExecutor) throw new Error('اجرای Agent شاین در دسترس نیست.');
-      return services.shaynToolExecutor.execute(intent, instruction, memoryContext);
+      const core = await shaynCoreReady;
+      if (!core?.executeAgentCommand) throw new Error('پل Agent به هسته شاین در دسترس نیست.');
+      return core.executeAgentCommand(intent, instruction, memoryContext);
     }
   }))
   .then(pipeline => { shaynFiveCorePipeline = pipeline; return pipeline; })
