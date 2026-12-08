@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=34', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=35', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -3422,7 +3422,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=34', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=35', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
