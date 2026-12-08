@@ -82,7 +82,38 @@ async function recordEvent(env, event) {
       .bind(new Date().toISOString(), event.route, event.provider, event.model, event.success ? 1 : 0, event.latencyMs, event.errorCode || null).run();
   } catch (error) { console.warn("Shayn telemetry write failed", error?.message || error); }
 }
-async function handleChat(request, env) {
+
+function b64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+function utf8b64url(text) { return b64url(new TextEncoder().encode(text)); }
+async function signLiveKitJwt(apiKey, secret, claims) {
+  const header = utf8b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payload = utf8b64url(JSON.stringify(claims));
+  const data = header + "." + payload;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
+  return data + "." + b64url(sig);
+}
+async function handleLiveKitToken(request, env) {
+  if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
+  if (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET || !env.LIVEKIT_SERVER_URL) return json({ error: "livekit_not_configured" }, 503, corsHeaders(request, env));
+  let input = {};
+  try { input = await request.json(); } catch (_) {}
+  const room = String(input.roomName || "shayn-personal").trim();
+  const identity = String(input.participantName || ("shayn-user-" + crypto.randomUUID().slice(0, 8))).trim();
+  const agentName = String(input.agentName || "ShaynVoiceAgent").trim();
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signLiveKitJwt(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {
+    iss: env.LIVEKIT_API_KEY, sub: identity, iat: now, nbf: now - 5, exp: now + 3600,
+    name: identity,
+    video: { roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true, agent: agentName }
+  });
+  return json({ server_url: env.LIVEKIT_SERVER_URL, participant_token: token, room_name: room, participant_name: identity, agent_name: agentName }, 200, corsHeaders(request, env));
+}
+\nasync function handleChat(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
   if (env.SHAYN_GATEWAY_TOKEN) {
     const supplied = request.headers.get("Authorization") || "";
@@ -138,7 +169,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
     }
-    if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
+    if (request.method === "POST" && url.pathname === "/v1/livekit/token") return handleLiveKitToken(request, env);\n    if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
     return json({ error: "not_found" }, 404, headers);
   }
 };
