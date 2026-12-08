@@ -44,7 +44,7 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=274').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=275').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=222')
@@ -3416,7 +3416,10 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
   });
 })();
 
-loadKeys();
+try {
+  if (typeof loadKeys === 'function') loadKeys();
+} catch (_) {}
+initApiKeyFields();
 hydrateApiKeyFieldsFromVault().catch(() => {});
 applyTheme(localStorage.getItem('shayn.dark_mode') === null
   ? ($('#darkToggle')?.checked ?? true)
