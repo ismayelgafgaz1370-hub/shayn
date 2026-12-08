@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator) {
     })();
   });
 }
-let shaynChartRendererReady = import('./shaynChartRenderer.js?v=259').then(m=>m).catch(()=>null);
+let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
@@ -3535,7 +3535,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=259', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=260', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
