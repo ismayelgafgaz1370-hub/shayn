@@ -8,6 +8,7 @@
 // Core 5 = output presenter. It alone detects final output type and prepares text/image/audio/video/file delivery.
 
 const AGENT_ALIASES = Object.freeze({
+  location: 'location-agent',
   image_generation: 'image-generation-agent',
   voice: 'voice-agent',
   tts: 'voice-agent',
@@ -46,6 +47,7 @@ function classifyRequestMode(text) {
 
 function explicitIntent(text) {
   const value = cleanText(text);
+  if (/(?:من\s+کجام|موقعیت(?:\s+من)?|لوکیشن(?:\s+من)?|location)/i.test(value)) return 'location';
   // This is a deterministic safety net for obvious executable media commands.
   if (/(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)/i.test(value) ||
       /^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(value)) return 'image_generation';
@@ -170,6 +172,7 @@ export class ShaynCore2Reasoner {
     }
 
     let intent = explicit || understood?.intent || 'unknown';
+    if (!explicit && /(?:من\s+کجام|موقعیت(?:\s+من)?|لوکیشن(?:\s+من)?|location)/i.test(request.normalized)) intent = 'location';
     let routeEvidence = [];
     if (!explicit && this.semanticRouter) {
       try {
