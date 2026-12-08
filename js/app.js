@@ -9,7 +9,7 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=109', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=110', { updateViaCache: 'none' });
       const activateWaiting = () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
       activateWaiting();
       registration.addEventListener('updatefound', () => {
@@ -37,7 +37,7 @@ const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
 let shaynFiveCorePipeline = null;
-const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=109')
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=110')
   .then(module => module.createShaynFiveCorePipeline({
     understanding: null,
     semanticRouter: null,
@@ -63,7 +63,7 @@ let memoryManagerReady = import('./memoryManager.js?v=1')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=1').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=1').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=1').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=1')
+let shaynCoreReady = import('./shaynCoreServices.js?v=110')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
