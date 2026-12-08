@@ -16,7 +16,7 @@ const classifyText = (text) => {
   if (/(?:عکس|تصویر|عکس رو|تصویر رو)\b/i.test(value) && /(?:تحلیل|بررسی|توضیح|ببین|بگو چی|چی توشه)/i.test(value)) {
     return { type: 'command', intent: 'image_analysis' };
   }
-  if (/(?:عکس|تصویر).*(?:بساز|تولید|ایجاد|درست|بده)/i.test(value)) {
+  if (/(?:عکس|تصویر).*(?:بساز|تولید|ایجاد|درست|بده|بیار)/i.test(value) || /(?:عکس|تصویر)\s+(?:یک|یه)?\s*(?:چیز|موجود|حیوان|شخص|منظور)/i.test(value)) {
     return { type: 'command', intent: 'image_generation' };
   }
   if (/(?:صدا|ویس|صوت|صدای).*(?:تحلیل|بررسی|گوش|تبدیل|بگو)/i.test(value)) {
@@ -63,7 +63,7 @@ export class InterfaceInputCore {
       ? classifyText(originalText)
       : { type: 'command', intent: mediaIntent(kind, originalText) };
 
-    const normalizedText = originalText || ({
+    let normalizedText = originalText || ({
       image: 'ورودی تصویری کاربر برای تحلیل تصویر دریافت شد.',
       audio: 'ورودی صوتی کاربر برای تحلیل و پردازش دریافت شد.',
       video: 'ورودی ویدیویی کاربر برای تحلیل و پردازش دریافت شد.',
@@ -71,6 +71,17 @@ export class InterfaceInputCore {
       location: 'موقعیت کاربر دریافت شد.',
       sticker: 'استیکر/تصویرک کاربر دریافت شد.'
     }[kind] || 'ورودی کاربر دریافت شد.');
+
+    if (classification.intent === 'image_generation') {
+      const subject = originalText
+        .replace(/^(?:یک|یه)?\s*(?:عکس|تصویر)\s*/i, '')
+        .replace(/\b(?:بده|بیار|بساز|درستش? کن|تولید کن|ایجاد کن)\b/gi, '')
+        .trim();
+      normalizedText = subject ? 'یک تصویر از ' + subject + ' تولید کن.' : 'یک تصویر تولید کن.';
+    } else if (classification.intent === 'image_analysis' && kind === 'text') {
+      normalizedText = originalText.replace(/^(?:این|اون|همین)?\s*(?:عکس|تصویر)\s*/i, 'این تصویر را ').trim();
+      if (!/(?:تحلیل|بررسی|توضیح)/i.test(normalizedText)) normalizedText += ' تحلیل و توصیف کن.';
+    }
 
     return Object.freeze({
       version: 1,
