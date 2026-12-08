@@ -1065,8 +1065,33 @@ function renderMessages(message, type = 'assistant') {
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
-  bubble.textContent = normalizeAssistantText(message);
   bubble.style.fontSize = getFontSize();
+
+  const isImageAsset = typeof message === 'object' &&
+    message.type === 'image' && message.display === true &&
+    typeof message.src === 'string' && /^\s*(?:https?:|blob:|data:image\/)/i.test(message.src);
+
+  if (isImageAsset && type !== 'user') {
+    const image = document.createElement('img');
+    image.className = 'shayn-generated-image';
+    image.alt = 'تصویر تولیدشده توسط شاین';
+    image.decoding = 'async';
+    image.loading = 'eager';
+    image.src = message.src;
+    if (Number.isFinite(message.width)) image.width = message.width;
+    if (Number.isFinite(message.height)) image.height = message.height;
+    image.addEventListener('error', () => {
+      const error = new Error('تصویر معتبر استخراج شد اما در رابط کاربری قابل نمایش نیست.');
+      error.functionName = 'renderMessages:image';
+      error.context = { srcKind: message.mime || 'image', provider: message.provider || '' };
+      try { saveDiagnosticReport({ title: 'خطای نمایش تصویر', message: error.message, section: 'Chat Image Renderer', path: 'js/app.js', functionName: error.functionName, context: error.context }); } catch (_) {}
+      bubble.textContent = 'تصویر تولید شد، اما نمایش آن در چت انجام نشد.';
+    });
+    bubble.appendChild(image);
+  } else {
+    bubble.textContent = normalizeAssistantText(typeof message === 'string' ? message : JSON.stringify(message));
+  }
+
   row.appendChild(bubble);
   messagesEl.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1694,10 +1719,11 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        const coreReply = normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
+        const isImageCoreResult = coreResult && typeof coreResult === 'object' && coreResult.type === 'image' && coreResult.display === true;
+        const coreReply = isImageCoreResult ? coreResult : normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', coreReply);
-        if (options.speakReply && voiceActive) speakShayn(coreReply);
+        if (shaynCore) await shaynCore.rememberConversation('assistant', isImageCoreResult ? 'تصویر تولید و نمایش داده شد.' : coreReply);
+        if (options.speakReply && voiceActive && !isImageCoreResult) speakShayn(coreReply);
         return;
       }
     }
