@@ -1578,7 +1578,8 @@ async function handleUserInput(userInput, options = {}) {
     if (pipeline) {
       pipeline.understanding = colloquialUnderstanding;
       pipeline.semanticRouter = semanticIntentRouter || await semanticIntentRouterReady;
-      const memoryForPipeline = shaynCoreReady ? await shaynCoreReady.then(core => core?.getMemoryContext?.(originalUserInput, { maxItems: 10 }) || '').catch(() => '') : '';
+      const pipelineCore = await shaynCoreReady;
+      const memoryForPipeline = pipelineCore?.getMemoryContext ? await pipelineCore.getMemoryContext(originalUserInput, { maxItems: 10 }).catch(() => '') : '';
       const preview = await pipeline.understand(pipeline.receive(originalUserInput));
       const shouldPipeline = preview.intent !== 'chat' || imageGenerationRequest;
       if (shouldPipeline) {
@@ -1586,7 +1587,7 @@ async function handleUserInput(userInput, options = {}) {
         const result = await pipeline.run(originalUserInput, { memoryContext: memoryForPipeline });
         if (result.ok) {
           if (renderMediaResult(result.value, result.renderType === 'image' ? 'image' : 'auto')) {
-            if (shaynCore) await shaynCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
+            if (pipelineCore) await pipelineCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
             renderTitle('گفتگوی جدید'); renderAll();
             return;
           }
@@ -1598,7 +1599,7 @@ async function handleUserInput(userInput, options = {}) {
           }
           const pipelineReply = normalizeAssistantText(typeof result.value === 'string' ? result.value : JSON.stringify(result.value));
           renderMessages(pipelineReply || 'خروجی آماده نشد.', 'agent');
-          if (shaynCore) await shaynCore.rememberConversation('assistant', pipelineReply);
+          if (pipelineCore) await pipelineCore.rememberConversation('assistant', pipelineReply);
           renderTitle('گفتگوی جدید'); renderAll();
           return;
         }
