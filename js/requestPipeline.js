@@ -1,14 +1,16 @@
-// Shayn Five-Core Request Pipeline v1.0.0
-// Core 1: normalize user request
-// Core 2: understand and choose intent
-// Core 3: translate intent into an agent command
-// Agent: execute the specialized capability
-// Core 4: validate/normalize the agent result
-// Core 5: return a render-ready payload for the chat UI
+// Shayn Five-Core Pipeline v2.0.0
+// Contract:
+// Core 1 = language adapter only. It MUST NOT decide intent, choose an agent, or execute work.
+// Core 2 = reasoning/intent layer. It decides goal, capability, constraints, priority and route.
+// Core 3 = specialist-command compiler. It turns Core 2's plan into an executable Agent instruction.
+// Agent = executes only the selected specialist capability.
+// Core 4 = result inspector. It validates, repairs and normalizes Agent output.
+// Core 5 = presentation compiler. It creates a render-ready chat payload.
 
-const OUTPUT_TYPES = {
+const OUTPUT_TYPES = Object.freeze({
   image_generation: 'image',
   voice: 'audio',
+  tts: 'audio',
   video_generation: 'video',
   file_management: 'file',
   vision: 'text',
@@ -22,19 +24,41 @@ const OUTPUT_TYPES = {
   device_control: 'text',
   communication: 'text',
   chat: 'text'
-};
+});
 
-function normalize(text) {
-  return String(text || '')
+const AGENT_ALIASES = Object.freeze({
+  image_generation: 'image-generation-agent',
+  voice: 'voice-agent',
+  tts: 'voice-agent',
+  video_generation: 'video-generation-agent',
+  vision: 'vision-agent',
+  web_search: 'web-search-agent',
+  research: 'research-agent',
+  shopping: 'shopping-agent',
+  travel: 'travel-agent',
+  file_management: 'file-agent',
+  calendar: 'calendar-agent',
+  device_control: 'device-control-agent',
+  communication: 'communication-agent',
+  chat: 'chat-agent'
+});
+
+function cleanText(value) {
+  return String(value ?? '')
     .normalize('NFKC')
-    .replace(/[\u200c\u200d]/g, ' ')
+    .replace(/[\u200b\u200c\u200d\u2060]/g, ' ')
+    .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+function unique(list) {
+  return [...new Set((Array.isArray(list) ? list : []).map(cleanText).filter(Boolean))];
+}
+
 function explicitIntent(text) {
-  const value = normalize(text);
-  // Media requests are deliberately checked before web/search classification.
+  const value = cleanText(text);
+  // This is a deterministic safety net for obvious executable media commands.
   if (/(?:عکس|تصویر|یه\s+عکس|یک\s+عکس|عکس\s+از|تصویر\s+از|تصویر\s+ی|عکس\s+ی).*(?:بده|بساز|درست\s+کن|تولید\s+کن|بسازش|نشون\s+بده|بیار)/i.test(value) ||
       /^(?:عکس|تصویر)\s+(?:بده|بساز|درست\s+کن|تولید\s+کن)/i.test(value)) return 'image_generation';
   if (/(?:ویدیو|ویدئو|فیلم).*(?:بساز|درست\s+کن|تولید\s+کن|بده)/i.test(value)) return 'video_generation';
@@ -43,7 +67,7 @@ function explicitIntent(text) {
 }
 
 function fallbackIntent(text) {
-  const value = normalize(text).toLowerCase();
+  const value = cleanText(text).toLowerCase();
   const forced = explicitIntent(value);
   if (forced) return forced;
   if (/(?:بگرد|جستجو\s*کن|جست‌وجو\s*کن|روی\s*اینترنت|در\s*اینترنت|آخرین\s+خبر|اخبار|قیمت\s+امروز|نرخ\s+فعلی)/i.test(value)) return 'web_search';
@@ -52,7 +76,6 @@ function fallbackIntent(text) {
   if (/(?:هتل|پرواز|بلیط|بلیت|سفر|رزرو)/i.test(value)) return 'travel';
   if (/(?:درآمد|کسب\s+درآمد)/i.test(value)) return 'income';
   if (/(?:تقویم|یادآور|یادآوری)/i.test(value)) return 'calendar';
-  if (/(?:عکس|تصویر|ویدیو|ویدئو|فیلم|فایل|صوت|صدا)/i.test(value)) return 'chat';
   return 'chat';
 }
 
@@ -68,142 +91,327 @@ function isUsableResult(value) {
   return true;
 }
 
-export class ShaynFiveCorePipeline {
+function parseJsonSafely(value) {
+  if (typeof value !== 'string') return value;
+  const text = value.trim();
+  if (!text || !/^[\[{]/.test(text)) return value;
+  try { return JSON.parse(text); } catch (_) { return value; }
+}
+
+function unwrapResult(value) {
+  let current = parseJsonSafely(value);
+  const seen = new Set();
+  for (let i = 0; i < 8; i++) {
+    if (!current || typeof current !== 'object') break;
+    if (seen.has(current)) break;
+    seen.add(current);
+    const key = ['output', 'result', 'data', 'content', 'mediaUrl', 'image_url', 'audio_url', 'video_url', 'file_url', 'download_url']
+      .find(k => current[k] !== undefined && current[k] !== null);
+    if (!key) break;
+    current = parseJsonSafely(current[key]);
+  }
+  return current;
+}
+
+function detectMedia(value, hintedType = 'text') {
+  const type = String(hintedType || 'text');
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const candidate = typeof unwrapResult(value) === 'string' ? unwrapResult(value).trim() : '';
+  const text = candidate || raw;
+  if (type !== 'text') return type;
+  if (/^data:image\//i.test(text) || /\.(?:png|jpe?g|gif|webp|svg)(?:\?|#|$)/i.test(text)) return 'image';
+  if (/^data:audio\//i.test(text) || /\.(?:mp3|wav|ogg|m4a|aac)(?:\?|#|$)/i.test(text)) return 'audio';
+  if (/^data:video\//i.test(text) || /\.(?:mp4|webm|mov|m4v)(?:\?|#|$)/i.test(text)) return 'video';
+  if (/^https?:\/\//i.test(text)) return 'file';
+  return 'text';
+}
+
+function surfaceHints(text) {
+  // Core 1 only extracts surface language facts. It does NOT interpret their meaning.
+  const value = cleanText(text);
+  return {
+    hasQuestionMark: /[؟?]/.test(value),
+    hasImperativeMarker: /\b(?:لطفاً|لطفا|بده|بساز|کن|بگو|بیار|پیدا|بررسی|انجام)\b/i.test(value),
+    hasMediaWord: /\b(?:عکس|تصویر|صدا|صوت|ویدیو|ویدئو|فیلم|فایل)\b/i.test(value),
+    hasWebWord: /\b(?:اینترنت|وب|جستجو|جست‌وجو|خبر|اخبار)\b/i.test(value),
+    tokenCount: value ? value.split(/\s+/).length : 0
+  };
+}
+
+export class ShaynCore1LanguageAdapter {
+  constructor() { this.name = 'core-1-language-adapter'; this.version = '2.0.0'; }
+
+  receive(userText) {
+    const original = String(userText ?? '').trim();
+    if (!original) throw new Error('درخواست کاربر خالی است.');
+    const normalized = cleanText(original);
+    return Object.freeze({
+      core: 1,
+      contract: 'language-adapter-only',
+      original,
+      normalized,
+      language: /[\u0600-\u06FF]/.test(original) ? 'fa' : 'unknown',
+      surface: surfaceHints(original),
+      // Core 1 deliberately exposes no intent, agent or execution decision.
+      decision: null,
+      agent: null,
+      receivedAt: new Date().toISOString()
+    });
+  }
+}
+
+export class ShaynCore2Reasoner {
   constructor(options = {}) {
     this.understanding = options.understanding || null;
     this.semanticRouter = options.semanticRouter || null;
-    this.core = options.core || null;
-    this.agentExecutor = options.agentExecutor || null;
-    this.version = '1.0.0';
+    this.name = 'core-2-reasoner';
+    this.version = '2.0.0';
   }
 
-  // Core 1
-  receive(userText) {
-    const original = String(userText || '').trim();
-    return {
-      core: 1,
-      original,
-      normalized: normalize(original),
-      receivedAt: new Date().toISOString()
-    };
-  }
-
-  // Core 2
-  async understand(request) {
+  async decide(request) {
     const explicit = explicitIntent(request.normalized);
-    let understood = this.understanding
-      ? this.understanding.understand(request.normalized)
-      : { canonicalText: request.normalized, intent: 'unknown', confidence: 0 };
+    let understood = null;
+    if (this.understanding) {
+      try { understood = this.understanding.understand(request.normalized); } catch (_) { understood = null; }
+    }
 
-    let intent = explicit || understood.intent || 'unknown';
-    if (intent === 'unknown' && this.semanticRouter) {
+    let intent = explicit || understood?.intent || 'unknown';
+    let routeEvidence = [];
+    if (!explicit && this.semanticRouter) {
       try {
-        const route = await this.semanticRouter.classify(request.normalized, understood);
+        const route = await this.semanticRouter.classify(request.normalized, understood || {});
         if (route?.intent) intent = route.intent;
-        else if (route?.route === 'web_search') intent = 'web_search';
+        else if (route?.route) intent = route.route;
+        routeEvidence = Array.isArray(route?.signals) ? route.signals : [];
       } catch (_) {}
     }
-    if (intent === 'unknown' || !intent) intent = fallbackIntent(request.normalized);
-
-    // Explicit media intent always wins over a web-search route.
+    if (!intent || intent === 'unknown') intent = fallbackIntent(request.normalized);
     if (explicit) intent = explicit;
+
+    const canonicalText = cleanText(understood?.canonicalText || request.normalized);
+    const confidence = explicit ? 1 : Math.max(
+      Number(understood?.confidence || 0),
+      intent === 'chat' ? 0.55 : 0.45
+    );
 
     return {
       ...request,
       core: 2,
-      understood,
+      contract: 'reasoned-plan',
+      goal: canonicalText,
       intent,
-      confidence: explicit ? 1 : Number(understood.confidence || 0),
-      canonicalText: explicit ? request.normalized : (understood.canonicalText || request.normalized),
+      agent: AGENT_ALIASES[intent] || AGENT_ALIASES.chat,
       outputType: outputTypeFor(intent),
-      understoodAt: new Date().toISOString()
+      confidence: Math.min(1, confidence),
+      reasoning: {
+        explicitSignal: explicit || null,
+        understandingIntent: understood?.intent || null,
+        semanticSignals: unique(routeEvidence),
+        selectedBy: explicit ? 'explicit-signal' : understood?.intent ? 'understanding' : 'fallback'
+      },
+      constraints: [],
+      successCriteria: [
+        'اجرای دقیق هدف کاربر',
+        'حفظ زبان و معنای درخواست',
+        'عدم تغییر بی‌دلیل دامنه درخواست'
+      ],
+      priority: /(?:فوری|الان|سریع|ضروری)/i.test(request.normalized) ? 'high' : 'normal',
+      decidedAt: new Date().toISOString()
     };
   }
+}
 
-  // Core 3
-  buildAgentCommand(plan) {
-    const instruction = plan.canonicalText || plan.normalized || plan.original;
+export class ShaynCore3AgentCompiler {
+  constructor() { this.name = 'core-3-agent-compiler'; this.version = '2.0.0'; }
+
+  compile(plan) {
+    const instruction = [
+      'نقش Agent: اجرای تخصصی همین مأموریت.',
+      'هدف کاربر: ' + plan.goal,
+      'نوع خروجی مورد انتظار: ' + plan.outputType,
+      'معیارهای موفقیت: ' + plan.successCriteria.join('؛ '),
+      plan.constraints.length ? 'محدودیت‌ها: ' + plan.constraints.join('؛ ') : '',
+      'مهم: درخواست را دوباره مسیریابی نکن؛ فقط مأموریت تخصصی ابلاغ‌شده را اجرا کن.',
+      'مهم: اگر خروجی رسانه‌ای است، خود رسانه یا داده قابل رندر آن را برگردان.'
+    ].filter(Boolean).join('\n');
+
     return {
       core: 3,
-      agent: plan.intent,
+      contract: 'agent-command',
+      agent: plan.agent,
       intent: plan.intent,
       instruction,
+      goal: plan.goal,
       outputType: plan.outputType,
       originalRequest: plan.original,
-      context: {
-        understoodIntent: plan.understood?.intent || plan.intent,
-        confidence: plan.confidence
-      },
+      confidence: plan.confidence,
+      priority: plan.priority,
+      successCriteria: [...plan.successCriteria],
+      constraints: [...plan.constraints],
       createdAt: new Date().toISOString()
     };
   }
+}
 
-  // Agent
-  async callAgent(command, memoryContext = '') {
-    if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
-    return this.agentExecutor(command.intent, command.instruction, memoryContext);
-  }
+export class ShaynCore4ResultInspector {
+  constructor() { this.name = 'core-4-result-inspector'; this.version = '2.0.0'; }
 
-  // Core 4
-  processAgentResult(command, agentResult) {
-    const valid = isUsableResult(agentResult);
-    const mediaHint = command.outputType;
-    let payload = agentResult;
+  process(command, agentResult) {
+    const parsed = parseJsonSafely(agentResult);
+    const unwrapped = unwrapResult(parsed);
+    const usable = isUsableResult(parsed);
+    const mediaType = detectMedia(parsed, command.outputType);
+    const issues = [];
 
-    // Normalize common agent wrappers without destroying the original result.
-    if (typeof agentResult === 'object' && agentResult) {
-      payload = { ...agentResult, _shaynPipeline: { core: 4, agent: command.agent, outputType: mediaHint } };
-    } else {
-      payload = agentResult;
+    if (!usable) issues.push('agent_empty_result');
+    if (command.outputType !== 'text' && mediaType === 'text' && usable) {
+      issues.push('media_expected_but_not_detected');
+    }
+
+    // Keep the full original object for Output Core, but attach a machine-readable inspection.
+    let payload = parsed;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      payload = {
+        ...parsed,
+        _shaynPipeline: {
+          core: 4,
+          agent: command.agent,
+          intent: command.intent,
+          expectedType: command.outputType,
+          detectedType: mediaType,
+          valid: usable,
+          issues
+        }
+      };
     }
 
     return {
       core: 4,
-      ok: valid,
+      contract: 'validated-result',
+      ok: usable,
       agent: command.agent,
-      outputType: mediaHint,
+      intent: command.intent,
+      expectedType: command.outputType,
+      detectedType: mediaType,
       payload,
-      reason: valid ? null : 'Agent خروجی قابل استفاده‌ای برنگرداند.',
+      unwrapped,
+      issues,
+      repairable: issues.includes('media_expected_but_not_detected') === false,
       processedAt: new Date().toISOString()
     };
   }
+}
 
-  // Core 5
-  prepareForChat(processed) {
+export class ShaynCore5PresentationCompiler {
+  constructor() { this.name = 'core-5-presentation-compiler'; this.version = '2.0.0'; }
+
+  prepare(processed) {
     if (!processed.ok) {
       return {
         core: 5,
+        contract: 'chat-render-payload',
         ok: false,
         renderType: 'text',
-        value: processed.reason || 'خروجی قابل نمایش دریافت نشد.'
+        value: processed.issues.includes('agent_empty_result') ? 'Agent خروجی قابل استفاده‌ای برنگرداند.' : 'خروجی آماده نمایش نیست.',
+        readyForChat: true
       };
     }
+
     return {
       core: 5,
+      contract: 'chat-render-payload',
       ok: true,
-      renderType: processed.outputType || 'text',
+      renderType: processed.detectedType || processed.expectedType || 'text',
       value: processed.payload,
       readyForChat: true,
+      metadata: {
+        agent: processed.agent,
+        intent: processed.intent,
+        expectedType: processed.expectedType,
+        detectedType: processed.detectedType,
+        issues: processed.issues
+      },
       preparedAt: new Date().toISOString()
     };
   }
+}
+
+export class ShaynFiveCorePipeline {
+  constructor(options = {}) {
+    this.core1 = new ShaynCore1LanguageAdapter();
+    this.core2 = new ShaynCore2Reasoner({
+      understanding: options.understanding || null,
+      semanticRouter: options.semanticRouter || null
+    });
+    this.core3 = new ShaynCore3AgentCompiler();
+    this.core4 = new ShaynCore4ResultInspector();
+    this.core5 = new ShaynCore5PresentationCompiler();
+    this.agentExecutor = options.agentExecutor || null;
+    this.version = '2.0.0';
+    this.lastTrace = null;
+  }
+
+  setReasoningTools({ understanding = null, semanticRouter = null } = {}) {
+    this.core2.understanding = understanding;
+    this.core2.semanticRouter = semanticRouter;
+    return this;
+  }
 
   async run(userText, options = {}) {
-    const c1 = this.receive(userText);
-    const c2 = await this.understand(c1);
-    const c3 = this.buildAgentCommand(c2);
-    const memoryContext = options.memoryContext || '';
-    const agentResult = await this.callAgent(c3, memoryContext);
-    const c4 = this.processAgentResult(c3, agentResult);
-    return {
-      ...this.prepareForChat(c4),
-      pipeline: { version: this.version, core1: c1, core2: c2, core3: c3, core4: c4 }
+    const c1 = this.core1.receive(userText);
+    const c2 = await this.core2.decide(c1);
+    const c3 = this.core3.compile(c2);
+    if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
+    const agentResult = await this.agentExecutor(c3.intent, c3.instruction, options.memoryContext || '', c3);
+    const c4 = this.core4.process(c3, agentResult);
+    const c5 = this.core5.prepare(c4);
+
+    this.lastTrace = {
+      core1: { normalized: c1.normalized, language: c1.language, surface: c1.surface },
+      core2: { intent: c2.intent, agent: c2.agent, goal: c2.goal, confidence: c2.confidence, reasoning: c2.reasoning },
+      core3: { agent: c3.agent, instruction: c3.instruction, outputType: c3.outputType },
+      agent: { completed: true },
+      core4: { ok: c4.ok, expectedType: c4.expectedType, detectedType: c4.detectedType, issues: c4.issues },
+      core5: { ok: c5.ok, renderType: c5.renderType, readyForChat: c5.readyForChat }
     };
+
+    return {
+      ok: c5.ok,
+      renderType: c5.renderType,
+      value: c5.value,
+      trace: this.lastTrace,
+      cores: { core1: c1, core2: c2, core3: c3, core4: c4, core5: c5 }
+    };
+  }
+
+  async understand(request) {
+    // Compatibility API: Core 2 only. Core 1 remains a pure language adapter.
+    const c1 = request?.core === 1 ? request : this.core1.receive(request?.original || request?.normalized || request);
+    return this.core2.decide(c1);
+  }
+
+  receive(userText) {
+    return this.core1.receive(userText);
+  }
+
+  buildAgentCommand(plan) {
+    return this.core3.compile(plan);
+  }
+
+  async callAgent(command, memoryContext = '') {
+    if (!this.agentExecutor) throw new Error('Agent executor unavailable.');
+    return this.agentExecutor(command.intent, command.instruction, memoryContext, command);
+  }
+
+  processAgentResult(command, result) {
+    return this.core4.process(command, result);
+  }
+
+  prepareForChat(processed) {
+    return this.core5.prepare(processed);
   }
 }
 
-export function createShaynFiveCorePipeline(options) {
+export function createShaynFiveCorePipeline(options = {}) {
   return new ShaynFiveCorePipeline(options);
 }
-
-window.ShaynFiveCorePipeline = { ShaynFiveCorePipeline, createShaynFiveCorePipeline };
