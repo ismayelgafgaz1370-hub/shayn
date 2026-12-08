@@ -8,7 +8,7 @@ let nextPlayTime = 0;
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./js/tinyAvaTtsWorker.js?v=2');
+  worker = new Worker('./js/tinyAvaTtsWorker.js?v=3');
   return worker;
 }
 function stopAudio() {
@@ -56,6 +56,7 @@ function ensureReady() {
 }
 export const tinyAvaTts = {
   async speak(text, options = {}) {
+    unlockAudio();
     const message = String(text || '').replace(/\s+/g, ' ').trim();
     if (!message) return false;
     await ensureReady();
@@ -97,7 +98,7 @@ export const tinyAvaTts = {
     stopAudio();
     return true;
   },
-  load() { return ensureReady(); },
+  load() { unlockAudio(); return ensureReady(); },
   unlock() { unlockAudio(); return true; }
 };
 window.tinyAvaTts = tinyAvaTts;
