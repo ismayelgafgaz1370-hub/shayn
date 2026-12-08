@@ -3251,13 +3251,10 @@ bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiph
 bind($('#saveAnthropicKey'), 'click', () => saveApiKey('shayn.anthropic_api_key','anthropicApiKey','Anthropic'));
 bind($('#saveGeminiKey'), 'click', () => saveApiKey('shayn.gemini_api_key','geminiApiKey','Google Gemini'));
 bind($('#getGeminiKey'), 'click', () => {
-  const url = 'https://aistudio.google.com/apikey';
-  window.location.assign(url);
-  if (opened) {
-    notify('صفحه رسمی Gemini باز شد. اگر CAPTCHA آمد، خودت حلش کن؛ بعد کلید را در همین پنجره وارد کن.');
-  } else {
-    notify('باز کردن صفحه Gemini توسط مرورگر مسدود شد؛ لینک رسمی را باز کن: aistudio.google.com/apikey', true);
-  }
+  const opened = window.open('https://aistudio.google.com/apikey', '_blank', 'noopener,noreferrer');
+  notify(opened
+    ? 'صفحه مستقیم ساخت کلید Gemini باز شد؛ بعد از ورود، کلید را بساز و در شاین وارد کن.'
+    : 'مرورگر اجازه باز کردن صفحه Gemini را نداد.', !opened);
 });
 bind($('#testGeminiKey'), 'click', async () => {
   const key = (localStorage.getItem('shayn.gemini_api_key') || '').trim();
