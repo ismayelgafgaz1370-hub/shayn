@@ -468,8 +468,7 @@ async function stopVoiceConversation() {
   if (liveKitSession) {
     try { await stopLiveKitVoiceConversation(); } catch (_) {}
   }
-  try { window.tinyAvaTts?.stop?.(); } catch (_) {}
-  try { window.ShaynAndroid?.stopSpeaking?.(); } catch (_) {}
+  try { window.shaynVitsTts?.stop?.(); } catch (_) {}
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
 }
@@ -860,7 +859,7 @@ async function stopLiveKitVideoConversation() {
   visionMicActive = false;
   voiceActive = false;
   voiceReplyMode = false;
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  try { window.shaynVitsTts?.stop?.(); } catch (_) {}
   shaynVoiceMode = 'idle';
   const localVideo = $('#visionVideo');
   if (localVideo) localVideo.srcObject = null;
@@ -1769,7 +1768,7 @@ function toggleShaynPower() {
   localStorage.setItem('shayn.power', shaynPoweredOn ? '1' : '0');
   if (!shaynPoweredOn) {
     closePlusMenu();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    try { window.shaynVitsTts?.stop?.(); } catch (_) {}
     if (voiceRecognition) {
       try { voiceRecognition.stop(); } catch (_) {}
     }
@@ -3322,7 +3321,6 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=44', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
