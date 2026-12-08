@@ -2260,6 +2260,13 @@ export class ShaynCore {
     // Interface Input Core is the only layer allowed to prepare raw user inputs
     // before this central execution core. The central core receives the structured
     // envelope and is responsible for the actual capability/agent decision.
+    if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
+      const module = await import('./imageGenerationAgent.js?v=1');
+      const agent = module?.imageGenerationAgent;
+      if (!agent?.generateImage) throw new Error('موتور تولید تصویر هسته دوم آماده نیست.');
+      return JSON.stringify(await agent.generateImage(userText, { memoryContext: await this.getMemoryContext(userText, { maxItems: 10 }) }));
+    }
+
     if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
       try {
         const module = await import('./visionAgent.js?v=1');
