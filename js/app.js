@@ -1536,7 +1536,7 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    if (renderMediaResult(result.value, result.renderType === 'image' ? 'image' : 'auto')) {
+    if (renderMediaResult(result.value, result.renderType || 'auto')) {
       if (pipelineCore) await pipelineCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
       renderTitle('گفتگوی جدید');
       renderAll();
