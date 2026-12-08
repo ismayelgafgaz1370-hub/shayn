@@ -305,24 +305,6 @@ function getSpeechRecognition() {
   return voiceRecognition;
 }
 
-function primeSpeechSynthesis() {
-  const synth = window.speechSynthesis;
-  if (!synth) return false;
-  try {
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(' ');
-    u.lang = 'fa-IR';
-    u.volume = 0;
-    u.rate = 1;
-    synth.speak(u);
-    synth.cancel();
-    synth.resume?.();
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
 
 function openVoiceCallOverlay(status = 'در حال اتصال...') {
   const overlay = $('#voiceCallOverlay');
@@ -1817,10 +1799,6 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   if (sendBtn) sendBtn.disabled = true;
   const beforeCount = messagesEl?.children?.length || 0;
   try {
-    // Unlock the browser's offline speech engine from the user's send action.
-    // The real reply is spoken later; this silent utterance prevents Android
-    // browsers from blocking speech after the async chat request completes.
-    try { primeSpeechSynthesis(); } catch (_) {}
     voiceReplyMode = !!voiceActive;
     await handleUserInput(message, options);
   } finally {
