@@ -23,7 +23,7 @@ let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m)
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=285').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const voicePipelineReady = import('./voicePipeline.js?v=286').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -44,10 +44,10 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=285').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=286').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=285').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=285').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=284')
+let shaynCoreReady = import('./shaynCoreServices.js?v=286')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -409,27 +409,57 @@ function splitTtsText(text, maxLength = 180) {
 async function speakWithIndependentTts(text) {
   const chunks = splitTtsText(text);
   if (!chunks.length) return false;
-  if (shaynTtsAudio) {
-    try { shaynTtsAudio.pause(); shaynTtsAudio.src = ''; } catch (_) {}
+
+  // Use browser TTS first for the actual conversation. The old Google endpoint
+  // is kept only as a last-resort fallback because it can return a blocked/empty
+  // response on mobile browsers while still producing the call notification sound.
+  const synth = window.speechSynthesis;
+  if (synth) {
+    try {
+      synth.cancel();
+      synth.resume?.();
+      const voices = synth.getVoices?.() || [];
+      const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
+        voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
+        voices.find(v => /persian|فارسی/i.test(v.name || ''));
+      for (const chunk of chunks) {
+        await new Promise((resolve, reject) => {
+          const utterance = new SpeechSynthesisUtterance(chunk);
+          utterance.lang = faVoice?.lang || 'fa-IR';
+          if (faVoice) utterance.voice = faVoice;
+          utterance.rate = 0.92;
+          utterance.pitch = 1;
+          utterance.volume = 1;
+          utterance.onend = resolve;
+          utterance.onerror = () => reject(new Error('Browser TTS failed'));
+          synth.resume?.();
+          synth.speak(utterance);
+        });
+      }
+      return true;
+    } catch (error) {
+      console.warn('Browser Persian TTS failed:', error);
+      try { synth.cancel(); } catch (_) {}
+    }
+  }
+
+  if (!shaynTtsAudio) {
+    shaynTtsAudio = new Audio();
+    shaynTtsAudio.preload = 'auto';
+    shaynTtsAudio.playsInline = true;
   }
   for (const chunk of chunks) {
     const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
-    const audio = shaynTtsAudio || new Audio();
-    audio.preload = 'auto';
-    audio.playsInline = true;
-    audio.src = url;
-    audio.volume = 1;
-    shaynTtsAudio = audio;
+    shaynTtsAudio.src = url;
+    shaynTtsAudio.volume = 1;
     await new Promise((resolve, reject) => {
-      audio.onended = resolve;
-      audio.onerror = () => reject(new Error('TTS audio unavailable'));
-      const playPromise = audio.play();
-      if (playPromise?.catch) playPromise.catch(reject);
+      shaynTtsAudio.onended = resolve;
+      shaynTtsAudio.onerror = () => reject(new Error('TTS audio unavailable'));
+      Promise.resolve(shaynTtsAudio.play()).catch(reject);
     });
   }
   return true;
 }
-
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message || !voiceActive) return;
