@@ -24,7 +24,7 @@ export class ImageCore extends SpecializedCore {
     super('image', 'هسته تصویر', ['تولید تصویر', 'پاکسازی خروجی تصویر', 'تبدیل خروجی به تصویر معتبر', 'نمایش تصویر']);
   }
   async generate(prompt, options = {}) {
-    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=258');
+    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=259');
     const raw = await imageGenerationAgent.generateImage(prompt, options);
     return { type: 'image', source: raw };
   }
