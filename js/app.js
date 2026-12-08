@@ -2883,12 +2883,13 @@ bind($('#voiceCallMute'), 'click', () => {
 });
 
 bind($('#cameraBtn'), 'click', async () => {
-  const liveKit = await liveKitReady;
-  if (liveKit?.isConfigured?.()) {
-    try { await startLiveKitVideoConversation(); }
-    catch (error) { notify('شروع تماس تصویری ناموفق بود: ' + (error?.message || error), true); }
-  } else {
+  // The video button must always open the local camera/microphone flow immediately.
+  // LiveKit can be used after the local video UI is active, but a failed/unavailable
+  // LiveKit connection must never make the button appear to do nothing.
+  try {
     await startVisionConversation();
+  } catch (error) {
+    notify('شروع مکالمه تصویری ناموفق بود: ' + (error?.message || error), true);
   }
 });
 bind($('#visionMicBtn'), 'click', toggleVisionMic);
