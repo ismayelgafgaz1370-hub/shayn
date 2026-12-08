@@ -3465,17 +3465,9 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
 
 /* دکمهٔ تست فایل صوتی واقعی شاین */
 (function setupShaynAudioTestButton() {
-  const AUDIO_GZIP = './audio/shayn-greeting.wav.gz?v=82';
+  const AUDIO_FILE = 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3';
   const toArrayBuffer = (bytes) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const loadAudioFile = async () => {
-    const response = await fetch(AUDIO_GZIP, { cache: 'no-store' });
-    if (!response.ok) throw new Error('audio-file-http-' + response.status);
-    const compressed = new Uint8Array(await response.arrayBuffer());
-    if (!('DecompressionStream' in window)) throw new Error('decompression-not-supported');
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const wav = new Uint8Array(await new Response(stream).arrayBuffer());
-    return URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
-  };
+  const loadAudioFile = async () => AUDIO_FILE;
   const setup = () => {
     const button = document.getElementById('shaynAudioTestBtn');
     const status = document.getElementById('shaynAudioTestStatus');
