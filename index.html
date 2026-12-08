@@ -4,12 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="243" />
+  <meta name="shayn-build" content="244" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <link rel="stylesheet" href="styles.css?v=__BUILD_VERSION__" />
+  <script>
+    // Force stale browser/service-worker caches to stop masking a newer Shayn build.
+    (async()=>{try{
+      const build = document.querySelector('meta[name="shayn-build"]')?.content || '';
+      const key = 'shayn-last-build';
+      const previous = sessionStorage.getItem(key);
+      if (previous !== build) {
+        sessionStorage.setItem(key, build);
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) { if ((reg.scope||'').includes('/shayn/')) await reg.unregister(); }
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter(k=>k.startsWith('shayn-')).map(k=>caches.delete(k)));
+        }
+      }
+    }catch(_) {}}
+    )();
+  </script>
 </head>
 <body>
   <div class="app" id="app">
@@ -85,7 +105,7 @@
 
       <div class="messages" id="messages">
         <section class="welcome" id="welcome">
-          <div class="welcome__change-number" aria-label="تغییر شماره: ۲۳۶">۲۳۶</div>
+          <div class="welcome__change-number" aria-label="تغییر شماره: ۲۴۴">۲۴۴</div>
           <div class="welcome__mark" aria-hidden="true">★</div>
           <h1 class="welcome__title">سلام، من شاین هستم.</h1>
           <p class="welcome__sub">چه خبر؟ چطور می‌توانم امروز کمکت کنم؟</p>
