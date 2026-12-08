@@ -4,6 +4,15 @@
 const SHAYN_VITS_BASE = 'https://raw.githubusercontent.com/gyroing/Persian-Piper-TTS-WebAssembly/master/';
 const SHAYN_VITS_INIT_TIMEOUT = 12000;
 const SHAYN_VITS_GENERATE_TIMEOUT = 15000;
+const SHAYN_VITS_DIAGNOSTIC_KEY = 'shayn.vits.last_diagnostic';
+
+function recordVitsDiagnostic(data) {
+  const diagnostic = { time: new Date().toISOString(), ...data };
+  try { localStorage.setItem(SHAYN_VITS_DIAGNOSTIC_KEY, JSON.stringify(diagnostic)); } catch (_) {}
+  window.dispatchEvent(new CustomEvent('shayn:vits-diagnostic', { detail: diagnostic }));
+  console.info('[Shayn VITS]', diagnostic);
+  return diagnostic;
+}
 
 function withTimeout(promise, ms, label) {
   return Promise.race([
@@ -134,9 +143,17 @@ function stopShaynVits() {
 
 async function speakWithShaynVits(text) {
   const chunks = splitVitsText(text);
+  recordVitsDiagnostic({ stage: 'input', inputText: String(text || ''), normalizedText: normalizeVitsText(text), chunks: chunks.length });
   if (!chunks.length) return false;
 
-  const tts = await withTimeout(ensureShaynVits(), SHAYN_VITS_INIT_TIMEOUT, 'VITS initialization timeout');
+  let tts;
+  try {
+    tts = await withTimeout(ensureShaynVits(), SHAYN_VITS_INIT_TIMEOUT, 'VITS initialization timeout');
+    recordVitsDiagnostic({ stage: 'model-ready', sampleRate: tts.sampleRate || 22050, numSpeakers: tts.numSpeakers });
+  } catch (error) {
+    recordVitsDiagnostic({ stage: 'model-error', error: error?.message || String(error) });
+    throw error;
+  }
   if (!shaynVitsAudioContext) {
     shaynVitsAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: tts.sampleRate || 22050 });
   }
@@ -144,8 +161,10 @@ async function speakWithShaynVits(text) {
     await shaynVitsAudioContext.resume();
   }
   if (shaynVitsAudioContext.state !== 'running') {
+    recordVitsDiagnostic({ stage: 'audio-context-error', state: shaynVitsAudioContext.state, sampleRate: shaynVitsAudioContext.sampleRate });
     throw new Error('VITS AudioContext is not running');
   }
+  recordVitsDiagnostic({ stage: 'audio-context-ready', state: shaynVitsAudioContext.state, sampleRate: shaynVitsAudioContext.sampleRate });
 
   const generated = [];
   let sampleRate = tts.sampleRate || 22050;
@@ -156,17 +175,28 @@ async function speakWithShaynVits(text) {
     } else {
       audio = await withTimeout(Promise.resolve(tts.generate({ text: chunk, sid: 0, speed: 1 })), SHAYN_VITS_GENERATE_TIMEOUT, 'VITS generation timeout');
     }
-    if (!audio?.samples?.length) continue;
+    if (!audio?.samples?.length) {
+      recordVitsDiagnostic({ stage: 'generation-empty', chunk });
+      continue;
+    }
     sampleRate = audio.sampleRate || sampleRate;
     generated.push(audio.samples);
+    recordVitsDiagnostic({ stage: 'samples-generated', chunk, sampleCount: audio.samples.length, sampleRate, firstSamples: Array.from(audio.samples.slice(0, 8)) });
   }
-  if (!generated.length) return false;
+  if (!generated.length) {
+    recordVitsDiagnostic({ stage: 'no-audio-samples' });
+    return false;
+  }
   // Detect a silent/invalid model result before trying to play it.
   let peak = 0;
   for (const samples of generated) {
     for (let i = 0; i < samples.length; i += Math.max(1, Math.floor(samples.length / 2000))) peak = Math.max(peak, Math.abs(samples[i] || 0));
   }
-  if (!Number.isFinite(peak) || peak < 0.0001) return false;
+  if (!Number.isFinite(peak) || peak < 0.0001) {
+    recordVitsDiagnostic({ stage: 'silent-audio', peak, sampleRate });
+    return false;
+  }
+  recordVitsDiagnostic({ stage: 'samples-valid', peak, sampleRate, generatedChunks: generated.length });
 
   let total = 0;
   for (const samples of generated) total += samples.length;
@@ -182,6 +212,19 @@ async function speakWithShaynVits(text) {
   try { shaynVitsSource?.stop?.(); } catch (_) {}
   const buffer = shaynVitsAudioContext.createBuffer(1, merged.length, sampleRate);
   buffer.copyToChannel(merged, 0);
+  const bufferData = buffer.getChannelData(0);
+  let bufferPeak = 0;
+  let bufferNonZero = 0;
+  for (let i = 0; i < bufferData.length; i += Math.max(1, Math.floor(bufferData.length / 4000))) {
+    const value = Math.abs(bufferData[i] || 0);
+    bufferPeak = Math.max(bufferPeak, value);
+    if (value > 0.00001) bufferNonZero++;
+  }
+  recordVitsDiagnostic({ stage: 'buffer-ready', channels: buffer.numberOfChannels, length: buffer.length, sampleRate: buffer.sampleRate, duration: buffer.duration, peak: bufferPeak, nonZeroSamplesChecked: bufferNonZero });
+  if (!buffer.length || !Number.isFinite(buffer.duration) || bufferPeak < 0.0001) {
+    recordVitsDiagnostic({ stage: 'buffer-invalid', length: buffer.length, duration: buffer.duration, peak: bufferPeak });
+    return false;
+  }
   const source = shaynVitsAudioContext.createBufferSource();
   source.buffer = buffer;
   source.connect(shaynVitsAudioContext.destination);
@@ -197,12 +240,17 @@ async function speakWithShaynVits(text) {
       if (shaynVitsSource === source) shaynVitsSource = null;
       resolve(ok);
     };
-    source.onended = () => finish(true);
+    source.onended = () => {
+      recordVitsDiagnostic({ stage: 'playback-ended' });
+      finish(true);
+    };
     const playbackTimeout = setTimeout(() => finish(true), playbackTimeoutMs);
     try {
       source.start(0);
+      recordVitsDiagnostic({ stage: 'playback-started', bufferDuration: buffer.duration, contextState: shaynVitsAudioContext.state });
     } catch (error) {
       if (shaynVitsSource === source) shaynVitsSource = null;
+      recordVitsDiagnostic({ stage: 'playback-error', error: error?.message || String(error) });
       reject(error);
     }
   });
@@ -223,6 +271,9 @@ export const shaynVitsTts = {
   },
 };
 window.shaynVitsTts = shaynVitsTts;
+window.shaynVitsDiagnostic = () => {
+  try { return JSON.parse(localStorage.getItem(SHAYN_VITS_DIAGNOSTIC_KEY) || 'null'); } catch (_) { return null; }
+};
 
 // Prime the audio output without downloading the model. User interaction resumes it.
 try {
