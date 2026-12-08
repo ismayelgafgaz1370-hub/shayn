@@ -47,7 +47,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=283').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=283').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=283').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=283')
+let shaynCoreReady = import('./shaynCoreServices.js?v=284')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1383,6 +1383,32 @@ async function hydrateApiKeyFieldsFromVault() {
       if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = saved;
       setApiKeyLight(inputId, 'saved');
     }
+  }
+}
+function initLocalDreamSettings() {
+  const urlInput = $('#localDreamUrl');
+  const enabledInput = $('#localDreamEnabled');
+  if (urlInput) urlInput.value = localStorage.getItem('shayn.local_dream_url') || 'http://127.0.0.1:8081';
+  if (enabledInput) enabledInput.checked = localStorage.getItem('shayn.local_dream_enabled') !== '0';
+}
+function saveLocalDreamSettings() {
+  const url = String($('#localDreamUrl')?.value || '').trim().replace(/\/$/, '') || 'http://127.0.0.1:8081';
+  localStorage.setItem('shayn.local_dream_url', url);
+  localStorage.setItem('shayn.local_dream_enabled', $('#localDreamEnabled')?.checked === false ? '0' : '1');
+  notify('تنظیمات Local Dream ذخیره شد.');
+}
+async function testLocalDreamConnection() {
+  const url = String($('#localDreamUrl')?.value || localStorage.getItem('shayn.local_dream_url') || 'http://127.0.0.1:8081').trim().replace(/\/$/, '');
+  const box = $('#apiKeysStatus');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const response = await fetch(url + '/health', {method:'GET',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}});
+    clearTimeout(timer);
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    setApiKeyStatus('Local Dream', true, 'اتصال برقرار است');
+  } catch (error) {
+    setApiKeyStatus('Local Dream', false, 'اتصال برقرار نشد؛ برنامه باید Device Link/Allow LAN را فعال کرده باشد');
   }
 }
 function initApiKeyFields() {
@@ -3240,6 +3266,9 @@ bind($('#apiKeysDrawer'), 'click', (event) => {
 bind($('#saveProxyUrl'), 'click', async () => { const value=($('#proxyUrlInput')?.value||'').trim(); if(value){ localStorage.setItem(PROXY_URL_KEY,value.replace(/\/$/,'')); const pool=await proxyPoolReady; if(pool) await pool.add([value]); await refreshProxyState(); await refreshProxyPoolUI(); notify('رله اصلی ذخیره شد.'); } else notify('آدرس رله را وارد کن.',true); });
 bind($('#testProxy'), 'click', async () => { await refreshProxyState(); await refreshProxyPoolUI(); notify(isProxyEnabled() ? 'تست استخر انجام شد.' : 'پروکسی خاموش است؛ تست سلامت انجام شد.'); });
 initApiKeyFields();
+initLocalDreamSettings();
+bind($('#saveLocalDream'), 'click', saveLocalDreamSettings);
+bind($('#testLocalDream'), 'click', testLocalDreamConnection);
 bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
