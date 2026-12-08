@@ -1223,8 +1223,14 @@ async function cloudflareImageGeneration(prompt, options = {}) {
   return { id: makeId('cf_image'), status: 'succeeded', provider: 'Cloudflare Workers AI', output: [output], urls: [output] };
 }
 
-async function pollinationsImageGeneration(prompt) {
-  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(String(prompt));
+async function pollinationsImageGeneration(prompt, options = {}) {
+  // Pollinations migrated image generation from image.pollinations.ai to gen.pollinations.ai.
+  // Keep this fallback browser-safe and use the documented GET image endpoint.
+  const model = options.pollinationsModel || 'black-forest-labs/flux.1-schnell';
+  const params = new URLSearchParams({ model });
+  if (Number.isFinite(Number(options.width))) params.set('width', String(options.width));
+  if (Number.isFinite(Number(options.height))) params.set('height', String(options.height));
+  const url = 'https://gen.pollinations.ai/image/' + encodeURIComponent(String(prompt)) + '?' + params.toString();
   const response = await browserNetworkFetch(url, { method: 'GET', headers: { Accept: 'image/*' } });
   if (!response.ok) {
     const raw = await response.text().catch(() => '');
