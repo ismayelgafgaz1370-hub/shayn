@@ -2616,3 +2616,27 @@ svg {
     font-size: 20px;
   }
 }
+
+
+/* وضعیت کلیدهای API: قرمز=بدون کلید، آبی=ذخیره‌شده، سبز=اتصال موفق */
+.api-key-light {
+  display: inline-block;
+  flex: 0 0 11px;
+  width: 11px;
+  height: 11px;
+  margin-inline: 6px;
+  border-radius: 50%;
+  background: #d32f2f;
+  box-shadow: 0 0 0 2px rgba(211,47,47,.14);
+  vertical-align: middle;
+}
+.api-key-light[data-state="saved"] {
+  background: #2196f3;
+  box-shadow: 0 0 0 2px rgba(33,150,243,.14);
+}
+.api-key-light[data-state="connected"] {
+  background: #20b26b;
+  box-shadow: 0 0 0 2px rgba(32,178,107,.16);
+}
+.setting__field > .api-key-light { align-self: center; order: 0; }
+.setting__field > input + .api-key-light { order: 1; }
