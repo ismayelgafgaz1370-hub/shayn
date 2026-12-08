@@ -36,6 +36,19 @@ const proxyPoolReady = import('./proxyPool.js?v=1').then(module => { shaynProxyP
 const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=1')
   .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
   .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
+let shaynFiveCorePipeline = null;
+const shaynFiveCorePipelineReady = import('./requestPipeline.js?v=97')
+  .then(module => module.createShaynFiveCorePipeline({
+    understanding: null,
+    semanticRouter: null,
+    agentExecutor: async (intent, instruction, memoryContext) => {
+      const services = shaynServices || await shaynCoreReady;
+      if (!services?.shaynToolExecutor) throw new Error('اجرای Agent شاین در دسترس نیست.');
+      return services.shaynToolExecutor.execute(intent, instruction, memoryContext);
+    }
+  }))
+  .then(pipeline => { shaynFiveCorePipeline = pipeline; return pipeline; })
+  .catch(error => { console.error('Five-Core Pipeline failed to load:', error); return null; });
 let shaynLocalIntelligence = null;
 const localIntelligenceReady = import('./localIntelligenceCore.js?v=1')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
@@ -1556,6 +1569,43 @@ async function handleUserInput(userInput, options = {}) {
     const shaynCoreForLocation = await shaynCoreReady;
     renderTitle('در حال پیدا کردن موقعیت...');
     return handleLocationRequest(userInput, options, shaynCoreForLocation);
+  }
+
+  // Five-Core Pipeline: every executable request goes through Core 1 → Core 2 → Core 3 → Agent → Core 4 → Core 5.
+  // Explicit media requests are handled here before any web-search branch can see them.
+  try {
+    const pipeline = shaynFiveCorePipeline || await shaynFiveCorePipelineReady;
+    if (pipeline) {
+      pipeline.understanding = colloquialUnderstanding;
+      pipeline.semanticRouter = semanticIntentRouter || await semanticIntentRouterReady;
+      const memoryForPipeline = shaynCoreReady ? await shaynCoreReady.then(core => core?.getMemoryContext?.(originalUserInput, { maxItems: 10 }) || '').catch(() => '') : '';
+      const preview = await pipeline.understand(pipeline.receive(originalUserInput));
+      const shouldPipeline = preview.intent !== 'chat' || imageGenerationRequest;
+      if (shouldPipeline) {
+        renderTitle('در حال پردازش چندمرحله‌ای...');
+        const result = await pipeline.run(originalUserInput, { memoryContext: memoryForPipeline });
+        if (result.ok) {
+          if (renderMediaResult(result.value, result.renderType === 'image' ? 'image' : 'auto')) {
+            if (shaynCore) await shaynCore.rememberConversation('assistant', 'خروجی از مسیر پنج‌هسته‌ای آماده و در چت نمایش داده شد.');
+            renderTitle('گفتگوی جدید'); renderAll();
+            return;
+          }
+          if (result.renderType === 'audio' && renderMediaResult(result.value, 'audio')) {
+            renderTitle('گفتگوی جدید'); renderAll(); return;
+          }
+          if (result.renderType === 'video' && renderMediaResult(result.value, 'video')) {
+            renderTitle('گفتگوی جدید'); renderAll(); return;
+          }
+          const pipelineReply = normalizeAssistantText(typeof result.value === 'string' ? result.value : JSON.stringify(result.value));
+          renderMessages(pipelineReply || 'خروجی آماده نشد.', 'agent');
+          if (shaynCore) await shaynCore.rememberConversation('assistant', pipelineReply);
+          renderTitle('گفتگوی جدید'); renderAll();
+          return;
+        }
+      }
+    }
+  } catch (pipelineError) {
+    console.warn('Five-Core Pipeline failed; continuing with existing safe routing:', pipelineError?.message || pipelineError);
   }
 
   // Execution routing belongs to Shayn Core. Do not hard-code one financial
