@@ -992,7 +992,7 @@ async function groq(prompt) {
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),15000);
   try {
-    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
+    const r=await browserNetworkFetch('https://api.groq.com/openai/v1/chat/completions',{signal:controller.signal,method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'user',content:prompt}],temperature:.2,max_tokens:1200})});
     if(!r.ok)throw new Error('Groq error '+r.status);
     const d=await r.json(); return d.choices?.[0]?.message?.content||null;
   } finally { window.clearTimeout(timeout); }
@@ -1026,7 +1026,7 @@ export const researchAgent = new ResearchAgent();
 
 export class WebExtractor {
   constructor(){this.jobs=new Map();}
-  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
+  async extractFromUrl(url){const jobId=makeId('extract');try{const r=await browserNetworkFetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const html=await r.text();const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();const links=[...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0,100).map(m=>({url:m[1],text:m[2].replace(/<[^>]+>/g,'').trim()}));const result={url,text:text.slice(0,50000),links};this.jobs.set(jobId,{jobId,status:'completed',result});return result;}catch(e){this.jobs.set(jobId,{jobId,status:'failed',error:e.message});throw e;}}
   extractText(html){return String(html).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
   extractLinks(html){return [...String(html).matchAll(/href=["']([^"']+)["']/gi)].map(x=>x[1]);}
   extractStructuredData(html){return [...String(html).matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map(x=>{try{return JSON.parse(x[1])}catch{return null}}).filter(Boolean);}
@@ -1039,7 +1039,7 @@ export const webExtractor = new WebExtractor();
 export class LiveMonitor {
   constructor(){this.sources=new Map();}
   registerSource(name,source){this.sources.set(name,{name,source,status:'registered',data:null,updatedAt:null,timer:null});return name;}
-  async getLiveData(name){const s=this.sources.get(name);if(!s)throw new Error('Source not found');s.data=typeof s.source==='function'?await s.source():await (await fetch(s.source)).text();s.updatedAt=stamp();return s.data;}
+  async getLiveData(name){const s=this.sources.get(name);if(!s)throw new Error('Source not found');s.data=typeof s.source==='function'?await s.source():await (await browserNetworkFetch(s.source)).text();s.updatedAt=stamp();return s.data;}
   startMonitoring(name,interval=60000,callback){const s=this.sources.get(name);if(!s)return false;this.stopMonitoring(name);s.status='monitoring';s.timer=setInterval(async()=>{try{const d=await this.getLiveData(name);callback?.(d,s)}catch(e){s.error=e.message}},interval);return true;}
   stopMonitoring(name){const s=this.sources.get(name);if(s?.timer)clearInterval(s.timer);if(s)s.status='stopped';}
   getSourceStatus(name){return this.sources.get(name)||null;}
@@ -1176,7 +1176,7 @@ export const incomeAgent = new IncomeAgent();
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
-  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await fetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
+  async generateImage(prompt,options={}){const token=getKey('shayn.replicate_api_key');if(!token)throw new Error('کلید Replicate تنظیم نشده است.');const model=options.model||'black-forest-labs/flux-schnell';const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');const r=await browserNetworkFetch('https://api.replicate.com/v1/models/'+model+'/predictions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});if(!r.ok)throw new Error('Replicate error '+r.status);const job=await r.json();this.jobs.set(job.id,job);return job;}
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
@@ -1235,7 +1235,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const timeout = window.setTimeout(() => controller.abort(), 9000);
   let response;
   try {
-    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    response = await browserNetworkFetch('https://api.groq.com/openai/v1/chat/completions', {
       signal: controller.signal,
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
@@ -1445,7 +1445,7 @@ async function askCoreBrainFirst(userText, memoryContext = '') {
       'اگر سؤال به اطلاعات به‌روز/لحظه‌ای، قیمت، خبر، وضعیت فعلی، یا بررسی منابع خارجی نیاز دارد، یا اگر برای پاسخ مطمئن نیستی، فقط دقیقاً بنویس CORE_NEEDS_EXTERNAL. ' +
       'هیچ اطلاعاتی را حدس نزن و پاسخ ساختگی نده.\n\nحافظه مرتبط:\n' + String(memoryContext || 'ندارد') +
       '\n\nدرخواست کاربر:\n' + String(userText || '');
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await browserNetworkFetch('https://api.groq.com/openai/v1/chat/completions', {
       signal: controller.signal,
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
@@ -1751,7 +1751,7 @@ async function consultAgentCouncil(userText, intent, memoryContext = '') {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await browserNetworkFetch('https://api.groq.com/openai/v1/chat/completions', {
       signal: controller.signal,
       method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
