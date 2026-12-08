@@ -1270,6 +1270,13 @@ export class ImageGenerationAgent {
       });
     };
 
+    try{
+      const result=await pollinationsImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider);
+      this.jobs.set(result.id,result);
+      return result;
+    }catch(error){ recordFailure('Pollinations',error); }
+
     const token=getKey('shayn.replicate_api_key');
     if(token){
       try{
@@ -1332,13 +1339,6 @@ export class ImageGenerationAgent {
       return result;
     }catch(error){ recordFailure('Cloudflare Workers AI',error); }
 
-    try{
-      const result=await pollinationsImageGeneration(enrichedPrompt);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Pollinations',error); }
-
     const finalError=new Error(
       'همه مسیرهای تولید تصویر شکست خوردند.\n' +
       attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n')
@@ -1346,16 +1346,16 @@ export class ImageGenerationAgent {
     finalError.provider='Image Generation Fallback Chain';
     finalError.attempts=attempts.length;
     finalError.details=attempts;
-    finalError.context={providers:['Replicate','Cloudflare Workers AI','Pollinations'],model};
+    finalError.context={providers:['Pollinations','Replicate','Cloudflare Workers AI'],model};
     throw finalError;
   }
   async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
   getImageCapabilities(){return {
-    providers:['Replicate','Cloudflare Workers AI','Pollinations'],
-    primary:'Replicate',
-    fallback:['Cloudflare Workers AI','Pollinations'],
+    providers:['Pollinations','Replicate','Cloudflare Workers AI'],
+    primary:'Pollinations',
+    fallback:['Replicate','Cloudflare Workers AI'],
     ready:!!(getKey('shayn.replicate_api_key')||getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_account_id'))
   };}
 }
