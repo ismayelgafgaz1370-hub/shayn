@@ -2645,3 +2645,12 @@ svg {
 /* menu icon cleanup: remove any stray text character beside the hamburger */
 #menuBtn{font-size:0!important;color:inherit!important;text-indent:-9999px!important;overflow:hidden!important;}
 #menuBtn::before,#menuBtn::after{content:none!important;}
+
+
+/* v81 — دکمهٔ فایل/تست صوتی داخل صفحهٔ چت */
+.shayn-audio-test{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;width:min(100%,520px);margin:18px auto 8px;padding:10px 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-sizing:border-box}
+.shayn-audio-test__play{appearance:none;border:0;border-radius:12px;padding:10px 16px;background:var(--accent,#14b8a6);color:#fff;font:inherit;font-weight:800;cursor:pointer;min-height:42px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.shayn-audio-test__play:disabled{opacity:.65;cursor:wait}
+.shayn-audio-test__status{color:var(--muted);font-size:12px}
+#shaynAudioTestStatus{color:var(--muted);font-size:12px;line-height:1.6}
+@media(max-width:480px){.shayn-audio-test{margin-top:14px;padding:9px 10px}.shayn-audio-test__play{width:100%;padding:10px 12px}}
