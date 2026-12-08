@@ -28,7 +28,6 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=1').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const tinyAvaTtsReady = import('./tinyAvaTts.js?v=3').then(m => m.tinyAvaTts || null).catch(error => { console.warn('Tiny-Ava TTS unavailable:', error); return null; });
 const llmRouterReady = import('./llmRouter.js?v=1')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -74,6 +73,8 @@ window.shaynAndroid = {
   startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
+  speak: (text) => window.ShaynAndroid?.speak?.(String(text || '')) ?? window.ShaynAndroid?.speakText?.(String(text || '')) ?? false,
+  stopSpeaking: () => window.ShaynAndroid?.stopSpeaking?.() ?? false,
   installedApps: () => {
     try { return JSON.parse(window.ShaynAndroid?.installedAppsJson?.() || '[]'); } catch (_) { return []; }
   }
@@ -481,32 +482,32 @@ async function speakWithIndependentTts(text) {
   }
 }
 function speakShayn(text) {
-  const message = String(text || '').replace(/\\s+/g, ' ').trim();
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   if (!message) return false;
-  const run = async () => {
-    const tts = await tinyAvaTtsReady;
-    if (!tts) {
-      console.warn('Tiny-Ava TTS is not available.');
+
+  const nativeSpeak = window.ShaynAndroid?.speak || window.ShaynAndroid?.speakText;
+  if (typeof nativeSpeak !== 'function') {
+    console.warn('Android TextToSpeech bridge is not available.');
+    updateVoiceCallOverlay(false, 'Android TextToSpeech در این محیط در دسترس نیست');
+    return false;
+  }
+
+  try {
+    voiceSpeaking = true;
+    updateVoiceCallOverlay(true, 'شاین با Android TextToSpeech در حال صحبت است...');
+    const result = nativeSpeak.call(window.ShaynAndroid, message);
+    if (result === false) {
+      console.warn('Android TextToSpeech rejected the speech request.');
       return false;
     }
-    try {
-      voiceSpeaking = true;
-      updateVoiceCallOverlay(true, 'شاین با صدای Tiny-Ava در حال صحبت است...');
-      await tts.speak(message, {
-        voice: localStorage.getItem('shayn.tiny_ava_voice') || 'mana',
-        speed: Number(localStorage.getItem('shayn.tiny_ava_speed') || '1')
-      });
-      return true;
-    } catch (error) {
-      console.warn('Tiny-Ava TTS failed:', error);
-      return false;
-    } finally {
-      voiceSpeaking = false;
-      updateVoiceCallOverlay(false, 'آماده');
-    }
-  };
-  run().catch(error => console.warn('Tiny-Ava TTS error:', error));
-  return true;
+    return true;
+  } catch (error) {
+    console.warn('Android TextToSpeech failed:', error);
+    return false;
+  } finally {
+    voiceSpeaking = false;
+    updateVoiceCallOverlay(false, 'آماده');
+  }
 }
 
 async function stopVoiceConversation() {
