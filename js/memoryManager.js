@@ -1,3 +1,4 @@
+import { shaynFoundationKnowledge, seedFoundationKnowledge } from './shaynFoundationKnowledge.js?v=273';
 // Shayn Core: three dedicated memory cores.
 // They share the existing persistent MemoryManager so data is not duplicated.
 // 1) conversation: fluent dialogue context
@@ -63,6 +64,7 @@ class ShaynMemoryCore {
 
 // Prime the knowledge core once; all data remains in the user's local persistent memory.
 seedChatKnowledge().catch(error => console.warn('Shayn chat knowledge bootstrap skipped:', error?.message || error));
+seedFoundationKnowledge(memoryManager).catch(error => console.warn('Shayn foundation knowledge bootstrap skipped:', error?.message || error));
 
 export const shaynMemoryCores = {
   conversation: new ShaynMemoryCore('conversation', 'conversation', 'هسته حافظه گفتگو'),
