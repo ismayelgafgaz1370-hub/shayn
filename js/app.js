@@ -44,7 +44,7 @@ const interfaceInputCoreReady = import('./interfaceInputCore.js?v=3').then(m => 
 const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=222')
+let memoryManagerReady = import('./memoryManager.js?v=223')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 let liveKitReady = import('./liveKitVoiceAgent.js?v=313').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
