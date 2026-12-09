@@ -120,6 +120,10 @@ class MainActivity : AppCompatActivity() {
    pendingGeoCallback = null
    pendingGeoOrigin = null
   }
+  if (requestCode == 704) {
+   val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+   webView.evaluateJavascript("window.__shaynNativeMicPermission && window.__shaynNativeMicPermission($granted);", null)
+  }
   if (requestCode == WAKE_VOICE_REQUEST) {
    val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
    val prefs = getSharedPreferences("shayn_device_control", MODE_PRIVATE)
