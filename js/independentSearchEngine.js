@@ -1,10 +1,7 @@
 // Shayn Independent Search Engine
-// Local-first web index: documents are stored and searched by Shayn itself.
+import { shaynMemory } from './shaynMemory.js';
+// Local-first web index: documents are stored and searched through Shayn Memory.
 // External search providers are optional discovery sources, not the search index.
-
-const DB_NAME = 'shayn-independent-search';
-const DB_VERSION = 1;
-const STORE = 'documents';
 
 function normalizeText(value='') {
   return String(value)
@@ -22,38 +19,6 @@ function tokens(value='') {
   return [...new Set(normalizeText(value).split(/\s+/).filter(x=>x.length>1))];
 }
 
-function openDb() {
-  return new Promise((resolve,reject)=>{
-    if (typeof indexedDB === 'undefined') return resolve(null);
-    const req=indexedDB.open(DB_NAME,DB_VERSION);
-    req.onupgradeneeded=()=>{ const db=req.result; if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'id'}); };
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error);
-  });
-}
-
-async function dbPut(doc) {
-  const db=await openDb();
-  if(!db) return false;
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(STORE,'readwrite');
-    tx.objectStore(STORE).put(doc);
-    tx.oncomplete=()=>{db.close();resolve(true);};
-    tx.onerror=()=>{db.close();reject(tx.error);};
-  });
-}
-
-async function dbAll() {
-  const db=await openDb();
-  if(!db) return [];
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(STORE,'readonly');
-    const req=tx.objectStore(STORE).getAll();
-    req.onsuccess=()=>{db.close();resolve(req.result||[]);};
-    req.onerror=()=>{db.close();reject(req.error);};
-  });
-}
-
 export class IndependentSearchEngine {
   constructor() {
     this.memory = new Map();
@@ -65,11 +30,12 @@ export class IndependentSearchEngine {
 
   async init() {
     try {
-      const docs=await dbAll();
-      for(const doc of docs) this.memory.set(doc.id,doc);
-      this.documentCount=this.memory.size;
+      await shaynMemory.waitReady();
+      const docs = await shaynMemory.getByKind('search-document');
+      for (const doc of docs) this.memory.set(doc.id, doc);
+      this.documentCount = this.memory.size;
     } catch (_) {}
-    this.ready=true;
+    this.ready = true;
     return this;
   }
 
@@ -91,7 +57,7 @@ export class IndependentSearchEngine {
     };
     this.memory.set(id,doc);
     this.documentCount=this.memory.size;
-    try { await dbPut(doc); } catch (_) {}
+    try { await shaynMemory.put({ ...doc, kind:'search-document' }); } catch (_) {}
     return {id,url,title};
   }
 
@@ -166,12 +132,12 @@ export class IndependentSearchEngine {
         clearTimeout(timer);
         if(!response.ok) continue;
         const html=await response.text();
-        const title=(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||url).replace(/<[^>]+>/g,' ').trim();
+        const title=(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||url).replace(/<[^>]+>/g,' ').trim();
         const text=html
-          .replace(/<script[\\s\\S]*?<\\/script>/gi,' ')
-          .replace(/<style[\\s\\S]*?<\\/style>/gi,' ')
+          .replace(/<script[\s\S]*?<\/script>/gi,' ')
+          .replace(/<style[\s\S]*?<\/style>/gi,' ')
           .replace(/<[^>]+>/g,' ')
-          .replace(/\\s+/g,' ')
+          .replace(/\s+/g,' ')
           .trim();
         await this.indexDocument({url,title,content:text});
         indexed++;
@@ -179,7 +145,7 @@ export class IndependentSearchEngine {
         for(const href of links.slice(0,maxLinks)) {
           try {
             const absolute=new URL(href,url).href;
-            if(/^https?:\\/\\//i.test(absolute) && !seen.has(absolute)) queue.push(absolute);
+            if(/^https?:\/\//i.test(absolute) && !seen.has(absolute)) queue.push(absolute);
           } catch (_) {}
         }
       } catch (_) {}
@@ -191,15 +157,7 @@ export class IndependentSearchEngine {
   async clear() {
     this.memory.clear();
     this.documentCount=0;
-    try {
-      const db=await openDb();
-      if(db) await new Promise((resolve,reject)=>{
-        const tx=db.transaction(STORE,'readwrite');
-        tx.objectStore(STORE).clear();
-        tx.oncomplete=()=>{db.close();resolve();};
-        tx.onerror=()=>{db.close();reject(tx.error);};
-      });
-    } catch (_) {}
+    try { await shaynMemory.clearKind('search-document'); } catch (_) {}
     return true;
   }
 
@@ -209,7 +167,8 @@ export class IndependentSearchEngine {
       ready:this.ready,
       documentCount:this.documentCount,
       lastCrawl:this.lastCrawl,
-      storage:'IndexedDB',
+      storage:'Shayn Memory',
+      memoryBackend:typeof indexedDB==='undefined'?'unavailable':'IndexedDB',
       externalProviderRequired:false
     };
   }
