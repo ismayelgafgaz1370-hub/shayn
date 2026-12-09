@@ -2431,6 +2431,12 @@ export class ShaynCore {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+    try {
+      const triCoreContext = await shaynMemoryCores.buildChatContext(userText, 30);
+      if (triCoreContext) memoryContext += '\n' + triCoreContext;
+    } catch (memoryCoreError) {
+      console.warn('Shayn three-memory-core context skipped:', memoryCoreError?.message || memoryCoreError);
+    }
     // Normal conversation belongs directly to Shayn Core.
     // No Groq/cloud classifier, cloud model, or agent council is used for this path.
     // Capability requests continue through the existing Core execution pipeline.
@@ -2474,35 +2480,10 @@ export class ShaynCore {
           ? decision.intent
           : deterministicIntent);
 
-    // Normal chat is completed by Shayn Core itself.
-    // It never enters Groq, cloud AI, the agent council, or an agent.
+    // Local/offline neural chat is intentionally disabled for now.
+    // Memory remains active and stays available to the main Shayn Core path.
     if (intent === 'chat') {
-      const localModule = await import('./shaynLocalChatCore.js?v=2');
-      const localChat = localModule?.shaynLocalChatCore;
-      if (!localChat?.generate) throw new Error('هسته گفت‌وگوی محلی شاین آماده نیست.');
-      const recentConversation = memoryContext
-        ? String(memoryContext).split('\n').slice(-14).join('\n')
-        : '';
-      const systemPrompt =
-        'تو هسته اصلی شاین هستی و مستقیماً با کاربر گفتگو می‌کنی. ' +
-        'پاسخ را طبیعی، دقیق، کوتاه و روان به فارسی بده مگر کاربر زبان دیگری بخواهد. ' +
-        'از ساختن اطلاعات، لینک، منبع یا نتیجه جعلی خودداری کن. ' +
-        'اگر درخواست به داده زنده یا ابزار واقعی نیاز دارد، آن را انجام نده و فقط وقتی مسیر ابزار در هسته اصلی وجود دارد از همان مسیر استفاده کن. ' +
-        (recentConversation ? '\\nحافظه و زمینه مرتبط:\\n' + recentConversation : '');
-      const chatMessages = [
-        { role: 'system', content: systemPrompt },
-        ...recentTurns.filter(turn => turn.content !== userText),
-        { role: 'user', content: userText }
-      ].slice(-14);
-      const localResult = await localChat.generate(chatMessages, {
-        max_new_tokens: userText.length > 500 ? 560 : 380,
-        temperature: 0.58,
-        top_p: 0.9,
-        repetition_penalty: 1.08
-      });
-      const reply = String(localResult?.text || '').trim();
-      if (!reply) throw new Error('هسته گفت‌وگوی محلی پاسخ خالی برگرداند.');
-      return reply;
+      return null;
     }
 
     // Missing-input handling stays asset-aware; never default USD/EUR/USDT to Tether.
