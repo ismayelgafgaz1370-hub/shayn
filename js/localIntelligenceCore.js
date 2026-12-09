@@ -63,7 +63,7 @@ const COMPLEX = /(?:و بعد|سپس|همزمان|مرحله به مرحله|ا�
 
 export class ShaynHybridIntelligence {
   constructor() {
-    this.version = '1.1.0';
+    this.version = '1.2.0';
     this.lastDecision = null;
     this.ready = memoryManager.ready.then(() => ({ ready: true, memoryBackend: memoryManager.backend }));
   }
@@ -130,26 +130,36 @@ export class ShaynHybridIntelligence {
 
   async analyze(text) {
     await this.ready;
+    const normalizedText = normalize(text);
     const semantics = extractExecutionSemantics(text);
     const intent = semantics.intent || this.classify(text);
     const risk = this.assessRisk(text, intent);
     const plan = this.buildPlan(text, intent, risk);
     const isConversation = intent === 'conversation';
+    const needsWeb = !isConversation && (
+      intent === 'research' ||
+      /(?:آخرین|امروز|الان|لحظه.?ای|جدیدترین|خبر|اخبار|قیمت|نرخ|وضعیت فعلی|در حال حاضر|این هفته|این ماه|جستجو|جست.?وجو|روی وب|اینترنت)/.test(normalizedText) ||
+      /(?:پیدا کن|بررسی کن|مقایسه کن|منبع|منابع|اطلاعات به.?روز|اطلاعات تازه)/.test(normalizedText)
+    );
     const needsCloud = !isConversation && (
       ['general', 'research', 'creative'].includes(intent) ||
       plan.length > 0 ||
-      /(?:چرا|چگونه|توضیح بده|تحلیل کن|بهترین راه|اطلاعات دقیق)/.test(normalize(text))
+      needsWeb ||
+      /(?:چرا|چگونه|توضیح بده|تحلیل کن|بهترین راه|اطلاعات دقیق)/.test(normalizedText)
     );
-    const route = isConversation ? 'local_first' : (needsCloud ? 'hybrid' : 'local_first_cloud_fallback');
+    const route = isConversation && !needsWeb ? 'local_first' : (needsWeb ? 'online_research' : (needsCloud ? 'hybrid' : 'local_first_cloud_fallback'));
     const decision = {
       version: this.version,
       intent,
+      normalizedText,
       route,
       cloudRecommended: needsCloud,
+      webRecommended: needsWeb,
       localAnalysis: true,
       commandSemantics: semantics,
       risk,
       plan,
+      secondCoreInstruction: 'منظور کاربر را از متن اصلی استخراج کن؛ پاسخ را بر اساس نیت ساختاریافته تولید کن و اگر داده زنده لازم است فقط از نتایج جست‌وجوی ارائه‌شده استفاده کن.',
       createdAt: new Date().toISOString()
     };
     this.lastDecision = decision;
@@ -161,7 +171,9 @@ export class ShaynHybridIntelligence {
     const compact = {
       decision: decision ? {
         intent: decision.intent,
+        normalizedText: decision.normalizedText,
         route: decision.route,
+        webRecommended: decision.webRecommended,
         risk: decision.risk,
         plan: decision.plan
       } : null,
@@ -191,7 +203,7 @@ export class ShaynHybridIntelligence {
   getStatus() {
     return {
       version: this.version,
-      mode: 'local-first + cloud-assisted',
+      mode: 'online-capable core + cloud-assisted',
       lastDecision: this.lastDecision,
       memoryBackend: memoryManager.backend
     };
