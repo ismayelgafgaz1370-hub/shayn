@@ -26,12 +26,16 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
             nativeTtsReady = status == TextToSpeech.SUCCESS
             if (nativeTtsReady) {
                 nativeTts?.language = Locale("fa", "IR")
-                nativeTts?.setSpeechRate(0.92f)
+                nativeTts?.setSpeechRate(0.82f)
             }
         }
         nativeTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { dispatchTts(utteranceId, "start") }
             override fun onDone(utteranceId: String?) { dispatchTts(utteranceId, "done") }
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                if (utteranceId.isNullOrBlank()) return
+                dispatchJs("window.__shaynNativeTtsRange && window.__shaynNativeTtsRange(${org.json.JSONObject.quote(utteranceId)}, $start, $end);")
+            }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) { dispatchTts(utteranceId, "error") }
             override fun onError(utteranceId: String?, errorCode: Int) { dispatchTts(utteranceId, "error") }
