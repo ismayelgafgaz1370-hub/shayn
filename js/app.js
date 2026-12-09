@@ -476,23 +476,33 @@ async function speakWithIndependentTts(text) {
   // response on mobile browsers while still producing the call notification sound.
   if (window.ShaynAndroid?.speakText) {
     const requestId = 'shayn-tts-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const accepted = window.ShaynAndroid.speakText(chunks.join(' '), requestId);
-    if (accepted) {
-      await new Promise((resolve, reject) => {
-        const timeout = window.setTimeout(() => {
-          delete window.__shaynNativeTtsEvent;
-          reject(new Error('Native TTS timeout'));
-        }, 60000);
-        window.__shaynNativeTtsEvent = (id, event) => {
-          if (id !== requestId || event === 'start') return;
-          window.clearTimeout(timeout);
-          delete window.__shaynNativeTtsEvent;
-          if (event === 'done') resolve(true);
-          else reject(new Error('Native Persian TTS failed'));
-        };
-      });
-      return true;
-    }
+    const nativeResult = await new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        delete window.__shaynNativeTtsEvent;
+        resolve(value);
+      };
+      const timeout = window.setTimeout(() => finish(false), 12000);
+
+      // Register the callback BEFORE calling Android. A very short utterance can
+      // otherwise finish before the old code installed __shaynNativeTtsEvent.
+      window.__shaynNativeTtsEvent = (id, event) => {
+        if (id !== requestId) return;
+        if (event === 'start') return;
+        finish(event === 'done');
+      };
+
+      try {
+        const accepted = window.ShaynAndroid.speakText(chunks.join(' '), requestId);
+        if (!accepted) finish(false);
+      } catch (_) {
+        finish(false);
+      }
+    });
+    if (nativeResult) return true;
   }
 
   const synth = window.speechSynthesis;
