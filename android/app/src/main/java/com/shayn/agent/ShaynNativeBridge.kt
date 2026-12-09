@@ -14,12 +14,15 @@ import android.speech.RecognitionListener
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.os.Bundle
+import android.media.AudioAttributes
 import java.util.Locale
 
 class ShaynNativeBridge(private val context: Context, private val webView: WebView) {
     private var nativeRecognizer: SpeechRecognizer? = null
     private var nativeTts: TextToSpeech? = null
     @Volatile private var nativeTtsReady = false
+    @Volatile private var nativeTtsLanguage = "unknown"
+    @Volatile private var nativeTtsEngine = ""
 
     init {
         nativeTts = TextToSpeech(context) { status ->
@@ -31,8 +34,14 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
                 }
             }
             nativeTtsReady = status == TextToSpeech.SUCCESS && languageStatus >= TextToSpeech.LANG_AVAILABLE
-            if (nativeTtsReady) nativeTts?.setSpeechRate(0.82f)
+            nativeTtsLanguage = if (nativeTtsReady) "fa-IR" else "unavailable"
+            nativeTtsEngine = nativeTts?.defaultEngine ?: ""
+            if (nativeTtsReady) {
+                nativeTts?.setSpeechRate(0.82f)
+                nativeTts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            }
             dispatchJs("window.__shaynNativeTtsAvailability && window.__shaynNativeTtsAvailability($nativeTtsReady);")
+            dispatchJs("window.__shaynNativeTtsStatus && window.__shaynNativeTtsStatus(${org.json.JSONObject.quote(nativeTtsEngine)}, ${org.json.JSONObject.quote(nativeTtsLanguage)}, $nativeTtsReady);")
         }
         nativeTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { dispatchTts(utteranceId, "start") }
@@ -54,6 +63,15 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
     private fun dispatchTts(id: String?, event: String) {
         if (id.isNullOrBlank()) return
         dispatchJs("window.__shaynNativeTtsEvent && window.__shaynNativeTtsEvent(${org.json.JSONObject.quote(id)}, ${org.json.JSONObject.quote(event)});")
+    }
+
+    @JavascriptInterface
+    fun ttsStatusJson(): String {
+        val o = org.json.JSONObject()
+        o.put("ready", nativeTtsReady)
+        o.put("language", nativeTtsLanguage)
+        o.put("engine", nativeTtsEngine)
+        return o.toString()
     }
 
     @JavascriptInterface
