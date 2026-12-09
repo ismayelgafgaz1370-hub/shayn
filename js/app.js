@@ -26,30 +26,30 @@ const localChatCoreReady = Promise.resolve(null);
 let shaynProxyPool = null;
 // Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=268').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=268')
+const voicePipelineReady = import('./voicePipeline.js?v=269').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=269')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=268').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const proxyPoolReady = import('./proxyPool.js?v=269').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
 const multiAgentOrchestratorReady = Promise.resolve(null);
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=268')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=269')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 let interfaceInputCore = null;
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=268').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
-const semanticIntentRouterReady = import('./intentRouter.js?v=268').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=269').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=269').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=268').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=268')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=269').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=269')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=268')
+let shaynCoreReady = import('./shaynCoreServices.js?v=269')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1634,27 +1634,7 @@ async function handleUserInput(userInput, options = {}) {
     : null;
   const normalizedInput = inputEnvelope?.normalizedText || originalUserInput;
 
-  // Shayn Core owns ordinary conversation and direct image requests before any cloud path.
-  // Keep the most common conversational turns fully local and deterministic.
-  const normalizedChat = originalUserInput.normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\u200c\\u200d]/g,' ').replace(/\\s+/g,' ').trim();
-  const localChatReplies = new Map([
-    ['سلام', 'سلام 😊 خوبی؟'],
-    ['درود', 'درود 😊 خوبی؟'],
-    ['خوبی', 'مرسی، خوبم 😊 تو چطوری؟'],
-    ['چطوری', 'مرسی، خوبم 😊 تو چطوری؟'],
-    ['چه خبر', 'خبر خاصی نیست، من اینجام 😊 تو چه خبر؟'],
-    ['مرسی', 'خواهش می‌کنم ❤️'],
-    ['ممنون', 'خواهش می‌کنم ❤️']
-  ]);
-  if (localChatReplies.has(normalizedChat)) {
-    const reply = localChatReplies.get(normalizedChat);
-    renderMessages(reply, 'agent');
-    const core = await shaynCoreReady;
-    if (core) await core.rememberConversation('assistant', reply);
-    renderTitle('گفتگوی جدید');
-    renderAll();
-    return;
-  }
+  // هیچ پاسخ آماده/آفلاینی در مسیر چت عادی اجرا نمی‌شود؛ همه پیام‌های عادی به موتور آنلاین می‌روند.
 
   // Explicit image-generation wording must enter Shayn's own image core even when
   // the user says «عکس ... بده» instead of «عکس بساز».
