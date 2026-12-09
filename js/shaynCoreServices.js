@@ -1,5 +1,6 @@
 import { memoryManager } from './memoryManager.js?v=170';
 import { learningEngine } from './learningEngine.js?v=170';
+import { independentSearchEngine } from './independentSearchEngine.js';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1001,7 +1002,7 @@ export class WebSearchEngine {
       const batch=await Promise.allSettled(q.map(x=>tavily(x,{...options,max_results:20})));
       batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
     }
-    const results=merged.slice(0,target);
+    const results=merged.slice(0,target);\n    // Every discovered result is also stored in Shayn's own local index. Future searches\n    // can therefore be answered by Shayn without calling an external search provider.\n    try { await this.independent.indexResults(results); } catch (_) {}
     // Search broadly, but never dump the raw result list to the user.
     // First collect evidence, then synthesize a short answer from the strongest sources.
     let synthesized=answers[0]||'';
@@ -1023,7 +1024,7 @@ export class WebSearchEngine {
   }
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
-  getSearchStatus(){return {
+  async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }\n  async searchIndependent(query,options={}){ return this.independent.search(query,options); }\n  getIndependentSearchStatus(){ return this.independent.getStatus(); }\n  getSearchStatus(){return {
     ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')||getKey('shayn.brave_search_api_key')),
     providers:{
       tavily:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),
