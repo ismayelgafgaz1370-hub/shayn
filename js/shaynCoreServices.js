@@ -1579,13 +1579,24 @@ export class ImageGenerationAgent {
         const parts=String(model).split('/');
         if(parts.length!==2) throw new Error('مدل Replicate باید به شکل owner/model باشد.');
         const owner=encodeURIComponent(parts[0]), modelName=encodeURIComponent(parts[1]);
-        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');
+        const directUrl='https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
+        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':directUrl;
         const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
-        let r=await browserNetworkFetch(url,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
-        if(r.status===405&&!proxy){
-          const directUrl='https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
-          try{r=await browserNetworkFetch(directUrl,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});}
-          catch(directError){directError.provider='Replicate';directError.endpoint=directUrl;directError.method='POST';throw directError;}
+        let r;
+        try {
+          r=await browserNetworkFetch(url,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+        } catch (networkError) {
+          networkError.provider='Replicate';networkError.endpoint=url;networkError.method='POST';throw networkError;
+        }
+        // GitHub Pages has no /api/replicate route. If a configured proxy returns
+        // 404/405, retry once against the official Replicate endpoint instead of
+        // treating the missing local route as the provider response.
+        if(proxy && (r.status===404 || r.status===405)){
+          try {
+            r=await browserNetworkFetch(directUrl,{method:'POST',headers:{...headers,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:enrichedPrompt}})});
+          } catch (directError) {
+            directError.provider='Replicate';directError.endpoint=directUrl;directError.method='POST';throw directError;
+          }
         }
         if(!r.ok){
           let detail='';try{detail=(await r.text()).trim();}catch(_){}
