@@ -114,7 +114,7 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                 }
                 nativeRecognizer?.startListening(intent)
             } catch (error: Exception) {
