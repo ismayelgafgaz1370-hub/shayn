@@ -56,7 +56,7 @@ export class SelfCheckEngine {
     const cloud = { checked: false, ok: false, results: [] };
     if (options.testCloud !== false && (checks.groq || checks.openai || checks.grok)) {
       try {
-        const { llmRouter } = await import('./llmRouter.js?v=328');
+        const { llmRouter } = await import('./llmRouter.js?v=329');
         const result = await llmRouter.healthCheck();
         cloud.checked = true;
         cloud.ok = !!result.ok;
