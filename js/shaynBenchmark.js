@@ -1,4 +1,4 @@
-// Shayn Benchmark Engine v282
+// Shayn Benchmark Engine v283
 // Lightweight repeatable evaluation for the cognitive core.
 // It measures observable answer quality, not hidden reasoning.
 
@@ -20,7 +20,7 @@ export async function runShaynBenchmark(generate, options = {}) {
     }
   }
   const score = results.length ? Math.round(results.reduce((sum, item) => sum + item.score, 0) / results.length) : 0;
-  return { version: 282, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
+  return { version: 283, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
 }
 
 if (typeof window !== 'undefined') window.shaynBenchmark = { runShaynBenchmark };
