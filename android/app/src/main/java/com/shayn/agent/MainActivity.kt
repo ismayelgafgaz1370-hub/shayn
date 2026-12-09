@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
  private lateinit var webView: WebView
+ private lateinit var nativeBridge: ShaynNativeBridge
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
@@ -54,7 +55,8 @@ class MainActivity : AppCompatActivity() {
     }
    }
   }
-  webView.addJavascriptInterface(ShaynNativeBridge(this), "ShaynAndroid")
+  nativeBridge = ShaynNativeBridge(this, webView)
+  webView.addJavascriptInterface(nativeBridge, "ShaynAndroid")
   setContentView(webView)
 
   if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
@@ -82,6 +84,11 @@ class MainActivity : AppCompatActivity() {
   webView.postDelayed({
    webView.evaluateJavascript("(function(){var c=$escaped; if(window.shaynReceiveWakeCommand && !window.__shaynWakeDelivered){window.__shaynWakeDelivered=true; window.shaynReceiveWakeCommand(c);}})();", null)
   }, 900)
+ }
+
+ override fun onDestroy() {
+  if (::nativeBridge.isInitialized) nativeBridge.shutdown()
+  super.onDestroy()
  }
 
  override fun onNewIntent(newIntent: Intent) {
