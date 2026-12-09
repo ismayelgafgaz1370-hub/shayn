@@ -1,6 +1,7 @@
 import { memoryManager } from './memoryManager.js?v=170';
 import { learningEngine } from './learningEngine.js?v=170';
 import { independentSearchEngine } from './independentSearchEngine.js';
+import { shaynMemory } from './shaynMemory.js';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -881,7 +882,8 @@ export class WebSearchEngine {
   }
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
-  async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }\n  async searchIndependent(query,options={}){ return this.independent.search(query,options); }\n  getIndependentSearchStatus(){ return this.independent.getStatus(); }\n  getSearchStatus(){return {
+  async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }\n  async searchIndependent(query,options={}){ return this.independent.search(query,options); }\n  getIndependentSearchStatus(){ return this.independent.getStatus(); }
+  async getShaynMemoryStatus(){ return shaynMemory.stats(); }\n  getSearchStatus(){return {
     ready:typeof indexedDB !== 'undefined',
     providers:{independent:true},
     cacheSize:this.cache.size
