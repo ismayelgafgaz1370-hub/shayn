@@ -2707,3 +2707,23 @@ svg {
 .api-keys-drawer__panel .menu-action__icon {
   color:#2563eb !important;
 }
+
+/* کارت‌های کلید API: کادر کلید بالا و همه دکمه‌های عملیاتی مرتب زیر آن */
+.api-keys-drawer .setting__field:has(input[type="password"]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.api-keys-drawer .setting__field:has(input[type="password"]) > input[type="password"] {
+  grid-column: 1 / -1;
+}
+.api-keys-drawer .setting__field:has(input[type="password"]) > button {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .api-keys-drawer .setting__field:has(input[type="password"]) {
+    grid-template-columns: 1fr;
+  }
+}
