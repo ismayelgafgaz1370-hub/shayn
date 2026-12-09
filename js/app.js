@@ -26,7 +26,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=313')
-const shaynSpeechEngineReady = import('./speechEngine.js?v=316').then(m=>m.shaynSpeechEngine||null).catch(()=>null);
+const shaynSpeechEngineReady = import('./speechEngine.js?v=318').then(m=>m.shaynSpeechEngine||null).catch(()=>null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -1591,7 +1591,7 @@ async function testApiKey(kind, label) {
     googlemaps:'shayn.google_maps_api_key', twilio:'shayn.twilio_api_key', discord:'shayn.discord_api_key',
     slack:'shayn.slack_api_key'
   };
-  const key = localStorage.getItem(keyMap[kind]) || '';
+  const key = getStoredApiKey(keyMap[kind]);
   if (!key) {
     const missingId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
     if (missingId) setApiKeyLight(missingId, 'empty');
@@ -2121,8 +2121,9 @@ function refreshMediaAgentStatus() {
 
 function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
-  const groqKey = localStorage.getItem('shayn.groq_api_key');
+  const groqKey = getStoredApiKey('shayn.groq_api_key');
   if (groqKey) window.GROQ_API_KEY = groqKey;
+  hydrateApiKeyFieldsFromVault().catch(() => {});
   const groqInput = $('#groqApiKey');
   if (groqInput) groqInput.value = '';
   const tavilyInput = $('#tavilyApiKey');
