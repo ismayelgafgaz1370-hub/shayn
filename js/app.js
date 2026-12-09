@@ -576,6 +576,7 @@ async function stopVoiceConversation() {
   voiceSpeaking = false;
   try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  try { window.ShaynAndroid?.stopTextToSpeech?.(); } catch (_) {}
   voiceBtnState(false);
   notify('مکالمه صوتی متوقف شد.');
 }
@@ -2189,6 +2190,7 @@ function toggleShaynPower() {
   if (!shaynPoweredOn) {
     closePlusMenu();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    try { window.ShaynAndroid?.stopTextToSpeech?.(); } catch (_) {}
     if (voiceRecognition) {
       try { voiceRecognition.stop(); } catch (_) {}
     }
