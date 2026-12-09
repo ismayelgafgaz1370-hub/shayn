@@ -46,13 +46,20 @@ export class ChatCore extends SpecializedCore {
     super('chat', 'هسته چت', ['گفت‌وگوی متنی', 'درک درخواست', 'پاسخ‌گویی', 'حافظه مکالمه']);
   }
   async respond(text, context = {}) {
-    const { llmRouter } = await import('./llmRouter.js?v=170');
-    if (!llmRouter || typeof llmRouter.chat !== 'function') {
-      throw new Error('هسته چت: موتور پاسخ‌گویی در دسترس نیست.');
+    // The Chat Core is local-first and independent from cloud LLM providers.
+    const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=2');
+    if (!shaynLocalChatCore?.generate) {
+      throw new Error('هسته چت محلی شاین آماده نیست.');
     }
-    const raw = await llmRouter.generate([{ role: 'user', content: String(text || '') }], context || {});
+    const raw = await shaynLocalChatCore.generate([
+      {
+        role: 'system',
+        content: 'تو هسته اصلی شاین هستی. طبیعی، دقیق و روان به فارسی پاسخ بده مگر کاربر زبان دیگری بخواهد. از ساختن اطلاعات جعلی خودداری کن.'
+      },
+      { role: 'user', content: String(text || '') }
+    ], context || {});
     const { normalizeChatOutput } = await import('./specializedOutputNormalizer.js?v=259');
-    return normalizeChatOutput(raw);
+    return normalizeChatOutput(raw?.text || raw);
   }
 }
 
