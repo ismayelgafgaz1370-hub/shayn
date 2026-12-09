@@ -9,6 +9,8 @@ const key = (name) => {
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+// موقتاً به درخواست مالک، موتورهای مکالمه ابری غیرفعال‌اند؛ کلیدها حفظ می‌شوند.
+const CLOUD_ENGINES_TEMP_DISABLED = true;
 const providerCooldowns = new Map();
 function providerCooldownUntil(id) { return Number(providerCooldowns.get(id) || 0); }
 function setProviderCooldown(id, ms) { providerCooldowns.set(id, Date.now() + ms); }
@@ -205,6 +207,9 @@ export class LLMRouter {
   }
 
   async healthCheck(providerId = null) {
+    if (CLOUD_ENGINES_TEMP_DISABLED) {
+      return { ok: false, disabled: true, results: [{ provider: 'cloud', label: 'موتورهای هوش ابری', configured: false, ok: false, category: 'موقتاً به درخواست کاربر خاموش است؛ هیچ درخواستی ارسال نشد.' }], checkedAt: new Date().toISOString() };
+    }
     const providers = this.providers.filter(p => !providerId || p.id === providerId);
     const results = [];
     for (const provider of providers) {
@@ -238,9 +243,10 @@ export class LLMRouter {
     const userMessage = messages.filter(m => m.role === 'user').at(-1)?.content || '';
     const normalized = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
     const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalized);
-    const available = this.configured();
+    const available = CLOUD_ENGINES_TEMP_DISABLED ? [] : this.configured();
 
     if (coreStatusQuestion) {
+      if (CLOUD_ENGINES_TEMP_DISABLED) return { text: 'موتورهای هوش ابری فعلاً به درخواست شما خاموش هستند؛ هسته آفلاین شاین فعال است.', provider: 'offline', model: 'local-core', core: 'offline', coreDecision: { primary: 'offline', reason: 'موتورهای ابری موقتاً غیرفعال شده‌اند.' } };
       const manager = shaynCoreManager || await coreManagerReady;
       const decision = manager?.choose?.(userMessage, { cloudAvailable: available.length > 0, cloudCount: available.length });
       return {
@@ -260,7 +266,7 @@ export class LLMRouter {
         provider: 'offline',
         model: 'local-core',
         core: 'offline',
-        coreDecision: { primary: 'offline', reason: 'هیچ موتور ابری تنظیم نشده؛ هسته محلی فعال شد.' }
+        coreDecision: { primary: 'offline', reason: CLOUD_ENGINES_TEMP_DISABLED ? 'موتورهای ابری به درخواست کاربر موقتاً خاموش هستند؛ هسته محلی فعال شد.' : 'هیچ موتور ابری تنظیم نشده؛ هسته محلی فعال شد.' }
       };
     }
 
