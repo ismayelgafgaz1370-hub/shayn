@@ -9,7 +9,7 @@ const PERPLEXITY_KEY_NAME = 'shayn.perplexity_api_key';
 
 // Iranian/Persian sources get a deliberate ranking advantage.
 // The engine still keeps high-quality global sources when they are more relevant.
-const IRANIAN_TLD_RE = /(^|\\.)(?:ir|co\\.ir|ac\\.ir|gov\\.ir|org\\.ir|net\\.ir|sch\\.ir)(?=[:/]|$)/i;
+const IRANIAN_TLD_RE = /(^|\.)(?:ir|co\.ir|ac\.ir|gov\.ir|org\.ir|net\.ir|sch\.ir)(?=[:/]|$)/i;
 const IRANIAN_DOMAIN_HINTS = [
   '.ir', 'isna.ir', 'irna.ir', 'tasnimnews.com', 'farsnews.ir', 'mehrnews.com',
   'yjc.ir', 'khabaronline.ir', 'tabnak.ir', 'khabarfoori.com', 'tejaratnews.com',
@@ -19,13 +19,13 @@ const IRANIAN_DOMAIN_HINTS = [
 
 function isIranianSource(item) {
   const url = String(item?.url || '').toLocaleLowerCase();
-  const host = url.replace(/^https?:\\/\\//, '').split('/')[0].split('?')[0];
+  const host = url.replace(/^https?:\/\//, '').split('/')[0].split('?')[0];
   return IRANIAN_TLD_RE.test(host) || IRANIAN_DOMAIN_HINTS.some(domain => host === domain || host.endsWith('.' + domain));
 }
 
 function iranianSourceBoost(item, query) {
   const q = normalizeQuery(query).toLocaleLowerCase();
-  const faQuery = /[\\u0600-\\u06ff]/.test(q);
+  const faQuery = /[\u0600-\u06ff]/.test(q);
   if (!isIranianSource(item)) return 0;
   // Strongest preference for Persian/Iran-specific queries; never enough to hide a
   // highly relevant global result.
@@ -92,8 +92,8 @@ async function braveSearch(query, options = {}) {
     const params = new URLSearchParams({
       q,
       count: String(Math.max(5, Math.min(20, Number(options.maxResults) || 10))),
-      country: String(options.country || (/^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا)/i.test(q) ? 'IR' : 'ALL')),
-      search_lang: String(options.searchLang || (/^[\\u0600-\\u06ff]/.test(q) ? 'fa' : 'en')),
+      country: String(options.country || (/^[\u0600-\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا)/i.test(q) ? 'IR' : 'ALL')),
+      search_lang: String(options.searchLang || (/^[\u0600-\u06ff]/.test(q) ? 'fa' : 'en')),
       ui_lang: String(options.uiLang || 'fa-IR'),
       safesearch: 'moderate',
       spellcheck: 'true',
@@ -209,8 +209,8 @@ export class ShaynWebSearchCore {
     // For Persian/Iran-focused queries, search Iranian domains first and then
     // broaden to the global index. This is ranking priority, not a hard filter.
     const q = normalizeQuery(query);
-    const iranFocus = /^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
-    const iranQuery = iranFocus && !/site:(?:[\\w-]+\\.)?ir\\b/i.test(q) ? q + ' site:.ir' : q;
+    const iranFocus = /^[\u0600-\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
+    const iranQuery = iranFocus && !/site:(?:[\w-]+\.)?ir\b/i.test(q) ? q + ' site:.ir' : q;
     const q = normalizeQuery(query);
     if (!q) return { ok: false, provider: 'shayn-search-core', results: [], reason: 'عبارت جست‌وجو خالی است.' };
 
