@@ -71,6 +71,11 @@ window.shaynAndroid = {
   startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
+  supportsNativeAudio: () => !!(window.ShaynAndroid?.speakText && window.ShaynAndroid?.startSpeechRecognition),
+  speakText: (text, id) => window.ShaynAndroid?.speakText?.(String(text || ''), String(id || '')) ?? false,
+  stopTextToSpeech: () => window.ShaynAndroid?.stopTextToSpeech?.(),
+  startSpeechRecognition: (id) => window.ShaynAndroid?.startSpeechRecognition?.(String(id || '')) ?? false,
+  stopSpeechRecognition: () => window.ShaynAndroid?.stopSpeechRecognition?.(),
   installedApps: () => {
     try { return JSON.parse(window.ShaynAndroid?.installedAppsJson?.() || '[]'); } catch (_) { return []; }
   }
@@ -215,10 +220,33 @@ localStorage.setItem('shayn.voice.livekitPriority', '3');
 let voiceReplyMode = false;
 
 function getSpeechRecognition() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return null;
   if (voiceRecognition) return voiceRecognition;
-  voiceRecognition = new Recognition();
+  if (window.ShaynAndroid?.startSpeechRecognition && window.ShaynAndroid?.stopSpeechRecognition) {
+    const sessionId = 'shayn-main-voice';
+    const nativeRecognition = {
+      lang: 'fa-IR', continuous: true, interimResults: true, maxAlternatives: 1,
+      onstart: null, onresult: null, onerror: null, onend: null,
+      start() {
+        const accepted = window.ShaynAndroid.startSpeechRecognition(sessionId);
+        if (!accepted) this.onerror?.({ error: 'not-allowed' });
+      },
+      stop() { window.ShaynAndroid.stopSpeechRecognition(); this.onend?.(); }
+    };
+    window.__shaynNativeSpeechStarted = (id) => { if (id === sessionId) nativeRecognition.onstart?.(); };
+    window.__shaynNativeSpeechResult = (id, transcript, isFinal, error) => {
+      if (id !== sessionId) return;
+      if (error) { nativeRecognition.onerror?.({ error: 'network', message: error }); return; }
+      if (!String(transcript || '').trim()) return;
+      const result = { 0: { transcript: String(transcript) }, isFinal: !!isFinal };
+      nativeRecognition.onresult?.({ resultIndex: 0, results: [result] });
+    };
+    window.__shaynNativeSpeechEnded = (id) => { if (id === sessionId) nativeRecognition.onend?.(); };
+    voiceRecognition = nativeRecognition;
+  } else {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) return null;
+    voiceRecognition = new Recognition();
+  }
   voiceRecognition.lang = 'fa-IR';
   voiceRecognition.continuous = true;
   voiceRecognition.interimResults = true;
@@ -413,6 +441,27 @@ async function speakWithIndependentTts(text) {
   // Use browser TTS first for the actual conversation. The old Google endpoint
   // is kept only as a last-resort fallback because it can return a blocked/empty
   // response on mobile browsers while still producing the call notification sound.
+  if (window.ShaynAndroid?.speakText) {
+    const requestId = 'shayn-tts-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const accepted = window.ShaynAndroid.speakText(chunks.join(' '), requestId);
+    if (accepted) {
+      await new Promise((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+          delete window.__shaynNativeTtsEvent;
+          reject(new Error('Native TTS timeout'));
+        }, 60000);
+        window.__shaynNativeTtsEvent = (id, event) => {
+          if (id !== requestId || event === 'start') return;
+          window.clearTimeout(timeout);
+          delete window.__shaynNativeTtsEvent;
+          if (event === 'done') resolve(true);
+          else reject(new Error('Native Persian TTS failed'));
+        };
+      });
+      return true;
+    }
+  }
+
   const synth = window.speechSynthesis;
   if (synth) {
     try {
