@@ -330,6 +330,107 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
         } catch (_: Exception) { false }
     }
 
+    @JavascriptInterface
+    fun requestAllDevicePermissions(): Boolean {
+        val activity = context as? Activity ?: return false
+        val permissions = mutableListOf<String>()
+        val candidates = arrayOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_SMS,
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.CAMERA,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        for (permission in candidates) {
+            if (android.os.Build.VERSION.SDK_INT >= 26 || permission != Manifest.permission.ANSWER_PHONE_CALLS) {
+                if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) permissions.add(permission)
+            }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            arrayOf(
+                Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_AUDIO
+            ).forEach { if (context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED) permissions.add(it) }
+        } else if (android.os.Build.VERSION.SDK_INT >= 23) {
+            if (context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        if (permissions.isEmpty()) return true
+        activity.runOnUiThread { activity.requestPermissions(permissions.distinct().toTypedArray(), 708) }
+        return false
+    }
+
+    @JavascriptInterface
+    fun openNotificationAccessSettings() {
+        try {
+            context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
+    fun isNotificationAccessEnabled(): Boolean = ShaynNotificationListenerService.instance != null
+
+    @JavascriptInterface
+    fun notificationsJson(limit: Int): String =
+        ShaynNotificationListenerService.instance?.notificationsJson(limit.coerceIn(1, 100)) ?: "[]"
+
+    @JavascriptInterface
+    fun openAppNotificationSettings(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        return try {
+            val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
+                putExtra("android.provider.extra.APP_PACKAGE", packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun deviceAccessStatusJson(): String {
+        val result = org.json.JSONObject()
+        result.put("deviceControl", enabled())
+        result.put("accessibility", ShaynAccessibilityService.instance != null)
+        result.put("notifications", ShaynNotificationListenerService.instance != null)
+        result.put("contacts", hasContactsPermission())
+        result.put("readSms", context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
+        result.put("sendSms", hasSmsPermission())
+        result.put("callLog", context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+        result.put("call", context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED)
+        result.put("microphone", context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        result.put("camera", context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        result.put("location", context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        return result.toString()
+    }
+
+    @JavascriptInterface
+    fun performDeviceTap(x: Float, y: Float): Boolean =
+        ShaynAccessibilityService.instance?.performTap(x, y) ?: false
+
+    @JavascriptInterface
+    fun performDeviceSwipeUp(): Boolean =
+        ShaynAccessibilityService.instance?.performSwipeUp() ?: false
+
+    @JavascriptInterface
+    fun typeDeviceText(value: String): Boolean =
+        ShaynAccessibilityService.instance?.typeIntoFirstEditable(value) ?: false
+
+    @JavascriptInterface
+    fun clickDeviceText(label: String): Boolean =
+        ShaynAccessibilityService.instance?.clickText(label) ?: false
+
+    @JavascriptInterface
+    fun clearDeviceText(label: String): Boolean =
+        ShaynAccessibilityService.instance?.setText(label, "") ?: false
+
     fun shutdown() {
         try { nativeRecognizer?.destroy() } catch (_: Exception) {}
         nativeRecognizer = null
