@@ -1944,17 +1944,9 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       throw new Error('برای این کنترل دستگاه، ابزار اجرایی لازم در دسترس نیست.');
     }
     case 'communication': {
-      const sendRequest = /(?:بفرست|ارسال\s*کن|پیام\s*بده|مسج\s*بفرست|ارسال)/i.test(userText);
-      if (sendRequest) {
-        return {
-          status: 'awaiting_confirmation',
-          action: 'communication',
-          message: 'درخواست ارسال پیام شناسایی شد. برای ارسال واقعی، مقصد و متن پیام باید مشخص باشد و تأیید نهایی تو لازم است.'
-        };
-      }
       const executed = await executeNaturalDeviceCommand(userText);
       if (executed) return executed;
-      throw new Error('ابزار ارسال/ارتباط مستقیم در این نسخه در دسترس نیست.');
+      throw new Error('ابزار ارتباط مستقیم در این نسخه در دسترس نیست.');
     }
     case 'file_management':
       throw new Error('مدیریت مستقیم فایل نیاز به ابزار فایل/Android bridge دارد که فعلاً برای این عملیات در دسترس نیست.');
@@ -2028,12 +2020,43 @@ async function executeNaturalDeviceCommand(userText) {
   const text = String(userText || '').trim();
   const native = typeof window !== 'undefined' ? window.shaynAndroid : null;
   if (!native?.isDeviceControlEnabled?.()) return null;
-  const openMatch = text.match(/(?:باز\\s*کن|بازش\\s*کن|اجرا\\s*کن|برنامه\\s+)(واتساپ|واتس‌اپ|تلگرام|اینستاگرام|کروم|گوگل|یوتیوب|دوربین|گالری|نقشه|مسیریاب|اسنپ)/i);
+
+  const ensurePermissions = () => {
+    try {
+      const raw = native.hasDeviceCommunicationPermissions?.();
+      const p = raw ? JSON.parse(raw) : null;
+      if (p && (p.contacts === false || p.readSms === false || p.sendSms === false || p.callLog === false || p.call === false)) {
+        native.requestDeviceCommunicationPermissions?.();
+        return false;
+      }
+      return true;
+    } catch (_) {
+      native.requestDeviceCommunicationPermissions?.();
+      return false;
+    }
+  };
+
+  const parseContacts = (query) => {
+    try {
+      const raw = native.findContactsJson?.(String(query || '').trim()) || '[]';
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  };
+
+  const resolveContact = (query) => {
+    const list = parseContacts(query);
+    if (!list.length) return null;
+    const normalized = String(query || '').trim().toLocaleLowerCase();
+    return list.find(x => String(x.name || '').toLocaleLowerCase() === normalized) || list[0];
+  };
+
+  const openMatch = text.match(/(?:باز\s*کن|بازش\s*کن|اجرا\s*کن|برنامه\s+)(واتساپ|واتس‌اپ|تلگرام|اینستاگرام|کروم|گوگل|یوتیوب|دوربین|گالری|نقشه|مسیریاب|اسنپ)/i);
   if (openMatch && native?.openApp) {
     const apps = {
       'واتساپ':'com.whatsapp','واتس‌اپ':'com.whatsapp','تلگرام':'org.telegram.messenger',
       'اینستاگرام':'com.instagram.android','کروم':'com.android.chrome','گوگل':'com.google.android.googlequicksearchbox',
-      'یوتیوب':'com.google.android.youtube','دوربین':'com.android.camera2','گالری':'com.google.android.gallery3d',
+      'یوتیوب':'com.google.android.youtube','دوربین':'com.android.camera2','گالری':'com.android.gallery3d',
       'نقشه':'com.google.android.apps.maps','مسیریاب':'com.google.android.apps.maps','اسنپ':'cab.snapp'
     };
     const packageName = apps[openMatch[1]];
@@ -2041,17 +2064,76 @@ async function executeNaturalDeviceCommand(userText) {
     if (!native.openApp(packageName)) throw new Error('این برنامه روی گوشی نصب نیست یا قابل اجرا نیست.');
     return 'انجام شد؛ برنامه ' + openMatch[1] + ' باز شد.';
   }
-  if (/(?:دسترسی|Accessibility).*(?:فعال|روشن)|(?:فعال|روشن).*(?:Accessibility|دسترسی)/i.test(text) && native?.openAccessibilitySettings) {
+
+  if (/(?:دسترسی|accessibility).*(?:فعال|روشن)|(?:فعال|روشن).*(?:accessibility|دسترسی)/i.test(text) && native?.openAccessibilitySettings) {
     native.openAccessibilitySettings();
     return 'تنظیمات دسترسی شاین باز شد.';
   }
-  if (/(?:تمام|همه).*(?:برنامه|اپ)/i.test(text) && native?.installedApps) {
-    const apps = native.installedApps();
-    return apps.length ? apps.map((a, i) => (i + 1) + '. ' + (a.label || a.package)).join('\\n') : 'برنامه‌ای پیدا نشد.';
+
+  if (/(?:مخاطب|کانتکت|دفترچه تلفن).*(?:نشون|نشان|لیست|پیدا|بیار)|(?:مخاطب|کانتکت).*(?:هام|های من)/i.test(text)) {
+    if (!ensurePermissions()) return 'برای دسترسی به مخاطبین، مجوز مخاطبین را از پنجره اندروید تأیید کن.';
+    const query = text.replace(/.*?(?:مخاطب|کانتکت|دفترچه تلفن)/i, '').replace(/(?:هام|های من|من|را|رو|نشون بده|نشان بده|بیار|لیست کن|پیدا کن)/gi, '').trim();
+    const list = parseContacts(query);
+    if (!list.length) return query ? 'مخاطبی با این مشخصات پیدا نشد.' : 'مخاطبی پیدا نشد.';
+    return list.slice(0, 20).map((x,i) => (i+1)+'. '+(x.name||'بدون نام')+' — '+(x.phone||'بدون شماره')).join('\n');
   }
+
+  const callMatch = text.match(/(?:با|به|برای)\s+(.+?)\s+(?:تماس\s*بگیر|زنگ\s*بزن|تماس بزن)/i) ||
+    text.match(/(?:تماس\s*بگیر|زنگ\s*بزن|تماس بزن)\s+(?:با|به)?\s*(.+)$/i);
+  if (callMatch && native?.makePhoneCall) {
+    if (!ensurePermissions()) return 'برای تماس، مجوز تماس و مخاطبین را از اندروید تأیید کن.';
+    const contact = resolveContact(callMatch[1]);
+    if (!contact?.phone) return 'مخاطب موردنظر یا شماره تلفنش پیدا نشد.';
+    return native.makePhoneCall(contact.phone) ? 'تماس با '+contact.name+' شروع شد.' : 'نتوانستم تماس را شروع کنم.';
+  }
+
+  const smsMatch = text.match(/(?:به|برای)\s+(.+?)\s+(?:پیامک|اس‌ام‌اس|sms)\s*(?:بفرست|ارسال کن|بده)?\s*(.*)$/i) ||
+    text.match(/(?:پیامک|اس‌ام‌اس|sms)\s+(?:به|برای)\s+(.+?)\s*[:：-]\s*(.+)$/i);
+  if (smsMatch && native?.sendSms) {
+    if (!ensurePermissions()) return 'برای پیامک، مجوز مخاطبین و SMS را از اندروید تأیید کن.';
+    const name = smsMatch[1];
+    const message = (smsMatch[2] || '').trim();
+    if (!message) return 'متن پیامک را هم بگو.';
+    const contact = resolveContact(name);
+    if (!contact?.phone) return 'مخاطب موردنظر یا شماره تلفنش پیدا نشد.';
+    return native.sendSms(contact.phone, message) ? 'پیامک برای '+contact.name+' ارسال شد.' : 'ارسال پیامک ناموفق بود.';
+  }
+
+  const telegramMatch = text.match(/(?:تلگرام|telegram).*?(?:به|برای)\s+(.+?)(?:\s+(?:سلام|پیام|بنویس|بگو|ارسال کن|بفرست)\s*)?(.*)$/i) ||
+    text.match(/(?:برو|وارد شو|برو داخل).*?(?:تلگرام).*?(?:به|برای)\s+(.+?)\s+(?:بگو|بنویس|سلام|پیام)\s*(.*)$/i);
+  if (telegramMatch && native?.openTelegramAndSend) {
+    if (!native.isAccessibilityEnabled?.()) {
+      native.openAccessibilitySettings?.();
+      return 'برای کنترل تلگرام، دسترسی Accessibility شاین را فعال کن؛ بعد دوباره همان دستور را بگو.';
+    }
+    const contactName = telegramMatch[1].trim();
+    let message = (telegramMatch[2] || '').trim();
+    if (!message && /سلام/i.test(text)) message = 'سلام';
+    if (!message) message = 'سلام';
+    return native.openTelegramAndSend(contactName, message)
+      ? 'دستور ارسال پیام به '+contactName+' در تلگرام اجرا شد.'
+      : 'نتوانستم کنترل تلگرام را شروع کنم.';
+  }
+
+  if (/(?:پیامک|sms).*(?:هام|های من|دریافتی|خوانده|بخون|بخوان|نشون|نشان)|(?:پیامک|sms).*(?:پیدا کن|جستجو کن)/i.test(text) && native?.findSmsJson) {
+    if (!ensurePermissions()) return 'برای خواندن پیامک‌ها، مجوز SMS را از اندروید تأیید کن.';
+    const query = text.replace(/.*?(?:پیامک|sms)/i,'').replace(/(?:هام|های من|دریافتی|خوانده|بخون|بخوان|نشون بده|نشان بده|پیدا کن|جستجو کن)/gi,'').trim();
+    try {
+      const list = JSON.parse(native.findSmsJson(query) || '[]');
+      return list.length ? list.slice(0,20).map((x,i)=>(i+1)+'. '+x.address+' — '+x.body).join('\n') : 'پیامکی پیدا نشد.';
+    } catch (_) { return 'خواندن پیامک‌ها ناموفق بود.'; }
+  }
+
+  if (/(?:تماس|مکالمه).*(?:هام|های من|اخیر|قبلی|لیست|تاریخچه|سابقه)|(?:لیست|تاریخچه).*(?:تماس)/i.test(text) && native?.readCallLogJson) {
+    if (!ensurePermissions()) return 'برای خواندن سابقه تماس، مجوز تماس‌ها را از اندروید تأیید کن.';
+    try {
+      const list = JSON.parse(native.readCallLogJson(30) || '[]');
+      return list.length ? list.map((x,i)=>(i+1)+'. '+(x.name||x.number||'بدون نام')+' — '+x.number+' — '+new Date(x.date).toLocaleString('fa-IR')).join('\n') : 'سابقه تماسی پیدا نشد.';
+    } catch (_) { return 'خواندن سابقه تماس ناموفق بود.'; }
+  }
+
   return null;
 }
-
 function verifyCoreResult(result, intent = '', userText = '') {
   if (result === null || result === undefined || result === false) {
     return { ok: false, reason: 'هیچ نتیجه‌ای از ابزار دریافت نشد.' };
