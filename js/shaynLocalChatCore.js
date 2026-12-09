@@ -7,7 +7,7 @@ const pending = new Map();
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./js/shaynLocalChatWorker.js?v=282', { type: 'module' });
+  worker = new Worker('./js/shaynLocalChatWorker.js?v=283', { type: 'module' });
   worker.onmessage = (event) => {
     const data = event.data || {};
     if (data.type === 'status') {
