@@ -232,6 +232,10 @@ function getSpeechRecognition() {
       },
       stop() { window.ShaynAndroid.stopSpeechRecognition(); this.onend?.(); }
     };
+    window.__shaynNativeMicPermission = (granted) => {
+      if (granted) nativeRecognition.start();
+      else nativeRecognition.onerror?.({ error: 'not-allowed' });
+    };
     window.__shaynNativeSpeechStarted = (id) => { if (id === sessionId) nativeRecognition.onstart?.(); };
     window.__shaynNativeSpeechResult = (id, transcript, isFinal, error) => {
       if (id !== sessionId) return;
