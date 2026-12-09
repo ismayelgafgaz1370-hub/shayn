@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=283', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=285', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -28,9 +28,9 @@ let shaynAIKnowledgeIngestionCore = null;
 let shayn98ReasoningCore = null;
 const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=285').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
-const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=283').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
-const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=283').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=283')
+const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=285').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
+const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=285')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
