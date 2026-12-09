@@ -1,4 +1,5 @@
-// Shayn Offline Core — second response path when cloud providers fail.
+// Shayn Offline Core — local response path plus safe retrieval from learned online examples.
+import { shaynOfflineLearning } from './offlineLearning.js?v=301';
 // Local-first, deterministic, and dependency-light. It never claims external actions happened.
 
 const normalize = (value) => String(value || '')
@@ -16,9 +17,13 @@ export class ShaynOfflineCore {
     this.version = '1.0.0';
   }
 
-  respond(input) {
+  async respond(input) {
     const text = String(input || '').trim();
     const value = normalize(text);
+    try {
+      const learned = await shaynOfflineLearning.answer(text);
+      if (learned?.answer) return learned.answer;
+    } catch (error) { console.warn('Offline learned retrieval unavailable:', error); }
 
     if (/^(سلام|درود|های|هلو|hello|hi)$/.test(value)) return 'سلام! هسته آفلاین شاین فعاله و بدون موتور ابری هم می‌تونم بهت پاسخ بدم.';
     if (/^(خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/.test(value)) return 'خوبم 😊 هسته آفلاین فعاله و آماده‌ام.';
