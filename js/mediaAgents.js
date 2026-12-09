@@ -66,9 +66,21 @@ async function falJob(kind, prompt, options={}) {
 }
 export const chartAgent = Object.freeze({
   id:'chart-agent', name:'عامل نمودار شاین', mode:'local',
-  generate(spec={}) {
-    const chartType=['bar','line','pie','scatter'].includes(spec.chartType)?spec.chartType:'bar';
-    return {type:'chart',display:true,chartType,meta:spec.meta||{title:'نمودار شاین'},xKey:spec.xKey||'category',series:Array.isArray(spec.series)?spec.series:[],nameKey:spec.nameKey,valueKey:spec.valueKey,data:Array.isArray(spec.data)?spec.data:[]};
+  async generate(spec={}) {
+    let value = spec;
+    if (typeof spec === 'string') {
+      const { llmRouter } = await import('./llmRouter.js?v=170');
+      const generated = await llmRouter.generate([
+        { role:'system', content:'از متن کاربر داده‌های لازم برای یک نمودار را استخراج کن. فقط JSON معتبر بده با ساختار: {"chartType":"bar|line|pie|scatter","meta":{"title":"..."},"xKey":"category","series":[{"dataKey":"value","label":"..."}],"data":[{"category":"...","value":0}]}. اگر داده عددی کافی نیست، داده نساز و JSON با data:[] برگردان.' },
+        { role:'user', content:String(spec) }
+      ]);
+      const raw = String(generated?.text || '').trim();
+      const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+      if (start < 0 || end <= start) throw new Error('هسته نمودار نتوانست دادهٔ ساخت‌یافته و معتبر استخراج کند.');
+      value = JSON.parse(raw.slice(start,end+1));
+    }
+    const chartType=['bar','line','pie','scatter'].includes(value?.chartType)?value.chartType:'bar';
+    return {type:'chart',display:true,chartType,meta:value?.meta||{title:'نمودار شاین'},xKey:value?.xKey||'category',series:Array.isArray(value?.series)?value.series:[],nameKey:value?.nameKey,valueKey:value?.valueKey,data:Array.isArray(value?.data)?value.data:[]};
   },
   status(){return {id:this.id,name:this.name,ready:true,requiresKey:false,mode:this.mode};}
 });
