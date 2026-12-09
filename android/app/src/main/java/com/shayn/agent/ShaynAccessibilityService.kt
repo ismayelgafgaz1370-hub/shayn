@@ -108,5 +108,29 @@ class ShaynAccessibilityService: AccessibilityService() {
         return true
     }
 
+    fun sendTelegramMessage(contact: String, message: String): Boolean {
+        if (!controlEnabled()) return false
+        scope.launch {
+            try {
+                delay(1800)
+                if (!controlEnabled()) return@launch
+                clickAny(listOf("Search", "جستجو", "Search chats", "جستجوی گفتگوها"))
+                delay(500)
+                if (!controlEnabled()) return@launch
+                typeIntoFirstEditable(contact)
+                delay(1200)
+                if (!controlEnabled()) return@launch
+                clickAny(listOf(contact, "نمایش همه نتایج", "Show all results"))
+                delay(1000)
+                if (!controlEnabled()) return@launch
+                typeIntoFirstEditable(message)
+                delay(500)
+                if (!controlEnabled()) return@launch
+                clickAny(listOf("Send", "ارسال", "فرستادن"))
+            } catch (_: Exception) {}
+        }
+        return true
+    }
+
     override fun onDestroy() { scope.cancel(); instance = null; super.onDestroy() }
 }
