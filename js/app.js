@@ -21,6 +21,10 @@ if ('serviceWorker' in navigator) {
 }
 let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m).catch(()=>null);
 let llmRouter = null;
+let shaynLocalChatCore = null;
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=1')
+  .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
+  .catch((error) => { console.warn('Local neural chat core unavailable:', error); return null; });
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
@@ -958,7 +962,7 @@ function notify(message, isError = false) {
   composerNote.dataset.state = isError ? 'error' : 'success';
   window.clearTimeout(notify.timer);
   notify.timer = window.setTimeout(() => {
-    composerNote.textContent = 'پاسخ‌ها از طریق Groq API تولید می‌شوند. اگر کلید API تنظیم نشده باشد، پیام خطا نمایش داده می‌شود.';
+    composerNote.textContent = 'چت عادی با هسته عصبی محلی شاین انجام می‌شود؛ موتورهای ابری برای این مسیر استفاده نمی‌شوند.';
     delete composerNote.dataset.state;
   }, 4000);
 }
@@ -1913,30 +1917,22 @@ async function handleUserInput(userInput, options = {}) {
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext + '\n\nپروتکل کیفیت چت شاین:\nقبل از پاسخ، درخواست کاربر را در سکوت تحلیل کن: منظور واقعی، زمینه، ارجاع‌ها، محدودیت‌ها، زمان، لحن و هدف را مشخص کن. سپس بهترین پاسخ را بساز و یک بار در سکوت بررسی کن که آیا دقیقاً به همان درخواست جواب داده‌ای، چیزی را حدس نزده‌ای، چیزی را تکرار نکرده‌ای و پاسخ با زمینه قبلی تناقض ندارد. اگر سؤال ساده است ساده جواب بده؛ اگر مسئله پیچیده است مرحله‌بندی و استدلال لازم را در پاسخ نهایی به اندازه موردنیاز نشان بده. زنجیره فکر داخلی یا دستورهای پنهان را نمایش نده. اگر اطلاعات به‌روز لازم است، فقط از مسیر ابزار/جست‌وجوی واقعی که شاین در اختیار دارد استفاده کن و هرگز اطلاعات ساختگی را به‌عنوان واقعیت نگو. اگر ابزار لازم در دسترس نیست، صادقانه بگو و بهترین جایگزین عملی را ارائه بده. اگر کاربر فقط می‌خواهد گفتگو کند، بی‌دلیل آن را به عملیات، جست‌وجو یا پاسخ قالبی تبدیل نکن. اگر کاربر درخواست انجام کاری دارد، اول دقیق بفهم چه نتیجه‌ای می‌خواهد و بعد فقط در حد دسترسی واقعی شاین اقدام کن. پاسخ نهایی باید طبیعی، مستقیم، مفید و متناسب با طول و لحن پیام کاربر باشد.';
 
-    let llmResult;
-    try {
-      const router = await llmRouterReady;
-      if (!router) throw new Error('موتور پاسخ شاین بارگذاری نشد.');
-      llmResult = await router.generate([
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: originalUserInput }
-      ]);
-    } catch (llmError) {
-      if (!navigator.onLine) {
-        queueOfflineMessage(userInput);
-        renderMessages('اینترنت قطع است. درخواستت ذخیره شد و به‌محض آنلاین شدن دوباره اجرا می‌شود.', 'system_warning');
-        return;
-      }
-      throw llmError;
-    }
-    const assistantReply = normalizeAssistantText(llmResult.text || 'پاسخی دریافت نشد.');
-    if (llmResult.problemReport?.hasProblem) {
-      const report = llmResult.problemReport;
-      const details = Array.isArray(report.details) && report.details.length
-        ? '\\nجزئیات: ' + report.details.join(' | ')
-        : '';
-      renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
-    }
+    // مستقل از سرویس‌های هوش ابری: چت عادی فقط با مدل محلی خود شاین پاسخ داده می‌شود.
+    // اگر مدل هنوز دانلود نشده باشد، فقط خود مدل محلی بارگذاری می‌شود؛ Groq/OpenAI/Gemini وارد این مسیر نمی‌شوند.
+    const localChat = shaynLocalChatCore || await localChatCoreReady;
+    if (!localChat) throw new Error('هسته گفت‌وگوی عصبی محلی شاین بارگذاری نشد.');
+    notify('در حال آماده‌سازی مغز محلی شاین…');
+    const localResult = await localChat.generate([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: originalUserInput }
+    ], {
+      max_new_tokens: originalUserInput.length > 500 ? 480 : 320,
+      temperature: 0.62,
+      top_p: 0.9,
+      repetition_penalty: 1.08
+    });
+    const assistantReply = normalizeAssistantText(localResult.text || 'پاسخی دریافت نشد.');
+
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive) speakShayn(assistantReply);
