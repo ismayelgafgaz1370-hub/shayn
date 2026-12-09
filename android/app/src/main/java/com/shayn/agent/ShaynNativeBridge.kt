@@ -213,6 +213,123 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
         } catch (_: Exception) { false }
     }
 
+    @JavascriptInterface
+    fun requestDeviceCommunicationPermissions(): Boolean {
+        val activity = context as? Activity ?: return false
+        val permissions = arrayOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_SMS,
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.CALL_PHONE
+        ).filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (permissions.isEmpty()) return true
+        activity.runOnUiThread { activity.requestPermissions(permissions.toTypedArray(), 707) }
+        return false
+    }
+
+    @JavascriptInterface
+    fun hasDeviceCommunicationPermissions(): String {
+        val result = org.json.JSONObject()
+        result.put("contacts", hasContactsPermission())
+        result.put("readSms", context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
+        result.put("sendSms", hasSmsPermission())
+        result.put("callLog", context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+        result.put("call", context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED)
+        result.put("accessibility", ShaynAccessibilityService.instance != null)
+        result.put("deviceControl", enabled())
+        return result.toString()
+    }
+
+    @JavascriptInterface
+    fun findSmsJson(query: String): String {
+        if (context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return "[]"
+        val output = org.json.JSONArray()
+        val safe = query.trim()
+        val cursor = context.contentResolver.query(
+            android.net.Uri.parse("content://sms/inbox"),
+            arrayOf("address", "body", "date", "read"),
+            if (safe.isBlank()) null else "(address LIKE ? OR body LIKE ?)",
+            if (safe.isBlank()) null else arrayOf("%$safe%", "%$safe%"),
+            "date DESC"
+        )
+        cursor?.use {
+            while (it.moveToNext() && output.length() < 50) {
+                val item = org.json.JSONObject()
+                item.put("address", it.getString(0) ?: "")
+                item.put("body", it.getString(1) ?: "")
+                item.put("date", it.getLong(2))
+                item.put("read", it.getInt(3) != 0)
+                output.put(item)
+            }
+        }
+        return output.toString()
+    }
+
+    @JavascriptInterface
+    fun readCallLogJson(limit: Int): String {
+        if (context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return "[]"
+        val output = org.json.JSONArray()
+        val safeLimit = limit.coerceIn(1, 100)
+        val cursor = context.contentResolver.query(
+            android.provider.CallLog.Calls.CONTENT_URI,
+            arrayOf(
+                android.provider.CallLog.Calls.CACHED_NAME,
+                android.provider.CallLog.Calls.NUMBER,
+                android.provider.CallLog.Calls.TYPE,
+                android.provider.CallLog.Calls.DATE,
+                android.provider.CallLog.Calls.DURATION
+            ),
+            null, null, android.provider.CallLog.Calls.DATE + " DESC"
+        )
+        cursor?.use {
+            while (it.moveToNext() && output.length() < safeLimit) {
+                val item = org.json.JSONObject()
+                item.put("name", it.getString(0) ?: "")
+                item.put("number", it.getString(1) ?: "")
+                item.put("type", it.getInt(2))
+                item.put("date", it.getLong(3))
+                item.put("duration", it.getLong(4))
+                output.put(item)
+            }
+        }
+        return output.toString()
+    }
+
+    @JavascriptInterface
+    fun sendSms(phone: String, message: String): Boolean {
+        if (!enabled() || phone.isBlank() || message.isBlank() || !hasSmsPermission()) return false
+        return try {
+            android.telephony.SmsManager.getDefault().sendTextMessage(phone.trim(), null, message, null, null)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun makePhoneCall(phone: String): Boolean {
+        if (!enabled() || phone.isBlank() || context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return false
+        return try {
+            val intent = Intent(Intent.ACTION_CALL, android.net.Uri.parse("tel:" + android.net.Uri.encode(phone.trim())))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun openTelegramAndSend(contact: String, message: String): Boolean {
+        if (!enabled() || contact.isBlank() || message.isBlank()) return false
+        val service = ShaynAccessibilityService.instance ?: return false
+        val packageName = "org.telegram.messenger"
+        return try {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            service.sendTelegramMessage(contact.trim(), message)
+            true
+        } catch (_: Exception) { false }
+    }
+
     fun shutdown() {
         try { nativeRecognizer?.destroy() } catch (_: Exception) {}
         nativeRecognizer = null
