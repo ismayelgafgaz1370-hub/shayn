@@ -2652,6 +2652,17 @@ export class ShaynCore {
       return await core.generate(userText, { memoryContext: await this.getMemoryContext(userText, { maxItems: 10 }) });
     }
 
+    const mediaIntent = String(userText).toLocaleLowerCase();
+    const wantsGif = /(?:گیف|گیفت|gif)/i.test(mediaIntent) && /(?:بساز|تولید|ایجاد|درست کن|ساخت)/i.test(mediaIntent);
+    const wantsVideo = /(?:ویدئو|ویدیو|فیلم|video)/i.test(mediaIntent) && /(?:بساز|تولید|ایجاد|درست کن|ساخت)/i.test(mediaIntent);
+    const wantsChart = /(?:نمودار|چارت|گراف|chart)/i.test(mediaIntent) && /(?:بساز|رسم کن|ترسیم|ایجاد|درست کن|ساخت)/i.test(mediaIntent);
+    if (wantsGif || wantsVideo || wantsChart) {
+      const module = await import('./shaynSpecializedCores.js?v=301');
+      const core = module?.shaynSpecializedCores?.[wantsGif ? 'gif' : wantsVideo ? 'video' : 'chart'];
+      if (!core?.generate) throw new Error('عامل تخصصی درخواست رسانه‌ای شاین آماده نیست.');
+      return await core.generate(userText, { memoryContext: await this.getMemoryContext(userText, { maxItems: 8 }) });
+    }
+
     if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
       try {
         const module = await import('./visionAgent.js?v=1');
