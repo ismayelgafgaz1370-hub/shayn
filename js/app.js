@@ -3705,7 +3705,7 @@ try {
   if (typeof loadKeys === 'function') loadKeys();
 } catch (_) {}
 initApiKeyFields();
-hydrateApiKeyFieldsFromVault().catch(() => {});
+hydrateApiKeyFieldsFromVault().then(() => refreshMediaAgentStatus()).catch(() => {});
 applyTheme(localStorage.getItem('shayn.dark_mode') === null
   ? ($('#darkToggle')?.checked ?? true)
   : localStorage.getItem('shayn.dark_mode') === '1');
