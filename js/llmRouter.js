@@ -50,6 +50,11 @@ async function hydrateProviderKeys() {
   })();
   return providerKeysReady;
 }
+
+// Warm the provider-key vault in the background so the first chat turn does not pay
+// the IndexedDB hydration cost on the critical response path.
+hydrateProviderKeys().catch(() => {});
+
 function thisProviderKeyNames() {
   return ['shayn.openai_api_key','shayn.grok_api_key','shayn.groq_api_key','shayn.openrouter_api_key','shayn.deepseek_api_key','shayn.mistral_api_key','shayn.perplexity_api_key','shayn.together_api_key','shayn.fireworks_ai_api_key','shayn.gemini_api_key','shayn.anthropic_api_key'];
 }
@@ -239,13 +244,14 @@ export class LLMRouter {
       });
     }
 
+    const shortChat = input.filter(m => m.role !== 'system').reduce((n, m) => n + String(m.content || '').length, 0) <= 180;
     return requestJson(targetUrl, {
       method: 'POST', headers,
       body: JSON.stringify({
         model,
         messages,
         temperature: provider.id === 'groq' ? 0.65 : 0.7,
-        max_completion_tokens: provider.id === 'groq' ? 1000 : 1800
+        max_completion_tokens: shortChat ? (provider.id === 'groq' ? 600 : 900) : (provider.id === 'groq' ? 1000 : 1800)
       })
     });
   }
@@ -328,6 +334,9 @@ export class LLMRouter {
     const rankedActive = manager?.rankProviders?.(active, { complex: !!plan?.complex, needsWeb: !!plan?.needsWeb }) || active;
     const rankedCooling = manager?.rankProviders?.(cooling, { complex: !!plan?.complex, needsWeb: !!plan?.needsWeb }) || cooling;
     const ordered = [...rankedActive, ...rankedCooling];
+    const fastChatRequest = userMessage.length <= 120 &&
+      !/(?:چرا|چطور|چگونه|تحلیل|بررسی|مقایسه|جستجو|جست‌وجو|خبر|قیمت|نرخ|بخر|رزرو|ارسال|انجام بده|بساز|درست کن|یادت|حافظه|فایل|عکس|تصویر|لوکیشن)/i.test(userMessage);
+    if (fastChatRequest) ordered.sort((a, b) => Number(b.speed || 0) - Number(a.speed || 0));
     if (preferred) ordered.sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
     const errors = [];
 
