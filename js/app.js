@@ -50,7 +50,7 @@ let memoryManagerReady = import('./memoryManager.js?v=223')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=313').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=313').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=313').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=344&r=344')
+let shaynCoreReady = import('./shaynCoreServices.js?v=345&r=345')
   .then((module) => {
     shaynServices = module;
     window.__shaynCoreLoadError = null;
