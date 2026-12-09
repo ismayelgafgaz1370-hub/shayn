@@ -63,6 +63,7 @@ export const shaynMemoryLearningStatus = () => ({
   memory: shaynMemoryCore.id,
   learning: shaynLearningCore.id,
   persistent: true,
+  archive: shaynArchiveMemoryCore.status(),
   backend: memoryManager.backend
 });
 
