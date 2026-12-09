@@ -42,12 +42,12 @@ async function waitForProxy() {
 }
 
 let shaynOfflineCore = null;
-const offlineCoreReady = import('./offlineCore.js?v=219')
+const offlineCoreReady = import('./offlineCore.js?v=301')
   .then(m => { shaynOfflineCore = m.shaynOfflineCore; return shaynOfflineCore; })
   .catch(e => { console.warn('Offline core unavailable:', e); return null; });
 
 let shaynCoreManager = null;
-const coreManagerReady = import('./coreManager.js?v=219')
+const coreManagerReady = import('./coreManager.js?v=301')
   .then(m => { shaynCoreManager = m.shaynCoreManager; return shaynCoreManager; })
   .catch(e => { console.warn('Core manager unavailable:', e); return null; });
 
