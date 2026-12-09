@@ -3342,6 +3342,32 @@ bind($('#testBraveSearchKey'), 'click', () => testApiKey('braveSearch','Brave Se
 bind($('#saveGroqKeyPanel'), 'click', () => saveApiKey('shayn.groq_api_key','groqApiKeyPanel','Groq')); bind($('#testGroqKey'), 'click', () => testApiKey('groq','Groq'));
 bind($('#saveGrokKey'), 'click', () => saveApiKey('shayn.grok_api_key','grokApiKey','Grok')); bind($('#testGrokKey'), 'click', () => testApiKey('grok','Grok'));
 bind($('#saveHiphapKey'), 'click', () => saveApiKey('shayn.hiphap_api_key','hiphapApiKey','هیپهاپ')); bind($('#testHiphapKey'), 'click', () => testApiKey('hiphap','هیپهاپ'));
+const openKeyPortal = (id, url, label) => bind($('#' + id), 'click', () => {
+  const opened = window.open(url, '_blank', 'noopener,noreferrer');
+  notify(opened ? 'صفحه رسمی دریافت کلید ' + label + ' باز شد.' : 'مرورگر اجازه باز کردن صفحه ' + label + ' را نداد.', !opened);
+});
+openKeyPortal('getOpenaiKey','https://platform.openai.com/api-keys','OpenAI');
+openKeyPortal('getGithubKey','https://github.com/settings/personal-access-tokens','GitHub');
+openKeyPortal('getTelegramKey','https://t.me/BotFather','Telegram');
+openKeyPortal('getReplicateKey','https://replicate.com/account/api-tokens','Replicate');
+openKeyPortal('getTavilyKey','https://app.tavily.com/home','Tavily');
+openKeyPortal('getBraveSearchKey','https://api.search.brave.com/app/keys','Brave Search');
+openKeyPortal('getGroqKey','https://console.groq.com/keys','Groq');
+openKeyPortal('getGrokKey','https://console.x.ai/','Grok / xAI');
+openKeyPortal('getAnthropicKey','https://console.anthropic.com/settings/keys','Anthropic / Claude');
+openKeyPortal('getDeepseekKey','https://platform.deepseek.com/api_keys','DeepSeek');
+openKeyPortal('getMistralKey','https://console.mistral.ai/api-keys','Mistral');
+openKeyPortal('getPerplexityKey','https://www.perplexity.ai/settings/api','Perplexity');
+openKeyPortal('getTogetherKey','https://api.together.ai/settings/api-keys','Together AI');
+openKeyPortal('getFireworksKey','https://fireworks.ai/account/api-keys','Fireworks AI');
+openKeyPortal('getHuggingfaceKey','https://huggingface.co/settings/tokens','Hugging Face');
+openKeyPortal('getElevenlabsKey','https://elevenlabs.io/app/settings/api-keys','ElevenLabs');
+openKeyPortal('getAssemblyaiKey','https://www.assemblyai.com/app/account','AssemblyAI');
+openKeyPortal('getDeepgramKey','https://console.deepgram.com/project/default/keys','Deepgram');
+openKeyPortal('getGoogleMapsKey','https://console.cloud.google.com/google/maps-apis/credentials','Google Maps / Places');
+openKeyPortal('getTwilioKey','https://console.twilio.com/us1/account/keys-credentials/api-keys','Twilio');
+openKeyPortal('getDiscordKey','https://discord.com/developers/applications','Discord');
+openKeyPortal('getSlackKey','https://api.slack.com/apps','Slack');
 bind($('#saveAnthropicKey'), 'click', () => saveApiKey('shayn.anthropic_api_key','anthropicApiKey','Anthropic'));
 bind($('#saveGeminiKey'), 'click', () => saveApiKey('shayn.gemini_api_key','geminiApiKey','Google Gemini'));
 bind($('#getGeminiKey'), 'click', () => {
