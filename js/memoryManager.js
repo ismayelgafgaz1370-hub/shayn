@@ -68,6 +68,7 @@ class ShaynMemoryCore {
 seedChatKnowledge().catch(error => console.warn('Shayn chat knowledge bootstrap skipped:', error?.message || error));
 seedFoundationKnowledge(memoryManager).catch(error => console.warn('Shayn foundation knowledge bootstrap skipped:', error?.message || error));
 seedAdvancedKnowledge(memoryManager).catch(error => console.warn('Shayn advanced knowledge bootstrap skipped:', error?.message || error));
+seedModelKnowledge(memoryManager).catch(error => console.warn('Shayn model knowledge bootstrap skipped:', error?.message || error));
 
 export const shaynMemoryCores = {
   conversation: new ShaynMemoryCore('conversation', 'conversation', 'هسته حافظه گفتگو'),
