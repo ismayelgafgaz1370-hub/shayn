@@ -1,8 +1,8 @@
 // Shayn dedicated memory + learning cores.
 // These are local persistent services; they do not require a cloud LLM.
 import { memoryManager } from './memoryManager.js?v=272';
-import { learningEngine } from './learningEngine.js?v=277';
-import { shaynArchiveMemoryCore, MAX_INLINE } from './shaynArchiveMemoryCore.js?v=277';
+import { learningEngine } from './learningEngine.js?v=278';
+import { shaynArchiveMemoryCore, MAX_INLINE } from './shaynArchiveMemoryCore.js?v=278';
 
 const clean = value => String(value ?? '').trim();
 
