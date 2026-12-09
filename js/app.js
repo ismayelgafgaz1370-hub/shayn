@@ -26,7 +26,7 @@ let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=313')
-const shaynSpeechEngineReady = import('./speechEngine.js?v=314').then(m=>m.shaynSpeechEngine||null).catch(()=>null);
+const shaynSpeechEngineReady = import('./speechEngine.js?v=316').then(m=>m.shaynSpeechEngine||null).catch(()=>null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -50,7 +50,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=313').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=313').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=313').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=313')
+let shaynCoreReady = import('./shaynCoreServices.js?v=317')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1170,7 +1170,6 @@ function normalizeAssistantText(message) {
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/[A-Za-z]/g, '')
      .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/\n{3,}/g, '\n\n')
@@ -1222,6 +1221,11 @@ function renderMessages(message, type = 'assistant') {
       }
     }
     row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return;
+  }
+
+  if (typeof message === 'object' && message.display === true && message.type === 'chat') {
+    bubble.textContent = normalizeAssistantText(message.text || message.content || message.answer || '');
+    row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop = messagesEl.scrollHeight; return;
   }
 
   const isImageAsset = typeof message === 'object' &&
@@ -2626,7 +2630,13 @@ async function sendPendingAttachment() {
           text: 'این ویدیو را بررسی و تحلیل کن.',
           fileMeta: { name: attachment.file?.name || 'video', type: attachment.file?.type || 'video/*', size: attachment.file?.size || 0 }
         });
-        if (core && envelope) await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+        if (core && envelope) {
+          const result = await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+          if (result !== null && result !== undefined && result !== false) {
+            renderMessages(result, 'agent');
+            if (typeof result === 'string') speakShayn(result);
+          }
+        }
       } catch (error) { notify('ویدیو دریافت شد؛ ارسال به هسته دوم ناموفق بود: ' + (error?.message || error), true); }
     } else {
       renderFileAttachment(attachment.file, attachment.marked);
