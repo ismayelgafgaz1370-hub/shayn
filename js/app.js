@@ -295,6 +295,7 @@ function getSpeechRecognition() {
   };
   voiceRecognition.onresult = async (event) => {
     let finalText = '';
+    setVoiceWaveIntensity(voiceActive ? 2 : 0);
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
@@ -377,6 +378,16 @@ function openVoiceCallOverlay(status = 'در حال اتصال...') {
   }
 }
 
+function setVoiceWaveIntensity(level = 0) {
+  const wave = $('#voiceWaveform');
+  if (!wave) return;
+  const n = Math.max(0, Math.min(3, Number(level) || 0));
+  wave.dataset.intensity = String(n);
+}
+window.__shaynNativeTtsRange = (_id, start, end) => {
+  const span = Math.max(1, Number(end) - Number(start));
+  setVoiceWaveIntensity(span > 28 ? 3 : span > 16 ? 2 : span > 7 ? 1 : 0);
+};
 function updateVoiceCallOverlay(active, status = null) {
   const overlay = $('#voiceCallOverlay');
   if (!overlay) return;
@@ -388,7 +399,7 @@ function updateVoiceCallOverlay(active, status = null) {
     if (hintEl) hintEl.textContent = status;
   }
   if (orb) orb.classList.toggle('is-active', !!active);
-  overlay.classList.toggle('is-speaking', !!voiceSpeaking);
+  overlay.classList.toggle('is-speaking', !!voiceSpeaking);\n  setVoiceWaveIntensity(voiceSpeaking ? 2 : (active ? 1 : 0));
 }
 
 function closeVoiceCallOverlay() {
