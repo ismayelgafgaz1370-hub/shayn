@@ -12,6 +12,25 @@ export class MultiAgentOrchestrator {
   getAgent(name){return this.agents.get(name);}
   async delegateTask(requestData,capability){
     const taskId=Date.now().toString()+Math.random().toString(36).slice(2);
+    // Agents are an emergency escalation layer, not the normal execution path.
+    // Only an explicit agent request or a genuinely very-hard multi-step task may enter here.
+    const requestText=String(requestData?.text||requestData||'');
+    const normalized=requestText.normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\u200c\\u200d]/g,' ').replace(/\\s+/g,' ').trim();
+    const explicitAgent=/(?:ایجنت|عامل|agent|از ایجنت استفاده کن|به ایجنت بده)/i.test(normalized);
+    const veryHard=(
+      normalized.length>500 &&
+      /(?:همزمان|چند مرحله|چند کار|زنجیره|پیچیده|سخت|از صفر تا صد)/.test(normalized) &&
+      /(?:بعدش|سپس|و بعد|همزمان|مرحله)/.test(normalized)
+    );
+    if(!explicitAgent && !veryHard){
+      return {
+        success:false,
+        status:'core_first',
+        escalated:false,
+        error:'این درخواست باید ابتدا توسط هسته خود شاین اجرا شود؛ ایجنت فقط برای کار بسیار سخت فعال است.',
+        taskId
+      };
+    }
     const request=requestData?.text||requestData||'';
     if(emergencyStop.isEmergencyStopped()){
       activityMonitor.startActivity(taskId,{capability:capability?.name||'unknown',request,status:'stopped'});
