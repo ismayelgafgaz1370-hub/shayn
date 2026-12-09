@@ -2424,6 +2424,14 @@ export class ShaynCore {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+
+    // Normal conversation belongs directly to Shayn Core.
+    // No Groq/cloud classifier, cloud model, or agent council is used for this path.
+    // Capability requests continue through the existing Core execution pipeline.
+    const deterministicIntent = fallbackShaynIntent(userText);
+    const looksLikeCapabilityRequest =
+      deterministicIntent !== 'chat' ||
+      /(?:جستجو|جست‌وجو|بگرد|پیدا کن|بخر|خرید|رزرو|ثبت|اجرا|باز کن|ارسال کن|درست کن|بساز|عکس|تصویر|فایل|نمودار|موقعیت|لوکیشن|تماس|صدا|ترجمه)/i.test(userText);
     if (semanticInstruction) {
       memoryContext += '\n\n' + semanticInstruction +
         '\nهسته اصلی: این بخش فقط برای فهم دقیق درخواست است؛ تصمیم نهایی مسیر اجرا را خودت بگیر و متن اصلی کاربر را حفظ کن.';
@@ -2434,7 +2442,7 @@ export class ShaynCore {
     }
     const requiresLiveData = isLiveInformationQuestion(userText);
     let decision = null;
-    if (!requiresLiveData) {
+    if (!requiresLiveData && looksLikeCapabilityRequest) {
       try {
         decision = await classifyShaynIntent(userText, memoryContext);
       } catch (error) {
@@ -2458,7 +2466,36 @@ export class ShaynCore {
         ? 'web_search'
         : decision && decision.confidence >= 0.55 && allowedIntents.has(decision.intent)
           ? decision.intent
-          : fallbackShaynIntent(userText));
+          : deterministicIntent);
+
+    // Normal chat is completed by Shayn Core itself.
+    // It never enters Groq, cloud AI, the agent council, or an agent.
+    if (intent === 'chat') {
+      const localModule = await import('./shaynLocalChatCore.js?v=2');
+      const localChat = localModule?.shaynLocalChatCore;
+      if (!localChat?.generate) throw new Error('هسته گفت‌وگوی محلی شاین آماده نیست.');
+      const recentConversation = memoryContext
+        ? String(memoryContext).split('\n').slice(-14).join('\n')
+        : '';
+      const systemPrompt =
+        'تو هسته اصلی شاین هستی و مستقیماً با کاربر گفتگو می‌کنی. ' +
+        'پاسخ را طبیعی، دقیق، کوتاه و روان به فارسی بده مگر کاربر زبان دیگری بخواهد. ' +
+        'از ساختن اطلاعات، لینک، منبع یا نتیجه جعلی خودداری کن. ' +
+        'اگر درخواست به داده زنده یا ابزار واقعی نیاز دارد، آن را انجام نده و فقط وقتی مسیر ابزار در هسته اصلی وجود دارد از همان مسیر استفاده کن. ' +
+        (recentConversation ? '\\nحافظه و زمینه مرتبط:\\n' + recentConversation : '');
+      const localResult = await localChat.generate([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userText }
+      ], {
+        max_new_tokens: userText.length > 500 ? 480 : 320,
+        temperature: 0.62,
+        top_p: 0.9,
+        repetition_penalty: 1.08
+      });
+      const reply = String(localResult?.text || '').trim();
+      if (!reply) throw new Error('هسته گفت‌وگوی محلی پاسخ خالی برگرداند.');
+      return reply;
+    }
 
     // Missing-input handling stays asset-aware; never default USD/EUR/USDT to Tether.
     if (intent === 'finance') {
