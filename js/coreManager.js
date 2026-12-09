@@ -72,22 +72,40 @@ export class ShaynCoreManager {
     const value = normalize(text);
     const mediaCore = chooseSpecializedCore(value);
     const mediaRequest = /(?:عکس|تصویر|فیلم|ویدئو|ویدیو|صدا|صوت|میکروفون|میکروفن|ویس|فایل|pdf|word|docx|excel|xlsx|powerpoint|pptx|csv|نمودار|چارت|chart|گراف)/i.test(value);
-    const agent = /(?:انجام بده|خودت انجام|بخر|رزرو|سفارش|پرداخت|ارسال کن|باز کن|اجرا کن|روشن کن|خاموش کن|مرحله به مرحله)/.test(value);
+    const explicitAgent = /(?:ایجنت|عامل|agent|از ایجنت استفاده کن|به ایجنت بده)/i.test(value);
+    const veryHard = (
+      value.length > 500 &&
+      /(?:همزمان|چند مرحله|چند کار|زنجیره|پیچیده|سخت|از صفر تا صد)/.test(value) &&
+      /(?:بعدش|سپس|و بعد|همزمان|مرحله)/.test(value)
+    ) || /(?:صریحاً از ایجنت استفاده کن|مستقیماً به ایجنت)/.test(value);
     const complex = value.length > 180 || /(?:تحلیل|بررسی|مقایسه|چرا|چگونه|از صفر|سپس|بعدش|همزمان)/.test(value);
 
+    // Core-first policy: Shayn always attempts its own local/specialized core first.
+    // Cloud availability never promotes an ordinary request above Core.
     if (mediaRequest) {
       return {
         primary: CORE_TYPES.SPECIALIZED,
         core: mediaCore,
         coreName: shaynSpecializedCores[mediaCore]?.name || 'هسته تخصصی',
-        reason: 'درخواست مستقیماً به هسته مستقل تخصصی همان نوع محتوا واگذار می‌شود.'
+        useAgent: false,
+        reason: 'ابتدا هسته تخصصی خود شاین اجرا می‌شود.'
       };
     }
-    if (agent) return { primary: CORE_TYPES.AGENT, reason: 'درخواست ماهیت اجرایی و عامل‌محور دارد.' };
-    if (cloudAvailable && cloudCount > 1) return { primary: CORE_TYPES.MULTI_MODEL, reason: 'چند موتور ابری در دسترس است.' };
-    if (cloudAvailable && complex) return { primary: CORE_TYPES.HYBRID, reason: 'تحلیل محلی و پردازش ابری برای درخواست پیچیده مناسب است.' };
-    if (cloudAvailable) return { primary: CORE_TYPES.CLOUD, reason: 'پردازش ابری برای این درخواست در دسترس است.' };
-    return { primary: CORE_TYPES.LOCAL, reason: 'موتور ابری در دسترس نیست؛ مسیر محلی انتخاب شد.' };
+    if (explicitAgent || veryHard) {
+      return {
+        primary: CORE_TYPES.AGENT,
+        useAgent: true,
+        reason: explicitAgent ? 'کاربر صریحاً ایجنت را خواسته است.' : 'درخواست واقعاً چندمرحله‌ای و بسیار پیچیده تشخیص داده شد؛ هسته شاین ابتدا تلاش می‌کند و فقط در صورت ناتوانی به ایجنت می‌رسد.'
+      };
+    }
+    return {
+      primary: CORE_TYPES.LOCAL,
+      useAgent: false,
+      complex,
+      cloudAvailable,
+      cloudCount,
+      reason: 'سیاست Core-First: هسته خود شاین اولویت مطلق دارد؛ ایجنت فقط برای کار بسیار سخت یا درخواست صریح فعال می‌شود.'
+    };
   }
 
   status() {
