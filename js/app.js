@@ -3548,7 +3548,14 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
   drawer.querySelectorAll('input[type="password"][id]').forEach((input) => {
     if (input.id === 'customApiKey' || input.closest('#liveKitKeysMenu')) return;
     const field = input.closest('.setting__field');
-    if (!field || field.querySelector('[data-test-api-key]')) return;
+    if (!field) return;
+    // Keep an existing service-specific «تست» button; only add the universal test button when the field has none.
+    const hasExistingTest = [...field.querySelectorAll('button')].some((button) => {
+      const id = String(button.id || '').toLowerCase();
+      const label = String(button.textContent || '').trim();
+      return /^test.*key$/i.test(id) || /^تست(?:\s*کلید)?$/.test(label);
+    });
+    if (hasExistingTest || field.querySelector('[data-test-api-key]')) return;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn--secondary';
