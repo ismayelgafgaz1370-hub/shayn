@@ -1214,28 +1214,74 @@ async function localDreamImageGeneration(prompt, options = {}) {
     e.provider='Local Dream'; e.status=response.status; e.endpoint=base+'/generate'; e.method='POST'; e.rawResponse=raw; throw e;
   }
 
-  const toDataUrl=(value)=>{
+  const rawRgbToDataUrl=(base64,width,height,channels=3)=>{
+    const w=Number(width), h=Number(height), c=Number(channels)||3;
+    if(!base64 || !Number.isInteger(w) || !Number.isInteger(h) || w<=0 || h<=0) return '';
+    try{
+      const binary=atob(String(base64).replace(/^data:[^,]+,/,''));
+      const expected=w*h*c;
+      if(binary.length!==expected) return '';
+      const rgba=new Uint8ClampedArray(w*h*4);
+      for(let i=0, p=0; i<expected; i+=c, p+=4){
+        rgba[p]=binary.charCodeAt(i);
+        rgba[p+1]=c>1?binary.charCodeAt(i+1):rgba[p];
+        rgba[p+2]=c>2?binary.charCodeAt(i+2):rgba[p+1];
+        rgba[p+3]=255;
+      }
+      const canvas=document.createElement('canvas');
+      canvas.width=w; canvas.height=h;
+      const ctx=canvas.getContext('2d',{alpha:false});
+      if(!ctx) return '';
+      ctx.putImageData(new ImageData(rgba,w,h),0,0);
+      return canvas.toDataURL('image/png');
+    }catch(_){ return ''; }
+  };
+  const toDataUrl=(value,meta={})=>{
     if(!value) return '';
-    if(typeof value==='string') return value.startsWith('data:') ? value : 'data:image/png;base64,'+value;
-    if(typeof value==='object') return toDataUrl(value.base64 || value.data || value.image || '');
+    if(typeof value==='string'){
+      if(value.startsWith('data:image/')) return value;
+      const raw=rawRgbToDataUrl(value,meta.width,meta.height,meta.channels);
+      return raw || ('data:image/png;base64,'+value);
+    }
+    if(typeof value==='object'){
+      return toDataUrl(value.base64 || value.data || value.image || '', {
+        width:value.width || meta.width,
+        height:value.height || meta.height,
+        channels:value.channels || meta.channels
+      });
+    }
     return '';
   };
   const consume=(obj)=>{
     if(!obj || typeof obj!=='object') return '';
     if(obj.type==='error') throw new Error(obj.message || obj.error || 'Local Dream generation error');
-    return toDataUrl(obj.image || obj.result?.image || obj.output?.image || obj.data?.image);
+    const meta={width:obj.width,height:obj.height,channels:obj.channels};
+    return toDataUrl(
+      obj.image ||
+      obj.result?.image ||
+      obj.output?.image ||
+      obj.data?.image ||
+      (obj.type==='complete' ? obj.image : ''),
+      meta
+    );
   };
 
   const contentType=response.headers.get('content-type')||'';
   if(!contentType.includes('text/event-stream') || !response.body){
     const raw=await response.text();
-    try { const image=consume(JSON.parse(raw)); if(image) return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image]}; } catch (_) {}
+    try {
+      const parsed=JSON.parse(raw);
+      const image=consume(parsed);
+      if(image) return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image]};
+    } catch (error) {
+      if(error?.message && /Local Dream generation error/.test(error.message)) throw error;
+    }
     throw new Error('Local Dream پاسخ تصویر قابل استفاده‌ای برنگرداند.');
   }
 
   const reader=response.body.getReader();
   const decoder=new TextDecoder();
-  let buffer='', image='';
+  let buffer='', image='', imageMeta={};
   while(true){
     const {value,done}=await reader.read();
     buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
@@ -1246,16 +1292,19 @@ async function localDreamImageGeneration(prompt, options = {}) {
       if(!lines.length) continue;
       const payload=lines.join('\n');
       if(payload==='[DONE]') continue;
-      try { const found=consume(JSON.parse(payload)); if(found) image=found; } catch(error) {
+      try {
+        const parsed=JSON.parse(payload);
+        const found=consume(parsed);
+        if(found){ image=found; imageMeta=parsed; }
+      } catch(error) {
         if(error?.message && /Local Dream generation error/.test(error.message)) throw error;
       }
     }
     if(done) break;
   }
-  if(!image) throw new Error('Local Dream generation completed without an image payload.');
-  return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image]};
+  if(!image) throw new Error('Local Dream completed without an image payload.');
+  return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image],meta:imageMeta};
 }
-
 async function cloudflareImageGeneration(prompt, options = {}) {
   const accountId = getKey('shayn.cloudflare_account_id');
   const apiToken = getKey('shayn.cloudflare_api_token') || getKey('shayn.cloudflare_api_key');
