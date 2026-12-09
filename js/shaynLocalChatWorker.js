@@ -79,7 +79,7 @@ self.onmessage = async (event) => {
     if (!messages.some(m => m.role === 'user')) throw new Error('پیام کاربر برای هسته محلی وجود ندارد.');
     const options = data.options || {};
     const output = await generator(messages, {
-      max_new_tokens: options.max_new_tokens || 480,
+      max_new_tokens: options.max_new_tokens || 1200,
       temperature: options.temperature ?? 0.65,
       top_p: options.top_p ?? 0.9,
       repetition_penalty: options.repetition_penalty ?? 1.08,
