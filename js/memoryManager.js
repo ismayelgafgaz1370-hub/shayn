@@ -293,6 +293,18 @@ export class MemoryManager {
     return { success: true, results };
   }
 
+  async getRecentConversationMessages(limit = 8) {
+    await this.ready;
+    const items = [...this.memoryStore.values()]
+      .filter(item => item.type === 'conversation' && item.value && ['user','assistant'].includes(item.value.role))
+      .sort((a,b) => a.updatedAt.localeCompare(b.updatedAt))
+      .slice(-Math.max(2, Math.min(20, limit)));
+    return items.map(item => ({
+      role: item.value.role,
+      content: String(item.value.content || '').slice(0, 4000)
+    })).filter(item => item.content);
+  }
+
   async listMemories(type = null, limit = 500) {
     await this.ready;
     const memories = [...this.memoryStore.values()].filter(item => !type || item.type === type)
