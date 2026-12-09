@@ -46,9 +46,9 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=286').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=285').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=285').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let liveKitReady = import('./liveKitVoiceAgent.js?v=305').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=305').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=305').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=287')
   .then((module) => {
     shaynServices = module;
