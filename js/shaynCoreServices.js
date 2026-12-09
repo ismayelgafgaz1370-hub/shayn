@@ -1249,7 +1249,8 @@ export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const model=options.model||'black-forest-labs/flux-schnell';
-    // Image prompts must stay isolated from chat memory/context so unrelated memories can never change the requested subject.\n    const enrichedPrompt=String(prompt||'').trim();
+    // Image prompts must stay isolated from chat memory/context so unrelated memories can never change the requested subject.
+    const enrichedPrompt=String(prompt||'').trim();
     const attempts=[];
     const recordFailure=(provider,error)=>{
       attempts.push({
@@ -1287,7 +1288,7 @@ export class ImageGenerationAgent {
         if (job?.id && /^(starting|processing)$/i.test(String(job.status || ''))) {
           const pollUrl=proxy
             ? proxy+'/v1/replicate/predictions/'+encodeURIComponent(job.id)
-            : '/api/replicate?path='+encodeURIComponent('/v1/predictions/'+job.id);
+            : 'https://api.replicate.com/v1/predictions/'+encodeURIComponent(job.id);
           const started=Date.now();
           let current=job;
           while (Date.now()-started < (Number(options.timeoutMs) || 90000)) {
