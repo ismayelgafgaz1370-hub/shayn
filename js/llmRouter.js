@@ -242,9 +242,22 @@ export class LLMRouter {
 
     const userMessage = messages.filter(m => m.role === 'user').at(-1)?.content || '';
     const normalized = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+    const problemQuestion = /(?:مشکل(?:ت|م|مون)?\\s*(?:چیه|چیست|کجاست)|چرا\\s*(?:آفلاین(?:ی|م|ه)?|کار\\s*نمی.?کن(?:ی|ه)|جواب\\s*نمی.?د(?:ی|ه))|علت\\s*(?:این\\s*)?(?:مشکل|آفلاین(?:ی|یته)?))/i.test(normalized);
     const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalized);
     const available = CLOUD_ENGINES_TEMP_DISABLED ? [] : this.configured();
 
+    if (problemQuestion) {
+      const configured = this.configured();
+      let explanation;
+      if (CLOUD_ENGINES_TEMP_DISABLED) {
+        explanation = 'مشکل اصلی اینه که موتورهای آنلاین شاین فعلاً خاموش شده‌اند. برای همین جواب‌ها رو فقط از هسته آفلاین می‌گیرم. کلیدهای ذخیره‌شده پاک نشده‌اند؛ فقط باید اجازه بدی موتور آنلاین دوباره فعال بشه تا اتصالش رو آزمایش کنم.';
+      } else if (!configured.length) {
+        explanation = 'فعلاً هیچ موتور هوش مصنوعی آنلاینی با کلید معتبر در شاین تنظیم نشده؛ به همین دلیل فقط هسته آفلاین جواب می‌ده.';
+      } else {
+        explanation = 'موتورهای آنلاین در تنظیمات فعال‌اند، اما هنوز پاسخ موفقی از آن‌ها نگرفته‌ام. ممکنه کلید، مدل انتخاب‌شده یا اتصال اینترنت مشکل داشته باشه. باید گزارش آزمایش اتصال رو بررسی کنم.';
+      }
+      return { text: explanation, provider: 'offline-diagnostic', model: 'local-diagnostic', core: 'offline', coreDecision: { primary: 'offline', reason: explanation } };
+    }
     if (coreStatusQuestion) {
       if (CLOUD_ENGINES_TEMP_DISABLED) return { text: 'موتورهای هوش ابری فعلاً به درخواست شما خاموش هستند؛ هسته آفلاین شاین فعال است.', provider: 'offline', model: 'local-core', core: 'offline', coreDecision: { primary: 'offline', reason: 'موتورهای ابری موقتاً غیرفعال شده‌اند.' } };
       const manager = shaynCoreManager || await coreManagerReady;
