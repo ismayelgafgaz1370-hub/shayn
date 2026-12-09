@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="285" />
+  <meta name="shayn-build" content="286" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=285" />
+  <link rel="stylesheet" href="styles.css?v=286" />
   <script>
     // Force stale browser/service-worker caches to stop masking a newer Shayn build.
     (async()=>{try{
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)">۲۸۵</div>
+        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)">۲۸۶</div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
           <input type="url" id="proxyQuickInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/>
@@ -419,6 +419,31 @@
           </div>
         </section>
 <section class="drawer-section">
+          <div class="drawer-section__head"><div><strong>معماری تارعنکبوتی شاین</strong><small>هسته اصلی در مرکز؛ حافظه، دانش، استدلال، قابلیت‌ها و مسیرهای خارجی به آن متصل‌اند.</small></div><span class="drawer-badge">Core Fabric</span></div>
+          <div id="shaynSpiderMap" style="position:relative;min-height:360px;border:1px solid rgba(127,127,127,.22);border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(0,191,174,.13),transparent 30%),rgba(127,127,127,.06);">
+            <svg viewBox="0 0 760 520" width="100%" role="img" aria-label="نمودار تارعنکبوتی معماری شاین">
+              <g fill="none" stroke="currentColor" opacity=".22" stroke-width="2">
+                <ellipse cx="380" cy="260" rx="120" ry="78"/><ellipse cx="380" cy="260" rx="220" ry="145"/><ellipse cx="380" cy="260" rx="330" ry="220"/>
+                <path d="M380 260L380 40M380 260L570 100M380 260L710 260M380 260L570 420M380 260L380 480M380 260L190 420M380 260L50 260M380 260L190 100"/>
+              </g>
+              <g fill="currentColor" font-family="sans-serif" font-size="16" text-anchor="middle">
+                <circle cx="380" cy="260" r="72" fill="rgba(0,191,174,.92)" stroke="currentColor" stroke-width="2"/>
+                <text x="380" y="252" fill="white" font-weight="800">🧠 شاین Core</text><text x="380" y="276" fill="white" font-size="13">مرکز تصمیم و هماهنگی</text>
+                <g font-size="14">
+                  <circle cx="380" cy="115" r="42" fill="rgba(127,127,127,.18)"/><text x="380" y="112">استدلال ۹۸</text><text x="380" y="131">راستی‌آزمایی</text>
+                  <circle cx="560" cy="165" r="42" fill="rgba(127,127,127,.18)"/><text x="560" y="162">دانش ۹۸</text><text x="560" y="181">بازیابی</text>
+                  <circle cx="560" cy="355" r="42" fill="rgba(127,127,127,.18)"/><text x="560" y="352">حافظه</text><text x="560" y="371">آرشیو</text>
+                  <circle cx="380" cy="410" r="42" fill="rgba(127,127,127,.18)"/><text x="380" y="407">یادگیری</text><text x="380" y="426">اصلاح</text>
+                  <circle cx="200" cy="355" r="42" fill="rgba(127,127,127,.18)"/><text x="200" y="352">ابزارها</text><text x="200" y="371">فایل / کد</text>
+                  <circle cx="200" cy="165" r="42" fill="rgba(127,127,127,.18)"/><text x="200" y="162">وب / خبر</text><text x="200" y="181">داده زنده</text>
+                  <circle cx="680" cy="260" r="42" fill="rgba(127,127,127,.18)"/><text x="680" y="257">مدل‌ها</text><text x="680" y="276">AI / Cloud</text>
+                  <circle cx="80" cy="260" r="42" fill="rgba(127,127,127,.18)"/><text x="80" y="257">تصویر / صوت</text><text x="80" y="276">چندوجهی</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </section>
+        <section class="drawer-section">
           <div class="drawer-section__head"><div><strong>زبان</strong><small>زبان رابط کاربری شاین را انتخاب کن</small></div><span class="drawer-badge">Language</span></div>
           <div class="setting"><div class="setting__label"><span>زبان برنامه</span><small>فارسی، English یا Türkçe</small></div><select id="languageSelect" class="select"><option value="fa">فارسی</option><option value="en">English</option><option value="tr">Türkçe</option></select></div>
         </section>
