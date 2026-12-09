@@ -1126,7 +1126,7 @@ const DIAGNOSTIC_REPORTS_KEY = 'shayn.diagnostic_reports.v1';
 function getDiagnosticReports() { try { const v=JSON.parse(localStorage.getItem(DIAGNOSTIC_REPORTS_KEY)||'[]'); return Array.isArray(v)?v:[]; } catch (_) { return []; } }
 function saveDiagnosticReport(report={}) {
   const message=String(report.message||'');
-  const rawDetails=Array.isArray(report.details)?report.details.map(String):[];
+  const rawDetails=Array.isArray(report.details)?report.details.map(item=>typeof item==='string'?item:(item&&typeof item==='object'?Object.entries(item).map(([k,v])=>k+': '+(typeof v==='string'?v:JSON.stringify(v))).join(' | '):String(item))):[];
   const diagnosticLines=message.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
   const item={
     id:'diag_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),
@@ -2086,7 +2086,7 @@ async function handleUserInput(userInput, options = {}) {
     if (llmResult.problemReport?.hasProblem) {
       const report = llmResult.problemReport;
       const details = Array.isArray(report.details) && report.details.length
-        ? '\\nجزئیات: ' + report.details.join(' | ')
+        ? '\\nجزئیات: ' + report.details.map(item=>typeof item==='string'?item:(item&&typeof item==='object'?Object.entries(item).map(([k,v])=>k+': '+(typeof v==='string'?v:JSON.stringify(v))).join(' | '):String(item))).join(' | ')
         : '';
       renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
     }
