@@ -1,6 +1,7 @@
 name: Deploy Shayn to GitHub Pages
 
 on:
+  # Keep push deployment active so every main update can publish the current Shayn test.
   push:
     branches:
       - main
