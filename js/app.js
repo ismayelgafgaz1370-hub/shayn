@@ -1922,7 +1922,7 @@ async function handleUserInput(userInput, options = {}) {
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
-      renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست. اگر Tavily یا Brave را وصل کنی، جست‌وجوی کامل وب فعال می‌شود.', 'system_error');
+      renderMessages('هسته جست‌وجوی اینترنت شاین آماده نیست یا اتصال وب در دسترس نیست. اتصال Brave Search را بررسی کن.', 'system_error');
     } finally {
       renderTitle('گفتگوی جدید');
       renderAll();
