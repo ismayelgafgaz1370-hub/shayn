@@ -1,6 +1,7 @@
 import { shaynFoundationKnowledge, seedFoundationKnowledge } from './shaynFoundationKnowledge.js?v=274';
 import { seedAdvancedKnowledge } from './shaynAdvancedKnowledge.js?v=275';
 import { shaynGlobalKnowledgeRegistry, shaynKnowledgeDomains } from './shaynGlobalKnowledgeRegistry.js?v=277';
+import { seedPracticalKnowledge } from './shaynPracticalKnowledge.js?v=279';
 // Shayn Core: three dedicated memory cores.
 // They share the existing persistent MemoryManager so data is not duplicated.
 // 1) conversation: fluent dialogue context
@@ -69,6 +70,7 @@ seedChatKnowledge().catch(error => console.warn('Shayn chat knowledge bootstrap 
 seedFoundationKnowledge(memoryManager).catch(error => console.warn('Shayn foundation knowledge bootstrap skipped:', error?.message || error));
 seedAdvancedKnowledge(memoryManager).catch(error => console.warn('Shayn advanced knowledge bootstrap skipped:', error?.message || error));
 seedModelKnowledge(memoryManager).catch(error => console.warn('Shayn model knowledge bootstrap skipped:', error?.message || error));
+seedPracticalKnowledge(memoryManager).catch(error => console.warn('Shayn practical knowledge bootstrap skipped:', error?.message || error));
 
 export const shaynMemoryCores = {
   conversation: new ShaynMemoryCore('conversation', 'conversation', 'هسته حافظه گفتگو'),
