@@ -298,20 +298,13 @@ function getSpeechRecognition() {
       if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
     }
     if (voiceSpeaking || !finalText.trim() || sending) return;
-    const pipeline = await voicePipelineReady;
-    if (!pipeline) {
-      await sendMessage(finalText.trim(), { speakReply: true, voicePipeline: true, sourceType: 'audio' });
-      return;
-    }
+    // Voice chat uses the same real chat pipeline as typed messages.
+    // Avoid a second voice pipeline: it could duplicate speech/earcons and
+    // leave a stale short value as the spoken result.
     try {
-      await pipeline.runTurn({
-        transcript: finalText.trim(),
-        speak: true,
-        speakText: speakShayn,
-        processText: (text, options) => sendMessage(text, { ...(options || {}), sourceType: 'audio', speakReply: true })
-      });
+      await sendMessage(finalText.trim(), { speakReply: true, sourceType: 'audio' });
     } catch (error) {
-      console.warn('Shayn unified voice pipeline failed:', error);
+      console.warn('Shayn voice turn failed:', error);
     }
   };
   voiceRecognition.onerror = (event) => {
@@ -325,18 +318,15 @@ function getSpeechRecognition() {
   };
   voiceRecognition.onend = () => {
     voiceListening = false;
-    // Android SpeechRecognizer ends individual listening segments normally.
-    // That must never close the user's voice session.
+    // One recognition segment ending is normal; keep the voice session alive
+    // without repeatedly restarting the recognizer.
     if (voiceActive) {
-      const restart = () => {
+      const delay = voiceSpeaking ? 900 : 650;
+      window.clearTimeout(window.__shaynVoiceRestartTimer);
+      window.__shaynVoiceRestartTimer = window.setTimeout(() => {
         if (!voiceActive || voiceSpeaking || voiceListening) return;
         try { voiceRecognition.start(); } catch (_) {}
-      };
-      if (voiceSpeaking) {
-        window.setTimeout(restart, 500);
-        return;
-      }
-      window.setTimeout(restart, 250);
+      }, delay);
       return;
     }
     voiceBtnState(false);
@@ -344,12 +334,9 @@ function getSpeechRecognition() {
   return voiceRecognition;
 }
 
-// Keep the voice session alive even when Android/browser ends a recognition segment
-// without emitting a recoverable result. This is a segment restart, not a new session.
-setInterval(() => {
-  if (!voiceActive || voiceSpeaking || voiceListening || liveKitSession) return;
-  try { voiceRecognition?.start(); } catch (_) {}
-}, 900);
+// Android SpeechRecognizer is segment-based. Restart only from its onend handler
+// (and after TTS finishes), never from a polling timer. Polling caused repeated starts
+// and the audible ding/ding loop on some Android recognition services.
 
 // Local voice chat is the primary path. LiveKit is reserved for explicit live-call
 // infrastructure so a missing agent can never kick the user out of ordinary voice chat.
@@ -532,7 +519,20 @@ async function speakWithIndependentTts(text) {
     try {
       synth.cancel();
       synth.resume?.();
-      const voices = synth.getVoices?.() || [];
+      let voices = synth.getVoices?.() || [];
+      if (!voices.length) {
+        voices = await new Promise(resolve => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            synth.removeEventListener?.('voiceschanged', finish);
+            resolve(synth.getVoices?.() || []);
+          };
+          synth.addEventListener?.('voiceschanged', finish);
+          window.setTimeout(finish, 1200);
+        });
+      }
       const faVoice = voices.find(v => /^fa(-|_)?ir$/i.test(v.lang)) ||
         voices.find(v => /^fa(-|_)/i.test(v.lang)) ||
         voices.find(v => /persian|فارسی/i.test(v.name || ''));
@@ -544,9 +544,14 @@ async function speakWithIndependentTts(text) {
           utterance.rate = 0.84;
           utterance.pitch = 1;
           utterance.volume = 1;
-          utterance.onboundary = event => { window.__shaynAvatarSpeechProgress = { charIndex:Number(event.charIndex)||0, charLength:Number(event.charLength)||1, at:performance.now() }; };
-          utterance.onboundary = event => { window.__shaynAvatarSpeechProgress = { charIndex:Number(event.charIndex)||0, charLength:Number(event.charLength)||1, at:performance.now() }; };
-      utterance.onend = resolve;
+          utterance.onboundary = event => {
+            window.__shaynAvatarSpeechProgress = {
+              charIndex: Number(event.charIndex) || 0,
+              charLength: Number(event.charLength) || 1,
+              at: performance.now()
+            };
+          };
+          utterance.onend = resolve;
           utterance.onerror = () => reject(new Error('Browser TTS failed'));
           synth.resume?.();
           synth.speak(utterance);
@@ -559,22 +564,9 @@ async function speakWithIndependentTts(text) {
     }
   }
 
-  if (!shaynTtsAudio) {
-    shaynTtsAudio = new Audio();
-    shaynTtsAudio.preload = 'auto';
-    shaynTtsAudio.playsInline = true;
-  }
-  for (const chunk of chunks) {
-    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(chunk);
-    shaynTtsAudio.src = url;
-    shaynTtsAudio.volume = 1;
-    await new Promise((resolve, reject) => {
-      shaynTtsAudio.onended = resolve;
-      shaynTtsAudio.onerror = () => reject(new Error('TTS audio unavailable'));
-      Promise.resolve(shaynTtsAudio.play()).catch(reject);
-    });
-  }
-  return true;
+  // No external Google TTS fallback here: on mobile it can produce a short
+  // earcon/partial playback instead of the requested sentence.
+  return false;
 }
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
@@ -619,10 +611,11 @@ function speakShayn(text) {
       if (voiceActive) {
         updateVoiceCallOverlay(true, 'گوش می‌دم...');
         // If recognition ended while TTS was speaking, restart it now that audio is done.
-        window.setTimeout(() => {
-          if (!voiceActive || voiceSpeaking) return;
+        window.clearTimeout(window.__shaynVoiceRestartTimer);
+        window.__shaynVoiceRestartTimer = window.setTimeout(() => {
+          if (!voiceActive || voiceSpeaking || voiceListening) return;
           try { voiceRecognition?.start(); } catch (_) {}
-        }, 300);
+        }, 650);
       }
     });
 }
@@ -637,6 +630,8 @@ async function stopVoiceConversation() {
   voiceActive = false;
   voiceReplyMode = false;
   voiceSpeaking = false;
+  window.clearTimeout(window.__shaynVoiceRestartTimer);
+  window.__shaynVoiceRestartTimer = null;
   try { voiceRecognition?.stop(); } catch (_) {}
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   try { window.ShaynAndroid?.stopTextToSpeech?.(); } catch (_) {}
