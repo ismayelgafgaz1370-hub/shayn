@@ -25,7 +25,7 @@ let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m)
 let llmRouter = null;
 let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=286').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const voicePipelineReady = import('./voicePipeline.js?v=307').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -46,10 +46,10 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=305').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=305').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=305').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=306')
+let liveKitReady = import('./liveKitVoiceAgent.js?v=307').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
+let voiceAgentReady = import('./voiceAgent.js?v=307').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=307').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+let shaynCoreReady = import('./shaynCoreServices.js?v=307')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -546,7 +546,7 @@ async function speakWithIndependentTts(text) {
 }
 function speakShayn(text) {
   const message = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!message || !voiceActive) return;
+  if (!message) return;
   voiceSpeaking = true;
   updateVoiceCallOverlay(true, 'شاین در حال صحبت است...');
   shaynTtsQueue = shaynTtsQueue
@@ -1117,7 +1117,7 @@ async function analyzeVisionFrame(imageData) {
     if (reply && visionActive) {
       renderMessages(reply, 'agent');
       if (shaynServices?.shaynCore) await shaynServices.shaynCore.rememberConversation('assistant', reply);
-      if (voiceActive && !liveKitSession) speakShayn(reply);
+      if (!liveKitSession) speakShayn(reply);
       if (status) status.textContent = 'Vision Agent تصویر را تحلیل کرد و آماده نگاه بعدی است.';
     }
   } catch (error) {
@@ -1773,7 +1773,7 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
         const reply = parts.join('\\n');
         renderMessages(reply || String(locationResult.response), 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', reply || String(locationResult.response));
-        if (options.speakReply && voiceActive) speakShayn(reply || String(locationResult.response));
+        if (options.speakReply) speakShayn(reply || String(locationResult.response));
         return true;
       } catch (_) {
         const reply = String(locationResult.response || 'موقعیت دریافت شد.');
@@ -1967,7 +1967,7 @@ async function handleUserInput(userInput, options = {}) {
           ? ({image:'تصویر تولید و نمایش داده شد.',video:'ویدئو تولید شد و در گفتگو نمایش داده شد.',gif:'GIF تولید شد و در گفتگو نمایش داده شد.',chart:'نمودار ساخته و نمایش داده شد.',audio:'فایل صوتی آماده شد.',file:'فایل آماده شد.'}[coreResult.type] || 'خروجی رسانه‌ای آماده شد.')
           : coreReply;
         if (shaynCore) await shaynCore.rememberConversation('assistant', mediaSummary);
-        if (options.speakReply && voiceActive && !isSpecialCoreResult) speakShayn(coreReply);
+        if (options.speakReply && !isSpecialCoreResult) speakShayn(coreReply);
         return;
       }
     }
@@ -1995,7 +1995,7 @@ async function handleUserInput(userInput, options = {}) {
             .trim());
           renderMessages(naturalLiveReply, 'agent');
           if (shaynCore) await shaynCore.rememberConversation('assistant', liveDataText);
-          if (options.speakReply && voiceActive) speakShayn(liveDataText);
+          if (options.speakReply) speakShayn(liveDataText);
           return;
         }
         if (liveDataError && /(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کوین|اتریوم|سولانا|پپه|pepe|usd|eur|gbp|try|usdt)/i.test(routingText)) {
@@ -2004,7 +2004,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=306');
+            services = await import('./shaynCoreServices.js?v=307');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
@@ -2014,7 +2014,7 @@ async function handleUserInput(userInput, options = {}) {
         const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
-        if (options.speakReply && voiceActive) speakShayn(liveReply);
+        if (options.speakReply) speakShayn(liveReply);
       } catch (liveError) {
         const requestedAsset = /یورو|\beur\b/i.test(routingText) ? 'یورو' : /دلار(?!\s*کانادا)|\busd\b/i.test(routingText) ? 'دلار' : /پوند|\bgbp\b/i.test(routingText) ? 'پوند' : /لیر|\btry\b/i.test(routingText) ? 'لیر' : /تتر|\busdt\b/i.test(routingText) ? 'تتر' : 'این قیمت';
         const diagnostic = [coreExecutionError, liveError]
@@ -2114,7 +2114,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (options.speakReply && voiceActive) speakShayn(assistantReply);
+    if (options.speakReply) speakShayn(assistantReply);
   } catch (error) {
     const errorMessage=error?.message||String(error);
     const diagnostics={
@@ -2145,6 +2145,7 @@ async function handleUserInput(userInput, options = {}) {
 }
 
 async function sendMessage(text = inputEl?.value || '', options = {}) {
+  options = { speakReply: true, ...options };
   const message = String(text).trim();
   if (!shaynPoweredOn || !message || sending) return;
   sending = true;
@@ -2152,7 +2153,7 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   if (sendBtn) sendBtn.disabled = true;
   const beforeCount = messagesEl?.children?.length || 0;
   try {
-    voiceReplyMode = !!options.speakReply && voiceActive;
+    voiceReplyMode = !!options.speakReply;
     await handleUserInput(message, options);
   } finally {
     voiceReplyMode = false;
