@@ -1,5 +1,5 @@
-const CACHE_NAME = 'shayn-shell-v279';
-const STABLE_CACHE = 'shayn-stable-v279';
+const CACHE_NAME = 'shayn-shell-v280';
+const STABLE_CACHE = 'shayn-stable-v280';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
 const cacheUrl = (file) => new URL(file + '?v=279', BASE).href;
@@ -14,6 +14,7 @@ const SHELL_FILES = [
   'js/shaynCoreServices.js',
   'js/memoryManager.js',
   'js/shaynPracticalKnowledge.js',
+  'js/shayn90Knowledge.js',
   'js/learningEngine.js',
   'js/localIntelligenceCore.js',
   'js/offlineCore.js',
