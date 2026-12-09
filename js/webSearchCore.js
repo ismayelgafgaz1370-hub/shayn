@@ -227,7 +227,7 @@ async function loadShaynIndex() {
 
 function nativeSearch(items, query, maxResults) {
   const q = normalizeQuery(query).toLocaleLowerCase();
-  const terms = q.split(/\\s+/).filter(term => term.length > 1);
+  const terms = q.split(/\s+/).filter(term => term.length > 1);
   const iranFocus = /^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
   const scored = items.map((item, index) => {
     const haystack = [
