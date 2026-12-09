@@ -49,7 +49,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=286').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=285').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=285').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=286')
+let shaynCoreReady = import('./shaynCoreServices.js?v=287')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -73,6 +73,14 @@ window.shaynAndroid = {
   startSnappRide: (request) => window.ShaynAndroid?.startSnappRide?.(request) ?? false,
   openApp: (packageName) => window.ShaynAndroid?.openApp?.(packageName) ?? false,
   openUrl: (url) => window.ShaynAndroid?.openUrl?.(url) ?? false,
+  requestDeviceCommunicationPermissions: () => window.ShaynAndroid?.requestDeviceCommunicationPermissions?.() ?? false,
+  hasDeviceCommunicationPermissions: () => window.ShaynAndroid?.hasDeviceCommunicationPermissions?.() || '{}',
+  findContactsJson: (query) => window.ShaynAndroid?.findContactsJson?.(String(query || '')) || '[]',
+  findSmsJson: (query) => window.ShaynAndroid?.findSmsJson?.(String(query || '')) || '[]',
+  readCallLogJson: (limit) => window.ShaynAndroid?.readCallLogJson?.(Number(limit) || 30) || '[]',
+  sendSms: (phone, message) => window.ShaynAndroid?.sendSms?.(String(phone || ''), String(message || '')) ?? false,
+  makePhoneCall: (phone) => window.ShaynAndroid?.makePhoneCall?.(String(phone || '')) ?? false,
+  openTelegramAndSend: (contact, message) => window.ShaynAndroid?.openTelegramAndSend?.(String(contact || ''), String(message || '')) ?? false,
   supportsNativeAudio: () => !!(window.ShaynAndroid?.speakText && window.ShaynAndroid?.startSpeechRecognition),
   speakText: (text, id) => window.ShaynAndroid?.speakText?.(String(text || ''), String(id || '')) ?? false,
   stopTextToSpeech: () => window.ShaynAndroid?.stopTextToSpeech?.(),
