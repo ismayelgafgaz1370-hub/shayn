@@ -69,6 +69,16 @@ export const chartAgent = Object.freeze({
   async generate(spec={}) {
     let value = spec;
     if (typeof spec === 'string') {
+      const lines = String(spec).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).split(/\n|؛|;/).map(x=>x.trim()).filter(Boolean);
+      const localRows = lines.map(line => {
+        const match = line.match(/^(.{1,60}?)[\s,:،\t]+(-?\d+(?:[.,]\d+)?)\s*$/);
+        return match ? { category:match[1].trim(), value:Number(match[2].replace(',','.')) } : null;
+      }).filter(Boolean);
+      if (localRows.length >= 2) {
+        value = { chartType:'bar', meta:{title:'نمودار شاین'}, xKey:'category', series:[{dataKey:'value',label:'مقدار'}], data:localRows };
+      }
+    }
+    if (typeof spec === 'string' && !Array.isArray(value?.data)) {
       const { llmRouter } = await import('./llmRouter.js?v=170');
       const generated = await llmRouter.generate([
         { role:'system', content:'از متن کاربر داده‌های لازم برای یک نمودار را استخراج کن. فقط JSON معتبر بده با ساختار: {"chartType":"bar|line|pie|scatter","meta":{"title":"..."},"xKey":"category","series":[{"dataKey":"value","label":"..."}],"data":[{"category":"...","value":0}]}. اگر داده عددی کافی نیست، داده نساز و JSON با data:[] برگردان.' },
