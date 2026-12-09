@@ -1928,7 +1928,8 @@ async function handleUserInput(userInput, options = {}) {
         'منفی: ' + (understood.negated ? 'بله' : 'خیر') + ' | مؤدبانه: ' + (understood.polite ? 'بله' : 'خیر') + ' | فوری: ' + (understood.urgent ? 'بله' : 'خیر') + '\n' +
         (understood.needsClarification ? 'ابهام: ' + (understood.ambiguity?.reason || 'نیاز به شفاف‌سازی') + '\n' : '')
       : '';
-    const contextText = [recentConversation, colloquialContext, retrievedKnowledgeContext, dedicatedLearningContext, localReasoningContext].filter(Boolean).join('\n\n').slice(-20000);\n    const cognitive = shaynCognitiveOrchestrator || await shaynCognitiveOrchestratorReady;
+    const contextText = [recentConversation, colloquialContext, retrievedKnowledgeContext, dedicatedLearningContext, localReasoningContext].filter(Boolean).join('\n\n').slice(-20000);
+    const cognitive = shaynCognitiveOrchestrator || await shaynCognitiveOrchestratorReady;
     const frontier = shaynFrontierCapabilityLayer || await shaynFrontierCapabilityReady;
     const frontierPlan = frontier?.plan?.(originalUserInput, contextText) || null;
     const spiderArchitecture = shaynSpiderArchitecture || await shaynSpiderArchitectureReady;
