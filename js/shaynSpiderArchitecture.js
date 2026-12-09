@@ -1,0 +1,80 @@
+// Shayn Spider Architecture v286
+// Central-hub architecture: Shayn Core is the coordinator; memories, knowledge,
+// reasoning, retrieval, tools and modalities are connected through explicit ports.
+
+const clean=v=>String(v??'').trim();
+
+const RINGS = Object.freeze({
+  core: ['shayn-core'],
+  cognitive: ['reasoning-98','knowledge-98','memory','learning','planning','verification'],
+  intelligence: ['knowledge-retrieval','ai-ecosystem','global-knowledge','archive-memory'],
+  capabilities: ['web','news','vision','image-generation','files','documents','voice','translation','coding','tools'],
+  external: ['live-data','cloud-models','approved-agents','services']
+});
+
+const NODES = Object.freeze([
+ {id:'shayn-core',label:'هسته اصلی شاین',ring:'core',kind:'core',role:'مرکز تصمیم‌گیری و هماهنگی'},
+ {id:'reasoning-98',label:'استدلال ۹۸',ring:'cognitive',kind:'cognitive',role:'تحلیل، مقایسه، علیت، مثال نقض و راستی‌آزمایی'},
+ {id:'knowledge-98',label:'دانش ۹۸',ring:'cognitive',kind:'cognitive',role:'اعتبار، تازگی، پوشش و provenance'},
+ {id:'memory',label:'حافظه',ring:'cognitive',kind:'memory',role:'حافظه گفتگو و دانش'},
+ {id:'learning',label:'یادگیری',ring:'cognitive',kind:'learning',role:'اصلاح و یادگیری از بازخورد'},
+ {id:'planning',label:'برنامه‌ریزی',ring:'cognitive',kind:'cognitive',role:'شکستن هدف به زیرمسئله'},
+ {id:'verification',label:'کنترل کیفیت',ring:'cognitive',kind:'cognitive',role:'بررسی پاسخ پیش از تحویل'},
+ {id:'knowledge-retrieval',label:'بازیابی دانش',ring:'intelligence',kind:'retrieval',role:'بازیابی و rerank'},
+ {id:'ai-ecosystem',label:'دانش مدل‌های AI',ring:'intelligence',kind:'knowledge',role:'مستندات و مدل‌کارت‌های عمومی'},
+ {id:'global-knowledge',label:'دانش جهانی',ring:'intelligence',kind:'knowledge',role:'منابع عمومی معتبر'},
+ {id:'archive-memory',label:'حافظه آرشیوی',ring:'intelligence',kind:'memory',role:'حافظه حجیم و شاردشده'},
+ {id:'web',label:'وب',ring:'capabilities',kind:'tool',role:'جستجوی اینترنت'},
+ {id:'news',label:'اخبار',ring:'capabilities',kind:'tool',role:'اطلاعات زمان‌مند'},
+ {id:'vision',label:'بینایی',ring:'capabilities',kind:'modality',role:'درک تصویر'},
+ {id:'image-generation',label:'تولید تصویر',ring:'capabilities',kind:'modality',role:'تولید تصویر'},
+ {id:'files',label:'فایل',ring:'capabilities',kind:'tool',role:'تحلیل فایل'},
+ {id:'documents',label:'اسناد',ring:'capabilities',kind:'tool',role:'PDF/Word/Excel/PowerPoint'},
+ {id:'voice',label:'صوت',ring:'capabilities',kind:'modality',role:'STT/TTS/تماس'},
+ {id:'translation',label:'ترجمه',ring:'capabilities',kind:'capability',role:'ترجمه چندزبانه'},
+ {id:'coding',label:'کدنویسی',ring:'capabilities',kind:'capability',role:'تحلیل و تولید کد'},
+ {id:'tools',label:'ابزارها',ring:'capabilities',kind:'tool',role:'اجرای عملیات واقعی'},
+ {id:'live-data',label:'داده زنده',ring:'external',kind:'external',role:'منابع جاری'},
+ {id:'cloud-models',label:'مدل‌های ابری',ring:'external',kind:'external',role:'مسیر کمکی مدل‌ها'},
+ {id:'approved-agents',label:'Agentهای مجاز',ring:'external',kind:'external',role:'ایزوله و تحت کنترل هسته'},
+ {id:'services',label:'سرویس‌ها',ring:'external',kind:'external',role:'API و خدمات خارجی'}
+]);
+
+const LINKS = Object.freeze([
+ ['shayn-core','reasoning-98'],['shayn-core','knowledge-98'],['shayn-core','memory'],['shayn-core','learning'],
+ ['shayn-core','planning'],['shayn-core','verification'],
+ ['reasoning-98','knowledge-retrieval'],['reasoning-98','verification'],['knowledge-98','knowledge-retrieval'],
+ ['knowledge-98','global-knowledge'],['memory','archive-memory'],['learning','memory'],
+ ['knowledge-retrieval','global-knowledge'],['knowledge-retrieval','ai-ecosystem'],
+ ['archive-memory','global-knowledge'],['archive-memory','ai-ecosystem'],
+ ['shayn-core','web'],['shayn-core','news'],['shayn-core','vision'],['shayn-core','image-generation'],
+ ['shayn-core','files'],['shayn-core','documents'],['shayn-core','voice'],['shayn-core','translation'],
+ ['shayn-core','coding'],['shayn-core','tools'],
+ ['web','live-data'],['news','live-data'],['tools','services'],['tools','cloud-models'],
+ ['shayn-core','cloud-models'],['shayn-core','approved-agents']
+]);
+
+export const shaynSpiderArchitecture = {
+ id:'shayn-spider-architecture',
+ version:286,
+ center:'shayn-core',
+ rings:RINGS,
+ nodes:NODES,
+ links:LINKS,
+ getNode(id){ return NODES.find(n=>n.id===clean(id)) || null; },
+ neighbors(id){
+   const key=clean(id);
+   return LINKS.flatMap(([a,b])=>a===key?[b]:b===key?[a]:[]);
+ },
+ status(){
+   return {
+     version:this.version, center:this.center,
+     nodeCount:NODES.length, linkCount:LINKS.length,
+     rings:Object.fromEntries(Object.entries(RINGS).map(([k,v])=>[k,v.length])),
+     centralControl:true, agentIsolation:true, memoryConnected:true,
+     reasoningConnected:true, knowledgeConnected:true
+   };
+ }
+};
+
+if(typeof window!=='undefined') window.shaynSpiderArchitecture=shaynSpiderArchitecture;
