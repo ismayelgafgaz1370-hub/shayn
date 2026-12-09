@@ -257,11 +257,14 @@ export class LLMRouter {
     }
 
     if (!available.length) {
+      const offline = shaynOfflineCore || await offlineCoreReady;
+      const offlineText = offline ? await offline.respond(userMessage) : 'هسته آفلاین شاین بارگذاری نشد؛ پاسخ‌گویی محلی در دسترس نیست.';
       return {
-        text: 'موتورهای آنلاین شاین در دسترس نیستند. هسته آفلاین فعلاً از مسیر پاسخ‌گویی خارج شده است.',
-        provider: 'unavailable',
-        model: 'none',
-        core: 'unavailable'
+        text: offlineText,
+        provider: 'offline',
+        model: 'local-core',
+        core: 'offline',
+        coreDecision: { primary: 'offline', reason: 'هیچ موتور ابری تنظیم نشده؛ هسته محلی فعال شد.' }
       };
     }
 
@@ -320,18 +323,21 @@ export class LLMRouter {
       }
     }
 
+    const offline = shaynOfflineCore || await offlineCoreReady;
+    const offlineText = offline ? await offline.respond(userMessage) : 'همه موتورهای آنلاین ناموفق شدند و هسته آفلاین نیز بارگذاری نشد.';
     return {
-      text: 'موتورهای آنلاین شاین موفق به پاسخ‌گویی نشدند. هسته آفلاین فعلاً از مسیر پاسخ‌گویی خارج است.',
-      provider: 'unavailable',
-      model: 'none',
-      core: 'unavailable',
+      text: offlineText,
+      provider: 'offline-fallback',
+      model: 'local-core',
+      core: 'offline',
       cloudErrors: errors,
+      coreDecision: { primary: 'offline', reason: 'پس از شکست همه مسیرهای ابری، پاسخ محلی فعال شد.' },
       problemReport: {
         hasProblem: true,
         section: 'موتورهای هوش ابری',
-        title: 'همه موتورهای ابری ناموفق بودند',
+        title: 'پاسخ از هسته آفلاین',
         details: errors,
-        message: 'شاین فقط مسیر آنلاین را امتحان کرد؛ هسته آفلاین حذف نشده اما فعلاً در مسیر پاسخ‌گویی فعال نیست.'
+        message: 'هسته آفلاین پس از شکست موتورهای ابری پاسخ داد.'
       }
     };
   }
