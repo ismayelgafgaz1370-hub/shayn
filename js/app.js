@@ -1382,7 +1382,7 @@ function normalizeApiKey(value) {
 const API_KEY_INPUT_MAP = {
   geminiApiKey:'shayn.gemini_api_key', openrouterApiKey:'shayn.openrouter_api_key', cloudflareAiKey:'shayn.cloudflare_ai_api_key',
   nvidiaNimKey:'shayn.nvidia_nim_api_key', openaiApiKey:'shayn.openai_api_key', githubApiKey:'shayn.github_api_key',
-  telegramApiKey:'shayn.telegram_api_key', replicateApiKey:'shayn.replicate_api_key', falApiKey:'shayn.fal_api_key', pollinationsApiKey:'shayn.pollinations_api_key', tavilyApiKeyPanel:'shayn.tavily_api_key',
+  telegramApiKey:'shayn.telegram_api_key', replicateApiKey:'shayn.replicate_api_key', falApiKey:'shayn.fal_api_key', pollinationsApiKey:'shayn.pollinations_api_key', agnesApiKey:'shayn.agnes_api_key', cloudflareAccountId:'shayn.cloudflare_account_id', cloudflareApiToken:'shayn.cloudflare_api_token', tavilyApiKeyPanel:'shayn.tavily_api_key',
   braveSearchApiKey:'shayn.brave_search_api_key', groqApiKeyPanel:'shayn.groq_api_key', grokApiKey:'shayn.grok_api_key',
   hiphapApiKey:'shayn.hiphap_api_key', anthropicApiKey:'shayn.anthropic_api_key', deepseekApiKey:'shayn.deepseek_api_key',
   mistralApiKey:'shayn.mistral_api_key', perplexityApiKey:'shayn.perplexity_api_key', togetherApiKey:'shayn.together_api_key',
