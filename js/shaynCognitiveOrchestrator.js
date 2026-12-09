@@ -2,6 +2,8 @@
 // Coordinates intent analysis, retrieval, evidence planning, verification and quality gates.
 // Private chain-of-thought is never exposed.
 
+import { shaynFrontierCapabilityLayer } from './shaynFrontierCapabilityLayer.js?v=287';
+
 const normalize=v=>String(v||'').normalize('NFKC').trim();
 const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
 const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,/today|now|current|latest|news|price|rate|live/i];
@@ -58,10 +60,12 @@ function qualityGate(answer,userText,meta={}){
  if(meta.asksWhy&&!/(چون|زیرا|دلیل|علت|because|reason)/i.test(a))issues.push('why_unaddressed');
  if(meta.asksCompare&&!/(تفاوت|مزیت|عیب|بهتر|مقایسه|در مقابل|فرق)/i.test(a))issues.push('comparison_unaddressed');
  if(meta.asksNumber&&!/[0-9۰-۹]/.test(a)&&/چقدر|چند|عدد|درصد/i.test(u))issues.push('numeric_unaddressed');
- return {pass:issues.length===0,score:Math.max(0,100-issues.length*15),issues};
+ const frontier=shaynFrontierCapabilityLayer.validateResult(answer,userText,{fresh:meta.needsFresh,number:meta.asksNumber,code:meta.domain==='programming'});
+ return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:285,
+ version:287,
+ frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
  buildExecutionGuidance,
