@@ -2036,6 +2036,28 @@ async function executeNaturalDeviceCommand(userText) {
     }
   };
 
+  if (/(?:دسترسی|کنترل).*(?:کل گوشی|همه گوشی|تمام گوشی|گوشی کامل)|(?:کل گوشی|تمام گوشی).*(?:دسترسی|کنترل)/i.test(text)) {
+    if (native?.requestAllDevicePermissions) {
+      native.requestAllDevicePermissions();
+      return 'درخواست مجوزهای اصلی گوشی باز شد. بعد از تأیید، برای کنترل برنامه‌ها و رابط کاربری، Accessibility شاین را هم فعال کن.';
+    }
+  }
+
+  if (/(?:اعلان|نوتیفیکیشن).*(?:بخون|بخوان|نشون|نشان|لیست)|(?:اعلان|نوتیفیکیشن).*(?:گوشی|گوشی‌ام)/i.test(text) && native?.notifications) {
+    if (!native.isNotificationAccessEnabled?.()) {
+      native.openNotificationAccessSettings?.();
+      return 'برای خواندن اعلان‌های گوشی، دسترسی اعلان‌های شاین را در تنظیمات فعال کن؛ بعد دوباره دستور را بگو.';
+    }
+    const list = native.notifications(50);
+    return list.length ? list.map((x,i) => (i+1)+'. '+(x.title || x.package || 'اعلان')+' — '+(x.text || '')).join('\\n') : 'اعلان فعالی پیدا نشد.';
+  }
+
+  if (/(?:وضعیت|دسترسی).*(?:گوشی|دستگاه)|(?:گوشی|دستگاه).*(?:وضعیت|دسترسی)/i.test(text) && native?.deviceAccessStatus) {
+    const p = native.deviceAccessStatus();
+    const yes = k => p[k] ? 'فعال' : 'خاموش';
+    return 'کنترل دستگاه: '+yes('deviceControl')+'\\nAccessibility: '+yes('accessibility')+'\\nاعلان‌ها: '+yes('notifications')+'\\nمخاطبین: '+yes('contacts')+'\\nپیامک خواندن: '+yes('readSms')+'\\nپیامک ارسال: '+yes('sendSms')+'\\nتماس: '+yes('call')+'\\nمیکروفن: '+yes('microphone')+'\\nدوربین: '+yes('camera')+'\\nموقعیت مکانی: '+yes('location');
+  }
+
   const parseContacts = (query) => {
     try {
       const raw = native.findContactsJson?.(String(query || '').trim()) || '[]';
