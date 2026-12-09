@@ -71,7 +71,7 @@ export class ShaynCoreManager {
   choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
     const value = normalize(text);
     const mediaCore = chooseSpecializedCore(value);
-    const mediaRequest = /(?:عکس|تصویر|فیلم|ویدئو|ویدیو|صدا|صوت|میکروفون|میکروفن|ویس|فایل|pdf|word|docx|excel|xlsx|powerpoint|pptx|csv|نمودار|چارت|chart|گراف)/i.test(value);
+    const mediaRequest = /(?:عکس|تصویر|فیلم|ویدئو|ویدیو|گیف|گیفت|gif|صدا|صوت|میکروفون|میکروفن|ویس|فایل|pdf|word|docx|excel|xlsx|powerpoint|pptx|csv|نمودار|چارت|chart|گراف)/i.test(value);
     const agent = /(?:انجام بده|خودت انجام|بخر|رزرو|سفارش|پرداخت|ارسال کن|باز کن|اجرا کن|روشن کن|خاموش کن|مرحله به مرحله)/.test(value);
     const complex = value.length > 180 || /(?:تحلیل|بررسی|مقایسه|چرا|چگونه|از صفر|سپس|بعدش|همزمان)/.test(value);
 
