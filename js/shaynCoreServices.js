@@ -2496,12 +2496,14 @@ export class ShaynCore {
         'از ساختن اطلاعات، لینک، منبع یا نتیجه جعلی خودداری کن. ' +
         'اگر درخواست به داده زنده یا ابزار واقعی نیاز دارد، آن را انجام نده و فقط وقتی مسیر ابزار در هسته اصلی وجود دارد از همان مسیر استفاده کن. ' +
         (recentConversation ? '\\nحافظه و زمینه مرتبط:\\n' + recentConversation : '');
-      const localResult = await localChat.generate([
+      const chatMessages = [
         { role: 'system', content: systemPrompt },
+        ...recentTurns.filter(turn => turn.content !== userText),
         { role: 'user', content: userText }
-      ], {
-        max_new_tokens: userText.length > 500 ? 480 : 320,
-        temperature: 0.62,
+      ].slice(-14);
+      const localResult = await localChat.generate(chatMessages, {
+        max_new_tokens: userText.length > 500 ? 560 : 380,
+        temperature: 0.58,
         top_p: 0.9,
         repetition_penalty: 1.08
       });
