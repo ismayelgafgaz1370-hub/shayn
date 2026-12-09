@@ -49,7 +49,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=305').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=305').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=305').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=287')
+let shaynCoreReady = import('./shaynCoreServices.js?v=306')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -64,6 +64,9 @@ const $ = (selector) => document.querySelector(selector);
 window.shaynAndroid = {
   available: () => typeof window.ShaynAndroid !== 'undefined',
   openAccessibilitySettings: () => window.ShaynAndroid?.openAccessibilitySettings?.() ?? false,
+  openDateTimeSettings: () => window.ShaynAndroid?.openDateTimeSettings?.() ?? false,
+  openWifiSettings: () => window.ShaynAndroid?.openWifiSettings?.() ?? false,
+  openBluetoothSettings: () => window.ShaynAndroid?.openBluetoothSettings?.() ?? false,
   isAccessibilityEnabled: () => window.ShaynAndroid?.isAccessibilityEnabled?.() ?? false,
   isDeviceControlEnabled: () => window.ShaynAndroid?.isDeviceControlEnabled?.() ?? false,
   setDeviceControlEnabled: (value) => window.ShaynAndroid?.setDeviceControlEnabled?.(!!value) ?? false,
@@ -2001,7 +2004,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=170');
+            services = await import('./shaynCoreServices.js?v=306');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
