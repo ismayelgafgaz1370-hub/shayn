@@ -1582,15 +1582,16 @@ function saveApiKey(storageKey, inputId, label) {
   // هر کلید فقط زیر شناسه مخصوص خودش ذخیره می‌شود؛ ذخیره یک سرویس هیچ کلید سرویس دیگری را لمس نمی‌کند.
   localStorage.setItem(storageKey, entered);
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), entered);
-  // اگر همان کلیدِ قبلاً تأییدشده دوباره ذخیره شود، وضعیت اتصال حفظ می‌شود.
-  if (!existing || existing !== entered) setApiKeyConnectionPersisted(storageKey, false);
+  // کلید تأییدشده تا زمان حذف یا جایگزینی صریح، متصل باقی می‌ماند.
+  const samePreviouslyConnectedKey = !!existing && existing === entered && getApiKeyConnectionPersisted(storageKey);
+  if (!samePreviouslyConnectedKey) setApiKeyConnectionPersisted(storageKey, false);
   setPersistentApiKey(storageKey, entered);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = entered;
   input.value = entered;
-  apiKeyConnectionState.set(inputId, false);
-  setApiKeyLight(inputId, 'saved');
-  setApiKeyStatus(label, true, 'ذخیره شد');
-  notify('کلید ' + label + ' ذخیره شد.');
+  apiKeyConnectionState.set(inputId, samePreviouslyConnectedKey);
+  setApiKeyLight(inputId, samePreviouslyConnectedKey ? 'connected' : 'saved');
+  setApiKeyStatus(label, true, samePreviouslyConnectedKey ? 'اتصال قبلی حفظ شد' : 'ذخیره شد');
+  notify(samePreviouslyConnectedKey ? 'کلید ' + label + ' ذخیره شد و وضعیت اتصال قبلی حفظ شد.' : 'کلید ' + label + ' ذخیره شد.');
 }
 function setApiKeyStatus(label, ok, detail = '') {
   const box = $('#apiKeysStatus');
