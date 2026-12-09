@@ -65,7 +65,13 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
 
     @JavascriptInterface
     fun startSpeechRecognition(sessionId: String): Boolean {
-        if (sessionId.isBlank() || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
+        if (sessionId.isBlank()) return false
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            (context as? Activity)?.runOnUiThread {
+                (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 704)
+            }
+            return true
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return false
         (context as? Activity)?.runOnUiThread {
             try {
