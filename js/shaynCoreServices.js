@@ -1222,7 +1222,7 @@ export class IncomeAgent {
 }
 export const incomeAgent = new IncomeAgent();
 
-async function localDreamImageGeneration(prompt, options = {}) {
+export async function localDreamImageGeneration(prompt, options = {}) {
   const enabled = (() => { try { return localStorage.getItem('shayn.local_dream_enabled') !== '0'; } catch (_) { return true; } })();
   if (!enabled) throw Object.assign(new Error('Local Dream غیرفعال است.'), {provider:'Local Dream', status:0});
   let configuredBase = '';
@@ -2081,8 +2081,10 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       utterance.lang = 'fa-IR';
       speechSynthesis.speak(utterance);
       return 'پخش صدا شروع شد.';
-    case 'image_generation':
-      return JSON.stringify(await imageGenerationAgent.generateImage(userText, { memoryContext: getPersonalMemoryContext(memoryContext) }));
+    case 'image_generation': {
+      const image = await localDreamImageGeneration(userText, {});
+      return JSON.stringify(image);
+    }
     default:
       return null;
   }
