@@ -56,7 +56,7 @@ async function hydrateProviderKeys() {
 hydrateProviderKeys().catch(() => {});
 
 function thisProviderKeyNames() {
-  return ['shayn.openai_api_key','shayn.grok_api_key','shayn.groq_api_key','shayn.openrouter_api_key','shayn.tavily_api_key','shayn.deepseek_api_key','shayn.mistral_api_key','shayn.perplexity_api_key','shayn.together_api_key','shayn.fireworks_ai_api_key','shayn.gemini_api_key','shayn.anthropic_api_key'];
+  return ['shayn.openai_api_key','shayn.grok_api_key','shayn.groq_api_key','shayn.openrouter_api_key','shayn.brave_api_key','shayn.brave_search_api_key','shayn.deepseek_api_key','shayn.mistral_api_key','shayn.perplexity_api_key','shayn.together_api_key','shayn.fireworks_ai_api_key','shayn.gemini_api_key','shayn.anthropic_api_key'];
 }
 // موقتاً به درخواست مالک، موتورهای مکالمه ابری غیرفعال‌اند؛ کلیدها حفظ می‌شوند.
 const CLOUD_ENGINES_TEMP_DISABLED = false;
@@ -108,7 +108,7 @@ const coreManagerReady = import('./coreManager.js?v=301')
   .catch(e => { console.warn('Core manager unavailable:', e); return null; });
 
 let shaynWebSearch = null;
-const webSearchReady = import('./webSearchCore.js?v=334')
+const webSearchReady = import('./webSearchCore.js?v=335')
   .then(m => { shaynWebSearch = m.shaynWebSearch; return shaynWebSearch; })
   .catch(e => { console.warn('Shayn web search core unavailable:', e); return null; });
 
