@@ -5,6 +5,44 @@
 // 3) learning: corrections, feedback and successful patterns
 import { memoryManager } from './memoryManager.js?v=171';
 
+const SHAYN_CHAT_KNOWLEDGE = [
+  ['persian-language','فارسی، گفت‌وگوی فارسی، زبان، لحن، نگارش: پاسخ‌ها طبیعی، روان، دقیق و متناسب با لحن کاربر باشند؛ از ترجمه تحت‌اللفظی و عبارت‌های مصنوعی پرهیز شود.'],
+  ['conversation','گفتگو، سلام، احوالپرسی، تشکر، خداحافظی: پاسخ کوتاه و انسانی باشد و بی‌دلیل توضیح طولانی ندهد.'],
+  ['context','زمینه، حافظه، ادامه گفتگو: ابتدا پیام‌های نزدیک و دانش مرتبط بررسی شود و از تکرار پرسش‌هایی که پاسخشان در زمینه موجود است پرهیز شود.'],
+  ['reasoning','استدلال، منطق، تحلیل، حل مسئله: مسئله به اجزای کوچک تقسیم شود، فرض‌ها روشن باشند و نتیجه فقط بر پایه اطلاعات موجود ارائه شود.'],
+  ['uncertainty','اطمینان، شک، خطا: اگر اطلاعات کافی نیست، صادقانه گفته شود چه چیزی نامعلوم است و از ساختن پاسخ جعلی خودداری شود.'],
+  ['math','ریاضی، محاسبه، درصد، جمع، ضرب، تقسیم: محاسبه مرحله‌ای و دقیق انجام شود و نتیجه نهایی واضح باشد.'],
+  ['writing','نوشتن، بازنویسی، ویرایش، نامه، پیام، متن: متن نهایی آماده استفاده، متناسب با مخاطب و بدون حاشیه ارائه شود.'],
+  ['translation','ترجمه، فارسی، انگلیسی، ترکی، زبان‌ها: معنی، لحن و ساختار حفظ شود و ترجمه طبیعی باشد نه کلمه‌به‌کلمه.'],
+  ['summary','خلاصه، جمع‌بندی، مقاله، کتاب، فایل: نکات اصلی، نتیجه‌ها و موارد مهم استخراج شوند و جزئیات غیرضروری حذف شوند.'],
+  ['education','آموزش، توضیح، یادگیری: از ساده شروع شود، مثال مرتبط داده شود و سپس جزئیات فنی اضافه شود.'],
+  ['coding','کدنویسی، برنامه‌نویسی، خطا، جاوااسکریپت: ابتدا علت خطا مشخص شود، سپس کمترین تغییر لازم پیشنهاد یا اعمال شود و تغییرات نامرتبط انجام نشود.'],
+  ['files','فایل، PDF، Word، Excel، PowerPoint، سند: محتوای فایل باید از خود فایل خوانده شود؛ از حدس‌زدن محتوای ندیده خودداری شود.'],
+  ['web','اینترنت، جستجو، اخبار، قیمت، داده زنده: برای اطلاعات زمان‌مند باید منبع زنده استفاده شود؛ حافظه قدیمی جای داده زنده را نگیرد.'],
+  ['privacy','حریم خصوصی، کلید، رمز، اطلاعات حساس: اطلاعات محرمانه ذخیره یا بازتولید نشود و از نمایش اسرار خودداری شود.'],
+  ['tools','ابزار، اجرا، عملیات: اگر کار به ابزار واقعی نیاز دارد، نتیجه واقعی ابزار ملاک است و نباید اجرای خیالی ادعا شود.'],
+  ['chat-style','چت، پاسخ، گفتگو: پاسخ مستقیم به درخواست داده شود؛ گزارش‌های داخلی، خطاهای فنی و جزئیات معماری نباید بی‌دلیل وارد چت کاربر شوند.'],
+  ['follow-up','ابهام، سؤال ناقص: فقط وقتی ابهام واقعاً مانع انجام کار است سؤال تکمیلی پرسیده شود؛ در غیر این صورت بهترین تفسیر معقول اجرا شود.'],
+  ['quality','کیفیت پاسخ: دقت، ارتباط با سؤال، اختصار مناسب و پیوستگی با زمینه چهار معیار اصلی پاسخ هستند.']
+];
+
+async function seedChatKnowledge() {
+  await memoryManager.ready;
+  const existing = await memoryManager.listMemories('knowledge', 500);
+  const known = new Set((existing.memories || []).map(item => item.key));
+  let added = 0;
+  for (const [key, value] of SHAYN_CHAT_KNOWLEDGE) {
+    const memoryKey = 'core-chat:' + key;
+    if (known.has(memoryKey)) continue;
+    const result = await memoryManager.saveMemory(
+      memoryKey, value, 'knowledge', 'shayn_core_bootstrap', 5,
+      { memoryCore: 'knowledge', bootstrap: true, purpose: 'fluent_chat' }
+    );
+    if (result?.success) added++;
+  }
+  return added;
+}
+
 const safeText = value => String(value ?? '').trim();
 
 class ShaynMemoryCore {
@@ -22,6 +60,9 @@ class ShaynMemoryCore {
   async search(query, limit = 20) { return memoryManager.searchMemory(query, this.type, null, limit); }
   async list(limit = 100) { return memoryManager.listMemories(this.type, limit); }
 }
+
+// Prime the knowledge core once; all data remains in the user's local persistent memory.
+seedChatKnowledge().catch(error => console.warn('Shayn chat knowledge bootstrap skipped:', error?.message || error));
 
 export const shaynMemoryCores = {
   conversation: new ShaynMemoryCore('conversation', 'conversation', 'هسته حافظه گفتگو'),
