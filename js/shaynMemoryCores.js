@@ -88,20 +88,38 @@ export const shaynMemoryCores = {
   },
 
   async buildChatContext(query = '', maxItems = 30) {
-    const [conversation, knowledge, learning] = await Promise.all([
-      this.conversation.search(query, Math.max(8, Math.floor(maxItems * 0.4))),
-      this.knowledge.search(query, Math.max(8, Math.floor(maxItems * 0.4))),
-      this.learning.search(query, Math.max(6, Math.floor(maxItems * 0.2)))
+    const safeLimit = Math.max(12, Math.min(60, Number(maxItems) || 30));
+    const [conversation, knowledge, learning, personal, project] = await Promise.all([
+      this.conversation.search(query, Math.max(10, Math.floor(safeLimit * 0.28))),
+      this.knowledge.search(query, Math.max(10, Math.floor(safeLimit * 0.34))),
+      this.learning.search(query, Math.max(8, Math.floor(safeLimit * 0.16))),
+      memoryManager.searchMemory(query, 'personal_knowledge', null, Math.max(6, Math.floor(safeLimit * 0.12))),
+      memoryManager.searchMemory(query, 'project_context', null, Math.max(6, Math.floor(safeLimit * 0.10)))
     ]);
-    const format = (title, items) => items.map(item => {
+
+    // Keep a small recent dialogue window even when keyword search finds nothing.
+    // This makes follow-up questions ("اون قبلیه چی شد؟") understandable.
+    const recent = await memoryManager.getRecentConversationMessages(8).catch(() => []);
+
+    const format = (title, items) => (items || []).map(item => {
       const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
-      return '[' + title + '] ' + value.slice(0, 1600);
+      return '[' + title + '] ' + String(value || '').slice(0, 1800);
     });
-    return [
-      ...format('گفتگو', conversation.results || []),
-      ...format('دانش', knowledge.results || []),
-      ...format('یادگیری', learning.results || [])
-    ].join('\n');
+    const recentFormat = recent.map(item =>
+      '[گفتگوی اخیر] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)
+    );
+
+    const blocks = [
+      ...recentFormat,
+      ...format('گفتگو مرتبط', conversation.results || []),
+      ...format('دانش مرتبط', knowledge.results || []),
+      ...format('یادگیری', learning.results || []),
+      ...format('دانش شخصی مرتبط', personal.results || []),
+      ...format('زمینه پروژه مرتبط', project.results || [])
+    ];
+
+    // Remove exact duplicates while preserving the most useful ordering.
+    return [...new Set(blocks)].slice(0, safeLimit).join('\n');
   },
 
   status() {
