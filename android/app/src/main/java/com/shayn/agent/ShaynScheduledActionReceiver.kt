@@ -24,7 +24,8 @@ class ShaynScheduledActionReceiver : BroadcastReceiver() {
                 if (phone.isNotBlank() && message.isNotBlank() &&
                     context.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     try {
-                        @Suppress("DEPRECATION")\n                        val sms = SmsManager.getDefault()
+                        @Suppress("DEPRECATION")
+                        val sms = SmsManager.getDefault()
                         sms.sendTextMessage(phone, null, message, null, null)
                         notify(context, manager, 8001, "پیام شاین ارسال شد", "پیام زمان‌بندی‌شده به $phone ارسال شد", null)
                     } catch (_: Exception) {
