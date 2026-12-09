@@ -1,8 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v300';
+const CACHE_NAME = 'shayn-shell-v301';
 const STABLE_CACHE = 'shayn-stable-v266';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '?v=300', BASE).href;
+const cacheUrl = (file) => new URL(file + '?v=301', BASE).href;
 
 const SHELL_FILES = [
   'index.html',
@@ -14,6 +14,8 @@ const SHELL_FILES = [
   'js/shaynCoreServices.js',
   'js/memoryManager.js',
   'js/learningEngine.js',
+  'js/offlineLearning.js',
+  'js/mediaAgents.js',
   'js/localIntelligenceCore.js',
   'js/offlineCore.js',
   'js/coreManager.js',
