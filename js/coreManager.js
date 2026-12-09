@@ -1,7 +1,7 @@
 // Shayn Core Manager — unified routing across all core types.
 // This layer describes and selects the execution path without claiming an action was performed.
 
-import { chooseSpecializedCore, getSpecializedCoreStatus, shaynSpecializedCores } from './shaynSpecializedCores.js?v=258';
+import { chooseSpecializedCore, getSpecializedCoreStatus, shaynSpecializedCores } from './shaynSpecializedCores.js?v=301';
 
 const normalize = (value) => String(value || '')
   .normalize('NFKC').toLocaleLowerCase()
