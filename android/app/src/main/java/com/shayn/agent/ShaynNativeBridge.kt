@@ -23,11 +23,10 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
 
     init {
         nativeTts = TextToSpeech(context) { status ->
-            nativeTtsReady = status == TextToSpeech.SUCCESS
-            if (nativeTtsReady) {
-                nativeTts?.language = Locale("fa", "IR")
-                nativeTts?.setSpeechRate(0.82f)
-            }
+            val languageStatus = if (status == TextToSpeech.SUCCESS) nativeTts?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED else TextToSpeech.LANG_NOT_SUPPORTED
+            nativeTtsReady = status == TextToSpeech.SUCCESS && languageStatus >= TextToSpeech.LANG_AVAILABLE
+            if (nativeTtsReady) nativeTts?.setSpeechRate(0.82f)
+            dispatchJs("window.__shaynNativeTtsAvailability && window.__shaynNativeTtsAvailability($nativeTtsReady);")
         }
         nativeTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { dispatchTts(utteranceId, "start") }
