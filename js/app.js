@@ -1824,7 +1824,7 @@ async function handleUserInput(userInput, options = {}) {
   if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
     renderTitle('در حال ساخت تصویر...');
     try {
-      const mediaCoreModule = await import('./shaynSpecializedCores.js?v=331');
+      const mediaCoreModule = await import('./shaynSpecializedCores.js?v=338');
       const imageCore = mediaCoreModule?.shaynSpecializedCores?.image;
       if (!imageCore?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
       const imageResult = await imageCore.generate(normalizedInput, {
