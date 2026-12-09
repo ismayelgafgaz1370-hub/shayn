@@ -1249,7 +1249,7 @@ export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const model=options.model||'black-forest-labs/flux-schnell';
-    const enrichedPrompt=prompt+(options.memoryContext?'\nRelevant saved preferences (use only if relevant):\n'+options.memoryContext:'');
+    // Image prompts must stay isolated from chat memory/context so unrelated memories can never change the requested subject.\n    const enrichedPrompt=String(prompt||'').trim();
     const attempts=[];
     const recordFailure=(provider,error)=>{
       attempts.push({
@@ -1271,7 +1271,7 @@ export class ImageGenerationAgent {
         if(parts.length!==2) throw new Error('مدل Replicate باید به شکل owner/model باشد.');
         const owner=encodeURIComponent(parts[0]);
         const modelName=encodeURIComponent(parts[1]);
-        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'/api/replicate?path='+encodeURIComponent('/v1/models/'+owner+'/'+modelName+'/predictions');
+        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
         const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
         const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});
         if(!r.ok){
