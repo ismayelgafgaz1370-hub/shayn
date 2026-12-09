@@ -7,7 +7,7 @@ const pending = new Map();
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./js/shaynLocalChatWorker.js?v=268', { type: 'module' });
+  worker = new Worker('./js/shaynLocalChatWorker.js?v=271', { type: 'module' });
   worker.onmessage = (event) => {
     const data = event.data || {};
     if (data.type === 'status') {
@@ -34,8 +34,8 @@ function getWorker() {
 
 export const shaynLocalChatCore = {
   id: 'shayn-local-neural-chat',
-  name: 'هسته گفت‌وگوی عصبی محلی شاین',
-  model: 'onnx-community/Qwen2.5-0.5B-Instruct',
+  name: 'مدل زبانی مولد داخلی شاین',
+  model: 'onnx-community/Qwen3-4B-ONNX',
   ready: false,
 
   async generate(messages, options = {}) {
@@ -64,6 +64,7 @@ export const shaynLocalChatCore = {
       model: this.model,
       local: true,
       cloudRequired: false,
+      generative: true,
       available: true
     };
   }
