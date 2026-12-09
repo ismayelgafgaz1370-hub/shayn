@@ -1178,9 +1178,13 @@ export const incomeAgent = new IncomeAgent();
 async function localDreamImageGeneration(prompt, options = {}) {
   const enabled = (() => { try { return localStorage.getItem('shayn.local_dream_enabled') !== '0'; } catch (_) { return true; } })();
   if (!enabled) throw Object.assign(new Error('Local Dream غیرفعال است.'), {provider:'Local Dream', status:0});
-  let base = '';
-  try { base = String(localStorage.getItem('shayn.local_dream_url') || 'http://127.0.0.1:8081').trim().replace(/\/$/, ''); } catch (_) {}
-  if (!base) base = 'http://127.0.0.1:8081';
+  let configuredBase = '';
+  try { configuredBase = String(localStorage.getItem('shayn.local_dream_url') || '').trim().replace(/\/$/, ''); } catch (_) {}
+  if (window.ShaynAndroid && !configuredBase) {
+    const e = new Error('موتور Local Dream داخل APK نصب یا راه‌اندازی نشده است؛ آدرس 127.0.0.1 به‌تنهایی موتور تولید تصویر نیست.');
+    e.provider='Local Dream'; e.status=0; e.endpoint='not-installed'; throw e;
+  }
+  let base = configuredBase || 'http://127.0.0.1:8081';
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), Number(options.localDreamTimeoutMs) || 2500);
