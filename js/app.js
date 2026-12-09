@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=280', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=281', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -22,7 +22,7 @@ if ('serviceWorker' in navigator) {
 let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynLocalChatCore = null;
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=280')
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=281')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
