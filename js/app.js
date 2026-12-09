@@ -2023,7 +2023,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=307');
+            services = await import('./shaynCoreServices.js?v=333');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
