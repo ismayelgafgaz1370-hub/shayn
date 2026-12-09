@@ -213,12 +213,13 @@ export class ShaynWebSearchCore {
     const iranQuery = iranFocus && !/site:(?:[\w-]+\.)?ir\b/i.test(q) ? q + ' site:.ir' : q;
     if (!q) return { ok: false, provider: 'shayn-search-core', results: [], reason: 'عبارت جست‌وجو خالی است.' };
 
-    // Shayn Core is the search orchestrator. Run independent direct sources in parallel.
-    const [iranBrave, brave, duck] = await Promise.all([
-      iranFocus ? braveSearch(iranQuery, { ...options, country: 'IR', searchLang: 'fa', maxResults: Math.max(8, Number(options.maxResults) || 8) }) : Promise.resolve({ ok: false, results: [] }),
-      braveSearch(q, options),
-      duckDuckGoInstant(q)
-    ]);
+    // External search providers remain available in this file, but are disconnected
+    // from Shayn's active search route. They are not deleted.
+    const [iranBrave, brave, duck] = [
+      { ok: false, provider: 'brave', reason: 'مسیر Brave از شاین قطع است.', results: [] },
+      { ok: false, provider: 'brave', reason: 'مسیر Brave از شاین قطع است.', results: [] },
+      { ok: false, provider: 'duckduckgo', reason: 'مسیر DuckDuckGo از شاین قطع است.', results: [] }
+    ];
     let results = dedupeAndRank([...(iranBrave.results || []), ...(brave.results || []), ...(duck.results || [])], q, options.maxResults || 8);
     const providers = [];
     if (iranBrave.ok) providers.push('Brave-IR');
@@ -227,14 +228,9 @@ export class ShaynWebSearchCore {
 
     // Only after the independent core has tried direct sources do we use a secondary
     // external search service. This is a fallback, never an Agent and never Tavily.
-    let fallback = null;
-    if (results.length < 3) {
-      fallback = await perplexitySearch(q, options.maxResults || 6);
-      if (fallback.ok) {
-        results = dedupeAndRank([...results, ...(fallback.results || [])], q, options.maxResults || 8);
-        providers.push('Perplexity-fallback');
-      }
-    }
+    // Perplexity remains implemented for later use, but is disconnected
+    // from Shayn's active search route. It is not deleted.
+    let fallback = { ok: false, provider: 'perplexity', reason: 'مسیر Perplexity از شاین قطع است.', results: [] };
 
     const result = {
       ok: results.length > 0,
