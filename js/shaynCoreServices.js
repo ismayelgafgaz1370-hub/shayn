@@ -1596,7 +1596,7 @@ export class ImageGenerationAgent {
       }catch(error){recordFailure('Replicate',error);}
     }else recordFailure('Replicate',new Error('کلید Replicate تنظیم نشده است.'));
 
-    if(getKey('shayn.cloudflare_account_id')&&getKey('shayn.cloudflare_api_token')){
+    if(getKey('shayn.cloudflare_account_id')&&(getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_ai_api_key'))){
       try{
         const result=await cloudflareImageGeneration(enrichedPrompt,options);
         result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
