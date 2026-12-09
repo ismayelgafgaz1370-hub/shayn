@@ -1,12 +1,11 @@
 // شاین — هسته اصلی برنامه
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { taskManager } from './taskManager.js';
-import { AgentPlanner } from './agentPlanner.js';
-
+// Agent Planner is intentionally disconnected from Shayn Core for now.
 const shaynCoreKernel = {
   init() {
     this.capabilities = getCapabilityRegistry();
-    this.planner = new AgentPlanner(this.capabilities, taskManager);
+    this.planner = null;
     return true;
   },
   getCapabilities() {
