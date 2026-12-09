@@ -232,6 +232,7 @@ window.__shaynNativeTtsRange = (id, start, end) => {
 let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
 let voiceActive = false;
+let voiceListening = false;
 let voiceSpeaking = false;
 let liveKitSession = null;
 let liveKitAudioElements = [];
@@ -287,6 +288,7 @@ function getSpeechRecognition() {
 
   voiceRecognition.onstart = () => {
     voiceActive = true;
+    voiceListening = true;
     voiceBtnState(true);
     notify('مکالمه صوتی فعال شد؛ صحبت کن.');
   };
@@ -322,11 +324,12 @@ function getSpeechRecognition() {
     if (event.error !== 'aborted') console.warn('Shayn voice recognition:', event.error);
   };
   voiceRecognition.onend = () => {
+    voiceListening = false;
     // Android SpeechRecognizer ends individual listening segments normally.
     // That must never close the user's voice session.
     if (voiceActive) {
       const restart = () => {
-        if (!voiceActive || voiceSpeaking) return;
+        if (!voiceActive || voiceSpeaking || voiceListening) return;
         try { voiceRecognition.start(); } catch (_) {}
       };
       if (voiceSpeaking) {
@@ -341,6 +344,15 @@ function getSpeechRecognition() {
   return voiceRecognition;
 }
 
+// Keep the voice session alive even when Android/browser ends a recognition segment
+// without emitting a recoverable result. This is a segment restart, not a new session.
+setInterval(() => {
+  if (!voiceActive || voiceSpeaking || voiceListening || liveKitSession) return;
+  try { voiceRecognition?.start(); } catch (_) {}
+}, 900);
+
+// Local voice chat is the primary path. LiveKit is reserved for explicit live-call
+// infrastructure so a missing agent can never kick the user out of ordinary voice chat.
 function primeSpeechSynthesis() {
   const synth = window.speechSynthesis;
   if (!synth) return false;
@@ -782,20 +794,8 @@ async function toggleVoiceConversation() {
     return;
   }
 
-  // اول تلاش می‌کنیم تماس زنده واقعی LiveKit برقرار شود.
-  // اگر زیرساخت LiveKit/Agent در دسترس نباشد، به Voice Chat محلی برمی‌گردیم.
-  try {
-    unlockShaynAudio();
-    const liveStarted = await startLiveKitVoiceConversation();
-    if (liveStarted && liveKitSession) {
-      voiceReplyMode = false;
-      notify('تماس زنده صوتی شاین برقرار شد؛ مستقیم صحبت کن.');
-      return;
-    }
-  } catch (error) {
-    console.warn('Live voice unavailable; falling back to browser voice:', error);
-  }
-
+  // مکالمه صوتی معمولی باید فوراً و مستقل از LiveKit کار کند.
+  // LiveKit فقط برای تماس زنده اختصاصی استفاده می‌شود و نباید شروع Voice Chat را متوقف کند.
   const recognition = getSpeechRecognition();
   if (!recognition) {
     notify('تماس زنده در دسترس نبود و تبدیل گفتار به متن این مرورگر هم پشتیبانی نمی‌شود.', true);
