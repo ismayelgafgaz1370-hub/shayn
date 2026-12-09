@@ -1,4 +1,4 @@
-// Shayn Benchmark Engine v288
+// Shayn Benchmark Engine v290
 // Lightweight repeatable evaluation for the cognitive core.
 // It measures observable answer quality, not hidden reasoning.
 
@@ -28,7 +28,24 @@ export async function runShaynBenchmark(generate, options = {}) {
     }
   }
   const score = results.length ? Math.round(results.reduce((sum, item) => sum + item.score, 0) / results.length) : 0;
-  return { version: 288, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
+  return { version: 290, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
 }
 
 if (typeof window !== 'undefined') window.shaynBenchmark = { runShaynBenchmark, frontierNineTrackBenchmark };
+
+
+export function benchmarkScoreCard(results=[]){
+ const rows=Array.isArray(results)?results:[];
+ const by={};
+ for(const r of rows){
+  const d=r.domain||'general';
+  (by[d]??=[]).push(Number(r.score)||0);
+ }
+ const dimensions=Object.fromEntries(Object.entries(by).map(([k,v])=>[k,{
+  score:Math.round(v.reduce((a,b)=>a+b,0)/v.length),
+  tests:v.length,
+  passed:v.filter(x=>x>=70).length
+ }]));
+ const overall=rows.length?Math.round(rows.reduce((a,r)=>a+(Number(r.score)||0),0)/rows.length):0;
+ return {overall,dimensions,reproducible:true,measured:rows.length>0,rule:'فقط نتیجه اجرای واقعی آزمون معتبر است.'};
+}
