@@ -1,5 +1,5 @@
-import { memoryManager } from './memoryManager.js?v=170';
-import { learningEngine } from './learningEngine.js?v=170';
+import { memoryManager } from './memoryManager.js?v=171';
+import { learningEngine } from './learningEngine.js?v=171';
 import { independentSearchEngine } from './independentSearchEngine.js';
 import { shaynMemory } from './shaynMemory.js';
 // Shayn Core capability services for Shayn.
@@ -813,81 +813,166 @@ async function summarizeSearchResults(query, results, fallback = '') {
   return fallbackSearchSummary(query, results, fallback);
 }
 export class WebSearchEngine {
-  constructor(){this.cache=new Map();this.independent=independentSearchEngine;}
+  constructor(){this.cache=new Map();this.independent=independentSearchEngine;this.lastDiagnostics=[];}
+
   async search(query,options={}){
+    this.lastDiagnostics=[];
+    const text=String(query||'').trim();
+    const liveNews=isNewsSearchQuery(text) || options.forceLive===true;
     await this.independent.waitReady();
-    const localFirst=options.localOnly===true || options.independentFirst!==false;
+
+    // Latest/news requests must hit the network first; the local Shayn index is a
+    // persistent knowledge layer, not a substitute for today's news.
+    const localFirst=!liveNews && (options.localOnly===true || options.independentFirst!==false);
     if(localFirst){
-      const local=await this.independent.search(query,{limit:options.max_results||20});
+      const local=await this.independent.search(text,{limit:options.max_results||20});
       if(local.results.length && (options.localOnly===true || local.results.length>=Math.min(3,Number(options.max_results)||3))){
         const dataOut={answer:'از ایندکس مستقل شاین پیدا شد.',results:local.results,providers:['Shayn Independent Search Engine'],sourceCount:local.results.length,sourcesChecked:local.results.length,deepSearch:false,target:options.max_results||20,summaryOnly:false,independent:true};
-        this.cache.set(query,{data:dataOut,at:Date.now()});
+        this.cache.set(text,{data:dataOut,at:Date.now()});
         return dataOut;
       }
     }
-    const cached=this.cache.get(query);
-    if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;
-    const deep=options.deepSearch===true || /(?:خیلی کامل|جامع|عمیق|همه منابع|تمام منابع|deep research|deep search)/i.test(query);
-    const target=Math.min(20000,Math.max(20,Number(options.max_results)|| (deep?20000:20)));
+
+    const cached=this.cache.get(text);
+    if(!liveNews && cached && Date.now()-cached.at<(options.cacheTtlMs??60000)) return cached.data;
+
+    const deep=options.deepSearch===true || /(?:خیلی کامل|جامع|عمیق|همه منابع|تمام منابع|deep research|deep search)/i.test(text);
+    const target=Math.min(200,Math.max(7,Number(options.max_results)|| (deep?100:20)));
     const merged=[]; const seen=new Set(); const providerNames=new Set(); const answers=[];
-    const add=(data)=>{
-      if(!data) return;
-      if(data._provider) providerNames.add(data._provider);
-      if(data.answer) answers.push(data.answer);
-      for(const r of (data.results||[])){
-        const key=String(r.url||r.title||'').trim().toLowerCase();
-        if(!key||seen.has(key)) continue;
-        seen.add(key); merged.push({...r,provider:data._provider||'web'});
+    const add=(data,provider)=>{
+      if(!data)return;
+      const name=provider||data._provider||'web';
+      providerNames.add(name);
+      if(data.answer)answers.push(data.answer);
+      for(const row of (data.results||[])){
+        const url=unwrapSearchUrl(row?.url||'');
+        const title=String(row?.title||'').replace(/\\s+/g,' ').trim();
+        const key=(url||title).toLowerCase();
+        if(!key||seen.has(key))continue;
+        seen.add(key);
+        merged.push({...row,title,url,provider:name});
       }
     };
-    // Tavily و Brave از موتور جستجوی شاین حذف شده‌اند؛ دیگر هیچ مسیر استفاده‌ای از این دو سرویس وجود ندارد.
-    // کشف اولیه فقط از مسیرهای بدون این دو سرویس انجام می‌شود و نتایج بعداً در ایندکس مستقل شاین ذخیره می‌شوند.
-    if (!merged.length) {
-      try {
-        const url='https://api.duckduckgo.com/?q='+encodeURIComponent(query)+'&format=json&no_html=1&skip_disambig=1';
-        const data=await fetchLiveJson(url);
+
+    const runGdelt=async (q,label)=>{
+      const url='https://api.gdeltproject.org/api/v2/doc/doc?query='+encodeURIComponent(q)+'&mode=artlist&format=json&maxrecords=50&sort=HybridRel&timespan=1d';
+      try{
+        const data=await fetchLiveJson(url,{timeoutMs:12000});
+        const rows=Array.isArray(data?.articles)?data.articles.map(a=>({
+          title:a.title||'',
+          url:a.url||'',
+          content:[a.seendate,a.domain].filter(Boolean).join(' — '),
+          publishedAt:a.seendate||null,
+          domain:a.domain||''
+        })):[];
+        add({results:rows},'GDELT '+label);
+        this.lastDiagnostics.push({source:'GDELT '+label,status:rows.length?'success':'empty',sourcesChecked:rows.length});
+        return rows.length;
+      }catch(error){
+        this.lastDiagnostics.push({source:'GDELT '+label,status:'failed',error:error?.message||String(error)});
+        return 0;
+      }
+    };
+
+    // Iranian sources first for Persian users; then global sources for coverage.
+    if(liveNews){
+      const iranQuery=text+' site:.ir';
+      await runGdelt(iranQuery,'ایران');
+      await runGdelt(text,'جهانی');
+      await runGdelt(text+' AI OR artificial intelligence OR technology','فناوری');
+    }else{
+      await runGdelt(text,'عمومی');
+    }
+
+    // DuckDuckGo is retained as a lightweight no-key fallback.
+    if(merged.length<Math.min(7,target)){
+      try{
+        const url='https://api.duckduckgo.com/?q='+encodeURIComponent(text)+'&format=json&no_html=1&skip_disambig=1';
+        const data=await fetchLiveJson(url,{timeoutMs:10000});
         const discovered=[];
-        if(data?.AbstractText) discovered.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:data.AbstractText});
-        const topics=Array.isArray(data?.RelatedTopics)?data.RelatedTopics:[];
-        for(const item of topics){
-          if(discovered.length>=Math.min(20,target)) break;
-          if(item?.Text) discovered.push({title:item.Text.slice(0,120),url:item.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:item.Text});
+        if(data?.AbstractText)discovered.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'',content:data.AbstractText});
+        for(const item of (Array.isArray(data?.RelatedTopics)?data.RelatedTopics:[])){
+          if(discovered.length>=20)break;
+          if(item?.Text)discovered.push({title:item.Text.slice(0,160),url:item.FirstURL||'',content:item.Text});
           for(const nested of (item?.Topics||[])){
-            if(discovered.length>=Math.min(20,target)) break;
-            if(nested?.Text) discovered.push({title:nested.Text.slice(0,120),url:nested.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:nested.Text});
+            if(discovered.length>=20)break;
+            if(nested?.Text)discovered.push({title:nested.Text.slice(0,160),url:nested.FirstURL||'',content:nested.Text});
           }
         }
-        if(discovered.length) add({_provider:'DuckDuckGo',results:discovered});
-      } catch(error) { console.warn('DuckDuckGo discovery failed:',error?.message||error); }
+        add({results:discovered},'DuckDuckGo');
+        this.lastDiagnostics.push({source:'DuckDuckGo',status:discovered.length?'success':'empty',sourcesChecked:discovered.length});
+      }catch(error){
+        this.lastDiagnostics.push({source:'DuckDuckGo',status:'failed',error:error?.message||String(error)});
+      }
     }
-    const results=merged.slice(0,target);\n    // Every discovered result is also stored in Shayn's own local index. Future searches\n    // can therefore be answered by Shayn without calling an external search provider.\n    try { await this.independent.indexResults(results); } catch (_) {}
-    // Search broadly, but never dump the raw result list to the user.
-    // First collect evidence, then synthesize a short answer from the strongest sources.
-    let synthesized=answers[0]||'';
-    try {
-      const evidence=results.slice(0,120).map((r,i)=>[
-        '['+(i+1)+']',
-        r.title||'',
-        r.url||'',
-        String(r.content||'').slice(0,900)
-      ].join(' | ')).join('\n');
-      const prompt='تو موتور جمع‌بندی شاین هستی. سؤال کاربر: '+query+
-        '\nاز شواهد زیر استفاده کن. تناقض‌ها را مقایسه کن، ادعاهای ضعیف را کنار بگذار و فقط نتیجه‌ای را بگو که بیشترین پشتوانه را دارد. پاسخ را به فارسی، خیلی کوتاه و مستقیم، حداکثر 5 جمله بده. اگر موضوع عدد/قیمت/خبر است، عدد یا نتیجه نهایی و زمان/وضعیت را واضح بگو. اگر منابع با هم اختلاف دارند، فقط اختلاف مهم را در یک جمله بگو. هیچ فهرست طولانی از لینک‌ها یا منابع خام نده. پاسخ را مرتب و قابل‌خواندن ارائه کن: نتیجه اصلی در ابتدا، سپس توضیح در پاراگراف‌های کوتاه؛ برای چند مورد از بولت یا شماره‌گذاری استفاده کن و هر مورد را در خط جدا بنویس.\n\nشواهد:\n'+evidence;
-      synthesized=await groq(prompt) || synthesized;
-    } catch (_) {}
-    const data={answer:synthesized||'نتیجه قابل اتکایی از منابع پیدا نشد.',results,providers:[...providerNames],sourceCount:results.length,deepSearch:deep,target,summaryOnly:true};
 
-    this.cache.set(query,{data,at:Date.now()});
+    // Google News RSS through Jina is a last-resort browser-compatible route when
+    // direct public feeds are blocked by CORS. It requires no user API key.
+    if(liveNews && merged.length<7){
+      try{
+        const rssUrl='https://news.google.com/rss/search?q='+encodeURIComponent(text)+'&hl=fa&gl=IR&ceid=IR:fa';
+        const payload=await fetchLiveText('https://r.jina.ai/'+rssUrl,{timeoutMs:12000});
+        const items=[...String(payload||'').matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,40).map(m=>{
+          const block=m[1];
+          const pick=(tag)=>{const x=block.match(new RegExp('<'+tag+'>[\\\\s\\\\S]*?<\\/'+tag+'>','i'));return x?x[0].replace(new RegExp('^<'+tag+'>|<\\/'+tag+'>$','gi'),'').trim():'';};
+          return {title:pick('title'),url:pick('link'),content:pick('description'),publishedAt:pick('pubDate')};
+        }).filter(x=>x.title&&x.url);
+        add({results:items},'Google News RSS');
+        this.lastDiagnostics.push({source:'Google News RSS',status:items.length?'success':'empty',sourcesChecked:items.length});
+      }catch(error){
+        this.lastDiagnostics.push({source:'Google News RSS',status:'failed',error:error?.message||String(error)});
+      }
+    }
+
+    let results=merged.slice(0,target);
+    if(liveNews){
+      // Fetch article text for the strongest candidates, then rank by relevance.
+      const enriched=await enrichNewsResults(results);
+      if(enriched.length)results=rankNews(enriched,text).slice(0,target);
+      if(!results.length)results=merged.slice(0,target);
+    }else{
+      results=await enrichSearchResultPages(results,Math.min(8,target));
+    }
+
+    try{await this.independent.indexResults(results);}catch(_){}
+
+    let synthesized=answers[0]||'';
+    if(liveNews){
+      synthesized=await summarizeNews(text,results);
+    }else if(results.length){
+      try{
+        const evidence=results.slice(0,20).map((r,i)=>'['+(i+1)+'] '+(r.title||'')+' | '+String(r.content||'').slice(0,900)).join('\\n');
+        synthesized=await groq('تو موتور جمع‌بندی شاین هستی. سؤال کاربر: '+text+'\\nاز شواهد زیر استفاده کن و پاسخ کوتاه و مستقیم فارسی بده.\\n'+evidence)||synthesized;
+      }catch(_){}
+    }
+
+    const data={
+      answer:synthesized||fallbackSearchSummary(text,results,''),
+      results,
+      providers:[...providerNames],
+      sourceCount:results.length,
+      sourcesChecked:this.lastDiagnostics.reduce((n,x)=>n+Number(x.sourcesChecked||0),0),
+      deepSearch:deep,target,summaryOnly:true,
+      independent:!liveNews
+    };
+    this.cache.set(text,{data,at:Date.now()});
     return data;
   }
+
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
-  async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }\n  async searchIndependent(query,options={}){ return this.independent.search(query,options); }\n  getIndependentSearchStatus(){ return this.independent.getStatus(); }
-  async getShaynMemoryStatus(){ return shaynMemory.stats(); }\n  getSearchStatus(){return {
-    ready:typeof indexedDB !== 'undefined',
-    providers:{independent:true},
-    cacheSize:this.cache.size
-  };}
+  async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }
+  async searchIndependent(query,options={}){ return this.independent.search(query,options); }
+  getIndependentSearchStatus(){ return this.independent.getStatus(); }
+  async getShaynMemoryStatus(){ return shaynMemory.stats(); }
+  getSearchStatus(){
+    return {
+      ready:typeof indexedDB!=='undefined' && typeof fetch==='function',
+      providers:{independent:true,gdelt:true,duckduckgo:true,googleNewsRss:true},
+      cacheSize:this.cache.size,
+      lastDiagnostics:this.lastDiagnostics.slice(-20)
+    };
+  }
 }
 export const webSearchEngine = new WebSearchEngine();
 
