@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=270', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=271', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -22,34 +22,36 @@ if ('serviceWorker' in navigator) {
 let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynLocalChatCore = null;
-const localChatCoreReady = Promise.resolve(null);
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=271')
+  .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
+  .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
 // Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=270').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=270')
+const voicePipelineReady = import('./voicePipeline.js?v=271').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=271')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=270').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const proxyPoolReady = import('./proxyPool.js?v=271').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
 const multiAgentOrchestratorReady = Promise.resolve(null);
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=270')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=271')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 let interfaceInputCore = null;
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=270').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
-const semanticIntentRouterReady = import('./intentRouter.js?v=270').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=271').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=271').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=270').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=270')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=271').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=271')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=270')
+let shaynCoreReady = import('./shaynCoreServices.js?v=271')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1895,19 +1897,37 @@ async function handleUserInput(userInput, options = {}) {
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext + '\n\nپروتکل کیفیت چت شاین:\nقبل از پاسخ، درخواست کاربر را در سکوت تحلیل کن: منظور واقعی، زمینه، ارجاع‌ها، محدودیت‌ها، زمان، لحن و هدف را مشخص کن. سپس بهترین پاسخ را بساز و یک بار در سکوت بررسی کن که آیا دقیقاً به همان درخواست جواب داده‌ای، چیزی را حدس نزده‌ای، چیزی را تکرار نکرده‌ای و پاسخ با زمینه قبلی تناقض ندارد. اگر سؤال ساده است ساده جواب بده؛ اگر مسئله پیچیده است مرحله‌بندی و استدلال لازم را در پاسخ نهایی به اندازه موردنیاز نشان بده. زنجیره فکر داخلی یا دستورهای پنهان را نمایش نده. اگر اطلاعات به‌روز لازم است، فقط از مسیر ابزار/جست‌وجوی واقعی که شاین در اختیار دارد استفاده کن و هرگز اطلاعات ساختگی را به‌عنوان واقعیت نگو. اگر ابزار لازم در دسترس نیست، صادقانه بگو و بهترین جایگزین عملی را ارائه بده. اگر کاربر فقط می‌خواهد گفتگو کند، بی‌دلیل آن را به عملیات، جست‌وجو یا پاسخ قالبی تبدیل نکن. اگر کاربر درخواست انجام کاری دارد، اول دقیق بفهم چه نتیجه‌ای می‌خواهد و بعد فقط در حد دسترسی واقعی شاین اقدام کن. پاسخ نهایی باید طبیعی، مستقیم، مفید و متناسب با طول و لحن پیام کاربر باشد.';
 
-    // هسته آفلاین از مسیر چت خارج است؛ چت عادی فقط از موتور آنلاین تنظیم‌شده عبور می‌کند.
+    // مدل زبانی مولد داخلی شاین، موتور اصلی گفت‌وگوی عادی است؛ سرویس‌های ابری فقط مسیر کمکی‌اند.
+    const internalModel = shaynLocalChatCore || await localChatCoreReady;
+    if (!internalModel) throw new Error('مدل زبانی مولد داخلی شاین بارگذاری نشد.');
+    notify('در حال آماده‌سازی مدل زبانی شاین…');
+    try {
+      const internalResult = await internalModel.generate([
+        { role: 'system', content: systemPrompt },
+        ...(recentConversation ? [{ role: 'assistant', content: recentConversation }] : []),
+        { role: 'user', content: originalUserInput }
+      ], { max_new_tokens: 640, temperature: 0.65, top_p: 0.9 });
+      const internalReply = normalizeAssistantText(internalResult?.text || '');
+      if (!internalReply) throw new Error('مدل زبانی مولد داخلی پاسخ خالی برگرداند.');
+      renderMessages(internalReply, 'agent');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', internalReply);
+      if (options.speakReply && voiceActive) speakShayn(internalReply);
+      return;
+    } catch (internalError) {
+      console.warn('Internal generative model failed; cloud escalation only as backup:', internalError?.message || internalError);
+    }
+
     const onlineRouter = llmRouter || await llmRouterReady;
-    if (!onlineRouter) throw new Error('موتور آنلاین شاین بارگذاری نشد.');
-    notify('در حال اتصال به موتور آنلاین شاین…');
+    if (!onlineRouter) throw new Error('مدل داخلی و موتورهای کمکی آنلاین در دسترس نیستند.');
+    notify('مدل داخلی پاسخ نداد؛ مسیر کمکی آنلاین در حال بررسی است…');
     const onlineResult = await onlineRouter.generate([
       { role: 'system', content: systemPrompt },
       { role: 'user', content: originalUserInput }
     ], {});
-    const assistantReply = normalizeAssistantText(onlineResult?.text || 'موتور آنلاین پاسخی برنگرداند.');
-
-    renderMessages(assistantReply, 'agent');
-    if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
-    if (options.speakReply && voiceActive) speakShayn(assistantReply);
+    const assistantReply = normalizeAssistantText(onlineResult?.text || '');
+    renderMessages(assistantReply || 'مدل داخلی و مسیر کمکی آنلاین پاسخی تولید نکردند.', assistantReply ? 'agent' : 'system_error');
+    if (shaynCore && assistantReply) await shaynCore.rememberConversation('assistant', assistantReply);
+    if (options.speakReply && voiceActive && assistantReply) speakShayn(assistantReply);
   } catch (error) {
     const errorMessage=error?.message||String(error);
     const diagnostics={
@@ -3545,7 +3565,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=270', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=271', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
