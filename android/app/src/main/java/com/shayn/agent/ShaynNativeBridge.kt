@@ -127,6 +127,92 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
         }
     }
 
+
+    @JavascriptInterface
+    fun requestContactsAndSmsPermissions(): Boolean {
+        val activity = context as? Activity ?: return false
+        val needed = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS)
+            .filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (needed.isEmpty()) return true
+        activity.runOnUiThread { activity.requestPermissions(needed.toTypedArray(), 706) }
+        return false
+    }
+
+    @JavascriptInterface
+    fun hasContactsPermission(): Boolean =
+        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface
+    fun hasSmsPermission(): Boolean =
+        context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface
+    fun findContactsJson(query: String): String {
+        if (!hasContactsPermission() || query.isBlank()) return "[]"
+        val safe = query.trim()
+        val output = org.json.JSONArray()
+        val resolver = context.contentResolver
+        val cursor = resolver.query(
+            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+            arrayOf("%" + safe.replace("%", "\\%") + "%"),
+            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC"
+        )
+        cursor?.use {
+            while (it.moveToNext() && output.length() < 30) {
+                val item = org.json.JSONObject()
+                item.put("name", it.getString(0) ?: "")
+                item.put("phone", it.getString(1) ?: "")
+                output.put(item)
+            }
+        }
+        return output.toString()
+    }
+
+    @JavascriptInterface
+    fun scheduleSms(phone: String, message: String, triggerAtMillis: Long): Boolean {
+        if (!hasSmsPermission() || phone.isBlank() || message.isBlank() || triggerAtMillis <= System.currentTimeMillis()) return false
+        return try {
+            val intent = Intent(context, ShaynScheduledActionReceiver::class.java).apply {
+                action = ShaynScheduledActionReceiver.ACTION_SMS
+                putExtra("phone", phone)
+                putExtra("message", message)
+            }
+            val requestId = (phone + triggerAtMillis.toString()).hashCode()
+            val pending = android.app.PendingIntent.getBroadcast(
+                context, requestId, intent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarm = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            if (android.os.Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            else alarm.set(android.app.AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun scheduleCallReminder(phone: String, contactName: String, triggerAtMillis: Long): Boolean {
+        if (phone.isBlank() || triggerAtMillis <= System.currentTimeMillis()) return false
+        return try {
+            val intent = Intent(context, ShaynScheduledActionReceiver::class.java).apply {
+                action = ShaynScheduledActionReceiver.ACTION_CALL
+                putExtra("phone", phone)
+                putExtra("contactName", contactName)
+            }
+            val requestId = (phone + "call" + triggerAtMillis.toString()).hashCode()
+            val pending = android.app.PendingIntent.getBroadcast(
+                context, requestId, intent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarm = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            if (android.os.Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            else alarm.set(android.app.AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            true
+        } catch (_: Exception) { false }
+    }
+
     fun shutdown() {
         try { nativeRecognizer?.destroy() } catch (_: Exception) {}
         nativeRecognizer = null
