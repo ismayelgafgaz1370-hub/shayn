@@ -10,7 +10,7 @@ const key = (name) => {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // موقتاً به درخواست مالک، موتورهای مکالمه ابری غیرفعال‌اند؛ کلیدها حفظ می‌شوند.
-const CLOUD_ENGINES_TEMP_DISABLED = true;
+const CLOUD_ENGINES_TEMP_DISABLED = false;
 const providerCooldowns = new Map();
 function providerCooldownUntil(id) { return Number(providerCooldowns.get(id) || 0); }
 function setProviderCooldown(id, ms) { providerCooldowns.set(id, Date.now() + ms); }
