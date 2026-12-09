@@ -22,36 +22,36 @@ if ('serviceWorker' in navigator) {
 let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynLocalChatCore = null;
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=1')
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=268')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.warn('Local neural chat core unavailable:', error); return null; });
 let shaynProxyPool = null;
 // Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=222')
+const voicePipelineReady = import('./voicePipeline.js?v=268').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=268')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const proxyPoolReady = import('./proxyPool.js?v=268').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
 const multiAgentOrchestratorReady = Promise.resolve(null);
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=268')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 let interfaceInputCore = null;
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=3').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
-const semanticIntentRouterReady = import('./intentRouter.js?v=222').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=268').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=268').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=222')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=268').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=268')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=222')
+let shaynCoreReady = import('./shaynCoreServices.js?v=268')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
