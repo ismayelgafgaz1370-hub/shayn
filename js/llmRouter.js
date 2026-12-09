@@ -271,7 +271,7 @@ export class LLMRouter {
     const preferred = options.preferredProvider;
     const manager = shaynCoreManager || await coreManagerReady;
     const plan = manager?.executionPlan?.(userMessage, { configuredProviders: available, keylessAvailable: true });
-    // مسیر هسته آفلاین عمداً در این نسخه از پاسخ‌گویی جدا شده است؛ فایل آن حذف نشده و برای فعال‌سازی آینده باقی می‌ماند.
+    // هسته آفلاین پس از شکست مسیرهای ابری به‌صورت خودکار فعال می‌شود.
     const now = Date.now();
     const active = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) <= now);
     const cooling = this.providers.filter(p => available.includes(p.id) && providerCooldownUntil(p.id) > now);
