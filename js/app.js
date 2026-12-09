@@ -1601,7 +1601,7 @@ function setApiKeyStatus(label, ok, detail = '') {
 async function testApiKey(kind, label) {
   const keyMap = {
     openai:'shayn.openai_api_key', github:'shayn.github_api_key', telegram:'shayn.telegram_api_key',
-    replicate:'shayn.replicate_api_key', pollinations:'shayn.pollinations_api_key', tavily:'shayn.tavily_api_key', braveSearch:'shayn.brave_search_api_key', groq:'shayn.groq_api_key',
+    replicate:'shayn.replicate_api_key', pollinations:'shayn.pollinations_api_key', agnes:'shayn.agnes_api_key', tavily:'shayn.tavily_api_key', braveSearch:'shayn.brave_search_api_key', groq:'shayn.groq_api_key',
     grok:'shayn.grok_api_key', hiphap:'shayn.hiphap_api_key',
     anthropic:'shayn.anthropic_api_key', gemini:'shayn.gemini_api_key', openrouter:'shayn.openrouter_api_key',
     deepseek:'shayn.deepseek_api_key', mistral:'shayn.mistral_api_key', perplexity:'shayn.perplexity_api_key',
