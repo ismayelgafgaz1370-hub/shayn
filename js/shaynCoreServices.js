@@ -1302,6 +1302,21 @@ async function localDreamImageGeneration(prompt, options = {}) {
     }
     if(done) break;
   }
+  if(buffer.trim()){
+    const lines=buffer.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim());
+    if(lines.length){
+      const payload=lines.join('\\n');
+      if(payload!=='[DONE]'){
+        try{
+          const parsed=JSON.parse(payload);
+          const found=consume(parsed);
+          if(found){ image=found; imageMeta=parsed; }
+        }catch(error){
+          if(error?.message && /Local Dream generation error/.test(error.message)) throw error;
+        }
+      }
+    }
+  }
   if(!image) throw new Error('Local Dream completed without an image payload.');
   return {id:makeId('localdream_image'),status:'succeeded',provider:'Local Dream',output:[image],urls:[image],meta:imageMeta};
 }
