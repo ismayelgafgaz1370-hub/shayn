@@ -1,7 +1,8 @@
 // Shayn dedicated memory + learning cores.
 // These are local persistent services; they do not require a cloud LLM.
 import { memoryManager } from './memoryManager.js?v=272';
-import { learningEngine } from './learningEngine.js?v=272';
+import { learningEngine } from './learningEngine.js?v=277';
+import { shaynArchiveMemoryCore, MAX_INLINE } from './shaynArchiveMemoryCore.js?v=277';
 
 const clean = value => String(value ?? '').trim();
 
@@ -10,6 +11,7 @@ export const shaynMemoryCore = {
   async remember(key, value, type = 'personal_knowledge', importance = 4, metadata = {}) {
     const text = clean(value);
     if (!text) return { success: false, error: 'empty_memory' };
+    if (text.length > MAX_INLINE) return shaynArchiveMemoryCore.store(key, text, { type, importance, ...metadata });
     return memoryManager.saveMemory(
       'shayn-memory:' + clean(key).slice(0, 180),
       text.slice(0, 50000),
@@ -63,3 +65,6 @@ export const shaynMemoryLearningStatus = () => ({
   persistent: true,
   backend: memoryManager.backend
 });
+
+
+export { shaynArchiveMemoryCore };
