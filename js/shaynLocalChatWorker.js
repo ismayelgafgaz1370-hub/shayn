@@ -6,8 +6,9 @@ env.allowRemoteModels = true;
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 
-const PRIMARY_MODEL = 'onnx-community/Qwen2.5-1.5B-Instruct';
-const FALLBACK_MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
+// Internal generative model: Qwen3 4B runs in-browser without Groq/OpenAI.
+const PRIMARY_MODEL = 'onnx-community/Qwen3-4B-ONNX';
+const FALLBACK_MODEL = 'onnx-community/Qwen3-1.7B-ONNX';
 let generatorPromise = null;
 let activeDevice = 'wasm';
 
@@ -21,7 +22,7 @@ async function createGenerator() {
     const hasWebGPU = !!self.navigator?.gpu;
     if (hasWebGPU) {
       activeDevice = 'webgpu';
-      status('loading', 'در حال آماده‌سازی مدل محلی شاین با WebGPU…');
+      status('loading', 'در حال آماده‌سازی مدل زبانی مولد داخلی شاین با WebGPU…');
       try {
         return await pipeline('text-generation', PRIMARY_MODEL, {
           device: 'webgpu',
@@ -32,7 +33,7 @@ async function createGenerator() {
       }
     }
     activeDevice = 'wasm';
-    status('loading', 'WebGPU در دسترس نبود؛ مدل محلی شاین با پردازنده اجرا می‌شود…');
+    status('loading', 'WebGPU در دسترس نبود؛ مدل زبانی مولد شاین با پردازنده اجرا می‌شود…');
     try {
       return await pipeline('text-generation', PRIMARY_MODEL, {
         device: 'wasm',
@@ -41,7 +42,7 @@ async function createGenerator() {
     } catch (primaryError) {
       console.warn('Shayn 1.5B local model failed; falling back to 0.5B:', primaryError);
       activeDevice = 'wasm';
-      status('loading', 'مدل اصلی سنگین بود؛ مدل محلی سبک‌تر شاین در حال آماده‌سازی است…');
+      status('loading', 'مدل ۴B برای این دستگاه سنگین بود؛ مدل ۱.۷B داخلی شاین در حال آماده‌سازی است…');
       return await pipeline('text-generation', FALLBACK_MODEL, {
         device: 'wasm',
         dtype: 'q4'
@@ -70,7 +71,7 @@ self.onmessage = async (event) => {
   const id = data.id;
   try {
     const generator = await createGenerator();
-    status('generating', 'هسته گفت‌وگوی محلی شاین در حال پاسخ‌گویی است…');
+    status('generating', 'مدل زبانی مولد داخلی شاین در حال پاسخ‌گویی است…');
     const messages = Array.isArray(data.messages) ? data.messages
       .filter(m => m && (m.role === 'system' || m.role === 'user' || m.role === 'assistant'))
       .map(m => ({ role: m.role, content: String(m.content || '') }))
@@ -86,7 +87,7 @@ self.onmessage = async (event) => {
     });
     const text = extractAssistant(output);
     if (!text) throw new Error('مدل محلی پاسخی تولید نکرد.');
-    status('ready', 'هسته گفت‌وگوی محلی آماده است.');
+    status('ready', 'مدل زبانی مولد داخلی شاین آماده است.');
     self.postMessage({ id, ok: true, text, device: activeDevice, model: PRIMARY_MODEL, local: true });
   } catch (error) {
     self.postMessage({
