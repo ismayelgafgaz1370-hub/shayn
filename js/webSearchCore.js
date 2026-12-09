@@ -1,8 +1,9 @@
 // Shayn Online Web Search Core — live evidence retrieval owned by Shayn Core.
 // This module searches the internet; it never invents results and never performs external side effects.
-const TAVILY_KEY_NAMES = ['shayn.tavily_api_key', 'shayn.tavily_api_key'];
+const TAVILY_KEY_NAMES = ['shayn.tavily_api_key'];
+const PERPLEXITY_KEY_NAME = 'shayn.perplexity_api_key';
 
-function readKey() {
+function readKey(name = TAVILY_KEY_NAMES[0]) {
   try {
     for (const name of TAVILY_KEY_NAMES) {
       const direct = localStorage.getItem(name);
@@ -12,6 +13,28 @@ function readKey() {
     }
   } catch (_) {}
   return '';
+}
+
+async function perplexitySearch(query, maxResults = 6) {
+  const apiKey = readKey(PERPLEXITY_KEY_NAME);
+  if (!apiKey) return { ok: false, provider: 'perplexity', results: [] };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch('https://api.perplexity.ai/chat/completions', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' }, cache: 'no-store', signal: controller.signal,
+      body: JSON.stringify({ model: 'sonar', messages: [{ role: 'user', content: String(query || '').trim() }], max_tokens: 1200, temperature: 0.1 })
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(body?.error?.message || ('HTTP ' + response.status)), { status: response.status });
+    const answer = String(body?.choices?.[0]?.message?.content || '').trim();
+    const citations = Array.isArray(body?.citations) ? body.citations : [];
+    const results = citations.slice(0, Math.max(3, Math.min(10, Number(maxResults) || 6))).map((url, index) => ({ rank:index+1, title:'منبع جست‌وجوی آنلاین', url:String(url), content: answer.slice(0,1800), score:null, source:'Perplexity' }));
+    if (!results.length && answer) results.push({ rank:1, title:'پاسخ جست‌وجوی آنلاین', url:'', content:answer.slice(0,1800), score:null, source:'Perplexity' });
+    return { ok: !!results.length, provider:'perplexity', results, query:String(query||'').trim(), searchedAt:new Date().toISOString() };
+  } catch (error) {
+    return { ok:false, provider:'perplexity', reason:error?.name === 'AbortError' ? 'زمان جست‌وجوی وب تمام شد.' : (error?.message || String(error)), status:Number(error?.status||0)||null, results:[] };
+  } finally { clearTimeout(timer); }
 }
 
 async function tavilySearch(query, maxResults = 6) {
@@ -51,11 +74,15 @@ async function tavilySearch(query, maxResults = 6) {
 export class ShaynWebSearchCore {
   constructor() { this.version = '1.0.0'; this.lastSearch = null; }
   async search(query, options = {}) {
-    const result = await tavilySearch(query, options.maxResults || 6);
+    let result = await tavilySearch(query, options.maxResults || 6);
+    if (!result.ok || !result.results?.length) {
+      const fallback = await perplexitySearch(query, options.maxResults || 6);
+      if (fallback.ok && fallback.results?.length) result = { ...fallback, fallbackFrom: 'tavily' };
+    }
     this.lastSearch = result;
     return result;
   }
-  status() { return { version: this.version, online: navigator.onLine !== false, provider: 'Tavily', configured: !!readKey(), lastSearch: this.lastSearch }; }
+  status() { return { version: this.version, online: navigator.onLine !== false, provider: 'Tavily → Perplexity', configured: !!readKey(TAVILY_KEY_NAMES[0]) || !!readKey(PERPLEXITY_KEY_NAME), lastSearch: this.lastSearch }; }
 }
 export const shaynWebSearch = new ShaynWebSearchCore();
 if (typeof window !== 'undefined') window.shaynWebSearch = { search: (q,o) => shaynWebSearch.search(q,o), status: () => shaynWebSearch.status() };
