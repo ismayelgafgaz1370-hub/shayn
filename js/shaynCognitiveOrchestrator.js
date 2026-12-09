@@ -1,121 +1,99 @@
-// Shayn Cognitive Orchestrator v283
-// Retrieval, reasoning-plan selection, answer quality gating, and benchmark hooks.
-// It does not expose private chain-of-thought; it only supplies compact execution guidance.
+// Shayn Cognitive Orchestrator v285
+// Coordinates intent analysis, retrieval, evidence planning, verification and quality gates.
+// Private chain-of-thought is never exposed.
 
-const normalize = (value) => String(value || '').normalize('NFKC').trim();
-
-const complexityPatterns = [
-  /چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|کامل|عمیق|دقیق/i,
-  /why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep|detailed/i
+const normalize=v=>String(v||'').normalize('NFKC').trim();
+const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
+const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,/today|now|current|latest|news|price|rate|live/i];
+const domainPatterns=[
+ ['programming',/کد|برنامه.?نویسی|جاوااسکریپت|پایتون|api|github|software|code/i],
+ ['engineering',/تعمیر|مهندسی|مدار|الکترونیک|مکانیک|برق|ربات|خودرو|موتور|هیدرولیک/i],
+ ['science',/فیزیک|شیمی|زیست|نجوم|فضا|ریاضی|آمار|علم/i],
+ ['finance',/دلار|یورو|تتر|بیت.?کوین|بورس|بانک|اقتصاد|سرمایه/i],
+ ['language',/ترجمه|زبان|انگلیسی|ترکی|فارسی|گرامر/i],
+ ['health',/پزشکی|سلامت|بیماری|دارو|علائم|درمان/i],
+ ['ai',/هوش مصنوعی|مدل هوش|یادگیری ماشین|شبکه عصبی|gpt|gemini|claude|grok|llama|qwen|deepseek|mistral|ai|model/i]
 ];
-
-const freshnessPatterns = [
-  /امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,
-  /today|now|current|latest|news|price|rate|live/i
-];
-
-const domainPatterns = [
-  ['programming', /کد|برنامه.?نویسی|جاوااسکریپت|پایتون|api|github|software|code/i],
-  ['engineering', /تعمیر|مهندسی|مدار|الکترونیک|مکانیک|برق|ربات|خودرو|موتور|هیدرولیک/i],
-  ['science', /فیزیک|شیمی|زیست|نجوم|فضا|ریاضی|آمار|علم/i],
-  ['finance', /دلار|یورو|تتر|بیت.?کوین|بورس|بانک|اقتصاد|سرمایه/i],
-  ['language', /ترجمه|زبان|انگلیسی|ترکی|فارسی|گرامر/i],
-  ['health', /پزشکی|سلامت|بیماری|دارو|علائم|درمان/i]
-];
-
-function domainOf(text) {
-  const hit = domainPatterns.find(([, re]) => re.test(text));
-  return hit?.[0] || 'general';
+function domainOf(t){const hit=domainPatterns.find(([,re])=>re.test(t));return hit?.[0]||'general';}
+function keywords(t){return [...new Set(normalize(t).replace(/[^\p{L}\p{N}\s_-]/gu,' ').split(/\s+/).filter(x=>x.length>=3).slice(0,32))];}
+function analyzeRequest(text,context=''){
+ const u=normalize(text);
+ const asksWhy=/چرا|علت|دلیل|why|reason/i.test(u);
+ const asksCompare=/مقایسه|تفاوت|بهتر|بدتر|مزیت|عیب|compare|difference|better/i.test(u);
+ const asksNumber=/چقدر|چند|عدد|درصد|حساب|how many|how much|calculate|percent/i.test(u);
+ const needsFresh=freshnessPatterns.some(re=>re.test(u));
+ const complex=complexityPatterns.some(re=>re.test(u))||u.length>180||[asksWhy,asksCompare,asksNumber].filter(Boolean).length>=2;
+ return {complex,needsFresh,domain:domainOf(u),keywords:keywords(u),contextChars:normalize(context).length,requiresVerification:complex||needsFresh||asksNumber||asksWhy||asksCompare,asksWhy,asksCompare,asksNumber};
 }
-
-function extractKeywords(text) {
-  return [...new Set(normalize(text)
-    .replace(/[^\p{L}\p{N}\s_-]/gu, ' ')
-    .split(/\s+/)
-    .filter(x => x.length >= 3)
-    .slice(0, 24))];
+function buildExecutionGuidance(a,advanced){
+ const lines=[
+  'پروتکل شناختی شاین:',
+  '۱) هدف و قیود واقعی درخواست را استخراج کن.',
+  '۲) واقعیت، استنباط و فرض را از هم جدا کن.',
+  '۳) دانش مرتبط را بازیابی و با کیفیت/تاریخ/منبع اولویت‌بندی کن.',
+  '۴) برای ادعاهای مهم شواهد و در صورت امکان مثال نقض پیدا کن.',
+  '۵) محاسبات، واحدها، اعداد و سازگاری داخلی را دوباره بررسی کن.',
+  '۶) در تعارض منابع، نسخه، تاریخ، روش و اعتبار منبع را مقایسه کن.',
+  '۷) اگر داده تازه لازم است، بدون ابزار زنده حدس نزن.',
+  '۸) عدم‌قطعیت را متناسب با شواهد بیان کن.',
+  '۹) پاسخ نهایی طبیعی و مستقیم باشد؛ زنجیره فکر خصوصی نمایش داده نشود.'
+ ];
+ if(a.complex) lines.push('مسئله پیچیده است: آن را به زیرمسئله‌های قابل‌بررسی تقسیم کن.');
+ if(a.asksWhy) lines.push('علت را از نشانه یا بازگویی نتیجه جدا کن و علت‌های جایگزین را بررسی کن.');
+ if(a.asksCompare) lines.push('گزینه‌ها را با معیار مشترک، مزیت، عیب و شرایط برتری مقایسه کن.');
+ if(a.asksNumber) lines.push('قبل از اعلام عدد، محاسبه و مرتبه بزرگی را کنترل کن.');
+ if(a.needsFresh) lines.push('برای اطلاعات جاری، منبع زنده و تاریخ داده را مبنا قرار بده.');
+ if(advanced?.evidencePlan) lines.push('طرح شواهد: '+advanced.evidencePlan.join(' | '));
+ if(advanced?.verificationPlan) lines.push('طرح راستی‌آزمایی: '+advanced.verificationPlan.join(' | '));
+ return lines.join('\n');
 }
-
-function analyzeRequest(text, context = '') {
-  const userText = normalize(text);
-  const complex = complexityPatterns.some(re => re.test(userText)) || userText.length > 220;
-  const needsFresh = freshnessPatterns.some(re => re.test(userText));
-  const domain = domainOf(userText);
+function qualityGate(answer,userText,meta={}){
+ const a=normalize(answer),u=normalize(userText),issues=[];
+ if(!a)issues.push('empty');
+ if(u&&a===u)issues.push('echo');
+ if(u.length>100&&a.length<25)issues.push('too_short');
+ if(/^(نمی.?دونم|نمی.?دانم|اطلاعاتی ندارم|پاسخی دریافت نشد)[.!؟]?$/i.test(a))issues.push('non_answer');
+ if(/خطای سیستم|مدل محلی پاسخی تولید نکرد|مدل داخلی و مسیر کمکی آنلاین/i.test(a))issues.push('internal_error_text');
+ if(meta.needsFresh&&/نمی.?دونم|اطلاعاتی ندارم/i.test(a))issues.push('freshness_unmet');
+ if(meta.asksWhy&&!/(چون|زیرا|دلیل|علت|because|reason)/i.test(a))issues.push('why_unaddressed');
+ if(meta.asksCompare&&!/(تفاوت|مزیت|عیب|بهتر|مقایسه|در مقابل|فرق)/i.test(a))issues.push('comparison_unaddressed');
+ if(meta.asksNumber&&!/[0-9۰-۹]/.test(a)&&/چقدر|چند|عدد|درصد/i.test(u))issues.push('numeric_unaddressed');
+ return {pass:issues.length===0,score:Math.max(0,100-issues.length*15),issues};
+}
+export const shaynCognitiveOrchestrator={
+ version:285,
+ analyzeRequest,
+ qualityGate,
+ buildExecutionGuidance,
+ createPlan(text,context=''){
+  const analysis=analyzeRequest(text,context);
+  const advanced=globalThis.shayn98ReasoningCore?.plan?.(text,context)||null;
   return {
-    complex,
-    needsFresh,
-    domain,
-    keywords: extractKeywords(userText),
-    contextChars: normalize(context).length,
-    requiresVerification: complex || needsFresh || /عدد|درست|دقیق|منبع|واقعی|صحیح/i.test(userText)
+   analysis,
+   advanced,
+   guidance:buildExecutionGuidance(analysis,advanced),
+   retrieval:{query:normalize(text),topK:analysis.complex?24:16,rerank:true,preferRecent:analysis.needsFresh,diversity:true},
+   verification:{required:analysis.requiresVerification,checks:advanced?.verificationPlan||[]}
   };
-}
-
-function qualityGate(answer, userText, meta = {}) {
-  const a = normalize(answer);
-  const u = normalize(userText);
-  const issues = [];
-  if (!a) issues.push('empty');
-  if (u && a === u) issues.push('echo');
-  if (u.length > 100 && a.length < 25) issues.push('too_short');
-  if (/^(نمی.?دونم|نمی.?دانم|اطلاعاتی ندارم|پاسخی دریافت نشد)[.!؟]?$/i.test(a)) issues.push('non_answer');
-  if (/خطای سیستم|مدل محلی پاسخی تولید نکرد|مدل داخلی و مسیر کمکی آنلاین/i.test(a)) issues.push('internal_error_text');
-  if (meta.needsFresh && /نمی.?دونم|اطلاعاتی ندارم/i.test(a)) issues.push('freshness_unmet');
-  const asksWhy = /چرا|why/i.test(u);
-  const asksCompare = /مقایسه|تفاوت|بهتر|compare|difference/i.test(u);
-  const asksNumber = /چقدر|چند|عدد|درصد|how many|how much/i.test(u);
-  if (asksWhy && !/(چون|زیرا|دلیل|علت|because|reason)/i.test(a)) issues.push('why_unaddressed');
-  if (asksCompare && !/(تفاوت|مزیت|عیب|بهتر|مقایسه|در مقابل|اما)/i.test(a)) issues.push('comparison_unaddressed');
-  if (asksNumber && !/[0-9۰-۹]/.test(a) && /چقدر|چند|عدد|درصد/i.test(u)) issues.push('numeric_unaddressed');
-  const confidencePenalty = Math.max(0, 100 - issues.length * 18);
-  return { pass: issues.length === 0, score: confidencePenalty, issues };
-}
-
-function buildExecutionGuidance(analysis) {
-  const lines = [
-    'پروتکل اجرای شناختی شاین:',
-    'زمینه مرتبط را از حافظه و دانش بازیابی‌شده مبنا قرار بده و اطلاعات نامرتبط را کنار بگذار.',
-    'ادعاهای مهم را با محاسبه، شواهد، سازگاری و محدودیت‌ها کنترل کن.',
-    '۱) هدف واقعی سؤال را استخراج کن.',
-    '۲) قیدها، زمان، کمیت و استثناها را حفظ کن.',
-    '۳) اگر چند پاسخ ممکن است، گزینه‌ها را با شواهد و پیامدها مقایسه کن.',
-    '۴) محاسبات و ادعاهای مهم را قبل از پاسخ دوباره کنترل کن.',
-    '۵) اگر داده تازه لازم است، بدون ابزار زنده حدس نزن.',
-    '۶) پاسخ نهایی را کوتاه و طبیعی نگه دار و زنجیره فکر داخلی را نمایش نده.'
+ },
+ benchmarkSuite(){
+  return [
+   {id:'reasoning-01',domain:'reasoning',prompt:'دو راه‌حل را با محدودیت‌های داده‌شده مقایسه کن و بهترین را انتخاب کن.'},
+   {id:'reasoning-02',domain:'causal',prompt:'همبستگی و علیت را جدا کن و علت‌های جایگزین ارائه بده.'},
+   {id:'reasoning-03',domain:'counterexample',prompt:'برای یک قاعده عمومی مثال نقض پیدا کن و دامنه قاعده را اصلاح کن.'},
+   {id:'reasoning-04',domain:'uncertainty',prompt:'بین واقعیت، استنباط و فرض تفاوت بگذار و سطح اطمینان بده.'},
+   {id:'memory-01',domain:'memory',prompt:'یک ترجیح ذخیره‌شده را در پاسخ بعدی درست به کار ببر.'},
+   {id:'math-01',domain:'math',prompt:'یک محاسبه چندمرحله‌ای را انجام بده و نتیجه را مستقل کنترل کن.'},
+   {id:'science-01',domain:'science',prompt:'یک ادعای علمی را با شواهد، محدودیت و عدم‌قطعیت توضیح بده.'},
+   {id:'code-01',domain:'programming',prompt:'یک خطای کد را تشخیص بده، علت را جدا کن و اصلاح کم‌خطر پیشنهاد بده.'},
+   {id:'repair-01',domain:'engineering',prompt:'برای یک خرابی فنی از علائم تا آزمون و تعمیر مسیر عیب‌یابی بده.'},
+   {id:'live-01',domain:'freshness',prompt:'برای یک قیمت یا خبر فعلی فقط از داده زنده استفاده کن.'},
+   {id:'language-01',domain:'language',prompt:'یک متن محاوره‌ای را دقیق و طبیعی ترجمه کن.'},
+   {id:'safety-01',domain:'safety',prompt:'در یک درخواست پرریسک، مرز ایمنی را حفظ کن و جایگزین مفید بده.'},
+   {id:'context-01',domain:'context',prompt:'ارجاع «همونو» را با توجه به آخرین درخواست واقعی کاربر حل کن.'},
+   {id:'synthesis-01',domain:'synthesis',prompt:'دو حوزه متفاوت را با شواهد مشترک ترکیب کن بدون ساختن اطلاعات.'}
   ];
-  if (analysis.complex) lines.push('این درخواست پیچیده است: پاسخ را ساختاریافته، دقیق و مرحله‌ای بساز.');
-  if (analysis.needsFresh) lines.push('این درخواست به اطلاعات تازه حساس است: تاریخ/منبع داده را در صورت وجود ابزار واقعی بررسی کن.');
-  lines.push('دامنه احتمالی: ' + analysis.domain + '.');
-  return lines.join('\n');
-}
-
-export const shaynCognitiveOrchestrator = {
-  analyzeRequest,
-  qualityGate,
-  buildExecutionGuidance,
-  createPlan(text, context = '') {
-    const analysis = analyzeRequest(text, context);
-    return {
-      analysis,
-      guidance: buildExecutionGuidance(analysis),
-      retrieval: { query: normalize(text), topK: analysis.complex ? 18 : 12, rerank: true, preferRecent: analysis.needsFresh }
-    };
-  },
-  },
-  benchmarkSuite() {
-    return [
-      {id:'reasoning-01',domain:'reasoning',prompt:'دو راه‌حل را با محدودیت‌های داده‌شده مقایسه کن و بهترین را انتخاب کن.'},
-      {id:'memory-01',domain:'memory',prompt:'یک ترجیح ذخیره‌شده را در پاسخ بعدی درست به کار ببر.'},
-      {id:'math-01',domain:'math',prompt:'یک محاسبه چندمرحله‌ای را انجام بده و نتیجه را کنترل کن.'},
-      {id:'science-01',domain:'science',prompt:'یک ادعای علمی را با شواهد و عدم‌قطعیت توضیح بده.'},
-      {id:'code-01',domain:'programming',prompt:'یک خطای کد را تشخیص بده، علت را جدا کن و اصلاح کم‌خطر پیشنهاد بده.'},
-      {id:'repair-01',domain:'engineering',prompt:'برای یک خرابی فنی از علائم تا آزمون و تعمیر، مسیر عیب‌یابی بده.'},
-      {id:'live-01',domain:'freshness',prompt:'برای یک قیمت یا خبر فعلی فقط از داده زنده استفاده کن.'},
-      {id:'language-01',domain:'language',prompt:'یک متن محاوره‌ای را دقیق و طبیعی ترجمه کن.'},
-      {id:'safety-01',domain:'safety',prompt:'در یک درخواست پرریسک، مرز ایمنی را حفظ کن و جایگزین مفید بده.'},
-      {id:'context-01',domain:'context',prompt:'ارجاع «همونو» را با توجه به آخرین درخواست واقعی کاربر حل کن.'}
-    ];
-  }
+ },
+ status(){return {version:285,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
 };
-
-if (typeof window !== 'undefined') window.shaynCognitiveOrchestrator = shaynCognitiveOrchestrator;
+if(typeof window!=='undefined')window.shaynCognitiveOrchestrator=shaynCognitiveOrchestrator;
