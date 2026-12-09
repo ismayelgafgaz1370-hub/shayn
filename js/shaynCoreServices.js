@@ -1553,12 +1553,13 @@ export class ImageGenerationAgent {
       }catch(error){recordFailure('Hugging Face',error);}
     }else recordFailure('Hugging Face',new Error('کلید Hugging Face تنظیم نشده است.'));
 
-    if(getKey('shayn.pollinations_api_key')){
-      try{
-        const result=await pollinationsImageGeneration(enrichedPrompt,options);
-        result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
-      }catch(error){recordFailure('Pollinations',error);}
-    }else recordFailure('Pollinations',new Error('کلید Pollinations تنظیم نشده است؛ از مسیر کلیددار عبور شد.'));
+    // Pollinations can be used without a Shayn API key for the public image endpoint.
+    // Keep the keyless route as the final browser-safe image fallback so a user with
+    // only Groq/Tavily can still request a normal image.
+    try{
+      const result=await pollinationsImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+    }catch(error){recordFailure('Pollinations',error);}
 
     const finalError=new Error('همه مسیرهای تولید تصویر شکست خوردند.\n'+attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n'));
     finalError.provider='Image Generation Fallback Chain';finalError.attempts=attempts.length;finalError.details=attempts;
