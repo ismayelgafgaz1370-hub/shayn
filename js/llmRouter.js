@@ -93,7 +93,7 @@ async function waitForProxy() {
 }
 
 let shaynOfflineCore = null;
-const offlineCoreReady = import('./offlineCore.js?v=301')
+const offlineCoreReady = import('./offlineCore.js?v=302')
   .then(m => { shaynOfflineCore = m.shaynOfflineCore; return shaynOfflineCore; })
   .catch(e => { console.warn('Offline core unavailable:', e); return null; });
 
@@ -296,6 +296,23 @@ export class LLMRouter {
     const normalized = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
     const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalized);
     const available = CLOUD_ENGINES_TEMP_DISABLED ? [] : this.configured();
+
+    // Core-first policy: let Shayn answer locally whenever its deterministic,
+    // learned, memory-backed, or utility capabilities are sufficient. Cloud models
+    // are escalation only, not the default brain for every chat message.
+    const localCore = shaynOfflineCore || await offlineCoreReady;
+    if (localCore?.canAnswer && await localCore.canAnswer(userMessage)) {
+      const localText = await localCore.respond(userMessage);
+      if (localText && !/برای این درخواست به دانش یا پردازش بیشتری نیاز دارم/.test(String(localText))) {
+        return {
+          text: localText,
+          provider: 'shayn-core',
+          model: 'local-core',
+          core: 'local',
+          coreDecision: { primary: 'local', reason: 'هسته اصلی شاین توان پاسخ‌گویی این درخواست را داشت؛ موتور آنلاین فراخوانی نشد.' }
+        };
+      }
+    }
 
     // پرسش درباره علت مشکل هم از مسیر واقعی تشخیص و تلاش ابری عبور می‌کند؛
     // دیگر پاسخ ثابت و ساختگی پیش از آزمایش اتصال برگردانده نمی‌شود.
