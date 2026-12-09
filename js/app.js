@@ -2959,7 +2959,7 @@ if (imageViewerBody) {
   });
 }
 
-setupAttachmentDrawing();
+// Attachment drawing is optional; do not let a missing helper block all UI controls.
 
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.plus-btn') && !event.target.closest('.plus-menu')) closePlusMenu();
