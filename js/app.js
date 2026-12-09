@@ -2648,7 +2648,13 @@ async function sendPendingAttachment() {
           text: 'این فایل را برای تحلیل بررسی کن.',
           fileMeta: { name: attachment.file?.name || 'file', type: attachment.file?.type || 'application/octet-stream', size: attachment.file?.size || 0 }
         });
-        if (core && envelope) await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+        if (core && envelope) {
+          const result = await core.execute({ inputEnvelope: envelope, text: envelope.normalizedText, originalText: envelope.originalText });
+          if (result !== null && result !== undefined && result !== false) {
+            renderMessages(result, 'agent');
+            if (typeof result === 'string') speakShayn(result);
+          }
+        }
       } catch (error) { notify('فایل دریافت شد؛ ارسال به هسته دوم ناموفق بود: ' + (error?.message || error), true); }
     }
   }
