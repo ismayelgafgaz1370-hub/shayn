@@ -79,7 +79,7 @@ export const chartAgent = Object.freeze({
       }
     }
     if (typeof spec === 'string' && !Array.isArray(value?.data)) {
-      const { llmRouter } = await import('./llmRouter.js?v=170');
+      const { llmRouter } = await import('./llmRouter.js?v=301');
       const generated = await llmRouter.generate([
         { role:'system', content:'از متن کاربر داده‌های لازم برای یک نمودار را استخراج کن. فقط JSON معتبر بده با ساختار: {"chartType":"bar|line|pie|scatter","meta":{"title":"..."},"xKey":"category","series":[{"dataKey":"value","label":"..."}],"data":[{"category":"...","value":0}]}. اگر داده عددی کافی نیست، داده نساز و JSON با data:[] برگردان.' },
         { role:'user', content:String(spec) }
