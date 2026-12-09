@@ -1431,6 +1431,63 @@ async function pollinationsImageGeneration(prompt, options = {}) {
   return { id: makeId('pollinations_image'), status: 'succeeded', provider: 'Pollinations', output: [url], urls: [url] };
 }
 
+async function agnesImageGeneration(prompt, options = {}) {
+  const token = getKey('shayn.agnes_api_key');
+  if (!token) {
+    const e = new Error('کلید Agnes AI تنظیم نشده است.');
+    e.provider = 'Agnes AI';
+    e.status = 0;
+    throw e;
+  }
+  const endpoint = 'https://apihub.agnes-ai.com/v1/images/generations';
+  const response = await browserNetworkFetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    },
+    body: JSON.stringify({
+      model: options.agnesModel || 'agnes-image-2.5-flash',
+      prompt: String(prompt),
+      n: 1,
+      size: (Number(options.width) || 1024) + 'x' + (Number(options.height) || 1024)
+    })
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    const e = new Error('Agnes AI error ' + response.status + ': ' + raw.slice(0, 1000));
+    e.provider = 'Agnes AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = raw;
+    throw e;
+  }
+  let data;
+  try { data = JSON.parse(raw); } catch (_) {
+    const e = new Error('Agnes AI returned invalid JSON.');
+    e.provider = 'Agnes AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = raw.slice(0, 2000);
+    throw e;
+  }
+  const item = data?.data?.[0] || {};
+  const output = item.url ? [item.url] : item.b64_json ? ['data:image/png;base64,' + item.b64_json] : [];
+  if (!output.length) {
+    const e = new Error('Agnes AI پاسخ تصویر قابل نمایش برنگرداند.');
+    e.provider = 'Agnes AI';
+    e.status = response.status;
+    e.endpoint = endpoint;
+    e.method = 'POST';
+    e.rawResponse = raw.slice(0, 2000);
+    throw e;
+  }
+  return { id: makeId('agnes_image'), status: 'succeeded', provider: 'Agnes AI', output, urls: item.url ? [item.url] : [] };
+}
+
 async function huggingFaceImageGeneration(prompt, options = {}) {
   const token = getKey('shayn.huggingface_api_key');
   if (!token) {
@@ -1544,7 +1601,12 @@ export class ImageGenerationAgent {
         const result=await cloudflareImageGeneration(enrichedPrompt,options);
         result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
       }catch(error){recordFailure('Cloudflare Workers AI',error);}
-    }else recordFailure('Cloudflare Workers AI',new Error('کلید/شناسه حساب Cloudflare تنظیم نشده است.'));
+    }else recordFailure('Cloudflare Workers AI',new Error('شناسه حساب و API Token کلودفلر تنظیم نشده است.'));
+
+    try{
+      const result=await agnesImageGeneration(enrichedPrompt,options);
+      result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+    }catch(error){recordFailure('Agnes AI',error);}
 
     if(getKey('shayn.huggingface_api_key')){
       try{
@@ -1553,13 +1615,12 @@ export class ImageGenerationAgent {
       }catch(error){recordFailure('Hugging Face',error);}
     }else recordFailure('Hugging Face',new Error('کلید Hugging Face تنظیم نشده است.'));
 
-    // Pollinations can be used without a Shayn API key for the public image endpoint.
-    // Keep the keyless route as the final browser-safe image fallback so a user with
-    // only Groq/Tavily can still request a normal image.
-    try{
-      const result=await pollinationsImageGeneration(enrichedPrompt,options);
-      result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
-    }catch(error){recordFailure('Pollinations',error);}
+    if(getKey('shayn.pollinations_api_key')){
+      try{
+        const result=await pollinationsImageGeneration(enrichedPrompt,options);
+        result.fallbackFrom=attempts.map(x=>x.provider);this.jobs.set(result.id,result);return result;
+      }catch(error){recordFailure('Pollinations',error);}
+    }else recordFailure('Pollinations',new Error('کلید Pollinations تنظیم نشده است؛ API فعلی بدون کلید تصویر تولید نمی‌کند.'));
 
     const finalError=new Error('همه مسیرهای تولید تصویر شکست خوردند.\n'+attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n'));
     finalError.provider='Image Generation Fallback Chain';finalError.attempts=attempts.length;finalError.details=attempts;
