@@ -1934,11 +1934,15 @@ async function handleUserInput(userInput, options = {}) {
         console.warn('Shayn Core live lookup failed; trying direct web search:', coreError?.message || coreError);
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
-        const isImageCoreResult = coreResult && typeof coreResult === 'object' && coreResult.type === 'image' && coreResult.display === true;
-        const coreReply = isImageCoreResult ? coreResult : normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
+        const isSpecialCoreResult = coreResult && typeof coreResult === 'object' && coreResult.display === true &&
+          ['image','video','gif','chart','audio','file'].includes(coreResult.type);
+        const coreReply = isSpecialCoreResult ? coreResult : normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
         renderMessages(coreReply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', isImageCoreResult ? 'تصویر تولید و نمایش داده شد.' : coreReply);
-        if (options.speakReply && voiceActive && !isImageCoreResult) speakShayn(coreReply);
+        const mediaSummary = isSpecialCoreResult
+          ? ({image:'تصویر تولید و نمایش داده شد.',video:'ویدئو تولید شد و در گفتگو نمایش داده شد.',gif:'GIF تولید شد و در گفتگو نمایش داده شد.',chart:'نمودار ساخته و نمایش داده شد.',audio:'فایل صوتی آماده شد.',file:'فایل آماده شد.'}[coreResult.type] || 'خروجی رسانه‌ای آماده شد.')
+          : coreReply;
+        if (shaynCore) await shaynCore.rememberConversation('assistant', mediaSummary);
+        if (options.speakReply && voiceActive && !isSpecialCoreResult) speakShayn(coreReply);
         return;
       }
     }
