@@ -2935,7 +2935,7 @@ export class ShaynCore {
     // before this central execution core. The central core receives the structured
     // envelope and is responsible for the actual capability/agent decision.
     if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
-      const module = await import('./shaynSpecializedCores.js?v=259');
+      const module = await import('./shaynSpecializedCores.js?v=338');
       const core = module?.shaynSpecializedCores?.image;
       if (!core?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
       return await core.generate(userText, { memoryContext: await this.getMemoryContext(userText, { maxItems: 10 }) });
