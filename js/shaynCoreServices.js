@@ -912,7 +912,7 @@ export class WebSearchEngine {
       try{
         const rssUrl='https://news.google.com/rss/search?q='+encodeURIComponent(text)+'&hl=fa&gl=IR&ceid=IR:fa';
         const payload=await fetchLiveText('https://r.jina.ai/'+rssUrl,{timeoutMs:12000});
-        const items=[...String(payload||'').matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,40).map(m=>{
+        const items=[...String(payload||'').matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,40).map(m=>{
           const block=m[1];
           const pick=(tag)=>{const x=block.match(new RegExp('<'+tag+'>[\\\\s\\\\S]*?<\\/'+tag+'>','i'));return x?x[0].replace(new RegExp('^<'+tag+'>|<\\/'+tag+'>$','gi'),'').trim():'';};
           return {title:pick('title'),url:pick('link'),content:pick('description'),publishedAt:pick('pubDate')};
