@@ -502,6 +502,30 @@ class ShaynNativeBridge(private val context: Context, private val webView: WebVi
     }
 
     @JavascriptInterface
+    fun openDateTimeSettings(): Boolean {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun openWifiSettings(): Boolean {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
+    fun openBluetoothSettings(): Boolean {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
     fun isAccessibilityEnabled(): Boolean = ShaynAccessibilityService.instance != null
 
     @JavascriptInterface
