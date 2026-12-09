@@ -847,8 +847,18 @@ async function summarizeSearchResults(query, results, fallback = '') {
   return fallbackSearchSummary(query, results, fallback);
 }
 export class WebSearchEngine {
-  constructor(){this.cache=new Map();}
+  constructor(){this.cache=new Map();this.independent=independentSearchEngine;}
   async search(query,options={}){
+    await this.independent.waitReady();
+    const localFirst=options.localOnly===true || options.independentFirst!==false;
+    if(localFirst){
+      const local=await this.independent.search(query,{limit:options.max_results||20});
+      if(local.results.length && (options.localOnly===true || local.results.length>=Math.min(3,Number(options.max_results)||3))){
+        const dataOut={answer:'از ایندکس مستقل شاین پیدا شد.',results:local.results,providers:['Shayn Independent Search Engine'],sourceCount:local.results.length,sourcesChecked:local.results.length,deepSearch:false,target:options.max_results||20,summaryOnly:false,independent:true};
+        this.cache.set(query,{data:dataOut,at:Date.now()});
+        return dataOut;
+      }
+    }
     const cached=this.cache.get(query);
     if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;
     const deep=options.deepSearch===true || /(?:خیلی کامل|جامع|عمیق|همه منابع|تمام منابع|deep research|deep search)/i.test(query);
