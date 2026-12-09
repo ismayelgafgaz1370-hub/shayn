@@ -200,6 +200,8 @@ async function flushOfflineQueue() {
 }
 
 let sending = false;
+let offlineLearningPendingQuestion = '';
+window.__shaynAvatarSpeechProgress = { charIndex:0, charLength:0, at:0 };
 let shaynPoweredOn = localStorage.getItem('shayn.power') !== '0';
 let voiceRecognition = null;
 let voiceActive = false;
@@ -480,10 +482,12 @@ async function speakWithIndependentTts(text) {
           const utterance = new SpeechSynthesisUtterance(chunk);
           utterance.lang = faVoice?.lang || 'fa-IR';
           if (faVoice) utterance.voice = faVoice;
-          utterance.rate = 0.92;
+          utterance.rate = 0.84;
           utterance.pitch = 1;
           utterance.volume = 1;
-          utterance.onend = resolve;
+          utterance.onboundary = event => { window.__shaynAvatarSpeechProgress = { charIndex:Number(event.charIndex)||0, charLength:Number(event.charLength)||1, at:performance.now() }; };
+          utterance.onboundary = event => { window.__shaynAvatarSpeechProgress = { charIndex:Number(event.charIndex)||0, charLength:Number(event.charLength)||1, at:performance.now() }; };
+      utterance.onend = resolve;
           utterance.onerror = () => reject(new Error('Browser TTS failed'));
           synth.resume?.();
           synth.speak(utterance);
@@ -790,11 +794,17 @@ function startShaynVideo() {
       const dw = iw * scale;
       const dh = ih * scale;
       const speaking = !!voiceSpeaking;
-      const motion = 1 + Math.sin(t * (speaking ? 5.2 : 1.7)) * (speaking ? 0.006 : 0.003);
+      const speech = window.__shaynAvatarSpeechProgress || {};
+      const speechAge = performance.now() - (Number(speech.at) || 0);
+      const speechPulse = speaking && speechAge < 260 ? Math.max(0, 1 - speechAge / 260) : 0;
+      const breathing = Math.sin(t * 0.72) * 0.0018;
+      const gentleNod = speaking ? Math.sin(t * 2.1) * 0.0012 + speechPulse * 0.0015 : Math.sin(t * 0.34) * 0.0008;
+      const motion = 1 + breathing + gentleNod + Math.sin(t * (speaking ? 3.2 : 0.55)) * (speaking ? 0.0018 : 0.001);
       const x = (canvas.width - dw * motion) / 2;
       const y = (canvas.height - dh * motion) / 2;
       ctx.save();
       ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(gentleNod * 0.65);
       ctx.scale(motion, motion);
       ctx.translate(-canvas.width / 2, -canvas.height / 2);
       ctx.drawImage(avatar, x, y, dw, dh);
@@ -1198,6 +1208,15 @@ function normalizeAssistantText(message) {
 
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
+  if (type === 'user' && typeof message === 'string') {
+    offlineLearningPendingQuestion = String(message).slice(0, 3000);
+  } else if ((type === 'agent' || type === 'assistant') && typeof message === 'string' && offlineLearningPendingQuestion) {
+    const question = offlineLearningPendingQuestion;
+    offlineLearningPendingQuestion = '';
+    import('./offlineLearning.js?v=301').then(module =>
+      module.shaynOfflineLearning.capture(question, message)
+    ).catch(error => console.warn('Offline conversation learning skipped:', error));
+  }
   $('#welcome')?.remove();
   const row = document.createElement('div');
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
@@ -1205,12 +1224,14 @@ function renderMessages(message, type = 'assistant') {
   bubble.className = 'msg__bubble';
   bubble.style.fontSize = getFontSize();
 
-  const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
+  const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','gif','audio','file','chart'].includes(message.type);
   if (isSpecialAsset && type !== 'user') {
     if (message.type === 'image') {
       const image=document.createElement('img'); image.className='shayn-generated-image'; image.alt='تصویر تولیدشده توسط شاین'; image.src=message.src; bubble.appendChild(image);
     } else if (message.type === 'video') {
       const video=document.createElement('video'); video.className='shayn-generated-video'; video.controls=true; video.playsInline=true; video.src=message.urls?.[0] || message.src || ''; bubble.appendChild(video);
+    } else if (message.type === 'gif') {
+      const gif=document.createElement('img'); gif.className='shayn-generated-gif'; gif.alt='GIF تولیدشده توسط شاین'; gif.loading='lazy'; gif.src=message.src || message.urls?.[0] || ''; bubble.appendChild(gif);
     } else if (message.type === 'audio') {
       const audio=document.createElement('audio'); audio.className='shayn-generated-audio'; audio.controls=true; audio.preload='metadata'; audio.src=message.src; bubble.appendChild(audio);
     } else if (message.type === 'file') {
@@ -2122,6 +2143,14 @@ function loadKeys() {
   if (livekitServerInput) livekitServerInput.value = '';
   if (livekitTokenInput) livekitTokenInput.value = '';
   if (livekitAgentInput) livekitAgentInput.value = localStorage.getItem('shayn.livekit_agent_name') || 'ShaynVoiceAgent';
+  const falVideoModel = $('#falVideoModel'); if (falVideoModel) falVideoModel.value = localStorage.getItem('shayn.fal_video_model') || '';
+  const falGifModel = $('#falGifModel'); if (falGifModel) falGifModel.value = localStorage.getItem('shayn.fal_gif_model') || '';
+  const offlineToggle = $('#offlineLearningEnabled'); if (offlineToggle) offlineToggle.checked = localStorage.getItem('shayn.offline_learning.enabled') !== '0';
+  import('./offlineLearning.js?v=301').then(async module => {
+    const status = await module.shaynOfflineLearning.status();
+    const node = $('#offlineLearningStatus');
+    if (node) node.textContent = 'هسته آفلاین: فعال | نمونه‌های امن ذخیره‌شده: ' + status.storedExamples + ' | محل ذخیره: ' + status.backend;
+  }).catch(() => {});
 }
 
 
@@ -3388,6 +3417,33 @@ bind($('#testLocalDream'), 'click', testLocalDreamConnection);
 bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
+bind($('#saveFalApiKey'), 'click', () => saveApiKey('shayn.fal_api_key','falApiKey','fal.ai'));
+bind($('#getFalApiKey'), 'click', () => {
+  const opened = window.open('https://fal.ai/dashboard/keys', '_blank', 'noopener,noreferrer');
+  notify(opened ? 'صفحه رسمی دریافت کلید fal.ai باز شد.' : 'مرورگر اجازه باز کردن صفحه fal.ai را نداد.', !opened);
+});
+bind($('#saveFalVideoModel'), 'click', () => {
+  const value = ($('#falVideoModel')?.value || '').trim();
+  if (!value) return notify('شناسه مدل ویدئو را وارد کن.', true);
+  localStorage.setItem('shayn.fal_video_model', value);
+  notify('مدل عامل ویدئو ذخیره شد.');
+});
+bind($('#saveFalGifModel'), 'click', () => {
+  const value = ($('#falGifModel')?.value || '').trim();
+  if (!value) return notify('شناسه مدل GIF را وارد کن.', true);
+  localStorage.setItem('shayn.fal_gif_model', value);
+  notify('مدل عامل GIF ذخیره شد.');
+});
+bind($('#offlineLearningEnabled'), 'change', async event => {
+  try {
+    const module = await import('./offlineLearning.js?v=301');
+    module.shaynOfflineLearning.setEnabled(!!event.target.checked);
+    const status = await module.shaynOfflineLearning.status();
+    const node = $('#offlineLearningStatus');
+    if (node) node.textContent = (status.enabled ? 'یادگیری محلی فعال' : 'یادگیری محلی متوقف') + ' | نمونه‌های ذخیره‌شده: ' + status.storedExamples;
+    notify(status.enabled ? 'یادگیری محلی فعال شد.' : 'ذخیره نمونه‌های جدید متوقف شد.');
+  } catch (_) { notify('تنظیم یادگیری محلی ذخیره نشد.', true); }
+});
 bind($('#saveReplicateKey'), 'click', () => saveApiKey('shayn.replicate_api_key','replicateApiKey','Replicate')); bind($('#testReplicateKey'), 'click', () => testApiKey('replicate','Replicate')); bind($('#savePollinationsKey'), 'click', () => saveApiKey('shayn.pollinations_api_key','pollinationsApiKey','Pollinations')); bind($('#getPollinationsKey'), 'click', () => { const opened = window.open('https://enter.pollinations.ai/keys', '_blank', 'noopener,noreferrer'); notify(opened ? 'صفحه مستقیم دریافت کلید Pollinations باز شد.' : 'مرورگر اجازه باز کردن صفحه Pollinations را نداد.', !opened); }); bind($('#testPollinationsKey'), 'click', () => testApiKey('pollinations','Pollinations'));
 bind($('#saveTavilyKeyPanel'), 'click', () => saveApiKey('shayn.tavily_api_key','tavilyApiKeyPanel','Tavily'));
 bind($('#saveBraveSearchKey'), 'click', () => saveApiKey('shayn.brave_search_api_key','braveSearchApiKey','Brave Search')); bind($('#testTavilyKey'), 'click', () => testApiKey('tavily','Tavily'));
