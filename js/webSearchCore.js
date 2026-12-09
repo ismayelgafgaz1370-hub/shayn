@@ -198,53 +198,87 @@ async function perplexitySearch(query, maxResults = 6) {
   } finally { clearTimeout(timer); }
 }
 
+async function loadShaynIndex() {
+  const candidates = [
+    './data/search-index.json',
+    '/shayn/data/search-index.json'
+  ];
+  let lastReason = 'فهرست وب شاین در دسترس نیست.';
+  for (const url of candidates) {
+    try {
+      const response = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), {
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) {
+        lastReason = 'فهرست وب شاین HTTP ' + response.status + ' برگرداند.';
+        continue;
+      }
+      const body = await response.json().catch(() => null);
+      const items = Array.isArray(body?.items) ? body.items : [];
+      if (items.length) return { ok: true, items, updatedAt: body?.updatedAt || null, sourceCount: Number(body?.sourceCount || 0) };
+      lastReason = 'فهرست وب شاین هنوز داده‌ای ندارد.';
+    } catch (error) {
+      lastReason = error?.message || lastReason;
+    }
+  }
+  return { ok: false, items: [], reason: lastReason };
+}
+
+function nativeSearch(items, query, maxResults) {
+  const q = normalizeQuery(query).toLocaleLowerCase();
+  const terms = q.split(/\\s+/).filter(term => term.length > 1);
+  const iranFocus = /^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
+  const scored = items.map((item, index) => {
+    const haystack = [
+      item?.title, item?.content, item?.description, item?.source, item?.url
+    ].map(value => String(value || '').toLocaleLowerCase()).join(' ');
+    const hits = terms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0);
+    const exact = q && haystack.includes(q) ? 0.35 : 0;
+    const sourceBoost = iranFocus && isIranianSource(item) ? 0.18 : 0;
+    const recency = item?.publishedAt ? Math.max(0, 0.12 - (Date.now() - Date.parse(item.publishedAt)) / 86400000 * 0.01) : 0;
+    const base = Math.min(1, hits / Math.max(1, terms.length)) * 0.55 + exact + sourceBoost + recency;
+    return { ...item, relevance: Math.min(1, base), _index: index };
+  }).filter(item => item.relevance > 0)
+    .sort((a, b) => b.relevance - a.relevance || a._index - b._index)
+    .slice(0, Math.max(3, Math.min(20, Number(maxResults) || 8)));
+  return scored.map((item, index) => {
+    const { _index, ...clean } = item;
+    return { ...clean, rank: index + 1, score: clean.relevance };
+  });
+}
+
 export class ShaynWebSearchCore {
   constructor() {
-    this.version = '2.1.0';
+    this.version = '3.0.0';
     this.lastSearch = null;
-    this.mode = 'independent-core';
+    this.mode = 'shayn-native-index';
   }
 
   async search(query, options = {}) {
-    // For Persian/Iran-focused queries, search Iranian domains first and then
-    // broaden to the global index. This is ranking priority, not a hard filter.
     const q = normalizeQuery(query);
-    const iranFocus = /^[\u0600-\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
-    const iranQuery = iranFocus && !/site:(?:[\w-]+\.)?ir\b/i.test(q) ? q + ' site:.ir' : q;
     if (!q) return { ok: false, provider: 'shayn-search-core', results: [], reason: 'عبارت جست‌وجو خالی است.' };
 
-    // External search providers remain available in this file, but are disconnected
-    // from Shayn's active search route. They are not deleted.
-    const [iranBrave, brave, duck] = [
-      { ok: false, provider: 'brave', reason: 'مسیر Brave از شاین قطع است.', results: [] },
-      { ok: false, provider: 'brave', reason: 'مسیر Brave از شاین قطع است.', results: [] },
-      { ok: false, provider: 'duckduckgo', reason: 'مسیر DuckDuckGo از شاین قطع است.', results: [] }
-    ];
-    let results = dedupeAndRank([...(iranBrave.results || []), ...(brave.results || []), ...(duck.results || [])], q, options.maxResults || 8);
-    const providers = [];
-    if (iranBrave.ok) providers.push('Brave-IR');
-    if (brave.ok) providers.push('Brave');
-    if (duck.ok) providers.push('DuckDuckGo');
-
-    // Only after the independent core has tried direct sources do we use a secondary
-    // external search service. This is a fallback, never an Agent and never Tavily.
-    // Perplexity remains implemented for later use, but is disconnected
-    // from Shayn's active search route. It is not deleted.
-    let fallback = { ok: false, provider: 'perplexity', reason: 'مسیر Perplexity از شاین قطع است.', results: [] };
-
+    // Shayn now searches its own continuously refreshed web index.
+    // Brave, DuckDuckGo and Perplexity remain in this file but stay disconnected.
+    const index = await loadShaynIndex();
+    const results = index.ok ? nativeSearch(index.items, q, options.maxResults || 8) : [];
     const result = {
       ok: results.length > 0,
       provider: 'shayn-search-core',
       mode: this.mode,
       query: q,
-      providers,
+      providers: results.length ? ['Shayn Native Web Index'] : [],
       searchedAt: new Date().toISOString(),
+      indexUpdatedAt: index.updatedAt || null,
+      indexedSources: index.sourceCount || 0,
       freshness: freshnessFor(q) || null,
       results,
       attempts: {
-        brave: { ok: !!brave.ok, reason: brave.reason || null },
-        duckduckgo: { ok: !!duck.ok, reason: duck.reason || null },
-        perplexityFallback: { ok: !!fallback?.ok, reason: fallback?.reason || null }
+        shaynNativeIndex: { ok: index.ok, reason: index.reason || null },
+        brave: { ok: false, reason: 'مسیر Brave از شاین قطع است.' },
+        duckduckgo: { ok: false, reason: 'مسیر DuckDuckGo از شاین قطع است.' },
+        perplexityFallback: { ok: false, reason: 'مسیر Perplexity از شاین قطع است.' }
       }
     };
     this.lastSearch = result;
@@ -256,9 +290,9 @@ export class ShaynWebSearchCore {
       version: this.version,
       mode: this.mode,
       online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-      provider: 'Shayn Search Core → Brave/DuckDuckGo → Perplexity fallback',
+      provider: 'Shayn Native Web Index',
       iranianPriority: true,
-      configured: !!readStoredKey(BRAVE_KEY_NAMES) || !!readStoredKey([PERPLEXITY_KEY_NAME]),
+      configured: true,
       lastSearch: this.lastSearch
     };
   }
