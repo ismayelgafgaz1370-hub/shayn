@@ -23,8 +23,8 @@ let shaynChartRendererReady = import('./shaynChartRenderer.js?v=260').then(m=>m)
 let llmRouter = null;
 let shaynLocalChatCore = null;
 let shaynCognitiveOrchestrator = null;
-const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=282').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=282')
+const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=283').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=283')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
@@ -1856,9 +1856,9 @@ async function handleUserInput(userInput, options = {}) {
       } catch (_) {}
     }
     const memoryLearning = await shaynMemoryLearningReady;
-    const dedicatedMemoryContext = memoryLearning?.shaynMemoryCore ? await memoryLearning.shaynMemoryCore.buildContext(originalUserInput, 10).catch(() => '') : '';
-    const dedicatedLearningContext = memoryLearning?.shaynLearningCore ? await memoryLearning.shaynLearningCore.buildContext(originalUserInput, 6).catch(() => '') : '';
-    const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '') +
+    const dedicatedMemoryContext = memoryLearning?.shaynMemoryCore ? await memoryLearning.shaynMemoryCore.buildContext(originalUserInput, 16).catch(() => '') : '';
+    const dedicatedLearningContext = memoryLearning?.shaynLearningCore ? await memoryLearning.shaynLearningCore.buildContext(originalUserInput, 10).catch(() => '') : '';
+    const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 16 }) : '') +
       (dedicatedMemoryContext ? '\n\n' + dedicatedMemoryContext : '') +
       (dedicatedLearningContext ? '\n\n' + dedicatedLearningContext : '') +
       (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
@@ -1918,7 +1918,7 @@ async function handleUserInput(userInput, options = {}) {
         { role: 'system', content: systemPrompt },
         ...(recentConversation ? [{ role: 'assistant', content: recentConversation }] : []),
         { role: 'user', content: originalUserInput }
-      ], { max_new_tokens: 640, temperature: 0.65, top_p: 0.9 });
+      ], { max_new_tokens: 1200, temperature: 0.65, top_p: 0.9 });
       const internalReply = normalizeAssistantText(internalResult?.text || '');
       const internalQuality = cognitive?.qualityGate?.(internalReply, originalUserInput, cognitivePlan.analysis) || { pass: !!internalReply, score: internalReply ? 100 : 0, issues: [] };
       if (!internalReply || !internalQuality.pass) {
