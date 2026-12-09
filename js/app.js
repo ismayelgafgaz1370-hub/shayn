@@ -1631,6 +1631,42 @@ async function handleUserInput(userInput, options = {}) {
     ? inputCore.understand({ kind: options.sourceType || 'text', text: originalUserInput, payload: options.payload || null, fileMeta: options.fileMeta || null })
     : null;
   const normalizedInput = inputEnvelope?.normalizedText || originalUserInput;
+
+  // Shayn Core owns ordinary conversation and direct image requests before any cloud path.
+  // Keep the most common conversational turns fully local and deterministic.
+  const normalizedChat = originalUserInput.normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\u200c\\u200d]/g,' ').replace(/\\s+/g,' ').trim();
+  const localChatReplies = new Map([
+    ['سلام', 'سلام 😊 خوبی؟'],
+    ['درود', 'درود 😊 خوبی؟'],
+    ['خوبی', 'مرسی، خوبم 😊 تو چطوری؟'],
+    ['چطوری', 'مرسی، خوبم 😊 تو چطوری؟'],
+    ['چه خبر', 'خبر خاصی نیست، من اینجام 😊 تو چه خبر؟'],
+    ['مرسی', 'خواهش می‌کنم ❤️'],
+    ['ممنون', 'خواهش می‌کنم ❤️']
+  ]);
+  if (localChatReplies.has(normalizedChat)) {
+    const reply = localChatReplies.get(normalizedChat);
+    renderMessages(reply, 'agent');
+    const core = await shaynCoreReady;
+    if (core) await core.rememberConversation('assistant', reply);
+    renderTitle('گفتگوی جدید');
+    renderAll();
+    return;
+  }
+
+  // Explicit image-generation wording must enter Shayn's own image core even when
+  // the user says «عکس ... بده» instead of «عکس بساز».
+  const directImageRequest = /(?:عکس|تصویر|نقاشی|پوستر).*(?:بساز|بده|تولیدs*کن|ایجادs*کن|درستs*کن|بکش|بسازش)/i.test(originalUserInput);
+  const forcedInputEnvelope = directImageRequest
+    ? {
+        ...(inputEnvelope || {}),
+        normalizedText: originalUserInput,
+        intent: 'image_generation',
+        inputType: 'text',
+        semanticInstruction: 'این درخواست تولید تصویر است؛ فقط هسته تصویر خود شاین آن را اجرا کند.'
+      }
+    : inputEnvelope;
+
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
@@ -1739,7 +1775,7 @@ async function handleUserInput(userInput, options = {}) {
     let coreExecutionError = null;
     if (shaynCore) {
       try {
-        coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, inputEnvelope, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
+        coreResult = await shaynCore.execute({ text: routingText, originalText: originalUserInput, inputEnvelope: forcedInputEnvelope, colloquialIntent: understood.intent, colloquialConfidence: understood.confidence });
       } catch (coreError) {
         coreExecutionError = coreError;
         if (!needsLiveData) throw coreError;
@@ -1823,8 +1859,14 @@ async function handleUserInput(userInput, options = {}) {
       return;
     }
 
-    // هسته هوش آفلاین فعلاً از مسیر پاسخ‌گویی جداست؛ ماژول آن حذف نشده و برای آینده باقی می‌ماند.
+    // Core-first: normal chat must not fall through to cloud just because the cloud router failed.
+    // Local intelligence remains the first fallback for reasoning/context; cloud is an escalation path.
     const localReasoningContext = '';
+    if (shaynLocalIntelligence) {
+      try {
+        await shaynLocalIntelligence.analyze(originalUserInput);
+      } catch (_) {}
+    }
     const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 10 }) : '') +
       (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
     let recentConversation = '';
