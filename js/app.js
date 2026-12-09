@@ -3350,7 +3350,7 @@ openKeyPortal('getOpenaiKey','https://platform.openai.com/api-keys','OpenAI');
 openKeyPortal('getGithubKey','https://github.com/settings/personal-access-tokens','GitHub');
 openKeyPortal('getTelegramKey','https://t.me/BotFather','Telegram');
 openKeyPortal('getReplicateKey','https://replicate.com/account/api-tokens','Replicate');
-openKeyPortal('getTavilyKey','https://app.tavily.com/home','Tavily');
+openKeyPortal('getTavilyKey','https://app.tavily.com/homehome','Tavily');
 openKeyPortal('getBraveSearchKey','https://api.search.brave.com/app/keys','Brave Search');
 openKeyPortal('getGroqKey','https://console.groq.com/keys','Groq');
 openKeyPortal('getGrokKey','https://console.x.ai/','Grok / xAI');
@@ -3396,9 +3396,9 @@ bind($('#testGeminiKey'), 'click', async () => {
 bind($('#saveOpenrouterKey'), 'click', () => saveApiKey('shayn.openrouter_api_key','openrouterApiKey','OpenRouter'));
 bind($('#getOpenrouterKey'), 'click', () => window.location.assign('https://openrouter.ai/keys'));
 bind($('#saveCloudflareAiKey'), 'click', () => saveApiKey('shayn.cloudflare_ai_api_key','cloudflareAiKey','Cloudflare Workers AI'));
-bind($('#getCloudflareAiKey'), 'click', () => window.location.assign('https://dash.cloudflare.com/profile/api-tokens'));
+bind($('#getCloudflareAiKey'), 'click', () => window.open('https://dash.cloudflare.com/profile/api-tokens', '_blank', 'noopener,noreferrer'));
 bind($('#saveNvidiaNimKey'), 'click', () => saveApiKey('shayn.nvidia_nim_api_key','nvidiaNimKey','NVIDIA NIM'));
-bind($('#getNvidiaNimKey'), 'click', () => window.location.assign('https://build.nvidia.com/explore/discover?modal=api-key'));
+bind($('#getNvidiaNimKey'), 'click', () => window.open('https://build.nvidia.com/explore/discover?modal=api-key', '_blank', 'noopener,noreferrer'));
 bind($('#saveDeepseekKey'), 'click', () => saveApiKey('shayn.deepseek_api_key','deepseekApiKey','DeepSeek'));
 bind($('#saveMistralKey'), 'click', () => saveApiKey('shayn.mistral_api_key','mistralApiKey','Mistral'));
 bind($('#savePerplexityKey'), 'click', () => saveApiKey('shayn.perplexity_api_key','perplexityApiKey','Perplexity'));
@@ -3491,7 +3491,7 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
     githubApiKey:'https://github.com/settings/personal-access-tokens',
     telegramApiKey:'https://t.me/BotFather',
     replicateApiKey:'https://replicate.com/account/api-tokens',
-    tavilyApiKeyPanel:'https://app.tavily.com/',
+    tavilyApiKeyPanel:'https://app.tavily.com/home',
     braveSearchApiKey:'https://api.search.brave.com/app/keys',
     groqApiKeyPanel:'https://console.groq.com/keys',
     grokApiKey:'https://console.x.ai/team/api-keys',
@@ -3509,7 +3509,10 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
     assemblyaiApiKey:'https://www.assemblyai.com/app/account',
     deepgramApiKey:'https://console.deepgram.com/project/default/keys',
     replicateFutureApiKey:'https://replicate.com/account/api-tokens',
-    googleMapsApiKey:'https://console.cloud.google.com/apis/credentials',
+    pollinationsApiKey:'https://enter.pollinations.ai/keys',
+    cloudflareAiKey:'https://dash.cloudflare.com/profile/api-tokens',
+    nvidiaNimKey:'https://build.nvidia.com/explore/discover?modal=api-key',
+    googleMapsApiKey:'https://console.cloud.google.com/google/maps-apis/credentials',
     twilioApiKey:'https://console.twilio.com/us1/account/keys-credentials/api-keys',
     discordApiKey:'https://discord.com/developers/applications',
     slackApiKey:'https://api.slack.com/apps'
