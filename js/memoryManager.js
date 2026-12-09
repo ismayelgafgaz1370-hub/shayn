@@ -1,5 +1,6 @@
 import { shaynFoundationKnowledge, seedFoundationKnowledge } from './shaynFoundationKnowledge.js?v=274';
-import { seedAdvancedKnowledge } from './shaynAdvancedKnowledge.js?v=274';
+import { seedAdvancedKnowledge } from './shaynAdvancedKnowledge.js?v=275';
+import { shaynGlobalKnowledgeRegistry, shaynKnowledgeDomains } from './shaynGlobalKnowledgeRegistry.js?v=275';
 // Shayn Core: three dedicated memory cores.
 // They share the existing persistent MemoryManager so data is not duplicated.
 // 1) conversation: fluent dialogue context
@@ -113,7 +114,9 @@ export const shaynMemoryCores = {
       conversation: this.conversation.label,
       knowledge: this.knowledge.label,
       learning: this.learning.label,
-      persistentBackend: memoryManager.backend
+      persistentBackend: memoryManager.backend,
+      globalKnowledgeSources: shaynGlobalKnowledgeRegistry.length,
+      globalKnowledgeDomains: shaynKnowledgeDomains.length
     };
   }
 };  async getRecentConversationMessages(limit = 8) {
