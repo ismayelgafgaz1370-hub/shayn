@@ -2126,7 +2126,8 @@ async function handleUserInput(userInput, options = {}) {
         request: originalUserInput,
         section: String(report.section || 'موتورهای هوش ابری'),
         provider: '',
-        details: Array.isArray(report.details) ? report.details : []
+        details: Array.isArray(report.details) ? report.details : [],
+        settingsHint: 'جزئیات مشکل در تنظیمات شاین، بخش «مشکلات / عیب‌یابی» قابل مشاهده است.'
       });
     }
     renderMessages(assistantReply, 'agent');
