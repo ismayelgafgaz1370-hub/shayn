@@ -169,7 +169,8 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "shayn-ai-gateway", status: "online", providersConfigured: !!providerConfig(env, "fast"), timestamp: new Date().toISOString() }, 200, headers);
     }
-    if (request.method === "POST" && url.pathname === "/v1/livekit/token") return handleLiveKitToken(request, env);\n    if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
+    if (request.method === "POST" && url.pathname === "/v1/livekit/token") return handleLiveKitToken(request, env);
+    if (request.method === "POST" && url.pathname === "/v1/chat") return handleChat(request, env);
     return json({ error: "not_found" }, 404, headers);
   }
 };
