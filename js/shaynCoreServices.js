@@ -61,7 +61,7 @@ export class SelfCheckEngine {
       groq: !!(getKey('shayn.groq_api_key') || window.GROQ_API_KEY),
       openai: !!getKey('shayn.openai_api_key'),
       grok: !!getKey('shayn.grok_api_key'),
-      webSearch: !!(getKey('shayn.tavily_api_key') || getKey('shayn.web_search_api_key')),
+      webSearch: typeof indexedDB !== 'undefined',
       imageGeneration: !!getKey('shayn.replicate_api_key'),
       speech: 'speechSynthesis' in window,
       speechRecognition: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
@@ -202,41 +202,6 @@ export class SecurityGuard {
 }
 export const securityGuard = new SecurityGuard();
 
-async function tavily(query, options={}) {
-  const apiKey=getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key');
-  if(!apiKey) throw new Error('Tavily key unavailable');
-  const controller=new AbortController();
-  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
-  try {
-    const response=await browserNetworkFetch('https://api.tavily.com/search',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      api_key:apiKey,
-      query,
-      max_results:Math.min(20,options.max_results||20),
-      search_depth:options.search_depth||'advanced',
-      include_answer:true,
-      include_raw_content:false,
-      ...(Array.isArray(options.include_domains)&&options.include_domains.length ? {include_domains:options.include_domains} : {})
-    })});
-    if(!response.ok) throw new Error('Tavily error '+response.status);
-    const data=await response.json();
-    return {...data, _provider:'Tavily'};
-  } finally { window.clearTimeout(timeout); }
-}
-async function braveSearch(query, options={}) {
-  const apiKey=getKey('shayn.brave_search_api_key');
-  if(!apiKey) throw new Error('Brave key unavailable');
-  const controller=new AbortController();
-  const timeout=window.setTimeout(()=>controller.abort(), options.timeoutMs||15000);
-  try {
-    const offset=Math.max(0,Math.min(9,Number(options.offset)||0));
-    const params=new URLSearchParams({q:query,count:'20',offset:String(offset),safesearch:'moderate'});
-    if (options.freshness) params.set('freshness', options.freshness);
-    const response=await browserNetworkFetch('https://api.search.brave.com/res/v1/web/search?'+params.toString(),{signal:controller.signal,headers:{Accept:'application/json','X-Subscription-Token':apiKey}});
-    if(!response.ok) throw new Error('Brave error '+response.status);
-    const data=await response.json();
-    return {_provider:'Brave',moreResultsAvailable:!!data.query?.more_results_available,results:(data.web?.results||[]).map(r=>({title:r.title,url:r.url,content:[r.description,r.extra_snippets?.join(' ')].filter(Boolean).join('\n'),score:r.score}))};
-  } finally { window.clearTimeout(timeout); }
-}
 function buildDeepSearchQueries(query, target=20000) {
   const base=String(query||'').trim();
   const variants=[
@@ -874,143 +839,25 @@ export class WebSearchEngine {
         seen.add(key); merged.push({...r,provider:data._provider||'web'});
       }
     };
-    const tavilyReady=!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key'));
-    const braveReady=!!getKey('shayn.brave_search_api_key');
-
-    // اولویت جست‌وجو: منابع ایرانی و فارسی، سپس منابع جهانی در صورت کافی نبودن نتیجه.
-    const iranianDomains=[
-      'irna.ir','isna.ir','mehrnews.com','tasnimnews.com','farsnews.ir','yjc.ir',
-      'ilna.ir','hamshahrionline.ir','tabnak.ir','khabaronline.ir','tejaratnews.com',
-      'digiato.com','zoomit.ir','peivast.com','itiran.com','ictna.ir','way2pay.ir'
-    ];
-    const iranianSearchQuery=(base)=>String(base||'').trim()+' فارسی سایت‌های ایرانی';
-    if(tavilyReady){
-      try{
-        const q=iranianSearchQuery(query);
-        const data=await tavily(q,{...options,max_results:Math.min(20,Math.max(8,Number(options.max_results)||20)),include_domains:iranianDomains});
-        add(data);
-      }catch(error){ console.warn('Iranian Tavily search failed:',error?.message||error); }
-    }
-    if(braveReady && merged.length < Math.min(target,8)){
-      try{
-        const q=iranianSearchQuery(query)+' ('+iranianDomains.slice(0,8).map(d=>'site:'+d).join(' OR ')+')';
-        const data=await braveSearch(q,{...options,offset:0});
-        add(data);
-      }catch(error){ console.warn('Iranian Brave search failed:',error?.message||error); }
-    }
-
-    if(!tavilyReady&&!braveReady){
-      // No-key fallback: use DuckDuckGo Instant Answers for basic web lookups.
-      // Tavily/Brave remain preferred because they provide a full result index.
+    // Tavily و Brave از موتور جستجوی شاین حذف شده‌اند؛ دیگر هیچ مسیر استفاده‌ای از این دو سرویس وجود ندارد.
+    // کشف اولیه فقط از مسیرهای بدون این دو سرویس انجام می‌شود و نتایج بعداً در ایندکس مستقل شاین ذخیره می‌شوند.
+    if (!merged.length) {
       try {
         const url='https://api.duckduckgo.com/?q='+encodeURIComponent(query)+'&format=json&no_html=1&skip_disambig=1';
         const data=await fetchLiveJson(url);
-        const results=[];
-        if(data?.AbstractText){
-          results.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:data.AbstractText});
-        }
+        const discovered=[];
+        if(data?.AbstractText) discovered.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:data.AbstractText});
         const topics=Array.isArray(data?.RelatedTopics)?data.RelatedTopics:[];
         for(const item of topics){
-          if(results.length>=20) break;
-          if(item?.Text) results.push({title:item.Text.slice(0,120),url:item.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:item.Text});
+          if(discovered.length>=Math.min(20,target)) break;
+          if(item?.Text) discovered.push({title:item.Text.slice(0,120),url:item.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:item.Text});
           for(const nested of (item?.Topics||[])){
-            if(results.length>=20) break;
-            if(nested?.Text) results.push({title:nested.Text.slice(0,120),url:nested.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:nested.Text});
+            if(discovered.length>=Math.min(20,target)) break;
+            if(nested?.Text) discovered.push({title:nested.Text.slice(0,120),url:nested.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:nested.Text});
           }
         }
-        if(results.length){
-          if(!deep && target < 100){
-            const dataOut={answer:await summarizeSearchResults(query,results,results[0].content),results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
-            this.cache.set(query,{data:dataOut,at:Date.now()});
-            return dataOut;
-          }
-          add({_provider:'DuckDuckGo',results});
-        }
-      } catch(error) {
-        console.warn('DuckDuckGo no-key fallback failed:',error?.message||error);
-      }
-
-      // Keyless multi-agent web fallback: no API key or account required.
-      // Try several independent public search routes in parallel and use the first
-      // route that returns real result links.
-      const keylessSearches = [
-        {name:'Jina + Google', url:q=>'https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent(q)},
-        {name:'Jina + Bing', url:q=>'https://r.jina.ai/http://www.bing.com/search?q='+encodeURIComponent(q)},
-        {name:'Jina + Yahoo', url:q=>'https://r.jina.ai/https://search.yahoo.com/search?p='+encodeURIComponent(q)},
-        {name:'Jina + DuckDuckGo', url:q=>'https://r.jina.ai/https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)}
-      ];
-      const parseJina = (name,payload) => {
-        const content=String(payload?.data?.content||payload?.content||payload?.data||'');
-        const matches=[...content.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)];
-        const results=[]; const seenUrls=new Set();
-        for(const match of matches){
-          const title=String(match[1]||'').trim();
-          const url=String(match[2]||'').trim();
-          if(!title||!url||seenUrls.has(url)||/google\.(com|co\.)|bing\.com\/search|yahoo\.com\/search|duckduckgo\.com\/html/i.test(url)) continue;
-          seenUrls.add(url);
-          results.push({title,url,content:title});
-          if(results.length>=Math.min(25,target)) break;
-        }
-        return results.length ? {results,provider:name} : null;
-      };
-      const attempts=await Promise.allSettled(keylessSearches.map(async s=>{
-        const payload=await fetchJson(s.url(query),{method:'GET',cache:'no-store',timeoutMs:9000});
-        return parseJina(s.name,payload);
-      }));
-      const keylessMerged=[];
-      const keylessSeen=new Set();
-      for(const attempt of attempts){
-        if(attempt.status!=='fulfilled' || !attempt.value?.results?.length) continue;
-        for(const row of attempt.value.results){
-          const key=String(row.url||row.title||'').trim().toLowerCase();
-          if(!key || keylessSeen.has(key)) continue;
-          keylessSeen.add(key);
-          keylessMerged.push(row);
-          if(keylessMerged.length>=Math.min(100,target)) break;
-        }
-        if(keylessMerged.length>=Math.min(100,target)) break;
-      }
-      if(keylessMerged.length){
-        const newsQuery=isNewsSearchQuery(query);
-        const enriched=newsQuery
-          ? await enrichNewsResults(keylessMerged)
-          : await enrichSearchResultPages(keylessMerged.slice(0,Math.min(12,target)),6);
-        const finalResults=newsQuery ? rankNews(enriched,query) : enriched;
-        const answer=newsQuery
-          ? await summarizeNews(query,finalResults)
-          : await summarizeSearchResults(query,finalResults);
-        const dataOut={
-          answer,
-          results:finalResults,
-          providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
-          sourceCount:finalResults.length,
-          sourcesChecked:finalResults.length,
-          deepSearch:true,target,summaryOnly:true
-        };
-        this.cache.set(query,{data:dataOut,at:Date.now()});
-        return dataOut;
-      }
-
-      throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ تمام مسیرهای عمومی جست‌وجو بررسی شدند.');
-    }
-    if(braveReady){
-      const qs=deep?buildDeepSearchQueries(query,target):[query];
-      const jobs=[];
-      for(const q of qs){
-        for(let offset=0;offset<10 && merged.length<target;offset++) jobs.push(braveSearch(q,{...options,offset}));
-        if(!deep) break;
-        if(jobs.length>=100) break;
-      }
-      for(let i=0;i<jobs.length;i+=10){
-        const batch=await Promise.allSettled(jobs.slice(i,i+10));
-        batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
-        if(merged.length>=target) break;
-      }
-    }
-    if(tavilyReady && merged.length<target){
-      const q=deep?buildDeepSearchQueries(query,Math.min(2000,target)).slice(0,100):[query];
-      const batch=await Promise.allSettled(q.map(x=>tavily(x,{...options,max_results:20})));
-      batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
+        if(discovered.length) add({_provider:'DuckDuckGo',results:discovered});
+      } catch(error) { console.warn('DuckDuckGo discovery failed:',error?.message||error); }
     }
     const results=merged.slice(0,target);\n    // Every discovered result is also stored in Shayn's own local index. Future searches\n    // can therefore be answered by Shayn without calling an external search provider.\n    try { await this.independent.indexResults(results); } catch (_) {}
     // Search broadly, but never dump the raw result list to the user.
@@ -1035,11 +882,8 @@ export class WebSearchEngine {
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
   async buildIndependentIndex(seedUrls=[],options={}){ return this.independent.crawl(seedUrls,options); }\n  async searchIndependent(query,options={}){ return this.independent.search(query,options); }\n  getIndependentSearchStatus(){ return this.independent.getStatus(); }\n  getSearchStatus(){return {
-    ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')||getKey('shayn.brave_search_api_key')),
-    providers:{
-      tavily:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),
-      brave:!!getKey('shayn.brave_search_api_key')
-    },
+    ready:typeof indexedDB !== 'undefined',
+    providers:{independent:true},
     cacheSize:this.cache.size
   };}
 }
