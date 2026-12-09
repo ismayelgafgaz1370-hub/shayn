@@ -26,15 +26,14 @@ const localChatCoreReady = import('./shaynLocalChatCore.js?v=1')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.warn('Local neural chat core unavailable:', error); return null; });
 let shaynProxyPool = null;
+// Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=222').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=222')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
 const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
-const multiAgentOrchestratorReady = import('./multiAgentOrchestrator.js?v=222')
-  .then((module) => { multiAgentOrchestrator = module.multiAgentOrchestrator; return multiAgentOrchestrator; })
-  .catch((error) => { console.error('Multi-Agent Orchestrator failed to load:', error); return null; });
+const multiAgentOrchestratorReady = Promise.resolve(null);
 let shaynLocalIntelligence = null;
 const localIntelligenceReady = import('./localIntelligenceCore.js?v=222')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
@@ -48,9 +47,10 @@ let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=222').
 let memoryManagerReady = import('./memoryManager.js?v=222')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
-let liveKitReady = import('./liveKitVoiceAgent.js?v=222').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
-let voiceAgentReady = import('./voiceAgent.js?v=222').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
-let visionAgentReady = import('./visionAgent.js?v=222').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
+// Agent transports are temporarily disabled; local Shayn paths remain available.
+let liveKitReady = Promise.resolve(null);
+let voiceAgentReady = Promise.resolve(null);
+let visionAgentReady = Promise.resolve(null);
 let shaynCoreReady = import('./shaynCoreServices.js?v=222')
   .then((module) => {
     shaynServices = module;
