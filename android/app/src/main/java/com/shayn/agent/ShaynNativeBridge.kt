@@ -7,8 +7,123 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.speech.SpeechRecognizer
+import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.os.Bundle
+import java.util.Locale
 
-class ShaynNativeBridge(private val context: Context) {
+class ShaynNativeBridge(private val context: Context, private val webView: WebView) {
+    private var nativeRecognizer: SpeechRecognizer? = null
+    private var nativeTts: TextToSpeech? = null
+    @Volatile private var nativeTtsReady = false
+
+    init {
+        nativeTts = TextToSpeech(context) { status ->
+            nativeTtsReady = status == TextToSpeech.SUCCESS
+            if (nativeTtsReady) {
+                nativeTts?.language = Locale("fa", "IR")
+                nativeTts?.setSpeechRate(0.92f)
+            }
+        }
+        nativeTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { dispatchTts(utteranceId, "start") }
+            override fun onDone(utteranceId: String?) { dispatchTts(utteranceId, "done") }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { dispatchTts(utteranceId, "error") }
+            override fun onError(utteranceId: String?, errorCode: Int) { dispatchTts(utteranceId, "error") }
+        })
+    }
+
+    private fun dispatchJs(script: String) {
+        (context as? Activity)?.runOnUiThread { webView.evaluateJavascript(script, null) }
+    }
+
+    private fun dispatchTts(id: String?, event: String) {
+        if (id.isNullOrBlank()) return
+        dispatchJs("window.__shaynNativeTtsEvent && window.__shaynNativeTtsEvent(${org.json.JSONObject.quote(id)}, ${org.json.JSONObject.quote(event)});")
+    }
+
+    @JavascriptInterface
+    fun speakText(text: String, requestId: String): Boolean {
+        if (text.isBlank() || requestId.isBlank() || !nativeTtsReady) return false
+        (context as? Activity)?.runOnUiThread {
+            try {
+                if (nativeTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, requestId) == TextToSpeech.ERROR) dispatchTts(requestId, "error")
+            } catch (_: Exception) { dispatchTts(requestId, "error") }
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun stopTextToSpeech() {
+        (context as? Activity)?.runOnUiThread { try { nativeTts?.stop() } catch (_: Exception) {} }
+    }
+
+    @JavascriptInterface
+    fun startSpeechRecognition(sessionId: String): Boolean {
+        if (sessionId.isBlank() || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) return false
+        (context as? Activity)?.runOnUiThread {
+            try {
+                nativeRecognizer?.destroy()
+                nativeRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                nativeRecognizer?.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        dispatchJs("window.__shaynNativeSpeechStarted && window.__shaynNativeSpeechStarted(${org.json.JSONObject.quote(sessionId)});")
+                    }
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        dispatchJs("window.__shaynNativeSpeechResult && window.__shaynNativeSpeechResult(${org.json.JSONObject.quote(sessionId)}, '', true, ${org.json.JSONObject.quote(error.toString())});")
+                        dispatchJs("window.__shaynNativeSpeechEnded && window.__shaynNativeSpeechEnded(${org.json.JSONObject.quote(sessionId)});")
+                    }
+                    override fun onResults(results: Bundle?) {
+                        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        dispatchJs("window.__shaynNativeSpeechResult && window.__shaynNativeSpeechResult(${org.json.JSONObject.quote(sessionId)}, ${org.json.JSONObject.quote(text)}, true, '');")
+                        dispatchJs("window.__shaynNativeSpeechEnded && window.__shaynNativeSpeechEnded(${org.json.JSONObject.quote(sessionId)});")
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        if (text.isNotBlank()) dispatchJs("window.__shaynNativeSpeechResult && window.__shaynNativeSpeechResult(${org.json.JSONObject.quote(sessionId)}, ${org.json.JSONObject.quote(text)}, false, '');")
+                    }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+                nativeRecognizer?.startListening(intent)
+            } catch (error: Exception) {
+                dispatchJs("window.__shaynNativeSpeechResult && window.__shaynNativeSpeechResult(${org.json.JSONObject.quote(sessionId)}, '', true, ${org.json.JSONObject.quote(error.message ?: "recognition_failed")});")
+                dispatchJs("window.__shaynNativeSpeechEnded && window.__shaynNativeSpeechEnded(${org.json.JSONObject.quote(sessionId)});")
+            }
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun stopSpeechRecognition() {
+        (context as? Activity)?.runOnUiThread {
+            try { nativeRecognizer?.cancel(); nativeRecognizer?.destroy() } catch (_: Exception) {}
+            nativeRecognizer = null
+        }
+    }
+
+    fun shutdown() {
+        try { nativeRecognizer?.destroy() } catch (_: Exception) {}
+        nativeRecognizer = null
+        try { nativeTts?.stop(); nativeTts?.shutdown() } catch (_: Exception) {}
+        nativeTts = null
+    }
     private val prefs = context.getSharedPreferences("shayn_device_control", Context.MODE_PRIVATE)
 
     private fun enabled(): Boolean = prefs.getBoolean("enabled", false)
