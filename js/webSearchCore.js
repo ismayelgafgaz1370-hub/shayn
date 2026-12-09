@@ -211,7 +211,6 @@ export class ShaynWebSearchCore {
     const q = normalizeQuery(query);
     const iranFocus = /^[\u0600-\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
     const iranQuery = iranFocus && !/site:(?:[\w-]+\.)?ir\b/i.test(q) ? q + ' site:.ir' : q;
-    const q = normalizeQuery(query);
     if (!q) return { ok: false, provider: 'shayn-search-core', results: [], reason: 'عبارت جست‌وجو خالی است.' };
 
     // Shayn Core is the search orchestrator. Run independent direct sources in parallel.
