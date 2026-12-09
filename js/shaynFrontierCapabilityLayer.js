@@ -5,6 +5,31 @@
 
 const clean=v=>String(v??'').normalize('NFKC').trim();
 
+const FAILURE_MODES=[
+ ['hallucination',/نمی.?دانم|اطلاعاتی ندارم|حدس|ساختگی/i],
+ ['overconfidence',/قطعاً|صددرصد|به طور قطعی/i],
+ ['stale_data',/امروز|الان|آخرین|قیمت|نرخ|خبر|latest|today|current|price/i],
+ ['tool_without_validation',/اجرا شد|انجام شد|موفق شد/i],
+ ['coding_without_test',/کد|برنامه|debug|خطا|github/i]
+];
+function riskProfile(q){
+ const s=clean(q); let r=0;
+ if(/پزشکی|قانون|مالی|امنیت|برق|خطر|medical|legal|finance|security|electrical/i.test(s))r+=3;
+ if(/حذف|ارسال|خرید|پرداخت|تماس|انتشار|delete|send|buy|pay/i.test(s))r+=3;
+ if(/امروز|الان|آخرین|قیمت|خبر|latest|today|price/i.test(s))r+=2;
+ return Math.min(5,r);
+}
+function adaptivePolicy(q){
+ const risk=riskProfile(q);
+ return {risk,verify:risk>=2,confirmBeforeSideEffect:risk>=3,sourceRequired:risk>=2,
+  stopOnAmbiguity:risk>=3,retry:risk<4,maxRetries:risk>=4?1:2};
+}
+function detectFailureModes(answer,request){
+ const a=clean(answer),q=clean(request),hits=[];
+ for(const [id,re] of FAILURE_MODES)if(re.test(a)&&re.test(q))hits.push(id);
+ return hits;
+}
+
 export const shaynFrontierCapabilityLayer={
  version:287,
  target:100,
@@ -38,7 +63,9 @@ export const shaynFrontierCapabilityLayer={
   if(meta.fresh && /نمی.?دانم|اطلاعاتی ندارم|حدس/i.test(a))issues.push('freshness_not_met');
   if(meta.number && !/[0-9۰-۹]/.test(a))issues.push('number_not_verified');
   if(meta.code && !/کد|اصلاح|خطا|تست|نسخه|patch/i.test(a))issues.push('coding_task_unaddressed');
-  return {pass:issues.length===0,issues,score:Math.max(0,100-issues.length*20)};
+  const policy=adaptivePolicy(q), failures=detectFailureModes(a,q);
+ if(policy.sourceRequired && failures.includes('stale_data')) issues.push('fresh_source_required');
+ return {pass:issues.length===0,issues,failures,policy,score:Math.max(0,100-(issues.length+failures.length)*20)};
  },
  benchmarkSuite(){
   return [
@@ -51,7 +78,7 @@ export const shaynFrontierCapabilityLayer={
   ];
  },
  status(){
-  return {version:this.version,target:this.target,tracks:this.tracks,measured:false,
+  return {version:this.version,target:this.target,tracks:this.tracks,measured:false,policyExamples:{low:'answer',medium:'verify',high:'verify+confirm'},
    rule:'امتیاز نهایی فقط با اجرای Benchmark مستقل و تکرارپذیر تعیین می‌شود.'};
  }
 };
