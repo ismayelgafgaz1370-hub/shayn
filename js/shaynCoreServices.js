@@ -30,6 +30,22 @@ const write = (name, value) => localStorage.setItem(name, JSON.stringify(value))
 const makeId = (p) => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 const stamp = () => new Date().toISOString();
 const DEVICE_CONTROL_KEY = 'shayn.device_control_enabled';
+const DEVICE_LAST_ACTION_KEY = 'shayn.last_device_action';
+function saveLastDeviceAction(data = {}) {
+  try {
+    localStorage.setItem(DEVICE_LAST_ACTION_KEY, JSON.stringify({
+      ...data,
+      at: Date.now()
+    }));
+  } catch (_) {}
+}
+function readLastDeviceAction() {
+  try {
+    return JSON.parse(localStorage.getItem(DEVICE_LAST_ACTION_KEY) || 'null');
+  } catch (_) {
+    return null;
+  }
+}
 function isDeviceControlEnabled() {
   try { return localStorage.getItem(DEVICE_CONTROL_KEY) === '1'; } catch (_) { return false; }
 }
@@ -2216,7 +2232,49 @@ async function executeNaturalDeviceCommand(userText) {
     if (!ensurePermissions()) return 'برای تماس، مجوز تماس و مخاطبین را از اندروید تأیید کن.';
     const contact = resolveContact(callMatch[1]);
     if (!contact?.phone) return 'مخاطب موردنظر یا شماره تلفنش پیدا نشد.';
-    return native.makePhoneCall(contact.phone) ? 'تماس با '+contact.name+' شروع شد.' : 'نتوانستم تماس را شروع کنم.';
+    try {
+      const started = native.makePhoneCall(contact.phone);
+      if (started) {
+        saveLastDeviceAction({
+          status: 'success',
+          operation: 'phone_call',
+          contact: contact.name,
+          message: 'تماس با '+contact.name+' شروع شد.'
+        });
+        return 'تماس با '+contact.name+' شروع شد.';
+      }
+
+      // If the native direct-call bridge refuses the call, do not lose the command.
+      // Fall back to the Android dialer with the resolved number; never guess a number.
+      const dialerUrl = 'tel:' + encodeURIComponent(String(contact.phone));
+      if (typeof window !== 'undefined' && window.location) {
+        saveLastDeviceAction({
+          status: 'failed',
+          operation: 'phone_call',
+          contact: contact.name,
+          explanation: 'تماس مستقیم از رابط اندروید شاین شروع نشد؛ رابط تماس گوشی شماره «'+contact.phone+'» را باز کرد. اگر تماس خودکار شروع نشده، دکمه تماس را در برنامه تلفن بزن.'
+        });
+        window.location.href = dialerUrl;
+        return 'رابط تماس گوشی برای '+contact.name+' باز شد؛ تماس مستقیم از رابط اندروید شاین در دسترس نبود. اگر تماس خودکار شروع نشده، دکمه تماس را بزن.';
+      }
+
+      saveLastDeviceAction({
+        status: 'failed',
+        operation: 'phone_call',
+        contact: contact.name,
+        explanation: 'رابط تماس اندروید شاین تماس مستقیم را نپذیرفت و امکان باز کردن شماره‌گیر گوشی هم فراهم نبود.'
+      });
+      return 'نتوانستم تماس را شروع کنم؛ رابط تماس اندروید شاین تماس مستقیم را نپذیرفت.';
+    } catch (error) {
+      const reason = error?.message || String(error);
+      saveLastDeviceAction({
+        status: 'failed',
+        operation: 'phone_call',
+        contact: contact.name,
+        explanation: 'تماس با '+contact.name+' به‌دلیل خطای رابط اندروید شروع نشد: '+reason
+      });
+      return 'تماس با '+contact.name+' به‌دلیل خطای رابط اندروید شروع نشد: '+reason;
+    }
   }
 
   const smsMatch = text.match(/(?:به|برای)\s+(.+?)\s+(?:پیامک|اس‌ام‌اس|sms)\s*(?:بفرست|ارسال کن|بده)?\s*(.*)$/i) ||
@@ -2896,6 +2954,14 @@ export class ShaynCore {
       }
       return null;
     }
+    // Preserve the real reason for a failed device action so short follow-ups such as «چرا؟»
+    // explain the previous operation instead of falling through to a generic offline answer.
+    const lastDeviceAction = readLastDeviceAction();
+    if (/^(?:چرا|چرا؟|چیشد|چی شد|دلیلش چیه|علتش چیه|چرا نشد)$/i.test(normalizeShaynCommand(userText)) &&
+        lastDeviceAction && lastDeviceAction.status === 'failed') {
+      return lastDeviceAction.explanation || lastDeviceAction.message || 'آخرین عملیات دستگاه ناموفق شد، اما علت دقیق از رابط گوشی دریافت نشد.';
+    }
+
     const securityCheck = await securityGuard.checkSecurity({ request: userText });
     if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
     if (emergencyStop.isEmergencyStopped() && !/شروع دوباره|لغو توقف|غیرفعال.*توقف/.test(userText)) {
