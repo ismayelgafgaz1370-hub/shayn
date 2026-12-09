@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=285', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=291', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -29,6 +29,8 @@ let shayn98ReasoningCore = null;
 let shayn98KnowledgeCore = null;
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
+let shaynIndependentSearchCore = null;
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=291').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -1726,15 +1728,22 @@ async function handleUserInput(userInput, options = {}) {
   // Deterministic web-search routing: explicit «بگرد/جستجو/پیدا کن/درباره ... پیدا کن» must reach the real web engine before ordinary chat.
   const explicitWebSearch = /(?:بگرد|جستجو\s*کن|جست‌وجو\s*کن|روی\s*اینترنت\s*(?:بگرد|پیدا)|در\s*اینترنت\s*(?:بگرد|پیدا)|درباره\s+.+\s+پیدا\s*کن|اطلاعات\s+.+\s+پیدا\s*کن)/i.test(originalUserInput);
   if (explicitWebSearch) {
-    renderTitle('در حال جست‌وجو در اینترنت...');
+    renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
     try {
-      if (!shaynServices?.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
-      const data = await shaynServices.webSearchEngine.search(originalUserInput, { max_results: 7, cacheTtlMs: 0 });
-      const reply = normalizeAssistantText(data.answer || 'جست‌وجو انجام شد، اما پاسخ قابل اتکایی از منابع به دست نیامد.');
+      const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
+      let data = independent ? await independent.search(originalUserInput, { max_results: 12 }) : null;
+      if (!data?.ok) {
+        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+        if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی مستقل و مسیرهای کمکی در دسترس نیستند.');
+        data = await services.webSearchEngine.search(originalUserInput, { max_results: 12, cacheTtlMs: 0 });
+      }
+      const top = (data.results || []).slice(0, 8);
+      const reply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')+'\n'+(r.url||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
-      renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست. اگر Tavily یا Brave را وصل کنی، جست‌وجوی کامل وب فعال می‌شود.', 'system_error');
+      renderMessages('موتور جست‌وجوی مستقل شاین فعلاً به منابع زنده وصل نشد؛ گزارش خطا در عیب‌یابی ثبت شد.', 'system_error');
+      saveDiagnosticReport({title:'خطای موتور جست‌وجوی مستقل شاین',message:error?.message||String(error),request:originalUserInput,section:'Shayn Independent Search Core',path:'js/shaynIndependentSearchCore.js'});
     } finally {
       renderTitle('گفتگوی جدید');
       renderAll();
@@ -1754,16 +1763,21 @@ async function handleUserInput(userInput, options = {}) {
       explicitWebSearch ||
       /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
     if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
-      renderTitle('در حال جست‌وجو در اینترنت...');
+      renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
-        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
-        if (!services || !services.webSearchEngine) throw new Error('موتور جست‌وجوی وب بارگذاری نشده است.');
-        const data = await services.webSearchEngine.search(originalUserInput, {max_results:100,deepSearch:true,cacheTtlMs:0});
-        const reply=normalizeAssistantText(data.answer||'چیزی قابل استفاده پیدا نکردم.');
+        const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
+        let data = independent ? await independent.search(originalUserInput, { max_results: 20 }) : null;
+        if (!data?.ok) {
+          const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+          if (!services?.webSearchEngine) throw new Error('موتور جست‌وجو در دسترس نیست.');
+          data = await services.webSearchEngine.search(originalUserInput, {max_results:20,deepSearch:true,cacheTtlMs:0});
+        }
+        const top=(data.results||[]).slice(0,8);
+        const reply=normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.');
         renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
       } catch (error) {
-        renderMessages('جست‌وجوی اینترنت فعلاً به منبع جست‌وجو وصل نیست.','system_error');
+        renderMessages('موتور جست‌وجوی مستقل شاین فعلاً به منابع زنده وصل نشد.','system_error');
       } finally {
         renderTitle('گفتگوی جدید');
         renderAll();
