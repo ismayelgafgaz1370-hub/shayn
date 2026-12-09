@@ -131,7 +131,7 @@ export class LLMRouter {
     this.providers = [
       { id: 'openai', key: 'shayn.openai_api_key', label: 'OpenAI', url: 'https://api.openai.com/v1/responses', model: 'gpt-6.2-astra', quality: 98, speed: 86, stability: 94, cost: 78, reasoning: true },
       { id: 'grok', key: 'shayn.grok_api_key', label: 'Grok', url: 'https://api.x.ai/v1/chat/completions', model: 'grok-4.7', quality: 94, speed: 88, stability: 88, cost: 72, reasoning: true },
-      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', quality: 88, speed: 98, stability: 86, cost: 35, reasoning: true },
+      { id: 'groq', key: 'shayn.groq_api_key', label: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', quality: 91, speed: 96, stability: 91, cost: 35, reasoning: false },
       { id: 'openrouter', key: 'shayn.openrouter_api_key', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-oss-120b', quality: 90, speed: 84, stability: 84, cost: 42, reasoning: true },
       { id: 'deepseek', key: 'shayn.deepseek_api_key', label: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', quality: 92, speed: 86, stability: 88, cost: 30, reasoning: true },
       { id: 'mistral', key: 'shayn.mistral_api_key', label: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', quality: 84, speed: 91, stability: 89, cost: 32, reasoning: true },
@@ -199,11 +199,7 @@ export class LLMRouter {
         model,
         messages,
         temperature: provider.id === 'groq' ? 0.65 : 0.7,
-        max_completion_tokens: 1800,
-        ...(provider.id === 'groq' ? {
-          reasoning_effort: shouldUseDeepReasoning(input.at(-1)?.content || '', messages.map(m => String(m.content || '')).join('\n')) ? 'high' : 'medium',
-          reasoning_format: 'hidden'
-        } : {})
+        max_completion_tokens: provider.id === 'groq' ? 1000 : 1800
       })
     });
   }
@@ -231,11 +227,11 @@ export class LLMRouter {
     const system = messages.find(m => m.role === 'system');
     const conversation = messages
       .filter(m => m.role !== 'system' && (m.role === 'user' || m.role === 'assistant'))
-      .slice(-12)
-      .map(m => ({ role: m.role, content: String(m.content || '').slice(-6500) }));
+      .slice(-8)
+      .map(m => ({ role: m.role, content: String(m.content || '').slice(-4200) }));
     const systemText = String(system?.content || '');
-    const compactSystem = systemText.length > 18000
-      ? systemText.slice(0, 11500) + '\n\n[زمینه میانی فشرده شد.]\n\n' + systemText.slice(-6000)
+    const compactSystem = systemText.length > 12000
+      ? systemText.slice(0, 8000) + '\n\n[زمینه فشرده شد.]\n\n' + systemText.slice(-3000)
       : systemText;
     messages = [{ role: 'system', content: compactSystem }, ...conversation];
 
