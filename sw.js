@@ -16,6 +16,7 @@ const SHELL_FILES = [
   'js/learningEngine.js',
   'js/offlineLearning.js',
   'js/mediaAgents.js',
+  'js/shaynSpecializedCores.js',
   'js/localIntelligenceCore.js',
   'js/offlineCore.js',
   'js/coreManager.js',
