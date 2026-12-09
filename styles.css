@@ -2644,7 +2644,8 @@ svg {
 
 
 /* Generated image asset rendering */
-.shayn-generated-image {
+.shayn-generated-image,
+.shayn-generated-gif {
   display: block;
   width: auto;
   max-width: min(100%, 520px);
