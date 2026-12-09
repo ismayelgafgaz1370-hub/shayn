@@ -1,0 +1,97 @@
+name: Build Shayn Native Web Index
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'data/search-index.json'
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build native web index
+        shell: python
+        run: |
+          import json, re, time
+          from datetime import datetime, timezone
+          from urllib.request import Request, urlopen
+          from urllib.parse import urlparse
+          import xml.etree.ElementTree as ET
+
+          sources = [
+            ("ایرنا", "https://www.irna.ir/rss"),
+            ("ایسنا", "https://www.isna.ir/rss"),
+            ("مهر", "https://www.mehrnews.com/rss"),
+            ("تسنیم", "https://www.tasnimnews.com/fa/rss/feed/0/8/0/آخرین-اخبار"),
+            ("خبرآنلاین", "https://www.khabaronline.ir/rss"),
+            ("یورونیوز فارسی", "https://parsi.euronews.com/rss"),
+            ("DW فارسی", "https://rss.dw.com/xml/rss-fa-all"),
+          ]
+
+          def clean(value):
+              value = re.sub(r'<[^>]+>', ' ', value or '')
+              value = re.sub(r'\\s+', ' ', value).strip()
+              return value[:3000]
+
+          items = []
+          seen = set()
+
+          for source_name, url in sources:
+              try:
+                  req = Request(url, headers={"User-Agent": "ShaynNativeWebIndexer/1.0"})
+                  with urlopen(req, timeout=20) as response:
+                      data = response.read()
+                  root = ET.fromstring(data)
+                  for node in root.findall(".//item")[:80]:
+                      title = clean(node.findtext("title"))
+                      link = clean(node.findtext("link"))
+                      desc = clean(node.findtext("description"))
+                      published = clean(node.findtext("pubDate"))
+                      if not title or not link or link in seen:
+                          continue
+                      seen.add(link)
+                      items.append({
+                          "title": title,
+                          "url": link,
+                          "content": desc,
+                          "description": desc,
+                          "source": source_name,
+                          "publishedAt": published
+                      })
+              except Exception as exc:
+                  print(f"[skip] {source_name}: {exc}")
+
+          payload = {
+              "engine": "Shayn Native Web Search",
+              "version": 1,
+              "updatedAt": datetime.now(timezone.utc).isoformat(),
+              "sourceCount": len(sources),
+              "itemCount": len(items),
+              "items": items[:1200]
+          }
+
+          import os
+          os.makedirs("data", exist_ok=True)
+          with open("data/search-index.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+
+          print(f"Indexed {len(items)} items from {len(sources)} sources.")
+
+      - name: Commit refreshed index
+        run: |
+          git config user.name "shayn-index-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/search-index.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh Shayn native web index"
+          git push
