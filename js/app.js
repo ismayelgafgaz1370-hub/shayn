@@ -399,7 +399,8 @@ function updateVoiceCallOverlay(active, status = null) {
     if (hintEl) hintEl.textContent = status;
   }
   if (orb) orb.classList.toggle('is-active', !!active);
-  overlay.classList.toggle('is-speaking', !!voiceSpeaking);\n  setVoiceWaveIntensity(voiceSpeaking ? 2 : (active ? 1 : 0));
+  overlay.classList.toggle('is-speaking', !!voiceSpeaking);
+  setVoiceWaveIntensity(voiceSpeaking ? 2 : (active ? 1 : 0));
 }
 
 function closeVoiceCallOverlay() {
