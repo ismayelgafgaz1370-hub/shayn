@@ -50,7 +50,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=313').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=313').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=313').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=332')
+let shaynCoreReady = import('./shaynCoreServices.js?v=334')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -2023,7 +2023,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=333');
+            services = await import('./shaynCoreServices.js?v=334');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
