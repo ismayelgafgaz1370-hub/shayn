@@ -113,7 +113,7 @@ async function handleLiveKitToken(request, env) {
   });
   return json({ server_url: env.LIVEKIT_SERVER_URL, participant_token: token, room_name: room, participant_name: identity, agent_name: agentName }, 200, corsHeaders(request, env));
 }
-\nasync function handleChat(request, env) {
+async function handleChat(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
   if (env.SHAYN_GATEWAY_TOKEN) {
     const supplied = request.headers.get("Authorization") || "";
