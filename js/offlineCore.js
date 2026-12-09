@@ -14,29 +14,75 @@ export class ShaynOfflineCore {
   constructor() {
     this.id = 'offline';
     this.name = 'هسته آفلاین شاین';
-    this.version = '1.0.0';
+    this.version = '1.1.0';
+    this.context = [];
+  }
+
+  async canAnswer(input) {
+    const text = String(input || '').trim();
+    const value = normalize(text);
+    if (!text) return true;
+    try {
+      const learned = await shaynOfflineLearning.answer(text);
+      if (learned?.answer) return true;
+    } catch (_) {}
+    return /^(سلام|درود|های|هلو|hello|hi|خوبی|خوبی شاین|حالت چطوره|حالت خوبه|مرسی|ممنون|چه خبر|خداحافظ|اسم من|اسمم|یادت هست|یادت میاد|چی میتونی|چه کارهایی|قابلیت)/.test(value)
+      || /(?:\+|\-|\*|×|÷|ضرب|جمع|تفریق|منهای|تقسیم|چند میشه|حساب کن)/.test(value)
+      || /(?:ساعت|تاریخ|امروز|فردا|دیروز)/.test(value)
+      || /(?:کجا|لوکیشن|موقعیت|ایده|پروژه|برنامه.?ریزی)/.test(value);
   }
 
   async respond(input) {
     const text = String(input || '').trim();
     const value = normalize(text);
+    let answer = '';
     try {
       const learned = await shaynOfflineLearning.answer(text);
-      if (learned?.answer) return learned.answer;
+      if (learned?.answer) answer = learned.answer;
     } catch (error) { console.warn('Offline learned retrieval unavailable:', error); }
 
-    if (/^(سلام|درود|های|هلو|hello|hi)$/.test(value)) return 'سلام! هسته آفلاین شاین فعاله و بدون موتور ابری هم می‌تونم بهت پاسخ بدم.';
-    if (/^(خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/.test(value)) return 'خوبم 😊 هسته آفلاین فعاله و آماده‌ام.';
-    if (/(?:کجا|لوکیشن|موقعیت)/.test(value)) return 'برای موقعیت مکانی، شاین باید از قابلیت Location دستگاه استفاده کند؛ هسته آفلاین به‌تنهایی موقعیت را حدس نمی‌زند.';
-    if (/(?:ایده|پروژه)/.test(value)) return 'یک ایده: «مدیر هوشمند کارهای روزانه»؛ درخواستت را به چند مرحله تقسیم کند، وضعیت هر مرحله را ذخیره کند و اگر یک سرویس از کار افتاد، مسیر جایگزین انتخاب کند.';
-    if (/(?:برنامه|برنامه ریزی|برنامه‌ریزی)/.test(value)) return 'هسته آفلاین می‌تواند درخواست را به هدف، مراحل، اولویت و وضعیت اجرا تقسیم کند. برای برنامه‌ریزی پیچیده‌تر، هسته آنلاین در صورت دسترس بودن وارد عمل می‌شود.';
-    if (/(?:چی میتونی|چه کارهایی|قابلیت)/.test(value)) return 'الان دو مسیر پاسخ دارم: هسته آنلاین برای کارهای سنگین و هسته آفلاین برای پاسخ‌های محلی و ادامه کار هنگام خطای سرویس‌های ابری.';
-    if (text) return 'هسته آنلاین در دسترس نبود، اما هسته آفلاین شاین فعال است. این درخواست را می‌توانم در حالت محلی بررسی کنم؛ برای پاسخ دقیق‌تر ممکن است به موتور آنلاین نیاز باشد.';
-    return 'هسته آفلاین شاین فعاله.';
+    const remember = (reply) => {
+      const clean = String(reply || '').trim();
+      if (clean) {
+        this.context = [...this.context, { user: text, assistant: clean }].slice(-8);
+      }
+      return clean;
+    };
+
+    // Deterministic local arithmetic: no cloud model is needed.
+    const faDigits = s => String(s).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/,/g,'');
+    const arithmetic = value.replace(/,/g,'').match(/(?:حساب کن\s*)?(-?[0-9]+(?:\.[0-9]+)?)\s*(\+|\-|\*|×|÷|\/)\s*(-?[0-9]+(?:\.[0-9]+)?)/);
+    if (arithmetic) {
+      const a=Number(faDigits(arithmetic[1])), b=Number(faDigits(arithmetic[3])), op=arithmetic[2];
+      const result=op==='+'?a+b:op==='-'?a-b:op==='*'||op==='×'?a*b:b===0?'تقسیم بر صفر ممکن نیست.':a/b;
+      if (typeof result === 'string') return remember(result);
+      return remember('نتیجه: '+Number(result.toFixed(10)).toLocaleString('fa-IR'));
+    }
+
+    if (answer) return remember(answer);
+    if (/^(سلام|درود|های|هلو|hello|hi)$/.test(value)) return remember('سلام! خود شاین اینجاست 😊 بگو چه کاری برات انجام بدم.');
+    if (/^(خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/.test(value)) return remember('خوبم 😊 آماده‌ام؛ بگو از کجا شروع کنیم.');
+    if (/(?:مرسی|ممنون)/.test(value)) return remember('خواهش می‌کنم ❤️');
+    if (/(?:ساعت|تاریخ|امروز|فردا|دیروز)/.test(value)) {
+      const now=new Date();
+      return remember('الان '+now.toLocaleString('fa-IR',{dateStyle:'full',timeStyle:'short'})+' است.');
+    }
+    if (/(?:اسم من|اسمم)/.test(value)) {
+      const match=text.match(/(?:اسم من|اسمم)\s+(?:است\s+)?(.+)/i);
+      if(match?.[1]) return remember('باشه، یادت می‌سپارم: '+match[1].trim());
+      return remember('اگر اسمت را بگی، می‌توانم آن را در حافظه شاین ثبت کنم.');
+    }
+    if (/(?:یادت هست|یادت میاد)/.test(value)) return remember(this.context.length ? 'بله؛ از همین گفت‌وگوی محلی این زمینه را دارم: '+this.context.at(-1).user : 'از این گفت‌وگوی محلی هنوز زمینه‌ای ذخیره نشده است.');
+    if (/(?:کجا|لوکیشن|موقعیت)/.test(value)) return remember('برای موقعیت مکانی، شاین باید از قابلیت Location دستگاه استفاده کند؛ هسته محلی به‌تنهایی موقعیت را حدس نمی‌زند.');
+    if (/(?:ایده|پروژه)/.test(value)) return remember('یک ایده: «مدیر هوشمند کارهای روزانه»؛ درخواست را به هدف، چند مرحله، اولویت و وضعیت اجرا تقسیم می‌کند و برای خرابی سرویس‌ها مسیر جایگزین دارد.');
+    if (/(?:برنامه|برنامه ریزی|برنامه‌ریزی)/.test(value)) return remember('درخواست را می‌توانم محلی به هدف، مراحل، اولویت و وضعیت اجرا تبدیل کنم؛ برای اطلاعات بیرونی یا دانش گسترده‌تر فقط در صورت نیاز موتور آنلاین را صدا می‌زنم.');
+    if (/(?:چی میتونی|چه کارهایی|قابلیت)/.test(value)) return remember('اول خود شاین تلاش می‌کند؛ گفت‌وگو، حافظه محلی، محاسبات و تصمیم‌گیری‌های ساده را خودش انجام می‌دهد و فقط وقتی توان محلی کافی نباشد سراغ موتور آنلاین می‌رود.');
+    return remember('برای این درخواست به دانش یا پردازش بیشتری نیاز دارم؛ می‌توانم آن را به موتور آنلاین بسپارم.');
   }
 
   status() {
-    return { id: this.id, name: this.name, version: this.version, available: true };
+    return { id: this.id, name: this.name, version: this.version, available: true, mode: 'core-first', contextSize: this.context.length };
+  }
   }
 }
 
@@ -44,6 +90,7 @@ export const shaynOfflineCore = new ShaynOfflineCore();
 if (typeof window !== 'undefined') {
   window.shaynOfflineCore = {
     respond: (text) => shaynOfflineCore.respond(text),
+    canAnswer: (text) => shaynOfflineCore.canAnswer(text),
     status: () => shaynOfflineCore.status()
   };
 }
