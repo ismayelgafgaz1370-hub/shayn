@@ -2021,6 +2021,23 @@ async function executeNaturalDeviceCommand(userText) {
   const native = typeof window !== 'undefined' ? window.shaynAndroid : null;
   if (!native?.isDeviceControlEnabled?.()) return null;
 
+  // Native system controls. Android intentionally opens the relevant system panel;
+  // changing protected system values directly is not allowed by a normal app.
+  if (/(?:ساعت|زمان|تاریخ).*(?:تغییر|عوض|تنظیم|درست)|(?:تنظیم|تغییر|عوض).*(?:ساعت|زمان|تاریخ)/i.test(text)) {
+    if (native.openDateTimeSettings?.()) {
+      return 'تنظیمات تاریخ و ساعت گوشی باز شد؛ تغییر نهایی را همان‌جا انجام بده.';
+    }
+    return 'نتوانستم تنظیمات تاریخ و ساعت گوشی را باز کنم.';
+  }
+  if (/(?:وای.?فای|wifi).*(?:تنظیم|باز|روشن|خاموش|تغییر)|(?:تنظیم|باز|روشن|خاموش|تغییر).*(?:وای.?فای|wifi)/i.test(text)) {
+    if (native.openWifiSettings?.()) return 'تنظیمات Wi‑Fi گوشی باز شد.';
+    return 'نتوانستم تنظیمات Wi‑Fi را باز کنم.';
+  }
+  if (/(?:بلوتوث|bluetooth).*(?:تنظیم|باز|روشن|خاموش|تغییر)|(?:تنظیم|باز|روشن|خاموش|تغییر).*(?:بلوتوث|bluetooth)/i.test(text)) {
+    if (native.openBluetoothSettings?.()) return 'تنظیمات بلوتوث گوشی باز شد.';
+    return 'نتوانستم تنظیمات بلوتوث را باز کنم.';
+  }
+
   const ensurePermissions = () => {
     try {
       const raw = native.hasDeviceCommunicationPermissions?.();
