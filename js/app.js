@@ -322,14 +322,18 @@ function getSpeechRecognition() {
     if (event.error !== 'aborted') console.warn('Shayn voice recognition:', event.error);
   };
   voiceRecognition.onend = () => {
-    // Android SpeechRecognizer can end a listening segment after a few seconds
-    // of silence or while TTS is speaking. Do NOT treat that normal segment end
-    // as the end of the user's voice session.
+    // Android SpeechRecognizer ends individual listening segments normally.
+    // That must never close the user's voice session.
     if (voiceActive) {
-      window.setTimeout(() => {
+      const restart = () => {
         if (!voiceActive || voiceSpeaking) return;
         try { voiceRecognition.start(); } catch (_) {}
-      }, 250);
+      };
+      if (voiceSpeaking) {
+        window.setTimeout(restart, 500);
+        return;
+      }
+      window.setTimeout(restart, 250);
       return;
     }
     voiceBtnState(false);
@@ -600,7 +604,14 @@ function speakShayn(text) {
     })
     .finally(() => {
       voiceSpeaking = false;
-      if (voiceActive) updateVoiceCallOverlay(true, 'گوش می‌دم...');
+      if (voiceActive) {
+        updateVoiceCallOverlay(true, 'گوش می‌دم...');
+        // If recognition ended while TTS was speaking, restart it now that audio is done.
+        window.setTimeout(() => {
+          if (!voiceActive || voiceSpeaking) return;
+          try { voiceRecognition?.start(); } catch (_) {}
+        }, 300);
+      }
     });
 }
 
