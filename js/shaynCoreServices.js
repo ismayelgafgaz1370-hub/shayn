@@ -754,7 +754,7 @@ function fallbackNewsSummary(results){
   });
   return rows.length?'📰 مهم‌ترین اخبار:\n\n'+rows.join('\n\n')+'\n\nجمع‌بندی: خبرهای تکراری ادغام و موارد کم‌ارتباط حذف شدند.':'خبر مرتبط و قابل اتکایی پیدا نکردم.';
 }
-async async function summarizeNews(query,results){
+async function summarizeNews(query,results){
   if(!results.length) return 'خبر مرتبط و قابل اتکایی پیدا نکردم.';
   try {
     const evidence=results.map((r,i)=>'['+(i+1)+'] '+(r.title||'')+'\n'+String(r.content||'').slice(0,3500)).join('\n\n');
