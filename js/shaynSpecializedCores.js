@@ -24,9 +24,9 @@ export class ImageCore extends SpecializedCore {
     super('image', 'هسته تصویر', ['تولید تصویر', 'پاکسازی خروجی تصویر', 'تبدیل خروجی به تصویر معتبر', 'نمایش تصویر']);
   }
   async generate(prompt, options = {}) {
-    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=259');
-    const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=259');
-    const raw = await imageGenerationAgent.generateImage(prompt, options);
+    const { localDreamImageGeneration } = await import('./shaynCoreServices.js?v=338');
+    const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=338');
+    const raw = await localDreamImageGeneration(prompt, options);
     return normalizeImageOutput(raw, { provider: raw?.provider || 'image-generation' });
   }
 }
