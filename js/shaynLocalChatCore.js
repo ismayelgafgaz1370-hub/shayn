@@ -7,7 +7,7 @@ const pending = new Map();
 
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker('./js/shaynLocalChatWorker.js?v=272', { type: 'module' });
+  worker = new Worker('./js/shaynLocalChatWorker.js?v=282', { type: 'module' });
   worker.onmessage = (event) => {
     const data = event.data || {};
     if (data.type === 'status') {
@@ -46,7 +46,7 @@ export const shaynLocalChatCore = {
       type: 'generate',
       messages: Array.isArray(messages) ? messages : [],
       options: {
-        max_new_tokens: Math.min(640, Math.max(64, Number(options.max_new_tokens || 320))),
+        max_new_tokens: Math.min(1200, Math.max(64, Number(options.max_new_tokens || 480))),
         temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
         top_p: Math.min(1, Math.max(0.5, Number(options.top_p ?? 0.9))),
         repetition_penalty: Math.min(1.5, Math.max(1, Number(options.repetition_penalty ?? 1.08)))
