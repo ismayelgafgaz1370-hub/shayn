@@ -108,7 +108,7 @@ const coreManagerReady = import('./coreManager.js?v=301')
   .catch(e => { console.warn('Core manager unavailable:', e); return null; });
 
 let shaynWebSearch = null;
-const webSearchReady = import('./webSearchCore.js?v=335')
+const webSearchReady = import('./webSearchCore.js?v=336')
   .then(m => { shaynWebSearch = m.shaynWebSearch; return shaynWebSearch; })
   .catch(e => { console.warn('Shayn web search core unavailable:', e); return null; });
 
