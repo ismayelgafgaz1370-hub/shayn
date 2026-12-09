@@ -35,9 +35,23 @@ export class VideoCore extends SpecializedCore {
   constructor() {
     super('video', 'هسته فیلم', ['دریافت ویدئو', 'پردازش ویدئو', 'تبدیل خروجی ویدئو', 'نمایش ویدئو']);
   }
+  async generate(prompt, options = {}) {
+    const { videoAgent } = await import('./mediaAgents.js?v=301');
+    return videoAgent.generate(prompt, options);
+  }
   async normalizeResult(raw) {
     const { normalizeVideoOutput } = await import('./specializedOutputNormalizer.js?v=259');
     return normalizeVideoOutput(raw);
+  }
+}
+
+export class GifCore extends SpecializedCore {
+  constructor() {
+    super('gif', 'هسته GIF', ['ساخت تصویر متحرک GIF', 'تبدیل خروجی به GIF قابل نمایش']);
+  }
+  async generate(prompt, options = {}) {
+    const { gifAgent } = await import('./mediaAgents.js?v=301');
+    return gifAgent.generate(prompt, options);
   }
 }
 
@@ -95,6 +109,10 @@ export class ChartCore extends SpecializedCore {
   normalizeResult(spec = {}) {
     return this.build(spec);
   }
+  async generate(spec = {}) {
+    const { chartAgent } = await import('./mediaAgents.js?v=301');
+    return chartAgent.generate(spec);
+  }
   build(spec = {}) {
     const chartType = ['bar', 'line', 'pie', 'scatter'].includes(spec.chartType) ? spec.chartType : 'bar';
     return {
@@ -114,6 +132,7 @@ export class ChartCore extends SpecializedCore {
 export const shaynSpecializedCores = Object.freeze({
   image: new ImageCore(),
   video: new VideoCore(),
+  gif: new GifCore(),
   chat: new ChatCore(),
   voice: new VoiceCore(),
   file: new FileCore(),
@@ -123,6 +142,7 @@ export const shaynSpecializedCores = Object.freeze({
 export function chooseSpecializedCore(text) {
   const value = normalize(text);
   if (/(?:عکس|تصویر|عکس‌|image|نقاشی|پوستر)/i.test(value)) return 'image';
+  if (/(?:گیف|گیفت|gif)/i.test(value)) return 'gif';
   if (/(?:فیلم|ویدئو|ویدیو|video|mp4|mov)/i.test(value)) return 'video';
   if (/(?:صدا|صوت|میکروفون|میکروفن|ویس|voice|tts|stt)/i.test(value)) return 'voice';
   if (/(?:فایل|pdf|word|docx|excel|xlsx|powerpoint|pptx|csv)/i.test(value)) return 'file';
