@@ -12,5 +12,8 @@ export function getCapabilityRegistry(){
   for(const [name,description] of Object.entries(names))registry[name]={name,status:'enabled',enabled:true,requiredPermissions:[],requiredAPI:'Browser/Local',description};
   registry.Chat.requiredAPI='Groq';registry.Translation.requiredAPI='Groq';registry.Writing.requiredAPI='Groq';registry.Vision.requiredAPI='Groq';
   registry.WebSearch.requiredAPI='Tavily';registry.ImageGeneration.requiredAPI='Replicate';
+  // Multi-agent routing is intentionally disabled until explicitly re-enabled.
+  registry.MultiAgent.status='disabled';
+  registry.MultiAgent.enabled=false;
   return registry;
 }
