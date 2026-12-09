@@ -5,6 +5,7 @@ import { seedPracticalKnowledge } from './shaynPracticalKnowledge.js?v=280';
 import { seedModelKnowledge } from './shaynModelKnowledge.js?v=280';
 import { seed90Knowledge } from './shayn90Knowledge.js?v=281';
 import { seedAdvancedReasoningKnowledge } from './shaynAdvancedReasoningKnowledge.js?v=281';
+import { seedOccupationalKnowledge } from './shaynOccupationalKnowledge.js?v=289';
 // Shayn Core: three dedicated memory cores.
 // They share the existing persistent MemoryManager so data is not duplicated.
 // 1) conversation: fluent dialogue context
