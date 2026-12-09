@@ -2117,7 +2117,17 @@ async function handleUserInput(userInput, options = {}) {
       const details = Array.isArray(report.details) && report.details.length
         ? '\\nجزئیات: ' + report.details.map(item=>typeof item==='string'?item:(item&&typeof item==='object'?Object.entries(item).map(([k,v])=>k+': '+(typeof v==='string'?v:JSON.stringify(v))).join(' | '):String(item))).join(' | ')
         : '';
-      renderMessages('⚠️ گزارش خودکار شاین\\nبخش مشکل‌دار: ' + report.section + '\\nمشکل: ' + report.title + details + '\\n\\n' + report.message, 'system_warning');
+      // Keep cloud failure diagnostics in storage, but never inject the technical
+      // report into the chat unless the user explicitly asks for the problem.
+      saveDiagnosticReport({
+        level: 'warning',
+        title: String(report.title || 'گزارش موتورهای هوش ابری'),
+        message: String(report.message || '') + details,
+        request: originalUserInput,
+        section: String(report.section || 'موتورهای هوش ابری'),
+        provider: '',
+        details: Array.isArray(report.details) ? report.details : []
+      });
     }
     renderMessages(assistantReply, 'agent');
     if (shaynCore) await shaynCore.rememberConversation('assistant', assistantReply);
