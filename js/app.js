@@ -2136,6 +2136,15 @@ async function sendMessage(text = inputEl?.value || '', options = {}) {
   }
 }
 
+function refreshMediaAgentStatus() {
+  import('./mediaAgents.js?v=301').then(module => {
+    const status = module.getMediaAgentStatus();
+    const node = $('#mediaAgentStatus');
+    if (!node) return;
+    node.textContent = status.map(item => item.name + ': ' + (item.ready ? 'آماده' : item.requiresKey ? 'نیازمند کلید و شناسه مدل' : 'آماده')).join(' | ');
+  }).catch(() => {});
+}
+
 function loadKeys() {
   const proxyInput=$('#proxyUrlInput'); if(proxyInput) proxyInput.value=getProxyUrl();
   const groqKey = localStorage.getItem('shayn.groq_api_key');
@@ -2153,6 +2162,7 @@ function loadKeys() {
   const falVideoModel = $('#falVideoModel'); if (falVideoModel) falVideoModel.value = localStorage.getItem('shayn.fal_video_model') || '';
   const falGifModel = $('#falGifModel'); if (falGifModel) falGifModel.value = localStorage.getItem('shayn.fal_gif_model') || '';
   const offlineToggle = $('#offlineLearningEnabled'); if (offlineToggle) offlineToggle.checked = localStorage.getItem('shayn.offline_learning.enabled') !== '0';
+  refreshMediaAgentStatus();
   import('./offlineLearning.js?v=301').then(async module => {
     const status = await module.shaynOfflineLearning.status();
     const node = $('#offlineLearningStatus');
@@ -3424,7 +3434,7 @@ bind($('#testLocalDream'), 'click', testLocalDreamConnection);
 bind($('#saveOpenaiKey'), 'click', () => saveApiKey('shayn.openai_api_key','openaiApiKey','OpenAI')); bind($('#testOpenaiKey'), 'click', () => testApiKey('openai','OpenAI'));
 bind($('#saveGithubKey'), 'click', () => saveApiKey('shayn.github_api_key','githubApiKey','GitHub')); bind($('#testGithubKey'), 'click', () => testApiKey('github','GitHub'));
 bind($('#saveTelegramKey'), 'click', () => saveApiKey('shayn.telegram_api_key','telegramApiKey','Telegram')); bind($('#testTelegramKey'), 'click', () => testApiKey('telegram','Telegram'));
-bind($('#saveFalApiKey'), 'click', () => saveApiKey('shayn.fal_api_key','falApiKey','fal.ai'));
+bind($('#saveFalApiKey'), 'click', () => { saveApiKey('shayn.fal_api_key','falApiKey','fal.ai'); refreshMediaAgentStatus(); });
 bind($('#getFalApiKey'), 'click', () => {
   const opened = window.open('https://fal.ai/dashboard/keys', '_blank', 'noopener,noreferrer');
   notify(opened ? 'صفحه رسمی دریافت کلید fal.ai باز شد.' : 'مرورگر اجازه باز کردن صفحه fal.ai را نداد.', !opened);
@@ -3433,12 +3443,14 @@ bind($('#saveFalVideoModel'), 'click', () => {
   const value = ($('#falVideoModel')?.value || '').trim();
   if (!value) return notify('شناسه مدل ویدئو را وارد کن.', true);
   localStorage.setItem('shayn.fal_video_model', value);
+  refreshMediaAgentStatus();
   notify('مدل عامل ویدئو ذخیره شد.');
 });
 bind($('#saveFalGifModel'), 'click', () => {
   const value = ($('#falGifModel')?.value || '').trim();
   if (!value) return notify('شناسه مدل GIF را وارد کن.', true);
   localStorage.setItem('shayn.fal_gif_model', value);
+  refreshMediaAgentStatus();
   notify('مدل عامل GIF ذخیره شد.');
 });
 bind($('#offlineLearningEnabled'), 'change', async event => {
