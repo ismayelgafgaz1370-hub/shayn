@@ -1403,6 +1403,18 @@ function setApiKeyLight(inputId, state) {
   light.title = state === 'connected' ? 'کلید متصل است' : state === 'saved' ? 'کلید ذخیره شده است' : 'کلیدی ذخیره نشده است';
   light.setAttribute('aria-label', light.title);
 }
+function getApiKeyConnectionPersisted(storageKey) {
+  if (!storageKey) return false;
+  try { return localStorage.getItem('shayn.api_connected.' + storageKey.replace(/^shayn\./, '')) === '1'; } catch (_) { return false; }
+}
+function setApiKeyConnectionPersisted(storageKey, connected) {
+  if (!storageKey) return;
+  try {
+    const key = 'shayn.api_connected.' + storageKey.replace(/^shayn\./, '');
+    if (connected) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+  } catch (_) {}
+}
 const SHAYN_KEY_VAULT_DB = 'shayn-key-vault-v1';
 const SHAYN_KEY_VAULT_STORE = 'keys';
 
@@ -1495,7 +1507,9 @@ async function hydrateApiKeyFieldsFromVault() {
     if (saved) {
       input.value = saved;
       if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = saved;
-      setApiKeyLight(inputId, 'saved');
+      const connected = getApiKeyConnectionPersisted(storageKey);
+      if (connected) apiKeyConnectionState.set(inputId, true);
+      setApiKeyLight(inputId, connected ? 'connected' : 'saved');
     }
   }
 }
@@ -1538,7 +1552,8 @@ function initApiKeyFields() {
     }
     const saved = getStoredApiKey(storageKey);
     if (saved && inputId !== 'customApiKey') input.value = saved;
-    setApiKeyLight(inputId, saved ? 'saved' : 'empty');
+    setApiKeyLight(inputId, saved ? (getApiKeyConnectionPersisted(storageKey) ? 'connected' : 'saved') : 'empty');
+    if (saved && getApiKeyConnectionPersisted(storageKey)) apiKeyConnectionState.set(inputId, true);
   });
 }
 function saveApiKey(storageKey, inputId, label) {
@@ -1550,6 +1565,7 @@ function saveApiKey(storageKey, inputId, label) {
   // هر دو محل ذخیره حذف می‌شوند تا مقدار قدیمی دوباره از mirror برنگردد.
   if (!entered) {
     if (storageKey) {
+      setApiKeyConnectionPersisted(storageKey, false);
       localStorage.removeItem(storageKey);
       localStorage.removeItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''));
       deletePersistentApiKey(storageKey);
@@ -1566,6 +1582,8 @@ function saveApiKey(storageKey, inputId, label) {
   // هر کلید فقط زیر شناسه مخصوص خودش ذخیره می‌شود؛ ذخیره یک سرویس هیچ کلید سرویس دیگری را لمس نمی‌کند.
   localStorage.setItem(storageKey, entered);
   localStorage.setItem('shayn.api_key.' + storageKey.replace(/^shayn\./, ''), entered);
+  // اگر همان کلیدِ قبلاً تأییدشده دوباره ذخیره شود، وضعیت اتصال حفظ می‌شود.
+  if (!existing || existing !== entered) setApiKeyConnectionPersisted(storageKey, false);
   setPersistentApiKey(storageKey, entered);
   if (storageKey === 'shayn.groq_api_key') window.GROQ_API_KEY = entered;
   input.value = entered;
@@ -1631,11 +1649,12 @@ async function testApiKey(kind, label) {
       }
       const connectedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]) || '';
       apiKeyConnectionState.set(connectedId, true);
+      setApiKeyConnectionPersisted(keyMap[kind], true);
       if (connectedId) setApiKeyLight(connectedId, 'connected');
       setApiKeyStatus(label, true, 'اتصال موفق');
     } catch (error) {
       const failedId = Object.keys(API_KEY_INPUT_MAP).find(id => API_KEY_INPUT_MAP[id] === keyMap[kind]);
-      if (failedId) setApiKeyLight(failedId, 'saved');
+      if (failedId) setApiKeyLight(failedId, getApiKeyConnectionPersisted(keyMap[kind]) ? 'connected' : 'saved');
       const message = error?.name === 'AbortError'
         ? 'عدم پاسخ شبکه در ۱۲ ثانیه؛ VPN/فیلترشکن یا مسیر اتصال را بررسی کن'
         : (error?.message || '');
