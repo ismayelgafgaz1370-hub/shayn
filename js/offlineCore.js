@@ -1,5 +1,6 @@
 // Shayn Offline Core — local response path plus safe retrieval from learned online examples.
 import { shaynOfflineLearning } from './offlineLearning.js?v=301';
+import { memoryManager } from './memoryManager.js?v=222';
 // Local-first, deterministic, and dependency-light. It never claims external actions happened.
 
 const normalize = (value) => String(value || '')
@@ -69,10 +70,26 @@ export class ShaynOfflineCore {
     }
     if (/(?:اسم من|اسمم)/.test(value)) {
       const match=text.match(/(?:اسم من|اسمم)\s+(?:است\s+)?(.+)/i);
-      if(match?.[1]) return remember('باشه، یادت می‌سپارم: '+match[1].trim());
-      return remember('اگر اسمت را بگی، می‌توانم آن را در حافظه شاین ثبت کنم.');
+      if(match?.[1]) {
+        const name=match[1].trim().replace(/[.!؟?]+$/,'');
+        await memoryManager.saveMemory('user_name', name, 'personal_knowledge', 'user', 10).catch(()=>{});
+        return remember('باشه، اسمت '+name+' است؛ در حافظه شاین ثبتش کردم.');
+      }
+      try {
+        const result=await memoryManager.searchMemory('user_name',null,null,3);
+        const item=(result.results||[]).find(x=>x.key==='user_name');
+        if(item?.value) return remember('اسمت '+String(item.value)+' است.');
+      } catch (_) {}
+      return remember('اگر اسمت را بگی، در حافظه شاین ثبتش می‌کنم.');
     }
-    if (/(?:یادت هست|یادت میاد)/.test(value)) return remember(this.context.length ? 'بله؛ از همین گفت‌وگوی محلی این زمینه را دارم: '+this.context.at(-1).user : 'از این گفت‌وگوی محلی هنوز زمینه‌ای ذخیره نشده است.');
+    if (/(?:یادت هست|یادت میاد)/.test(value)) {
+      try {
+        const result=await memoryManager.searchMemory(text,null,null,5);
+        const item=(result.results||[])[0];
+        if(item?.value) return remember('بله، این مورد را از حافظه دارم: '+String(item.value).slice(0,300));
+      } catch (_) {}
+      return remember(this.context.length ? 'بله؛ از همین گفت‌وگوی محلی این زمینه را دارم: '+this.context.at(-1).user : 'از این گفت‌وگوی محلی هنوز زمینه‌ای ذخیره نشده است.');
+    }
     if (/(?:کجا|لوکیشن|موقعیت)/.test(value)) return remember('برای موقعیت مکانی، شاین باید از قابلیت Location دستگاه استفاده کند؛ هسته محلی به‌تنهایی موقعیت را حدس نمی‌زند.');
     if (/(?:ایده|پروژه)/.test(value)) return remember('یک ایده: «مدیر هوشمند کارهای روزانه»؛ درخواست را به هدف، چند مرحله، اولویت و وضعیت اجرا تقسیم می‌کند و برای خرابی سرویس‌ها مسیر جایگزین دارد.');
     if (/(?:برنامه|برنامه ریزی|برنامه‌ریزی)/.test(value)) return remember('درخواست را می‌توانم محلی به هدف، مراحل، اولویت و وضعیت اجرا تبدیل کنم؛ برای اطلاعات بیرونی یا دانش گسترده‌تر فقط در صورت نیاز موتور آنلاین را صدا می‌زنم.');
