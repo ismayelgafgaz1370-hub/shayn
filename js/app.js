@@ -50,7 +50,7 @@ let memoryManagerReady = import('./memoryManager.js?v=222')
 let liveKitReady = import('./liveKitVoiceAgent.js?v=313').catch((error) => { console.warn('LiveKit transport unavailable:', error); return null; });
 let voiceAgentReady = import('./voiceAgent.js?v=313').catch((error) => { console.warn('Voice Agent unavailable:', error); return null; });
 let visionAgentReady = import('./visionAgent.js?v=313').catch((error) => { console.warn('Vision Agent unavailable:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=330')
+let shaynCoreReady = import('./shaynCoreServices.js?v=331')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1813,6 +1813,44 @@ async function handleUserInput(userInput, options = {}) {
     ? inputCore.understand({ kind: options.sourceType || 'text', text: originalUserInput, payload: options.payload || null, fileMeta: options.fileMeta || null })
     : null;
   const normalizedInput = inputEnvelope?.normalizedText || originalUserInput;
+
+  // تصویرسازی باید قبل از مسیر گفت‌وگوی عمومی اجرا شود؛ درخواست‌هایی مثل «عکس بده»
+  // نباید به پاسخ متنی یا جست‌وجوی وب سقوط کنند. Interface Input Core نیت را تعیین
+  // می‌کند و هسته تخصصی تصویر مستقیماً خروجی قابل‌نمایش به چت تحویل می‌دهد.
+  if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
+    renderTitle('در حال ساخت تصویر...');
+    try {
+      const mediaCoreModule = await import('./shaynSpecializedCores.js?v=331');
+      const imageCore = mediaCoreModule?.shaynSpecializedCores?.image;
+      if (!imageCore?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
+      const imageResult = await imageCore.generate(normalizedInput, {
+        memoryContext: ''
+      });
+      if (!imageResult || imageResult.type !== 'image' || imageResult.display !== true || !imageResult.src) {
+        throw new Error('هسته تصویر خروجی قابل‌نمایش برنگرداند.');
+      }
+      renderMessages(imageResult, 'agent');
+      if (shaynCore) await shaynCore.rememberConversation('assistant', 'تصویر تولید شد.');
+    } catch (error) {
+      console.error('Shayn image generation failed:', error);
+      const message = error?.message || String(error);
+      try {
+        saveDiagnosticReport({
+          title: 'خطای تولید تصویر',
+          message,
+          request: originalUserInput,
+          section: 'Image Generation',
+          path: 'js/app.js',
+          functionName: 'handleUserInput'
+        });
+      } catch (_) {}
+      renderMessages('نتوانستم تصویر را تولید و در چت نمایش بدهم.\n' + message, 'system_error');
+    } finally {
+      renderTitle('گفتگوی جدید');
+      renderAll();
+    }
+    return;
+  }
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
