@@ -322,11 +322,17 @@ function getSpeechRecognition() {
     if (event.error !== 'aborted') console.warn('Shayn voice recognition:', event.error);
   };
   voiceRecognition.onend = () => {
-    if (voiceActive && !voiceSpeaking) {
-      try { voiceRecognition.start(); } catch (_) {}
-    } else {
-      voiceBtnState(false);
+    // Android SpeechRecognizer can end a listening segment after a few seconds
+    // of silence or while TTS is speaking. Do NOT treat that normal segment end
+    // as the end of the user's voice session.
+    if (voiceActive) {
+      window.setTimeout(() => {
+        if (!voiceActive || voiceSpeaking) return;
+        try { voiceRecognition.start(); } catch (_) {}
+      }, 250);
+      return;
     }
+    voiceBtnState(false);
   };
   return voiceRecognition;
 }
