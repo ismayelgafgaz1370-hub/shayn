@@ -66,3 +66,60 @@ export const shaynKnowledgePolicy = {
   privacy: 'Do not ingest private personal data unless explicitly authorized and appropriate.',
   safety: 'Apply safety controls to high-risk medical, legal, financial, security and physical-action content.'
 };
+
+
+/*
+ * 100-billion knowledge expansion target
+ * --------------------------------------
+ * A browser bundle cannot physically embed 100,000,000,000 verified facts.
+ * Instead, Shayn treats this as a scalable knowledge-space target: facts are
+ * addressed and acquired on demand from the registered open/official sources.
+ * This keeps the core lightweight while making the knowledge space expandable.
+ */
+export const SHAYN_TARGET_KNOWLEDGE_UNITS = 100_000_000_000;
+
+export const shaynKnowledgeCapacity = {
+  targetUnits: SHAYN_TARGET_KNOWLEDGE_UNITS,
+  mode: 'on-demand',
+  strategy: 'retrieve-normalize-provenance-cache',
+  embeddedUnits: 'foundation+advanced',
+  liveUnits: 'external-authoritative-sources',
+  durableUnits: 'persistent-knowledge-memory',
+  currentUnits: 'fresh-retrieval-only',
+  note: 'Target capacity is logical knowledge units, not a claim that 100 billion facts are already downloaded.'
+};
+
+const hashText = (text) => {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+};
+
+export function makeKnowledgeUnitId(domain, sourceId, topic, variant = '') {
+  const canonical = [domain, sourceId, topic, variant].map(value => String(value ?? '').trim().toLowerCase()).join('|');
+  return 'ku:' + hashText(canonical) + ':' + canonical.slice(0, 96).replace(/[^a-z0-9|_-]+/g, '-');
+}
+
+export function planKnowledgeExpansion(query, options = {}) {
+  const text = String(query ?? '').trim();
+  const limit = Math.max(1, Math.min(Number(options.limit) || 24, 200));
+  const domain = String(options.domain || '').trim().toLowerCase();
+  const candidates = shaynGlobalKnowledgeRegistry
+    .filter(source => !domain || String(source.scope).toLowerCase().includes(domain) || String(source.kind).toLowerCase().includes(domain))
+    .sort((a, b) => (b.priority || 0) - (a.priority || 0))
+    .slice(0, limit);
+
+  return candidates.map(source => ({
+    unitId: makeKnowledgeUnitId(domain || 'general', source.id, text),
+    sourceId: source.id,
+    source: source.name,
+    query: text,
+    priority: source.priority || 0,
+    retrieval: 'on-demand',
+    provenanceRequired: true,
+    cacheAfterValidation: true
+  }));
+}
