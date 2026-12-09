@@ -1,4 +1,6 @@
 
+import './deviceClock.js?v=302';
+
 // Shayn fast-update bootstrap: always check for a newer service worker immediately.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
