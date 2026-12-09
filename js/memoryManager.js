@@ -4,6 +4,8 @@ const DB_VERSION = 1;
 const STORE_NAME = 'memories';
 const FALLBACK_KEY = 'shayn.core.memory.v1';
 const MAX_ITEMS = 5000;
+// Local long-term memory is temporarily disconnected by design. Data and code are preserved.
+const LOCAL_MEMORY_ENABLED = false;
 const MEMORY_STOP_WORDS = new Set(['من','تو','او','ما','شما','آنها','از','به','با','برای','در','را','این','آن','یک','و','یا','که','اگر','اما','هم','چی','چه','چطور','چگونه','هست','است','بود','شد','می','میخوام','میخواهم','لطفا','لطفاً']);
 const normalizeMemoryText = value => String(value || '').normalize('NFKC').toLocaleLowerCase()
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200d]/g, ' ')
@@ -41,6 +43,10 @@ export class MemoryManager {
   }
 
   async initialize() {
+    if (!LOCAL_MEMORY_ENABLED) {
+      this.backend = 'disabled';
+      return { success: true, backend: this.backend, count: 0, disabled: true };
+    }
     if (typeof indexedDB !== 'undefined') {
       try {
         this.db = await new Promise((resolve, reject) => {
@@ -183,6 +189,7 @@ export class MemoryManager {
 
   async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: false, error: 'memory_disabled' };
     if (this._isSensitive(key) || this._isSensitive(value) || this._isSensitive(metadata) || this._isSensitive(source) || this._isSensitive(type)) {
       return { success: false, error: 'sensitive_data_blocked' };
     }
@@ -233,6 +240,7 @@ export class MemoryManager {
 
   async readMemory(memoryId) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: false, error: 'memory_disabled' };
     const memory = this.memoryStore.get(memoryId);
     if (!memory) return { success: false, error: 'memory_not_found' };
     memory.accessCount = (memory.accessCount || 0) + 1;
@@ -243,6 +251,7 @@ export class MemoryManager {
 
   async updateMemory(memoryId, updates = {}) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: false, error: 'memory_disabled' };
     const memory = this.memoryStore.get(memoryId);
     if (!memory) return { success: false, error: 'memory_not_found' };
     const allowed = ['key', 'value', 'type', 'source', 'importance', 'metadata'];
@@ -256,6 +265,7 @@ export class MemoryManager {
 
   async deleteMemory(memoryId) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: false, error: 'memory_disabled' };
     const memory = this.memoryStore.get(memoryId);
     if (!memory) return { success: false, error: 'memory_not_found' };
     this.memoryStore.delete(memoryId);
@@ -276,6 +286,7 @@ export class MemoryManager {
 
   async searchMemory(query = '', type = null, key = null, limit = 100) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: true, results: [], disabled: true };
     const terms = normalizeMemoryText(query).split(/\s+/).filter(term => term.length > 1 && !MEMORY_STOP_WORDS.has(term));
     const results = [...this.memoryStore.values()].filter(memory => {
       const body = normalizeMemoryText(String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value)));
@@ -293,6 +304,7 @@ export class MemoryManager {
 
   async listMemories(type = null, limit = 500) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: true, memories: [], backend: this.backend, disabled: true };
     const memories = [...this.memoryStore.values()].filter(item => !type || item.type === type)
       .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
     return { success: true, memories, backend: this.backend };
@@ -300,6 +312,7 @@ export class MemoryManager {
 
   async getContext(query = '', options = {}) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return '';
     const maxItems = Math.max(1, Math.min(30, options.maxItems || 12));
     const [matched, profile, projects, corrections] = await Promise.all([
       this.searchMemory(query, null, null, Math.max(maxItems, 12)),
@@ -322,6 +335,7 @@ export class MemoryManager {
 
   async clearMemories(type = null) {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: true, remaining: 0, disabled: true };
     const previous = new Map(this.memoryStore);
     if (type) [...this.memoryStore.values()].filter(item => item.type === type).forEach(item => this.memoryStore.delete(item.memoryId));
     else this.memoryStore.clear();
@@ -334,6 +348,7 @@ export class MemoryManager {
 
   async compact() {
     await this.ready;
+    if (!LOCAL_MEMORY_ENABLED) return { success: true, count: 0, disabled: true };
     const seen = new Map();
     for (const item of this.memoryStore.values()) {
       const signature = item.type + '|' + normalizeMemoryText(item.key) + '|' + normalizeMemoryText(typeof item.value === 'string' ? item.value : JSON.stringify(item.value));
