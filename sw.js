@@ -17,6 +17,7 @@ const SHELL_FILES = [
   'js/shayn90Knowledge.js',
   'js/shaynAdvancedReasoningKnowledge.js',
   'js/shaynCognitiveOrchestrator.js',
+  'js/shaynBenchmark.js',
   'js/learningEngine.js',
   'js/localIntelligenceCore.js',
   'js/shaynLocalChatCore.js',
