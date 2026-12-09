@@ -1,4 +1,4 @@
-// Shayn Cognitive Orchestrator v282
+// Shayn Cognitive Orchestrator v283
 // Retrieval, reasoning-plan selection, answer quality gating, and benchmark hooks.
 // It does not expose private chain-of-thought; it only supplies compact execution guidance.
 
@@ -61,13 +61,21 @@ function qualityGate(answer, userText, meta = {}) {
   if (/^(نمی.?دونم|نمی.?دانم|اطلاعاتی ندارم|پاسخی دریافت نشد)[.!؟]?$/i.test(a)) issues.push('non_answer');
   if (/خطای سیستم|مدل محلی پاسخی تولید نکرد|مدل داخلی و مسیر کمکی آنلاین/i.test(a)) issues.push('internal_error_text');
   if (meta.needsFresh && /نمی.?دونم|اطلاعاتی ندارم/i.test(a)) issues.push('freshness_unmet');
-  const confidencePenalty = issues.length ? Math.max(0, 100 - issues.length * 28) : 100;
+  const asksWhy = /چرا|why/i.test(u);
+  const asksCompare = /مقایسه|تفاوت|بهتر|compare|difference/i.test(u);
+  const asksNumber = /چقدر|چند|عدد|درصد|how many|how much/i.test(u);
+  if (asksWhy && !/(چون|زیرا|دلیل|علت|because|reason)/i.test(a)) issues.push('why_unaddressed');
+  if (asksCompare && !/(تفاوت|مزیت|عیب|بهتر|مقایسه|در مقابل|اما)/i.test(a)) issues.push('comparison_unaddressed');
+  if (asksNumber && !/[0-9۰-۹]/.test(a) && /چقدر|چند|عدد|درصد/i.test(u)) issues.push('numeric_unaddressed');
+  const confidencePenalty = Math.max(0, 100 - issues.length * 18);
   return { pass: issues.length === 0, score: confidencePenalty, issues };
 }
 
 function buildExecutionGuidance(analysis) {
   const lines = [
     'پروتکل اجرای شناختی شاین:',
+    'زمینه مرتبط را از حافظه و دانش بازیابی‌شده مبنا قرار بده و اطلاعات نامرتبط را کنار بگذار.',
+    'ادعاهای مهم را با محاسبه، شواهد، سازگاری و محدودیت‌ها کنترل کن.',
     '۱) هدف واقعی سؤال را استخراج کن.',
     '۲) قیدها، زمان، کمیت و استثناها را حفظ کن.',
     '۳) اگر چند پاسخ ممکن است، گزینه‌ها را با شواهد و پیامدها مقایسه کن.',
@@ -87,7 +95,12 @@ export const shaynCognitiveOrchestrator = {
   buildExecutionGuidance,
   createPlan(text, context = '') {
     const analysis = analyzeRequest(text, context);
-    return { analysis, guidance: buildExecutionGuidance(analysis) };
+    return {
+      analysis,
+      guidance: buildExecutionGuidance(analysis),
+      retrieval: { query: normalize(text), topK: analysis.complex ? 18 : 12, rerank: true, preferRecent: analysis.needsFresh }
+    };
+  },
   },
   benchmarkSuite() {
     return [
