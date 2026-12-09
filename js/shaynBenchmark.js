@@ -1,8 +1,16 @@
-// Shayn Benchmark Engine v283
+// Shayn Benchmark Engine v288
 // Lightweight repeatable evaluation for the cognitive core.
 // It measures observable answer quality, not hidden reasoning.
 
-import { shaynCognitiveOrchestrator } from './shaynCognitiveOrchestrator.js?v=282';
+import { shaynCognitiveOrchestrator } from './shaynCognitiveOrchestrator.js?v=287';
+
+export const frontierNineTrackBenchmark = Object.freeze([
+ {id:'reasoning',tests:12,target:98},{id:'language',tests:10,target:98},
+ {id:'knowledge',tests:12,target:98},{id:'retrieval',tests:10,target:98},
+ {id:'coding',tests:12,target:98},{id:'tools',tests:10,target:98},
+ {id:'multimodal',tests:8,target:95},{id:'memory',tests:10,target:98},
+ {id:'agentic_execution',tests:10,target:98}
+]);
 
 export async function runShaynBenchmark(generate, options = {}) {
   const suite = shaynCognitiveOrchestrator.benchmarkSuite();
@@ -20,7 +28,7 @@ export async function runShaynBenchmark(generate, options = {}) {
     }
   }
   const score = results.length ? Math.round(results.reduce((sum, item) => sum + item.score, 0) / results.length) : 0;
-  return { version: 283, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
+  return { version: 288, score, passed: results.filter(x => x.ok).length, total: results.length, results, checkedAt: new Date().toISOString() };
 }
 
-if (typeof window !== 'undefined') window.shaynBenchmark = { runShaynBenchmark };
+if (typeof window !== 'undefined') window.shaynBenchmark = { runShaynBenchmark, frontierNineTrackBenchmark };
