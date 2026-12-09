@@ -1,5 +1,6 @@
 import { memoryManager } from './memoryManager.js?v=170';
 import { learningEngine } from './learningEngine.js?v=170';
+import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1248,110 +1249,15 @@ async function pollinationsImageGeneration(prompt, options = {}) {
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
-    const model=options.model||'black-forest-labs/flux-schnell';
-    // Image prompts must stay isolated from chat memory/context so unrelated memories can never change the requested subject.
     const enrichedPrompt=String(prompt||'').trim();
-    const attempts=[];
-    const recordFailure=(provider,error)=>{
-      attempts.push({
-        provider,
-        status:error?.status||0,
-        endpoint:error?.endpoint||'',
-        method:error?.method||'',
-        message:error?.message||String(error),
-        rawResponse:error?.rawResponse||'',
-        cause:error?.cause?.message||''
-      });
-    };
-
-    const token=getKey('shayn.replicate_api_key');
-    if(token){
-      try{
-        const proxy=getShaynProxyUrl();
-        const parts=String(model).split('/');
-        if(parts.length!==2) throw new Error('مدل Replicate باید به شکل owner/model باشد.');
-        const owner=encodeURIComponent(parts[0]);
-        const modelName=encodeURIComponent(parts[1]);
-        const url=proxy?proxy+'/v1/replicate/models/'+owner+'/'+modelName+'/predictions':'https://api.replicate.com/v1/models/'+owner+'/'+modelName+'/predictions';
-        const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
-        const r=await browserNetworkFetch(url,{method:'POST',headers,body:JSON.stringify({input:{prompt:enrichedPrompt}})});
-        if(!r.ok){
-          let detail=''; try{detail=(await r.text()).trim();}catch(_){}
-          let message='Replicate error '+r.status;
-          if(detail){try{const data=JSON.parse(detail);message += ': '+(data.detail||data.error||data.message||detail);}catch(_){message += ': '+detail.slice(0,1000);}}
-          const e=new Error(message); e.provider='Replicate'; e.status=r.status; e.endpoint=url; e.method='POST'; e.rawResponse=detail; throw e;
-        }
-        const job=await r.json();
-        this.jobs.set(job.id,job);
-        // Replicate predictions are asynchronous. Resolve the prediction to a final
-        // image output before handing it to Image Output Normalizer.
-        if (job?.id && /^(starting|processing)$/i.test(String(job.status || ''))) {
-          const pollUrl=proxy
-            ? proxy+'/v1/replicate/predictions/'+encodeURIComponent(job.id)
-            : 'https://api.replicate.com/v1/predictions/'+encodeURIComponent(job.id);
-          const started=Date.now();
-          let current=job;
-          while (Date.now()-started < (Number(options.timeoutMs) || 90000)) {
-            const poll=await browserNetworkFetch(pollUrl,{method:'GET',headers});
-            const rawPoll=await poll.text();
-            if(!poll.ok){
-              const e=new Error('Replicate polling error '+poll.status+': '+rawPoll.slice(0,1000));
-              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll; throw e;
-            }
-            try { current=JSON.parse(rawPoll); } catch (_) {
-              const e=new Error('Replicate polling returned invalid JSON.');
-              e.provider='Replicate'; e.status=poll.status; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=rawPoll.slice(0,2000); throw e;
-            }
-            this.jobs.set(current.id || job.id,current);
-            if (/^(succeeded|failed|canceled|cancelled)$/i.test(String(current.status || ''))) break;
-            await new Promise(resolve=>setTimeout(resolve,1200));
-          }
-          if(!/^(succeeded)$/i.test(String(current.status || ''))) {
-            const e=new Error('Replicate prediction did not finish successfully: '+String(current.status || 'unknown'));
-            e.provider='Replicate'; e.status=200; e.endpoint=pollUrl; e.method='GET'; e.rawResponse=JSON.stringify(current);
-            throw e;
-          }
-          return current;
-        }
-        return job;
-      }catch(error){ recordFailure('Replicate',error); }
-    } else {
-      recordFailure('Replicate', new Error('کلید Replicate تنظیم نشده است.'));
-    }
-
-    try{
-      const result=await cloudflareImageGeneration(enrichedPrompt,options);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Cloudflare Workers AI',error); }
-
-    try{
-      const result=await pollinationsImageGeneration(enrichedPrompt);
-      result.fallbackFrom=attempts.map(x=>x.provider);
-      this.jobs.set(result.id,result);
-      return result;
-    }catch(error){ recordFailure('Pollinations',error); }
-
-    const finalError=new Error(
-      'همه مسیرهای تولید تصویر شکست خوردند.\n' +
-      attempts.map((a,i)=>'• تلاش '+(i+1)+' — '+a.provider+' | وضعیت: '+(a.status||'نامشخص')+' | مسیر: '+(a.endpoint||'نامشخص')+' | خطا: '+a.message+(a.rawResponse?' | پاسخ خام: '+a.rawResponse:'')).join('\n')
-    );
-    finalError.provider='Image Generation Fallback Chain';
-    finalError.attempts=attempts.length;
-    finalError.details=attempts;
-    finalError.context={providers:['Replicate','Cloudflare Workers AI','Pollinations'],model};
-    throw finalError;
+    const result=await shaynLocalImageGeneration(enrichedPrompt,options);
+    this.jobs.set(result.id,result);
+    return result;
   }
-  async editImage(image,prompt,options={}){return this.generateImage(prompt+'\nImage: '+image,options);}
+  async editImage(image,prompt,options={}){return this.generateImage(prompt+'\\nImage: '+image,options);}
   getGenerationStatus(id){return this.jobs.get(id)||null;}
   cancelGeneration(id){return this.jobs.delete(id);}
-  getImageCapabilities(){return {
-    providers:['Replicate','Cloudflare Workers AI','Pollinations'],
-    primary:'Replicate',
-    fallback:['Cloudflare Workers AI','Pollinations'],
-    ready:!!(getKey('shayn.replicate_api_key')||getKey('shayn.cloudflare_api_token')||getKey('shayn.cloudflare_account_id'))
-  };}
+  async getImageCapabilities(){return shaynLocalImageCapabilities();}
 }
 export const imageGenerationAgent = new ImageGenerationAgent();
 
