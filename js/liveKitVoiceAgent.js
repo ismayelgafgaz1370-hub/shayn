@@ -10,7 +10,7 @@ async function getLiveKitModule() {
 function readConfig() {
   return {
     serverUrl: localStorage.getItem('shayn.livekit_server_url') || 'wss://shayn-cq64t65.livekit.cloud',
-    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || 'https://shayn-token.jackliuon1991.workers.dev/livekit/token',
+    tokenEndpoint: localStorage.getItem('shayn.livekit_token_endpoint') || 'https://shayn-token.jackliuon1991.workers.dev/v1/livekit/token',
     agentName: localStorage.getItem('shayn.livekit_agent_name') || 'shayn'
   };
 }
@@ -30,8 +30,13 @@ export async function connectLiveKit(options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 7000);
   let tokenResponse;
-  try {
-    tokenResponse = await fetch(config.tokenEndpoint, {
+  const endpoints = [config.tokenEndpoint];
+  if (/\/livekit\/token$/i.test(config.tokenEndpoint) && !/\/v1\/livekit\/token$/i.test(config.tokenEndpoint)) endpoints.push(config.tokenEndpoint.replace(/\/livekit\/token$/i, '/v1/livekit/token'));
+  if (/\/v1\/livekit\/token$/i.test(config.tokenEndpoint)) endpoints.push(config.tokenEndpoint.replace(/\/v1\/livekit\/token$/i, '/livekit/token'));
+  let lastTokenError = null;
+  for (const endpoint of [...new Set(endpoints)]) {
+    try {
+      tokenResponse = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -41,15 +46,19 @@ export async function connectLiveKit(options = {}) {
       }),
       signal: controller.signal,
       cache: 'no-store'
-    });
-  } catch (error) {
-    if (error?.name === 'AbortError') throw new Error('Token Endpoint پاسخ نداد یا زمان اتصال تمام شد.');
-    throw new Error('اتصال به Token Endpoint ناموفق بود: ' + (error?.message || error));
-  } finally {
-    clearTimeout(timeout);
+      });
+      if (tokenResponse.ok) break;
+      lastTokenError = new Error('HTTP ' + tokenResponse.status);
+    } catch (error) {
+      lastTokenError = error;
+      if (error?.name === 'AbortError') break;
+    }
   }
-
-  if (!tokenResponse.ok) throw new Error('دریافت توکن LiveKit ناموفق بود: ' + tokenResponse.status);
+  clearTimeout(timeout);
+  if (!tokenResponse?.ok) {
+    if (lastTokenError?.name === 'AbortError') throw new Error('Token Endpoint پاسخ نداد یا زمان اتصال تمام شد.');
+    throw new Error('دریافت توکن LiveKit ناموفق بود: ' + (lastTokenError?.message || 'خطای نامشخص'));
+  }
   let tokenData;
   try { tokenData = await tokenResponse.json(); }
   catch (_) { throw new Error('Token Endpoint پاسخ JSON معتبر برنگرداند.'); }
