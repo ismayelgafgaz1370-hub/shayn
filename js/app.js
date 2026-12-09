@@ -27,7 +27,7 @@ let shaynProxyPool = null;
 let multiAgentOrchestrator = null;
 const voicePipelineReady = import('./voicePipeline.js?v=313')
 const shaynSpeechEngineReady = import('./speechEngine.js?v=318').then(m=>m.shaynSpeechEngine||null).catch(()=>null);
-const llmRouterReady = import('./llmRouter.js?v=328')
+const llmRouterReady = import('./llmRouter.js?v=329')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
 const proxyPoolReady = import('./proxyPool.js?v=222').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
