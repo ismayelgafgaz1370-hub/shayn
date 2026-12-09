@@ -841,6 +841,29 @@ export class WebSearchEngine {
     };
     const tavilyReady=!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key'));
     const braveReady=!!getKey('shayn.brave_search_api_key');
+
+    // اولویت جست‌وجو: منابع ایرانی و فارسی، سپس منابع جهانی در صورت کافی نبودن نتیجه.
+    const iranianDomains=[
+      'irna.ir','isna.ir','mehrnews.com','tasnimnews.com','farsnews.ir','yjc.ir',
+      'ilna.ir','hamshahrionline.ir','tabnak.ir','khabaronline.ir','tejaratnews.com',
+      'digiato.com','zoomit.ir','peivast.com','itiran.com','ictna.ir','way2pay.ir'
+    ];
+    const iranianSearchQuery=(base)=>String(base||'').trim()+' فارسی سایت‌های ایرانی';
+    if(tavilyReady){
+      try{
+        const q=iranianSearchQuery(query);
+        const data=await tavily(q,{...options,max_results:Math.min(20,Math.max(8,Number(options.max_results)||20)),include_domains:iranianDomains});
+        add(data);
+      }catch(error){ console.warn('Iranian Tavily search failed:',error?.message||error); }
+    }
+    if(braveReady && merged.length < Math.min(target,8)){
+      try{
+        const q=iranianSearchQuery(query)+' ('+iranianDomains.slice(0,8).map(d=>'site:'+d).join(' OR ')+')';
+        const data=await braveSearch(q,{...options,offset:0});
+        add(data);
+      }catch(error){ console.warn('Iranian Brave search failed:',error?.message||error); }
+    }
+
     if(!tavilyReady&&!braveReady){
       // No-key fallback: use DuckDuckGo Instant Answers for basic web lookups.
       // Tavily/Brave remain preferred because they provide a full result index.
