@@ -7,6 +7,31 @@ const BRAVE_KEY_NAMES = [
 ];
 const PERPLEXITY_KEY_NAME = 'shayn.perplexity_api_key';
 
+// Iranian/Persian sources get a deliberate ranking advantage.
+// The engine still keeps high-quality global sources when they are more relevant.
+const IRANIAN_TLD_RE = /(^|\\.)(?:ir|co\\.ir|ac\\.ir|gov\\.ir|org\\.ir|net\\.ir|sch\\.ir)(?=[:/]|$)/i;
+const IRANIAN_DOMAIN_HINTS = [
+  '.ir', 'isna.ir', 'irna.ir', 'tasnimnews.com', 'farsnews.ir', 'mehrnews.com',
+  'yjc.ir', 'khabaronline.ir', 'tabnak.ir', 'khabarfoori.com', 'tejaratnews.com',
+  'eghtesadonline.com', 'donya-e-eqtesad.com', 'digikala.com', 'torob.com',
+  'divar.ir', 'snapp.ir', 'shatranj.ir', 'virgool.io'
+];
+
+function isIranianSource(item) {
+  const url = String(item?.url || '').toLocaleLowerCase();
+  const host = url.replace(/^https?:\\/\\//, '').split('/')[0].split('?')[0];
+  return IRANIAN_TLD_RE.test(host) || IRANIAN_DOMAIN_HINTS.some(domain => host === domain || host.endsWith('.' + domain));
+}
+
+function iranianSourceBoost(item, query) {
+  const q = normalizeQuery(query).toLocaleLowerCase();
+  const faQuery = /[\\u0600-\\u06ff]/.test(q);
+  if (!isIranianSource(item)) return 0;
+  // Strongest preference for Persian/Iran-specific queries; never enough to hide a
+  // highly relevant global result.
+  return faQuery || /(?:ایران|ایرانی|تهران|تومان|ریال|دلار|طلا|بورس|خبر|قیمت|نرخ|بازار)/.test(q) ? 0.22 : 0.10;
+}
+
 function readStoredKey(names) {
   try {
     for (const name of names) {
@@ -37,7 +62,7 @@ function scoreResult(item, index, query) {
   const terms = normalizeQuery(query).toLocaleLowerCase().split(/\s+/).filter(x => x.length > 2);
   const hits = terms.reduce((n, term) => n + (text.includes(term) ? 1 : 0), 0);
   const sourceScore = Number(item?.score || 0);
-  return Math.min(1, sourceScore * 0.65 + Math.min(1, hits / Math.max(3, terms.length)) * 0.25 + Math.max(0, 1 - index * 0.03) * 0.10);
+  return Math.min(1, sourceScore * 0.55 + Math.min(1, hits / Math.max(3, terms.length)) * 0.23 + Math.max(0, 1 - index * 0.025) * 0.10 + iranianSourceBoost(item, query));
 }
 
 function dedupeAndRank(results, query, maxResults) {
@@ -67,8 +92,8 @@ async function braveSearch(query, options = {}) {
     const params = new URLSearchParams({
       q,
       count: String(Math.max(5, Math.min(20, Number(options.maxResults) || 10))),
-      country: String(options.country || 'ALL'),
-      search_lang: String(options.searchLang || (/^[\u0600-\u06ff]/.test(q) ? 'fa' : 'en')),
+      country: String(options.country || (/^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا)/i.test(q) ? 'IR' : 'ALL')),
+      search_lang: String(options.searchLang || (/^[\\u0600-\\u06ff]/.test(q) ? 'fa' : 'en')),
       ui_lang: String(options.uiLang || 'fa-IR'),
       safesearch: 'moderate',
       spellcheck: 'true',
@@ -175,22 +200,29 @@ async function perplexitySearch(query, maxResults = 6) {
 
 export class ShaynWebSearchCore {
   constructor() {
-    this.version = '2.0.0';
+    this.version = '2.1.0';
     this.lastSearch = null;
     this.mode = 'independent-core';
   }
 
   async search(query, options = {}) {
+    // For Persian/Iran-focused queries, search Iranian domains first and then
+    // broaden to the global index. This is ranking priority, not a hard filter.
+    const q = normalizeQuery(query);
+    const iranFocus = /^[\\u0600-\\u06ff]/.test(q) || /(?:ایران|ایرانی|تومان|ریال|تهران|بورس|دلار|طلا|خبر|نرخ|قیمت|بازار)/i.test(q);
+    const iranQuery = iranFocus && !/site:(?:[\\w-]+\\.)?ir\\b/i.test(q) ? q + ' site:.ir' : q;
     const q = normalizeQuery(query);
     if (!q) return { ok: false, provider: 'shayn-search-core', results: [], reason: 'عبارت جست‌وجو خالی است.' };
 
     // Shayn Core is the search orchestrator. Run independent direct sources in parallel.
-    const [brave, duck] = await Promise.all([
+    const [iranBrave, brave, duck] = await Promise.all([
+      iranFocus ? braveSearch(iranQuery, { ...options, country: 'IR', searchLang: 'fa', maxResults: Math.max(8, Number(options.maxResults) || 8) }) : Promise.resolve({ ok: false, results: [] }),
       braveSearch(q, options),
       duckDuckGoInstant(q)
     ]);
-    let results = dedupeAndRank([...(brave.results || []), ...(duck.results || [])], q, options.maxResults || 8);
+    let results = dedupeAndRank([...(iranBrave.results || []), ...(brave.results || []), ...(duck.results || [])], q, options.maxResults || 8);
     const providers = [];
+    if (iranBrave.ok) providers.push('Brave-IR');
     if (brave.ok) providers.push('Brave');
     if (duck.ok) providers.push('DuckDuckGo');
 
@@ -230,7 +262,7 @@ export class ShaynWebSearchCore {
       mode: this.mode,
       online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
       provider: 'Shayn Search Core → Brave/DuckDuckGo → Perplexity fallback',
-      tavilyUsed: false,
+      iranianPriority: true,
       configured: !!readStoredKey(BRAVE_KEY_NAMES) || !!readStoredKey([PERPLEXITY_KEY_NAME]),
       lastSearch: this.lastSearch
     };
