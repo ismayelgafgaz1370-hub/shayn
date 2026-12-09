@@ -1,4 +1,5 @@
 import { memoryManager } from './memoryManager.js?v=170';
+import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
 // Shayn Core capability services for Shayn.
@@ -2159,6 +2160,8 @@ export class ShaynCore {
       { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
       'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
     );
+    try { await shaynMemoryCores.rememberConversation(role, text.slice(0, 12000), metadata); }
+    catch (memoryCoreError) { console.warn('Shayn conversation memory core skipped:', memoryCoreError?.message || memoryCoreError); }
 
     // Keep durable, useful user context separately from the rolling conversation log.
     // The memory manager's privacy filter remains the final gate for every candidate.
@@ -2185,12 +2188,16 @@ export class ShaynCore {
 
   async learnFromFeedback(feedback) {
     await this.memoryReady;
-    return learningEngine.registerFeedback(feedback);
+    const result = await learningEngine.registerFeedback(feedback);
+    try { await shaynMemoryCores.learn('feedback', feedback, { result: result.success }); } catch (_) {}
+    return result;
   }
 
   async learnFromCorrection(originalText, correctedText) {
     await this.memoryReady;
-    return learningEngine.registerCorrection(originalText, correctedText);
+    const result = await learningEngine.registerCorrection(originalText, correctedText);
+    try { await shaynMemoryCores.learn('correction', JSON.stringify({ originalText, correctedText }), { result: result.success }); } catch (_) {}
+    return result;
   }
 
   async handleMemoryCommand(text) {
@@ -2424,6 +2431,12 @@ export class ShaynCore {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+    try {
+      const triCoreContext = await shaynMemoryCores.buildChatContext(userText, 30);
+      if (triCoreContext) memoryContext += '\n' + triCoreContext;
+    } catch (memoryCoreError) {
+      console.warn('Shayn three-memory-core context skipped:', memoryCoreError?.message || memoryCoreError);
+    }
 
     // Normal conversation belongs directly to Shayn Core.
     // No Groq/cloud classifier, cloud model, or agent council is used for this path.
