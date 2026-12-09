@@ -2431,13 +2431,6 @@ export class ShaynCore {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
-    try {
-      const triCoreContext = await shaynMemoryCores.buildChatContext(userText, 30);
-      if (triCoreContext) memoryContext += '\n' + triCoreContext;
-    } catch (memoryCoreError) {
-      console.warn('Shayn three-memory-core context skipped:', memoryCoreError?.message || memoryCoreError);
-    }
-
     // Normal conversation belongs directly to Shayn Core.
     // No Groq/cloud classifier, cloud model, or agent council is used for this path.
     // Capability requests continue through the existing Core execution pipeline.
