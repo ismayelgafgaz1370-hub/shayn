@@ -2822,6 +2822,18 @@ export class ShaynCore {
       };
     }
 
+    // Execution-first device command gate: explicit phone/system instructions are handled
+    // before LLM classification so a command is not turned into a conversational answer.
+    // The native layer remains the authority for what Android can actually perform.
+    const normalizedCommandText = normalizeShaynCommand(userText);
+    const looksLikeDeviceCommand =
+      /(?:ساعت|زمان|تاریخ|وای.?فای|wifi|بلوتوث|bluetooth|اعلان|نوتیفیکیشن|پیامک|sms|تماس|زنگ|تلگرام|واتساپ|اینستاگرام|دوربین|گالری|مخاطب|کانتکت|گوشی|دستگاه|برنامه|اپلیکیشن|accessibility|دسترسی)/i.test(normalizedCommandText) &&
+      /(?:تغییر|عوض|تنظیم|باز|روشن|خاموش|فعال|غیرفعال|بفرست|ارسال|تماس|زنگ|برو|وارد|اجرا|بازکن|باز کن|بخوان|بخون|نشان|نشون|لیست|پیدا|کن|انجام|بده)/i.test(normalizedCommandText);
+    if (looksLikeDeviceCommand) {
+      const executedDeviceCommand = await executeNaturalDeviceCommand(userText);
+      if (executedDeviceCommand) return executedDeviceCommand;
+    }
+
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
     if (semanticInstruction) {
