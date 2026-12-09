@@ -906,53 +906,42 @@ export class WebSearchEngine {
       }
     }
 
-    // General news: use several no-key RSS feeds for broad coverage, not just crypto.
-    // Iranian/Persian sources are preferred first; global sources are added for coverage.
+    // Broad live-news feeds with one robust parser for every category.
     if(liveNews){
-      const generalFeeds=[
+      const feeds=[
         ['Google News FA RSS','https://news.google.com/rss?hl=fa&gl=IR&ceid=IR:fa'],
         ['BBC Persian RSS','https://feeds.bbci.co.uk/persian/rss.xml'],
         ['Reuters RSS','https://feeds.reuters.com/reuters/topNews'],
         ['AP RSS','https://apnews.com/hub/ap-top-news?output=1']
       ];
-      for(const [feedName,feedUrl] of generalFeeds){
-        if(merged.length>=Math.max(7,target)) break;
+      if(/(?:ارز\s*دیجیتال|رمزارز|رمز\s*ارز|کریپتو|crypto|bitcoin|btc|ethereum|eth|solana|xrp|tether|usdt)/i.test(text)){
+        feeds.push(['CoinDesk RSS','https://www.coindesk.com/arc/outboundfeeds/rss/'],['Cointelegraph RSS','https://cointelegraph.com/rss'],['Decrypt RSS','https://decrypt.co/feed']);
+      }
+      const parseFeed=(payload)=>{
+        const xml=String(payload||'');
+        return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,40).map(m=>{
+          const block=m[1],pick=(tag)=>{
+            const x=block.match(new RegExp('<'+tag+'(?:\\s+[^>]*)?>[\\s\\S]*?<\\/'+tag+'>','i'));
+            return x?x[0].replace(new RegExp('^<'+tag+'(?:\\s+[^>]*)?>|<\\/'+tag+'>$','gi'),'').replace(/<!\[CDATA\[|\]\]>/g,'').trim():'';
+          };
+          return {title:pick('title'),url:unwrapSearchUrl(pick('link')),content:pick('description'),publishedAt:pick('pubDate')};
+        }).filter(x=>x.title&&/^https?:\/\//i.test(x.url));
+      };
+      for(const [feedName,feedUrl] of feeds){
+        if(merged.length>=Math.max(12,target)) break;
         try{
           const payload=await fetchLiveText('https://r.jina.ai/'+feedUrl,{timeoutMs:12000});
-          const items=[...String(payload||'').matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,40).map(m=>{
-            const block=m[1];
-            const pick=(tag)=>{
-              const x=block.match(new RegExp('<'+tag+'(?:\\s+[^>]*)?>[\\s\\S]*?<\\/'+tag+'>','i'));
-              return x ? x[0].replace(new RegExp('^<'+tag+'(?:\\s+[^>]*)?>|<\\/'+tag+'>
-    // This prevents a generic web-search miss from being reported as "no reliable news"
-    // when the crypto news ecosystem is reachable.
-    if(liveNews && /(?:ارز\s*دیجیتال|رمزارز|رمز\s*ارز|کریپتو|crypto|bitcoin|btc|ethereum|eth|solana|xrp|tether|usdt)/i.test(text)){
-      const cryptoFeeds=[
-        ['CoinDesk RSS','https://www.coindesk.com/arc/outboundfeeds/rss/'],
-        ['Cointelegraph RSS','https://cointelegraph.com/rss'],
-        ['Decrypt RSS','https://decrypt.co/feed']
-      ];
-      for(const [feedName,feedUrl] of cryptoFeeds){
-        if(merged.length>=Math.max(7,target)) break;
+          const items=parseFeed(payload); add({results:items},feedName);
+          this.lastDiagnostics.push({source:feedName,status:items.length?'success':'empty',sourcesChecked:items.length});
+        }catch(error){ this.lastDiagnostics.push({source:feedName,status:'failed',error:error?.message||String(error)}); }
+      }
+      if(merged.length<7){
         try{
-          const payload=await fetchLiveText('https://r.jina.ai/'+feedUrl,{timeoutMs:12000});
-          const items=[...String(payload||'').matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,30).map(m=>{
-            const block=m[1];
-            const pick=(tag)=>{
-              const x=block.match(new RegExp('<'+tag+'(?:\\\\s+[^>]*)?>[\\s\\S]*?<\\/'+tag+'>','i'));
-              return x ? x[0].replace(new RegExp('^<'+tag+'(?:\\\\s+[^>]*)?>|<\\/'+tag+'>
-      try{
-        const rssUrl='https://news.google.com/rss/search?q='+encodeURIComponent(text)+'&hl=fa&gl=IR&ceid=IR:fa';
-        const payload=await fetchLiveText('https://r.jina.ai/'+rssUrl,{timeoutMs:12000});
-        const items=[...String(payload||'').matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,40).map(m=>{
-          const block=m[1];
-          const pick=(tag)=>{const x=block.match(new RegExp('<'+tag+'>[\\\\s\\\\S]*?<\\/'+tag+'>','i'));return x?x[0].replace(new RegExp('^<'+tag+'>|<\\/'+tag+'>$','gi'),'').trim():'';};
-          return {title:pick('title'),url:pick('link'),content:pick('description'),publishedAt:pick('pubDate')};
-        }).filter(x=>x.title&&x.url);
-        add({results:items},'Google News RSS');
-        this.lastDiagnostics.push({source:'Google News RSS',status:items.length?'success':'empty',sourcesChecked:items.length});
-      }catch(error){
-        this.lastDiagnostics.push({source:'Google News RSS',status:'failed',error:error?.message||String(error)});
+          const rssUrl='https://news.google.com/rss/search?q='+encodeURIComponent(text)+'&hl=fa&gl=IR&ceid=IR:fa';
+          const items=parseFeed(await fetchLiveText('https://r.jina.ai/'+rssUrl,{timeoutMs:12000}));
+          add({results:items},'Google News RSS Search');
+          this.lastDiagnostics.push({source:'Google News RSS Search',status:items.length?'success':'empty',sourcesChecked:items.length});
+        }catch(error){ this.lastDiagnostics.push({source:'Google News RSS Search',status:'failed',error:error?.message||String(error)}); }
       }
     }
 
