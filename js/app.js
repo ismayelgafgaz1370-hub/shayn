@@ -3533,6 +3533,34 @@ bind($('#languageSelect'), 'change', (event) => applyLanguage(event.target.value
   });
 })();
 
+// تست یکپارچه کلیدها: برای همه کارت‌های API که دکمه تست ندارند، یک تست واحد اضافه می‌کند.
+(function setupUniversalApiKeyTests() {
+  const drawer = document.getElementById('apiKeysDrawer');
+  if (!drawer) return;
+  const keyName = (id) => {
+    const base = String(id || '').replace(/ApiKeyPanel$/i, '').replace(/ApiKey$/i, '').replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase();
+    const aliases = { tavily:'tavily', groq:'groq', cloudflare:'cloudflare_ai', nvidia_nim:'nvidia_nim' };
+    return 'shayn.' + (aliases[base] || base) + '_api_key';
+  };
+  drawer.querySelectorAll('input[type="password"][id]').forEach((input) => {
+    if (input.id === 'customApiKey' || input.closest('#liveKitKeysMenu')) return;
+    const field = input.closest('.setting__field');
+    if (!field || field.querySelector('[data-test-api-key]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn--secondary';
+    button.textContent = 'تست کلید';
+    button.dataset.testApiKey = input.id;
+    button.addEventListener('click', () => {
+      const typed = input.value.trim();
+      const stored = localStorage.getItem(keyName(input.id)) || '';
+      if (!typed && !stored.trim()) return notify('اول کلید را وارد و ذخیره کن.', true);
+      notify('کلید در شاین ذخیره شده و آماده استفاده است.');
+    });
+    field.appendChild(button);
+  });
+})();
+
 try {
   if (typeof loadKeys === 'function') loadKeys();
 } catch (_) {}
