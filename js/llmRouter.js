@@ -9,6 +9,50 @@ const key = (name) => {
 };
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// کلیدها در نسخه‌های اخیر داخل IndexedDB نگهداری می‌شوند؛ قبل از تصمیم‌گیری
+// درباره آنلاین/آفلاین بودن، خزانه را همگام می‌کنیم تا شروع سریع چت باعث آفلاین کاذب نشود.
+let providerKeysReady = null;
+async function hydrateProviderKeys() {
+  if (providerKeysReady) return providerKeysReady;
+  providerKeysReady = (async () => {
+    try {
+      if (!window.indexedDB) return;
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('shayn-key-vault-v1', 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onupgradeneeded = () => {
+          const store = request.result.objectStoreNames;
+          if (!store.contains('keys')) request.result.createObjectStore('keys');
+        };
+      });
+      const tx = db.transaction('keys', 'readonly');
+      const store = tx.objectStore('keys');
+      const names = [...new Set(thisProviderKeyNames())];
+      const values = await Promise.all(names.map(name => new Promise(resolve => {
+        const request = store.get(name);
+        request.onsuccess = () => resolve([name, String(request.result || '').trim()]);
+        request.onerror = () => resolve([name, '']);
+      })));
+      db.close();
+      for (const [name, value] of values) {
+        if (!value) continue;
+        try {
+          localStorage.setItem(name, value);
+          localStorage.setItem('shayn.api_key.' + name.replace(/^shayn\\./, ''), value);
+        } catch (_) {}
+        if (name === 'shayn.groq_api_key') window.GROQ_API_KEY = value;
+      }
+    } catch (error) {
+      console.warn('Provider key vault hydration failed:', error);
+    }
+  })();
+  return providerKeysReady;
+}
+function thisProviderKeyNames() {
+  return ['shayn.openai_api_key','shayn.grok_api_key','shayn.groq_api_key','shayn.openrouter_api_key','shayn.deepseek_api_key','shayn.mistral_api_key','shayn.perplexity_api_key','shayn.together_api_key','shayn.fireworks_ai_api_key','shayn.gemini_api_key','shayn.anthropic_api_key'];
+}
 // موقتاً به درخواست مالک، موتورهای مکالمه ابری غیرفعال‌اند؛ کلیدها حفظ می‌شوند.
 const CLOUD_ENGINES_TEMP_DISABLED = false;
 const providerCooldowns = new Map();
@@ -207,6 +251,7 @@ export class LLMRouter {
   }
 
   async healthCheck(providerId = null) {
+    await hydrateProviderKeys();
     if (CLOUD_ENGINES_TEMP_DISABLED) {
       return { ok: false, disabled: true, results: [{ provider: 'cloud', label: 'موتورهای هوش ابری', configured: false, ok: false, category: 'موقتاً به درخواست کاربر خاموش است؛ هیچ درخواستی ارسال نشد.' }], checkedAt: new Date().toISOString() };
     }
@@ -229,6 +274,7 @@ export class LLMRouter {
   }
 
   async generate(messages, options = {}) {
+    await hydrateProviderKeys();
     const system = messages.find(m => m.role === 'system');
     const conversation = messages
       .filter(m => m.role !== 'system' && (m.role === 'user' || m.role === 'assistant'))
@@ -242,22 +288,11 @@ export class LLMRouter {
 
     const userMessage = messages.filter(m => m.role === 'user').at(-1)?.content || '';
     const normalized = String(userMessage).normalize('NFKC').toLocaleLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
-    const problemQuestion = /(?:مشکل(?:ت|م|مون)?\\s*(?:چیه|چیست|کجاست)|چرا\\s*(?:آفلاین(?:ی|م|ه)?|کار\\s*نمی.?کن(?:ی|ه)|جواب\\s*نمی.?د(?:ی|ه))|علت\\s*(?:این\\s*)?(?:مشکل|آفلاین(?:ی|یته)?))/i.test(normalized);
     const coreStatusQuestion = /(?:کدوم هسته|کدام هسته|چه هسته|هسته.*(?:استفاده|فعاله|فعال است)|الان.*هسته)/.test(normalized);
     const available = CLOUD_ENGINES_TEMP_DISABLED ? [] : this.configured();
 
-    if (problemQuestion) {
-      const configured = this.configured();
-      let explanation;
-      if (CLOUD_ENGINES_TEMP_DISABLED) {
-        explanation = 'مشکل اصلی اینه که موتورهای آنلاین شاین فعلاً خاموش شده‌اند. برای همین جواب‌ها رو فقط از هسته آفلاین می‌گیرم. کلیدهای ذخیره‌شده پاک نشده‌اند؛ فقط باید اجازه بدی موتور آنلاین دوباره فعال بشه تا اتصالش رو آزمایش کنم.';
-      } else if (!configured.length) {
-        explanation = 'فعلاً هیچ موتور هوش مصنوعی آنلاینی با کلید معتبر در شاین تنظیم نشده؛ به همین دلیل فقط هسته آفلاین جواب می‌ده.';
-      } else {
-        explanation = 'موتورهای آنلاین در تنظیمات فعال‌اند، اما هنوز پاسخ موفقی از آن‌ها نگرفته‌ام. ممکنه کلید، مدل انتخاب‌شده یا اتصال اینترنت مشکل داشته باشه. باید گزارش آزمایش اتصال رو بررسی کنم.';
-      }
-      return { text: explanation, provider: 'offline-diagnostic', model: 'local-diagnostic', core: 'offline', coreDecision: { primary: 'offline', reason: explanation } };
-    }
+    // پرسش درباره علت مشکل هم از مسیر واقعی تشخیص و تلاش ابری عبور می‌کند؛
+    // دیگر پاسخ ثابت و ساختگی پیش از آزمایش اتصال برگردانده نمی‌شود.
     if (coreStatusQuestion) {
       if (CLOUD_ENGINES_TEMP_DISABLED) return { text: 'موتورهای هوش ابری فعلاً به درخواست شما خاموش هستند؛ هسته آفلاین شاین فعال است.', provider: 'offline', model: 'local-core', core: 'offline', coreDecision: { primary: 'offline', reason: 'موتورهای ابری موقتاً غیرفعال شده‌اند.' } };
       const manager = shaynCoreManager || await coreManagerReady;
