@@ -14,6 +14,28 @@ const works=[
  {title:'The Structure of Scientific Revolutions',author:'Thomas S. Kuhn',era:'20th-century',topics:['science','epistemology'],access:'copyrighted-summary-only',summary:'ایده پارادایم‌ها، علم عادی، بحران و تغییر چارچوب‌های علمی؛ خلاصه مفهومی به‌جای متن کامل.'}
 ];
 
+
+
+// Domain expansion v302: religion, religious studies, esotericism/occult studies,
+// sports science and broad academic fields. This is a catalog/knowledge map,
+// not a claim that every book is bundled verbatim.
+const expandedDomains={
+ religion:{
+  traditions:['Islam','Christianity','Judaism','Hinduism','Buddhism','Sikhism','Jainism','Zoroastrianism','Bahá’í Faith','Taoism','Confucianism','Shinto','African traditional religions','Indigenous traditions','Ancient Egyptian religion','Ancient Greek religion','Ancient Roman religion','Norse religion','Mesoamerican religions'],
+  fields:['scripture studies','hadith studies','tafsir','fiqh','kalam','aqidah','Christian theology','Biblical studies','Jewish studies','comparative religion','mysticism','philosophy of religion','religious history','religious ethics','ritual studies','mythology','textual criticism','archaeology of religion']
+ },
+ esotericism:{
+  fields:['history of esotericism','hermeticism','alchemy as history of science','astrology as cultural history','divination as anthropology','mysticism','symbolism','folklore','magic as historical/religious studies','occult literature','Western esotericism','Islamic esoteric traditions'],
+  safety:'Treat occult material primarily as historical, cultural and comparative knowledge; do not present unverifiable supernatural claims as established fact.'
+ },
+ sportsScience:{
+  fields:['exercise physiology','sports nutrition','biomechanics','kinesiology','motor learning','sports psychology','strength and conditioning','endurance training','sports medicine','injury prevention','rehabilitation','performance analysis','sports statistics','coaching science','recovery and sleep','adapted sports'],
+  sports:['football','basketball','volleyball','tennis','swimming','athletics','cycling','boxing','wrestling','martial arts','gymnastics','weightlifting','powerlifting','rowing','skiing','skating','baseball','cricket','rugby','handball','table tennis','badminton','golf']
+ },
+ sciences:['mathematics','physics','chemistry','biology','computer science','earth science','astronomy','medicine','engineering','materials science','environmental science','social science','economics','linguistics','psychology','education','law','political science','history','philosophy','arts'],
+ sourcePolicy:['canonical primary texts when public domain or legally licensed','scholarly references','academic publications','official institutions','cross-tradition comparison','clearly labeled summaries for copyrighted works']
+};
+
 const knowledgePrinciples=[
  'در هر پاسخ، واقعیت، استنباط و فرض را جدا کن.',
  'برای ادعاهای متغیر، تاریخ داده و منبع را بررسی کن.',
@@ -26,11 +48,12 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:301,targetCoverage:100,works,knowledgePrinciples,
+ id:'shayn-knowledge-library',version:302,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
-  return works.filter(w=>[w.title,w.author,...w.topics,w.summary].join(' ').toLocaleLowerCase().includes(q));
+  const pool=works.concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
+  return pool.filter(w=>[w.title,w.author,...w.topics,w.summary].join(' ').toLocaleLowerCase().includes(q));
  },
- status(){return {version:this.version,works:this.works.length,principles:this.knowledgePrinciples.length,targetCoverage:this.targetCoverage};}
+ status(){return {version:this.version,works:this.works.length,principles:this.knowledgePrinciples.length,expandedDomains:Object.keys(this.expandedDomains).length,targetCoverage:this.targetCoverage};}
 };
 if(typeof window!=='undefined') window.shaynKnowledgeLibrary=shaynKnowledgeLibrary;
