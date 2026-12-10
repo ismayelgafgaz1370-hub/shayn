@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=389').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=390').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -1660,6 +1660,7 @@ function getCasualChatReply(userInput = '') {
   const text = String(userInput).trim().replace(/[؟?!.،]+$/g, '').trim();
   if (/^(?:سلام|درود|های|هلو|hello|hi)$/i.test(text)) return 'سلام! در خدمتم؛ بگو چه کاری انجام بدم.';
   if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/i.test(text)) return 'آره، خوبم 😊 بگو ببینم چه کاری برات انجام بدم.';
+  if (/^(?:اسمت چیه|اسم(?:ت|ت رو| شما) چیه|نامت چیه|نام شما چیه|اسم شاین چیه)$/i.test(text)) return 'اسم من شاینه. 😊';
   if (/^(?:چه خبر|خبری هست)$/i.test(text)) return 'همه‌چیز آماده‌ست. بگو چه کاری می‌خوای انجام بدم.';
   return null;
 }
@@ -1862,7 +1863,8 @@ async function handleUserInput(userInput, options = {}) {
     const semanticWebAllowed =
       explicitWebSearch ||
       /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
-    if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
+    const directNewsSearch = /(?:آخرین|جدیدترین|بروزترین|به‌روزترین)\s+(?:اخبار|خبرهای?)|(?:اخبار|خبرهای?)\s+(?:امروز|جدید|لحظه[‌ ]?ای)/i.test(originalUserInput);
+    if (semanticWebAllowed && (directNewsSearch || semanticRoute?.route === 'web_search')) {
       renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
         const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
