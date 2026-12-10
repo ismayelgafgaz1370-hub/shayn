@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=413', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=414', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=412').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=414').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -91,7 +91,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=350')
+let shaynCoreReady = import('./shaynCoreServices.js?v=351')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1277,6 +1277,27 @@ async function translateSearchReply(input) {
   for (const part of parts) translated.push(/^\n+$/.test(part) ? part : await translateSegment(part));
   return translated.join('');
 }
+function renderNewsDigest(bubble,digest){
+  bubble.classList.add('shayn-news-digest'); bubble.dir='rtl';
+  const heading=document.createElement('h3'); heading.className='shayn-news-digest__heading'; heading.textContent=digest.heading||'آخرین اخبار تکنولوژی'; bubble.appendChild(heading);
+  const date=document.createElement('div'); date.className='shayn-news-digest__date'; date.textContent=digest.date||''; bubble.appendChild(date);
+  const list=document.createElement('div'); list.className='shayn-news-digest__list';
+  (digest.items||[]).slice(0,5).forEach((item,i)=>{
+    const card=document.createElement('article'); card.className='shayn-news-digest__item';
+    if(item.imageUrl&&/^https?:\/\//i.test(item.imageUrl)){const image=document.createElement('img');image.className='shayn-news-digest__image';image.src=item.imageUrl;image.alt=item.title||'تصویر خبر';image.loading='lazy';image.referrerPolicy='no-referrer';image.addEventListener('error',()=>image.remove(),{once:true});card.appendChild(image);}
+    const content=document.createElement('div'); content.className='shayn-news-digest__content';
+    const title=document.createElement('h4'); title.textContent=(i+1)+'. '+String(item.title||'خبر بدون عنوان'); content.appendChild(title);
+    const summary=document.createElement('p'); summary.textContent=String(item.summary||''); content.appendChild(summary);
+    const meta=document.createElement('div'); meta.className='shayn-news-digest__meta';
+    const source=document.createElement('span'); source.textContent=String(item.source||'منبع خبری'); meta.appendChild(source);
+    if(item.publishedAt){const published=document.createElement('span');const t=Date.parse(item.publishedAt);published.textContent=Number.isFinite(t)?new Date(t).toLocaleDateString('fa-IR'):String(item.publishedAt);meta.appendChild(published);}
+    if(item.url&&/^https?:\/\//i.test(item.url)){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='مشاهده منبع';meta.appendChild(link);}
+    content.appendChild(meta);card.appendChild(content);list.appendChild(card);
+  });
+  bubble.appendChild(list);
+  if(digest.summary){const box=document.createElement('section');box.className='shayn-news-digest__summary';const title=document.createElement('h4');title.textContent='جمع‌بندی';const body=document.createElement('p');body.textContent=digest.summary;box.append(title,body);bubble.appendChild(box);}
+  if(digest.note){const note=document.createElement('p');note.className='shayn-news-digest__note';note.textContent=digest.note;bubble.appendChild(note);}
+}
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -1287,6 +1308,7 @@ function renderMessages(message, type = 'assistant') {
   bubble.dir = 'auto';
   bubble.style.fontSize = getFontSize();
 
+  if (typeof message === 'object' && message.display === true && message.type === 'news_digest' && type !== 'user') { renderNewsDigest(bubble,message); row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return; }
   const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
   if (isSpecialAsset && type !== 'user') {
     if (message.type === 'image') {
@@ -1866,21 +1888,24 @@ async function handleUserInput(userInput, options = {}) {
     if (data.imageIntent || top.some(r => r.type === 'image' && r.imageUrl)) {
       const imageResult = top.find(r => r.type === 'image' && /^https?:\/\//i.test(String(r.imageUrl || '')));
       if (!imageResult) throw new Error('موتور جست‌وجوی تصویر نتیجه تصویری معتبر برنگرداند.');
-      renderMessages({
-        type: 'image',
-        display: true,
-        src: imageResult.imageUrl,
-        provider: imageResult.source || 'Wikimedia Commons',
-        mime: imageResult.mime || 'image/jpeg',
-        title: imageResult.title || 'تصویر'
-      }, 'agent');
+      renderMessages({type:'image',display:true,src:imageResult.imageUrl,provider:imageResult.source||'Wikimedia Commons',mime:imageResult.mime||'image/jpeg',title:imageResult.title||'تصویر'},'agent');
       return;
     }
-    const rawReply = normalizeAssistantText(
-      data.answer ||
-      top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
-      'نتیجه قابل اتکایی پیدا نشد.'
-    );
+    const isNewsRequest=/(?:آخرین|جدیدترین|اخبار|خبرهای|خبر فوری|خبرها|news|breaking)/i.test(originalUserInput);
+    if(isNewsRequest){
+      const candidates=top.filter(r=>r&&r.title&&String(r.content||r.description||'').trim().length>35).slice(0,8);
+      const services=shaynServices || await shaynCoreReady.then(()=>shaynServices);
+      let digest=services?.summarizeNews ? await services.summarizeNews(originalUserInput,candidates) : null;
+      if(!digest||!Array.isArray(digest.items)||!digest.items.length){digest={items:candidates.slice(0,5).map(r=>({title:r.title,summary:r.content||r.description||'',source:r.source||'منبع خبری',url:r.url||'',publishedAt:r.publishedAt||null,imageUrl:r.imageUrl||''})),summary:'این‌ها مهم‌ترین خبرهای مرتبطی هستند که از منابع جست‌وجوشده به دست آمدند.'};}
+      const translatedItems=[];
+      for(const item of digest.items.slice(0,5)){translatedItems.push({...item,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
+      const translatedSummary=await translateSearchReply(String(digest.summary||''));
+      const faDate=new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());
+      const category=/(تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز';
+      renderMessages({type:'news_digest',display:true,heading:'آخرین اخبار '+category,date:faDate,items:translatedItems,summary:translatedSummary,note:'خبرها از منابع در دسترس گردآوری شده‌اند؛ مواردی که از منبع اولیه تأیید نشده‌اند، باید با احتیاط خوانده شوند.'},'agent');
+      return;
+    }
+    const rawReply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
     let reply = await translateSearchReply(rawReply);
     reply = localSearchTranslationFallback(reply);
     reply = normalizeAssistantText(reply);
