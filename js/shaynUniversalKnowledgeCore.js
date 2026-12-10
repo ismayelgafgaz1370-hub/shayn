@@ -1,0 +1,74 @@
+// Shayn Universal Knowledge Core v300
+// Broad runtime knowledge expansion: domain coverage, source routing, query expansion,
+// provenance, freshness and cross-domain synthesis. It does not claim proprietary model training.
+const clean=v=>String(v??'').normalize('NFKC').trim();
+const DOMAINS=[
+ 'math','statistics','physics','chemistry','biology','medicine','pharmacology','neuroscience',
+ 'computer-science','software','javascript','python','web','networking','databases','cloud',
+ 'cybersecurity','cryptography','ai-ml','nlp','computer-vision','robotics','electronics',
+ 'mechanics','automotive','aerospace','marine','energy','materials','manufacturing',
+ 'earth-science','climate','astronomy','geography','history','archaeology','philosophy',
+ 'psychology','sociology','economics','finance','accounting','business','management',
+ 'marketing','law','public-policy','languages','linguistics','education','communication',
+ 'data-science','statistics-methods','research-methods','privacy','safety','agriculture',
+ 'construction','architecture','medicine-evidence','nutrition','environment','transport',
+ 'travel','food','culture','art','literature','music','film','sports','games','consumer-tech',
+ 'products','shopping','local-services','news','geopolitics','iran','middle-east','world',
+ 'religion','ethics','open-source','github','standards','regulations','patents','science-news'
+];
+const SOURCE_GROUPS=[
+ {id:'official',priority:1,patterns:[/\.gov(?:\.|$)/i,/\.int(?:\.|$)/i,/who\.int/i,/un\.org/i,/worldbank\.org/i,/imf\.org/i,/nasa\.gov/i,/noaa\.gov/i,/ietf\.org/i,/w3\.org/i,/ecma-international\.org/i,/iso\.org/i,/openai\.com/i,/anthropic\.com/i,/deepmind\.google/i,/microsoft\.com/i,/aws\.amazon\.com/i]},
+ {id:'primary-research',priority:2,patterns:[/arxiv\.org/i,/pubmed\.ncbi\.nlm\.nih\.gov/i,/europepmc\.org/i,/crossref\.org/i,/openalex\.org/i,/doi\.org/i]},
+ {id:'reference',priority:3,patterns:[/wikipedia\.org/i,/wikidata\.org/i,/britannica\.com/i]},
+ {id:'community',priority:4,patterns:[/github\.com/i,/stackoverflow\.com/i,/reddit\.com/i]},
+ {id:'general',priority:5,patterns:[]}
+];
+const SOURCE_HINTS={
+ fa:['irna.ir','isna.ir','mehrnews.com','farsnews.ir','tasnimnews.com','khabaronline.ir','dana.ir'],
+ global:['reuters.com','apnews.com','bbc.com','theguardian.com','aljazeera.com'],
+ tech:['github.com','stackoverflow.com','developer.mozilla.org','npmjs.com'],
+ research:['arxiv.org','pubmed.ncbi.nlm.nih.gov','europepmc.org','doi.org'],
+ finance:['imf.org','worldbank.org','ecb.europa.eu','federalreserve.gov']
+};
+function tier(url=''){const u=clean(url);return SOURCE_GROUPS.find(x=>x.patterns.some(r=>r.test(u)))?.priority||5;}
+function rankSources(sources=[]){
+ return [...sources].sort((a,b)=>tier(a?.url||a?.source||'')-tier(b?.url||b?.source||'') || Number(b?.timestamp||0)-Number(a?.timestamp||0));
+}
+function domainHints(q){
+ const s=clean(q).toLocaleLowerCase();
+ const hits=DOMAINS.filter(d=>s.includes(d)||s.includes(d.replace(/-/g,' ')));
+ return hits.length?hits:['general'];
+}
+function expandQuery(query,opts={}){
+ const q=clean(query); if(!q)return [];
+ const fresh=!!opts.fresh;
+ const variants=[q,q+' official',q+' documentation',q+' research',q+' data',q+' statistics',q+' analysis',q+' comparison',q+' latest'];
+ if(fresh) variants.push(q+' today',q+' latest news',q+' 2026');
+ const domains=domainHints(q);
+ for(const d of domains.slice(0,4)) variants.push(q+' '+d);
+ return [...new Set(variants)].slice(0,16);
+}
+function buildPolicy(query,sources=[],opts={}){
+ const ranked=rankSources(sources);
+ const domains=domainHints(query);
+ return {
+  target:100,domains,sourceCount:ranked.length,topSources:ranked.slice(0,12),
+  expandedQueries:expandQuery(query,opts),
+  requirements:[
+   'پرسش را به زیرموضوع‌ها تقسیم کن و هیچ بخش را جا نینداز.',
+   'دانش پایدار را از داده زنده جدا کن.',
+   'برای اطلاعات متغیر، تاریخ و منبع فعلی را نگه دار.',
+   'منبع رسمی/اولیه را بر منبع ثانویه ترجیح بده.',
+   'منابع متعارض را با تاریخ، نسخه، روش و اعتبار مقایسه کن.',
+   'واقعیت، استنباط و فرض را جدا نگه دار.',
+   'در صورت کمبود شواهد، عدم‌قطعیت را صریح اعلام کن.',
+   'برای پاسخ چندحوزه‌ای، نتایج را پس از بازیابی ترکیب و دوباره راستی‌آزمایی کن.'
+  ]
+ };
+}
+export const shaynUniversalKnowledgeCore={
+ id:'shayn-universal-knowledge-core',version:300,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,
+ tier,rankSources,domainHints,expandQuery,buildPolicy,
+ status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,measured:false};}
+};
+if(typeof window!=='undefined') window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore;
