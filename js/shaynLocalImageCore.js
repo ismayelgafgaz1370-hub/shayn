@@ -4,6 +4,8 @@
 let clientPromise = null;
 let loaded = false;
 let activeBackend = null;
+let activeModel = null;
+let activeQualityTier = null;
 
 const WASM_PATHS = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
 
@@ -41,27 +43,49 @@ async function detectBackends(client){
   };
 }
 
-async function loadLocalModel(client, caps){
-  const preferences=caps.webgpu ? ['webgpu','wasm'] : ['wasm'];
-  const load=await client.load('sd-turbo',{
-    backendPreference:preferences,
-    wasmPaths:WASM_PATHS,
-    wasmNumThreads:1,
-    wasmSimd:true
-  },()=>{});
+function getDeviceProfile(caps){
+  const cores=Number(navigator.hardwareConcurrency||2);
+  const memory=Number(navigator.deviceMemory||0);
+  const strongGpu=!!caps.webgpu && !!caps.shaderF16;
+  if(strongGpu && cores>=8 && memory>=8) return {tier:'high',model:'janus-pro-1b'};
+  if(caps.webgpu && (cores>=4 || memory>=4)) return {tier:'balanced',model:'sd-turbo'};
+  return {tier:'compatibility',model:'sd-turbo'};
+}
 
-  if(!load?.ok){
-    const reason=load?.message||load?.reason||'unknown';
-    throw makeError(
-      caps.webgpu || caps.wasm
-        ? 'مدل تصویر داخلی شاین بارگذاری نشد: '+reason
-        : 'این دستگاه نه WebGPU قابل استفاده دارد و نه WASM مناسب برای اجرای مدل تصویر شاین.',
-      'local-backend'
-    );
+async function loadModel(client, caps, profile){
+  const preferred=profile.model;
+  const attempts=preferred==='janus-pro-1b' ? ['janus-pro-1b','sd-turbo'] : ['sd-turbo'];
+  let lastReason='unknown';
+
+  for(const model of attempts){
+    if(model==='janus-pro-1b' && !caps.webgpu) continue;
+    const preferences=model==='janus-pro-1b'
+      ? ['webgpu']
+      : (caps.webgpu ? ['webgpu','wasm'] : ['wasm']);
+
+    const load=await client.load(model,{
+      backendPreference:preferences,
+      wasmPaths:WASM_PATHS,
+      wasmNumThreads:Math.max(1,Math.min(4,Number(navigator.hardwareConcurrency||2))),
+      wasmSimd:true
+    },()=>{});
+
+    if(load?.ok){
+      activeModel=model;
+      activeQualityTier=model==='janus-pro-1b' ? 'high' : profile.tier;
+      activeBackend=model==='janus-pro-1b' ? 'webgpu' : (caps.webgpu ? 'webgpu' : 'wasm');
+      loaded=true;
+      return;
+    }
+    lastReason=load?.message||load?.reason||lastReason;
   }
 
-  activeBackend=caps.webgpu ? 'webgpu' : 'wasm';
-  loaded=true;
+  throw makeError(
+    caps.webgpu || caps.wasm
+      ? 'مدل تصویر داخلی شاین بارگذاری نشد: '+lastReason
+      : 'این دستگاه نه WebGPU قابل استفاده دارد و نه WASM مناسب برای اجرای مدل تصویر شاین.',
+    'local-backend'
+  );
 }
 
 export async function shaynLocalImageGeneration(prompt, options={}){
@@ -75,7 +99,7 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     if(!caps.webgpu && !caps.wasm){
       throw makeError('این دستگاه هیچ backend قابل استفاده‌ای برای اجرای محلی مدل تصویر شاین ندارد.','local-backend');
     }
-    await loadLocalModel(client,caps);
+    await loadModel(client,caps,getDeviceProfile(caps));
   }
 
   const seed=Number.isFinite(Number(options.seed))
@@ -83,7 +107,7 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     : Math.floor(Math.random()*2147483647);
 
   const {promise}=client.generate(
-    {prompt:cleanPrompt,seed},
+    {model:activeModel,prompt:cleanPrompt,seed},
     ()=>{},
     {busyPolicy:'queue',debounceMs:0}
   );
@@ -104,6 +128,8 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     id:'shayn_core_image_'+Date.now(),
     status:'succeeded',
     provider:'Shayn Core Local Image Engine',
+    model:activeModel,
+    qualityTier:activeQualityTier,
     backend:activeBackend,
     output:[dataUrl],
     urls:[dataUrl],
@@ -124,7 +150,9 @@ export async function shaynLocalImageCapabilities(){
       webgpu:caps.webgpu,
       wasm:caps.wasm,
       shaderF16:caps.shaderF16,
-      activeBackend:activeBackend
+      activeBackend:activeBackend,
+      activeModel:activeModel,
+      qualityTier:activeQualityTier
     };
   }catch(error){
     return {
@@ -135,6 +163,8 @@ export async function shaynLocalImageCapabilities(){
       webgpu:false,
       wasm:false,
       activeBackend:null,
+      activeModel:null,
+      qualityTier:null,
       error:error?.message||String(error)
     };
   }
