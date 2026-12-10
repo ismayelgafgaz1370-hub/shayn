@@ -5,7 +5,7 @@
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
 const FAST_SEARCH_POLICY={cacheTtlMs:0,maxParallel:10,earlyStopOnStrongSource:false,sourceTimeoutMs:9000,retries:2};
- const VERSION=388, DB_NAME='shayn-independent-search-v2', STORE='documents';
+ const VERSION=389, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
@@ -20,6 +20,17 @@ async function requestText(url,timeoutMs=7000){const c=new AbortController(),t=s
 function crawlCanonicalUrl(url){try{const u=new URL(String(url||''));if(!/^https?:$/.test(u.protocol))return '';u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^gclid$|^fbclid$/.test(k))u.searchParams.delete(k);return u.href}catch(_){return ''}}
 function extractPageLinks(html,baseUrl,limit=60){const out=[];const re=/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["']/gi;let m;while((m=re.exec(String(html||'')))&&out.length<limit){const u=crawlCanonicalUrl(new URL(m[1],baseUrl).href);if(u&&!out.includes(u))out.push(u)}return out}
 function extractSitemapLinks(xml,limit=200){const out=[];const re=/<loc>\\s*([^<]+?)\\s*<\\/loc>/gi;let m;while((m=re.exec(String(xml||'')))&&out.length<limit){const u=crawlCanonicalUrl(m[1]);if(u&&!out.includes(u))out.push(u)}return out}
+const CRAWL_QUEUE_KEY='shayn.search.crawl.queue.v1';
+function readCrawlQueue(){try{const v=JSON.parse(localStorage.getItem(CRAWL_QUEUE_KEY)||'[]');return Array.isArray(v)?v:[]}catch(_){return[]}}
+function writeCrawlQueue(items){try{localStorage.setItem(CRAWL_QUEUE_KEY,JSON.stringify([...new Set(items.map(crawlCanonicalUrl).filter(Boolean))].slice(0,500)))}catch(_){}}
+function enqueueCrawlLinks(links){const q=readCrawlQueue();writeCrawlQueue([...q,...links])}
+async function crawlQueueStep(limit=3){
+  const q=readCrawlQueue(),next=q.splice(0,Math.max(1,Math.min(5,limit)));
+  writeCrawlQueue(q);
+  const docs=[];
+  for(const url of next){try{const r=await crawlPage(url,{maxLinks:12,timeoutMs:6500});if(r?.row)docs.push(r.row);if(r?.links?.length)enqueueCrawlLinks(r.links.slice(0,12));}catch(_){}}
+  return docs;
+}
 async function crawlPage(url,options={}){
   const maxLinks=Math.max(0,Math.min(80,Number(options.maxLinks)||30));
   const html=await requestText(url,Math.min(12000,Number(options.timeoutMs)||9000));
@@ -123,7 +134,7 @@ export const shaynIndependentSearchCore={
     const ranked=dedupe(normalized)
       .map(r=>{const published=normalizeNewsDate(r.publishedAt);const ageH=published?Math.max(0,(Date.now()-new Date(published).getTime())/3600000):Infinity;let boost=news&&published?Math.max(0,48-Math.min(48,ageH/4)):0;if(news&&!published)boost-=30;if(news&&ageH>24*14)boost-=55;if(news&&/GDELT|Google News|CoinDesk|Cointelegraph|The Block|TechCrunch|Ars Technica|The Verge|BBC Technology/i.test(r.source))boost+=12;if(news&&/Wikipedia|Wikidata|OpenAlex|Internet Archive/i.test(r.source))boost-=55;return {...r,publishedAt:published,searchScore:scoreResult(r,q)+boost}})
       .sort((a,b)=>b.searchScore-a.searchScore);
-    const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
+    const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18); try{const seeds=enriched.slice(0,6).map(r=>r.url).filter(u=>/^https?:/i.test(u));enqueueCrawlLinks(seeds);await crawlQueueStep(news?3:2);}catch(_){}
     const final=rankByIntent(dedupe(enriched),q,news).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
     const successfulLiveSources=diagnostics.filter(x=>x.status==='success'&&Number(x.count)>0).length;return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,successfulSources:successfulLiveSources,diagnostics,deepSearch:requested>20,requested,independent:true,live:successfulLiveSources>0,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',freshness:news?'live-news-priority':'live-public-web',answer:extractiveAnswer(q,final,news),answerEvidence:final.slice(0,10).map(r=>({title:r.title,url:r.url,source:r.source,content:cleanRichText(r.content||r.description||'').slice(0,1800),publishedAt:r.publishedAt||''}))};
@@ -131,6 +142,6 @@ export const shaynIndependentSearchCore={
 async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){return (await allDocs(5000)).map(r=>({...r,searchScore:scoreResult(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(100,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Google News RSS','Direct News Feeds','Direct Crypto Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand bounded web crawl + sitemap/page-link discovery',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'independent discovery + bounded crawling + persistent local index + hybrid retrieval + ranking + deduplication + freshness + evidence synthesis',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Google News RSS','Direct News Feeds','Direct Crypto Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand bounded web crawl + persistent crawl frontier + sitemap/page-link discovery',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'independent discovery + query-driven crawl frontier + persistent local index + hybrid retrieval + ranking + deduplication + freshness + evidence synthesis',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
