@@ -1098,6 +1098,10 @@ function normalizeAssistantText(message) {
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/^\s*(?:#{1,6}|\*{2,6}|_{2,6}|-{3,})\s*$/gm, '')
+    .replace(/(?:^|\n)\s*#{1,6}\s*/g, '\n')
+    .replace(/\bآواتار\s+شاین\b/gi, '')
+    .replace(/\b(?:فارسی|English|Türkçe)\b\s*/gi, '')
+    .replace(/\b(?:استاندارد|بزرگ|کوچک)\b\s*/gi, '')
     .replace(/^\s*(?:فارسیEnglishTürkçe|استانداردبزرگکوچک)\s*$/gim, '')
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/[ \t]{2,}/g, ' ')
@@ -1133,6 +1137,10 @@ function localSearchTranslationFallback(input) {
     [/DeFi/gi, 'دیفای'],
     [/Web3/gi, 'وب۳'],
     [/The Verge's 2026 holiday gift guide for travelers/gi, 'راهنمای هدیه تعطیلات ۲۰۲۶ ورج برای مسافران'],
+    [/Sunflower's AI email app is designed to make your inbox a calmer place/gi, 'اپلیکیشن ایمیل هوش مصنوعی سان‌فلاور برای تبدیل صندوق ورودی به محیطی آرام‌تر طراحی شده است'],
+    [/The US needs rare earth minerals\. This startup has a cleaner way to get them/gi, 'آمریکا به مواد معدنی کمیاب خاکی نیاز دارد؛ این استارتاپ راه پاک‌تری برای استخراج آن‌ها ارائه می‌کند'],
+    [/Eric Schmidt buys near-bankrupt rocket company/gi, 'اریک اشمیت یک شرکت موشکی نزدیک به ورشکستگی را خرید'],
+    [/now is \$1 billion 7 behind/gi, 'اکنون حدود ۱ میلیارد دلار سرمایه‌گذاری عقب‌افتاده دارد'],
     [/Everyone has that traveler in their life\./gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
     [/That person who feels more at home on a 14-hour train ride than a quiet Sunday on the couch\./gi, 'کسی که در سفر ۱۴ ساعته با قطار احساس راحتی بیشتری دارد تا یک یکشنبه آرام روی مبل.'],
     [/They speak multiple languages,/gi, 'آن‌ها به چند زبان صحبت می‌کنند،'],
@@ -1194,7 +1202,7 @@ async function translateSearchReply(input) {
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
     .replace(/`[^`\n]+`/g, protect)
     .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect)
-    .replace(/\b\d[\d.,:/%+-]*\b/g, protect);
+    .replace(/\b(?:BTC|ETH|USDT|USDC|API|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect);
   const chunks = [];
   let remaining = protectedText;
   while (remaining.length > 1800) {
@@ -1815,10 +1823,11 @@ async function handleUserInput(userInput, options = {}) {
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
       'نتیجه قابل اتکایی پیدا نشد.'
     );
-    let reply = await translateSearchReply(rawReply);
-    if (/[A-Za-z]{2,}/.test(reply) && !/[\u0600-\u06FF]/.test(reply)) reply = localSearchTranslationFallback(reply);
+    let reply = localSearchTranslationFallback(rawReply);
+    reply = await translateSearchReply(reply);
     reply = localSearchTranslationFallback(reply);
-    renderMessages(normalizeAssistantText(reply) || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+    reply = normalizeAssistantText(reply);
+    renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
   } catch (error) {
     const raw = String(error?.message || error || 'خطای نامشخص');
     const stack = String(error?.stack || '');
