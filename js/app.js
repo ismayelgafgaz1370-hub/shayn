@@ -1653,6 +1653,45 @@ async function handleUserInput(userInput, options = {}) {
 
 
   const originalUserInput = String(userInput).trim();
+
+  // INDEPENDENT SEARCH TEST MODE:
+  // Keep Shayn's central/core response path out of execution temporarily.
+  // Every chat request goes directly to the independent search engine.
+  try {
+    renderTitle('در حال جست‌وجو با موتور مستقل شاین...');
+    const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
+    if (!independent) throw new Error('موتور جست‌وجوی مستقل شاین بارگذاری نشد.');
+    const data = await independent.search(originalUserInput, { max_results: 20 });
+    if (!data?.ok) {
+      throw new Error(
+        (data?.diagnostics || [])
+          .map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه')
+          .join(' | ') || 'موتور جست‌وجوی مستقل نتیجه‌ای برنگرداند.'
+      );
+    }
+    const top = (data.results || []).slice(0, 10);
+    const reply = normalizeAssistantText(
+      data.answer ||
+      top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
+      'نتیجه قابل اتکایی پیدا نشد.'
+    );
+    renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+  } catch (error) {
+    renderMessages('موتور جست‌وجوی مستقل شاین نتیجه زنده‌ای برنگرداند؛ جزئیات خطا در عیب‌یابی ثبت شد.', 'system_error');
+    saveDiagnosticReport({
+      title: 'تست مستقل موتور جست‌وجوی شاین',
+      message: error?.message || String(error),
+      request: originalUserInput,
+      section: 'Independent Search Only',
+      path: 'js/shaynIndependentSearchCore.js'
+    });
+  } finally {
+    renderTitle('گفتگوی جدید');
+    renderAll();
+  }
+  return;
+
+
   const inputCore = interfaceInputCore || await interfaceInputCoreReady;
   const inputEnvelope = inputCore
     ? inputCore.understand({ kind: options.sourceType || 'text', text: originalUserInput, payload: options.payload || null, fileMeta: options.fileMeta || null })
