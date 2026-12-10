@@ -1884,7 +1884,11 @@ async function handleUserInput(userInput, options = {}) {
     const memoryLearning = await shaynMemoryLearningReady;
     const dedicatedMemoryContext = memoryLearning?.shaynMemoryCore ? await memoryLearning.shaynMemoryCore.buildContext(originalUserInput, 16).catch(() => '') : '';
     const dedicatedLearningContext = memoryLearning?.shaynLearningCore ? await memoryLearning.shaynLearningCore.buildContext(originalUserInput, 10).catch(() => '') : '';
+    const shortTermContext = shaynCore ? await shaynCore.getShortTermContext(12).catch(() => '') : '';
+    const longTermContext = shaynCore ? await shaynCore.getLongTermContext(originalUserInput, 20).catch(() => '') : '';
     const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 16 }) : '') +
+      (shortTermContext ? '\n\n' + shortTermContext : '') +
+      (longTermContext ? '\n\n' + longTermContext : '') +
       (dedicatedMemoryContext ? '\n\n' + dedicatedMemoryContext : '') +
       (dedicatedLearningContext ? '\n\n' + dedicatedLearningContext : '') +
       (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
