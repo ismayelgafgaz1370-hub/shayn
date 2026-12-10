@@ -85,7 +85,7 @@ const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then
 const interfaceInputCoreReady = import('./interfaceInputCore.js?v=279').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=279').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=434').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
@@ -2048,8 +2048,10 @@ async function handleUserInput(userInput, options = {}) {
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
-    ? colloquialUnderstanding.understand(originalUserInput)
-    : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
+    ? (colloquialUnderstanding.translateToCore
+      ? colloquialUnderstanding.translateToCore(originalUserInput)
+      : colloquialUnderstanding.understand(originalUserInput))
+    : { canonicalText: originalUserInput, translatedText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
   let understood = firstUnderstood;
   let routingText = understood.canonicalText || normalizedInput || originalUserInput;
 
@@ -2275,8 +2277,10 @@ async function handleUserInput(userInput, options = {}) {
     // Second pass: resolve «همونو / اون / قبلی / ادامه بده» against the actual recent conversation.
     // The original wording remains untouched for the final LLM user message.
     if (colloquialUnderstanding) {
-      understood = colloquialUnderstanding.understand(originalUserInput, { context: recentConversation });
-      routingText = understood.canonicalText || originalUserInput;
+      understood = colloquialUnderstanding.translateToCore
+        ? colloquialUnderstanding.translateToCore(originalUserInput, { context: recentConversation })
+        : colloquialUnderstanding.understand(originalUserInput, { context: recentConversation });
+      routingText = understood.translatedText || understood.canonicalText || originalUserInput;
     }
 
     const colloquialContext = understood.intent !== 'unknown' || understood.semanticSummary
@@ -2345,7 +2349,7 @@ async function handleUserInput(userInput, options = {}) {
       const deterministicReply = reasoning98?.formatDeterministicResult?.(deterministic);
       if (deterministic && deterministicReply) {
         renderMessages(deterministicReply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', deterministicReply);
+        if (shaynCore) await shaynCore.rememberConversation('assistant', translatedDeterministicReply);
         if (options.speakReply && voiceActive) speakShayn(deterministicReply);
         return;
       }
@@ -2362,7 +2366,9 @@ async function handleUserInput(userInput, options = {}) {
         ...(recentConversation ? [{ role: 'assistant', content: recentConversation }] : []),
         { role: 'user', content: originalUserInput }
       ], { max_new_tokens: 1200, temperature: 0.65, top_p: 0.9 });
-      const internalReply = normalizeAssistantText(internalResult?.text || '');
+      const internalReply = colloquialUnderstanding?.translateFromCore
+        ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(internalResult?.text || ''), originalUserInput)
+        : normalizeAssistantText(internalResult?.text || '');
       const internalQuality = cognitive?.qualityGate?.(internalReply, originalUserInput, cognitivePlan.analysis) || { pass: !!internalReply, score: internalReply ? 100 : 0, issues: [] };
       if (!internalReply || !internalQuality.pass) {
         const qualityError = new Error('پاسخ داخلی از دروازه کیفیت شناختی عبور نکرد.');
@@ -2386,12 +2392,16 @@ async function handleUserInput(userInput, options = {}) {
       { role: 'system', content: systemPrompt },
       { role: 'user', content: originalUserInput }
     ], {});
-    const assistantReply = normalizeAssistantText(onlineResult?.text || '');
+    const assistantReply = colloquialUnderstanding?.translateFromCore
+      ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(onlineResult?.text || ''), originalUserInput)
+      : normalizeAssistantText(onlineResult?.text || '');
     const fiveStarQuality = fiveStar?.scoreAnswer?.(assistantReply, originalUserInput, fiveStarPlan || { classification:{}, reasoning:{}, liveKnowledge:{} }, fiveStarEvidence?.evidence || []) || { pass: !!assistantReply, score: assistantReply ? 100 : 0, issues: [] };
     if (!fiveStarQuality.pass && fiveStarPlan?.classification?.needsEvidence) {
       const retryPrompt = systemPrompt + '\n\nپاسخ اولیه از دروازه پنج‌ستاره عبور نکرد. بدون نمایش زنجیره فکر، پاسخ را با تمرکز بر شواهد، تازگی، اعداد و رفع ایرادهای زیر بازسازی کن: ' + fiveStarQuality.issues.join('، ');
       const retry = await onlineRouter.generate([{ role:'system', content:retryPrompt }, { role:'user', content:originalUserInput }], {}).catch(()=>null);
-      const retryReply = normalizeAssistantText(retry?.text || '');
+      const retryReply = colloquialUnderstanding?.translateFromCore
+        ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(retry?.text || ''), originalUserInput)
+        : normalizeAssistantText(retry?.text || '');
       const retryQuality = fiveStar?.scoreAnswer?.(retryReply, originalUserInput, fiveStarPlan, fiveStarEvidence?.evidence || []) || { pass: !!retryReply, score: retryReply ? 100 : 0, issues: [] };
       if (retryReply && retryQuality.score >= fiveStarQuality.score) {
         renderMessages(retryReply, 'agent');
