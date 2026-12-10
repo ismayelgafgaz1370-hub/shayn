@@ -9,6 +9,9 @@ const normalize=v=>String(v||'').normalize('NFKC').trim();
 const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
 const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,/today|now|current|latest|news|price|rate|live/i];
 const domainPatterns=[
+ ['law',/قانون|قوانین|حقوق|ماده قانون|دادگاه|جرم|قرارداد|مالیات|مهاجرت|تابعیت|قانون اساسی|حقوق بشر|law|legal|legislation|court|contract|tax|immigration/i],
+ ['navigation',/مسیریابی|مسیر|آدرس|مختصات|نقشه|راه|رانندگی|پیاده|دوچرخه|مترو|اتوبوس|قطار|پرواز|مسیریابی|navigation|route|routing|map|directions|coordinates|transit/i],
+ ['sports',/ورزش|فوتبال|بسکتبال|والیبال|تنیس|شنا|دوومیدانی|دوچرخه|بوکس|کشتی|رزمی|ژیمناستیک|وزنه|گلف|کریکت|راگبی|هاکی|موتورسواری|المپیک|پارالمپیک|esports|sport|football|basketball|tennis|swimming|athletics|boxing|wrestling|golf|cricket|rugby|hockey|motorsport/i],
  ['restricted-knowledge',/کتاب ممنوعه|کتاب.?های ممنوع|کتاب سانسور|سانسور|ممنوعه|سرکوب ادبی|آثار ممنوع|ادبیات ممنوع|تبلیغات سیاسی|سامیزدات|سانسورشده|banned book|censored|forbidden knowledge|restricted literature|samizdat/i],
  ['philosophy',/فلسفه|متافیزیک|معرفت.?شناسی|اخلاق|زیبایی.?شناسی|فلسفه علم|فلسفه ذهن|فلسفه زبان|فلسفه دین|فلسفه سیاسی|اگزیستانسیالیسم|پدیدارشناسی|فلسفه تحلیلی|فلسفه اسلامی|فلسفه یونان|philosophy|metaphysics|epistemology|ethics/i],
  ['logic',/منطق|قیاس|استدلال|مغالطه|منطق گزاره.?ای|منطق محمولات|منطق موجهات|استنتاج|برهان|logic|syllogism|fallacy|deduction|induction|abduction/i],
