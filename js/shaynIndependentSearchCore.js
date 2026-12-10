@@ -4,6 +4,7 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
+function clean(s){return String(s??'').replace(/\s+/g,' ').trim()}
 const FAST_SEARCH_POLICY={cacheTtlMs:0,maxParallel:10,earlyStopOnStrongSource:false,sourceTimeoutMs:9000,retries:2};
  const VERSION=371, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
