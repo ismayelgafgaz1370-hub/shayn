@@ -33,6 +33,8 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
+let shaynFiveStarCapabilityCore = null;
+const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
 const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=370').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
@@ -1936,7 +1938,9 @@ async function handleUserInput(userInput, options = {}) {
     const spiderArchitecture = shaynSpiderArchitecture || await shaynSpiderArchitectureReady;
     const reasoning98 = shayn98ReasoningCore || await shayn98ReasoningReady;
     const knowledge98 = shayn98KnowledgeCore || await shayn98KnowledgeReady;
+    const fiveStar = shaynFiveStarCapabilityCore || await shaynFiveStarCapabilityReady;
     const cognitivePlan = cognitive?.createPlan?.(originalUserInput, recentConversation) || { analysis: {}, guidance: '' };
+    const fiveStarPlan = fiveStar?.plan?.(originalUserInput, recentConversation, { universal: shaynUniversalKnowledgeCore, reasoning: reasoning98, frontier }) || null;
     const reasoningPlan = reasoning98?.plan?.(originalUserInput, recentConversation) || null;
     let retrievedKnowledgeContext = ''; let retrievedKnowledgeDiagnostics = null;
     const knowledgePolicy = knowledge98?.buildKnowledgePolicy?.(originalUserInput) || null;
@@ -1952,6 +1956,8 @@ async function handleUserInput(userInput, options = {}) {
       }
     }
     const contextText = [recentConversation, colloquialContext, retrievedKnowledgeContext, dedicatedLearningContext, localReasoningContext].filter(Boolean).join('\n\n').slice(-20000);
+    const fiveStarEvidence = fiveStarPlan ? await fiveStar.gatherEvidence(originalUserInput, fiveStarPlan, { independent: shaynIndependentSearchCore || await shaynIndependentSearchReady, retrieval: shaynKnowledgeRetrievalCore || await shaynKnowledgeRetrievalReady }).catch(()=>({evidence:[],diagnostics:[]})) : {evidence:[],diagnostics:[]};
+    const fiveStarBlock = fiveStarPlan ? fiveStar.buildPromptBlock(fiveStarPlan, fiveStarEvidence.evidence) : '';
     const frontierPlan = frontier?.plan?.(originalUserInput, contextText) || null;
     const frontierGuidance = frontierPlan ? '\n\nلایه تقویتی شاین: ' + [...frontierPlan.required, ...frontierPlan.conditional].join('، ') + '؛ سپس نتیجه باید اعتبارسنجی شود.' : '';
     const cognitiveGuidance = cognitivePlan.guidance ? '\n\n' + cognitivePlan.guidance : '';
