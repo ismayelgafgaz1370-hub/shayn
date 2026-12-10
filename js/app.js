@@ -1122,7 +1122,14 @@ async function translateSearchReply(input) {
     .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Bitcoin|Ethereum|Shayn)\b/gi, protect)
     .replace(/\b\d[\d.,:/%+-]*\b/g, protect);
   const chunks = [];
-  for (let i = 0; i < protectedText.length; i += 1800) chunks.push(protectedText.slice(i, i + 1800));
+  let remaining = protectedText;
+  while (remaining.length > 1800) {
+    let cut = remaining.lastIndexOf(' ', 1800);
+    if (cut < 900) cut = 1800;
+    chunks.push(remaining.slice(0, cut));
+    remaining = remaining.slice(cut).trimStart();
+  }
+  if (remaining) chunks.push(remaining);
   try {
     const translated = [];
     for (const chunk of chunks) {
