@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=405').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=406').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -1864,6 +1864,19 @@ async function handleUserInput(userInput, options = {}) {
       );
     }
     const top = (data.results || []).slice(0, 10);
+    if (data.imageIntent || top.some(r => r.type === 'image' && r.imageUrl)) {
+      const imageResult = top.find(r => r.type === 'image' && /^https?:\\/\\//i.test(String(r.imageUrl || '')));
+      if (!imageResult) throw new Error('موتور جست‌وجوی تصویر نتیجه تصویری معتبر برنگرداند.');
+      renderMessages({
+        type: 'image',
+        display: true,
+        src: imageResult.imageUrl,
+        provider: imageResult.source || 'Wikimedia Commons',
+        mime: imageResult.mime || 'image/jpeg',
+        title: imageResult.title || 'تصویر'
+      }, 'agent');
+      return;
+    }
     const rawReply = normalizeAssistantText(
       data.answer ||
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
