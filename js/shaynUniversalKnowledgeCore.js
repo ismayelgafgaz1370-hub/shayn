@@ -69,6 +69,18 @@ const LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE={
  navigation:{scope:'worldwide route and geospatial reasoning',subjects:['maps','coordinates','geocoding','reverse geocoding','routing','walking','cycling','driving','public transit','rail','air travel','maritime routing','traffic','distance','ETA','wayfinding','POI','offline maps','coordinate systems','geodesy','navigation safety'],rule:'Routes and travel conditions are live data; verify current roads, closures, schedules and restrictions before presenting them as current.'},
  sports:{scope:'all recognized sports and sporting activities',subjects:['football','basketball','volleyball','tennis','athletics','swimming','cycling','boxing','wrestling','martial arts','gymnastics','weightlifting','powerlifting','rowing','skiing','skating','baseball','cricket','rugby','handball','table tennis','badminton','golf','motorsport','archery','fencing','shooting sport','equestrian','surfing','climbing','triathlon','modern pentathlon','paralympic sports','esports','rules','tactics','training','statistics','history','governance'],rule:'Distinguish official rules/statistics from commentary and current event data.'}
 };
+
+const HUMAN_KNOWLEDGE_ATLAS={
+ sciences:['mathematics','physics','chemistry','biology','earth science','astronomy','computer science','statistics','data science','neuroscience','cognitive science','medicine','pharmacology','public health','environmental science'],
+ society:['history','archaeology','anthropology','sociology','psychology','economics','political science','law','international relations','education','linguistics','demography','journalism','public policy'],
+ humanities:['philosophy','logic','ethics','religion','theology','literature','linguistics','art history','musicology','cultural studies','classics'],
+ engineering:['civil','mechanical','electrical','electronics','chemical','aerospace','automotive','biomedical','industrial','materials','robotics','energy','telecommunications'],
+ technology:['software','AI','machine learning','cybersecurity','databases','networks','cloud','web','mobile','embedded systems','HCI','cryptography'],
+ practical:['finance','accounting','business','management','marketing','agriculture','architecture','design','transportation','logistics','navigation','cooking','crafts'],
+ sports:['football','chess','basketball','volleyball','tennis','athletics','swimming','cycling','boxing','wrestling','martial arts','gymnastics','weightlifting','motorsport','golf','cricket','rugby','hockey','esports','all recognized sports'],
+ meta:['research methods','critical thinking','reasoning','epistemology','source criticism','statistics literacy','information literacy','decision making']
+};
+const KNOWLEDGE_QUALITY_POLICY={target:100,principles:['coverage','depth','retrievability','source authority','freshness','cross-domain synthesis','uncertainty calibration','contradiction detection','citation traceability'],layers:['stable knowledge','curated knowledge','retrieved evidence','live data','user memory'],rule:'Never claim that metadata alone equals stored human knowledge; use retrieval to reach authoritative content when the requested detail is not in the local corpus.'};
 const RETRIEVAL_CORPUS={
   mode:'multi-source-live-retrieval',
   authoritative:['NASA','NOAA','WHO','UN','World Bank','IMF','IETF','W3C','NIST','PubMed','Europe PMC','Crossref','OpenAlex','arXiv'],
@@ -81,8 +93,8 @@ const SOURCE_HINTS={
  fa:['irna.ir','isna.ir','mehrnews.com','farsnews.ir','tasnimnews.com','khabaronline.ir','dana.ir'],
  global:['reuters.com','apnews.com','bbc.com','theguardian.com','aljazeera.com'],
  tech:['github.com','stackoverflow.com','developer.mozilla.org','npmjs.com'],
- research:['arxiv.org','pubmed.ncbi.nlm.nih.gov','europepmc.org','doi.org'],
- finance:['imf.org','worldbank.org','ecb.europa.eu','federalreserve.gov']
+ research:['arxiv.org','pubmed.ncbi.nlm.nih.gov','europepmc.org','doi.org','nature.com','science.org','cell.com'],
+ finance:['imf.org','worldbank.org','ecb.europa.eu','federalreserve.gov','oecd.org','bis.org']
 };
 function tier(url=''){const u=clean(url);return SOURCE_GROUPS.find(x=>x.patterns.some(r=>r.test(u)))?.priority||5;}
 function rankSources(sources=[]){
@@ -122,8 +134,8 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:310,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,fullSportsKnowledge:FULL_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:320,target:100,knowledgeAtlas:HUMAN_KNOWLEDGE_ATLAS,qualityPolicy:KNOWLEDGE_QUALITY_POLICY,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,fullSportsKnowledge:FULL_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
- status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
+ status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,atlasFamilies:Object.keys(HUMAN_KNOWLEDGE_ATLAS).length,measured:false};}
 };
 if(typeof window!=='undefined') window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore;
