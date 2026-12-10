@@ -88,7 +88,7 @@ export const shaynCognitiveOrchestrator={
   const knowledgePolicy=shaynUniversalKnowledgeCore.buildPolicy(text,[],{fresh:analysis.needsFresh});
    knowledgePolicy.retrievalMode='multi-source-live';
    knowledgePolicy.evidenceRequired=true;
-  knowledgePolicy.knowledgeDepth='deep';
+  knowledgePolicy.knowledgeDepth='adaptive';
   knowledgePolicy.coverageTarget='broad-human-knowledge';
   knowledgePolicy.contradictionCheck=true;
   knowledgePolicy.answerTrace=true;
@@ -99,7 +99,7 @@ export const shaynCognitiveOrchestrator={
    knowledgePolicy,
    knowledgeProfiles,
    guidance:buildExecutionGuidance(analysis,advanced),
-   retrieval:{query:normalize(text),expandedQueries:knowledgePolicy.expandedQueries,domains:knowledgePolicy.domains,topK:analysis.complex?32:20,rerank:true,preferRecent:analysis.needsFresh,diversity:true,sourcePriority:'official>primary-research>reference>community>general'},
+   retrieval:{query:normalize(text),expandedQueries:knowledgePolicy.expandedQueries,domains:knowledgePolicy.domains,topK:analysis.complex?24:12,rerank:true,preferRecent:analysis.needsFresh,diversity:true,sourcePriority:'official>primary-research>reference>community>general'},
    verification:{required:analysis.requiresVerification,checks:advanced?.verificationPlan||[]}
   };
  },
