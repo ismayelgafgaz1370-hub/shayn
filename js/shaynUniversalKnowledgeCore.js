@@ -58,6 +58,12 @@ const SOURCE_GROUPS=[
  {id:'community',priority:4,patterns:[/github\.com/i,/stackoverflow\.com/i,/reddit\.com/i]},
  {id:'general',priority:5,patterns:[]}
 ];
+const LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE={
+ laws:{scope:'all sovereign states and jurisdictions',subjects:['constitutional law','civil law','criminal law','administrative law','commercial law','contract law','labor law','family law','property law','tax law','corporate law','consumer law','intellectual property','privacy and data protection','immigration and nationality','traffic law','environmental law','international law','human rights'],rule:'Law is jurisdiction- and time-dependent; always identify country, jurisdiction, effective date and authoritative source.'},
+ religions:{scope:'major and regional religious traditions',subjects:['scripture studies','theology','jurisprudence','ritual','ethics','history','denominations','comparative religion','religious law','mysticism'],rule:'Separate scripture, doctrine, tradition, historical scholarship and individual interpretation.'},
+ navigation:{scope:'worldwide route and geospatial reasoning',subjects:['maps','coordinates','geocoding','reverse geocoding','routing','walking','cycling','driving','public transit','rail','air travel','maritime routing','traffic','distance','ETA','wayfinding','POI','offline maps','coordinate systems','geodesy','navigation safety'],rule:'Routes and travel conditions are live data; verify current roads, closures, schedules and restrictions before presenting them as current.'},
+ sports:{scope:'all recognized sports and sporting activities',subjects:['football','basketball','volleyball','tennis','athletics','swimming','cycling','boxing','wrestling','martial arts','gymnastics','weightlifting','powerlifting','rowing','skiing','skating','baseball','cricket','rugby','handball','table tennis','badminton','golf','motorsport','archery','fencing','shooting sport','equestrian','surfing','climbing','triathlon','modern pentathlon','paralympic sports','esports','rules','tactics','training','statistics','history','governance'],rule:'Distinguish official rules/statistics from commentary and current event data.'}
+};
 const RETRIEVAL_CORPUS={
   mode:'multi-source-live-retrieval',
   authoritative:['NASA','NOAA','WHO','UN','World Bank','IMF','IETF','W3C','NIST','PubMed','Europe PMC','Crossref','OpenAlex','arXiv'],
@@ -111,7 +117,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:308,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:309,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
