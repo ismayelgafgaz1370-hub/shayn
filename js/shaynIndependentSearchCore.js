@@ -7,6 +7,7 @@
 const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:6,earlyStopOnStrongSource:true};
  const VERSION=370, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
+function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
 
 function openDb(){return new Promise((resolve,reject)=>{if(typeof indexedDB==='undefined')return resolve(null);const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{try{r.result.createObjectStore(STORE,{keyPath:'id'});}catch(_){}};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
