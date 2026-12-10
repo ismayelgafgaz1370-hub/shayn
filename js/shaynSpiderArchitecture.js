@@ -11,10 +11,9 @@ const MODULE_PLACEMENT = Object.freeze({
     { path: 'js/colloquialUnderstanding.js', role: 'فهم معنایی و محاوره‌ای، ارجاع، ابهام و زمینه' }
   ],
   main: [
-    { path: 'js/shaynLocalChatCore.js', role: 'هسته مرکزی مولد و مکالمه؛ اجرای مستقل مدل زبانی Qwen' },
     { path: 'js/shaynCore.js', role: 'درگاه هسته مرکزی و API اجرای معماری' },
     { path: 'js/shaynCoreServices.js', role: 'هسته اجرایی اصلی؛ تصمیم‌گیری، حافظه، قابلیت‌ها و پل runtime به جست‌وجوی مستقل' },
-    { path: 'js/shaynCognitiveOrchestrator.js', role: 'هسته شناخت و برنامه‌ریزی؛ ساخت طرح و راهنمای استدلال برای هسته مرکزی گفت‌وگو' },
+    { path: 'js/shaynCognitiveOrchestrator.js', role: 'شناخت، برنامه‌ریزی، بازیابی، شواهد و کنترل کیفیت' },
     { path: 'js/memoryManager.js', role: 'زیرساخت حافظه پایدار' },
     { path: 'js/shaynMemoryCores.js', role: 'تفکیک حافظه گفتگو، دانش و یادگیری' },
     { path: 'js/longTermMemory.js', role: 'حافظه بلندمدت' },
@@ -150,7 +149,7 @@ const SYSTEM_LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
   id: 'shayn-functional-spider-architecture',
-  version: 4,
+  version: 3,
   center: SYSTEMS.main.id,
   userGateway: SYSTEMS.interface.id,
   independentSearchCore: SYSTEMS.search.id,
@@ -162,8 +161,6 @@ export const shaynSpiderArchitecture = {
   runtimeWiring: Object.freeze({
     inputGateway: 'interfaceInputCore + colloquialUnderstanding',
     mainRuntime: 'shaynCoreServices.ShaynCore',
-    centralGenerativeCore: 'shaynLocalChatCore.generate',
-    cognitiveBridge: 'shaynCognitiveOrchestrator.createPlan -> shaynLocalChatCore.generate',
     searchBridge: 'shaynCoreServices -> shaynIndependentSearchCore',
     searchReturn: 'shaynIndependentSearchCore -> shaynCoreServices',
     outputGateway: 'colloquialUnderstanding.translateFromCore',
