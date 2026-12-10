@@ -88,6 +88,10 @@ export const shaynCognitiveOrchestrator={
   const knowledgePolicy=shaynUniversalKnowledgeCore.buildPolicy(text,[],{fresh:analysis.needsFresh});
    knowledgePolicy.retrievalMode='multi-source-live';
    knowledgePolicy.evidenceRequired=true;
+  knowledgePolicy.knowledgeDepth='deep';
+  knowledgePolicy.coverageTarget='broad-human-knowledge';
+  knowledgePolicy.contradictionCheck=true;
+  knowledgePolicy.answerTrace=true;
   const knowledgeProfiles=shaynUniversalKnowledgeCore.knowledgeFor(text);
   return {
    analysis,
@@ -117,6 +121,6 @@ export const shaynCognitiveOrchestrator={
    {id:'synthesis-01',domain:'synthesis',prompt:'دو حوزه متفاوت را با شواهد مشترک ترکیب کن بدون ساختن اطلاعات.'}
   ];
  },
- status(){return {version:289,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
+ status(){return {version:300,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length,knowledgeCoverageTarget:100,verification:'multi-source'};}
 };
 if(typeof window!=='undefined')window.shaynCognitiveOrchestrator=shaynCognitiveOrchestrator;
