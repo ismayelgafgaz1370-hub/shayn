@@ -33,9 +33,12 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
+// Independent search is intentionally isolated from the normal Shayn chat path.
+// Chat uses memory/knowledge/Core first; the search engine remains available as a separate capability.
+const INDEPENDENT_SEARCH_IN_CHAT = false;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=390').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = Promise.resolve(null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -1831,7 +1834,7 @@ async function handleUserInput(userInput, options = {}) {
   // مکالمه‌های کوتاه و عادی نباید بی‌دلیل به Groq وابسته باشند.
   // Deterministic web-search routing: explicit «بگرد/جستجو/پیدا کن/درباره ... پیدا کن» must reach the real web engine before ordinary chat.
   const explicitWebSearch = /(?:بگرد|جستجو\s*کن|جست‌وجو\s*کن|روی\s*اینترنت\s*(?:بگرد|پیدا)|در\s*اینترنت\s*(?:بگرد|پیدا)|درباره\s+.+\s+پیدا\s*کن|اطلاعات\s+.+\s+پیدا\s*کن)/i.test(originalUserInput);
-  if (explicitWebSearch) {
+  if (INDEPENDENT_SEARCH_IN_CHAT && explicitWebSearch) {
     renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
     try {
       const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
@@ -1864,7 +1867,7 @@ async function handleUserInput(userInput, options = {}) {
       explicitWebSearch ||
       /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
     const directNewsSearch = /(?:آخرین|جدیدترین|بروزترین|به‌روزترین)\s+(?:اخبار|خبرهای?)|(?:اخبار|خبرهای?)\s+(?:امروز|جدید|لحظه[‌ ]?ای)/i.test(originalUserInput);
-    if (semanticWebAllowed && (directNewsSearch || semanticRoute?.route === 'web_search')) {
+    if (INDEPENDENT_SEARCH_IN_CHAT && semanticWebAllowed && (directNewsSearch || semanticRoute?.route === 'web_search')) {
       renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
         const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
@@ -2056,7 +2059,7 @@ async function handleUserInput(userInput, options = {}) {
       }
     }
     const contextText = [recentConversation, colloquialContext, retrievedKnowledgeContext, dedicatedLearningContext, localReasoningContext].filter(Boolean).join('\n\n').slice(-20000);
-    const fiveStarEvidence = fiveStarPlan ? await fiveStar.gatherEvidence(originalUserInput, fiveStarPlan, { independent: shaynIndependentSearchCore || await shaynIndependentSearchReady, retrieval: shaynKnowledgeRetrievalCore || await shaynKnowledgeRetrievalReady }).catch(()=>({evidence:[],diagnostics:[]})) : {evidence:[],diagnostics:[]};
+    const fiveStarEvidence = fiveStarPlan ? await fiveStar.gatherEvidence(originalUserInput, fiveStarPlan, { independent: null, retrieval: shaynKnowledgeRetrievalCore || await shaynKnowledgeRetrievalReady }).catch(()=>({evidence:[],diagnostics:[]})) : {evidence:[],diagnostics:[]};
     const fiveStarBlock = fiveStarPlan ? fiveStar.buildPromptBlock(fiveStarPlan, fiveStarEvidence.evidence) : '';
     const frontierPlan = frontier?.plan?.(originalUserInput, contextText) || null;
     const frontierGuidance = frontierPlan ? '\n\nلایه تقویتی شاین: ' + [...frontierPlan.required, ...frontierPlan.conditional].join('، ') + '؛ سپس نتیجه باید اعتبارسنجی شود.' : '';
