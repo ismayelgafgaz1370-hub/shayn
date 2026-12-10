@@ -1,4 +1,4 @@
-// Shayn Independent Search Core v2107
+// Shayn Independent Search Core v2108
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
@@ -12,7 +12,7 @@ const SEARCH_RUNTIME={lastSearchConcurrency:0,lastSearchJobs:0,lastCrawlerConcur
 function runtimeNetworkProfile(){const nav=typeof navigator!=='undefined'?navigator:{},connection=nav.connection||nav.mozConnection||nav.webkitConnection||{},type=String(connection.effectiveType||'').toLowerCase();return {cores:Math.max(1,Number(nav.hardwareConcurrency)||4),saveData:!!connection.saveData,effectiveType:type,slow:/^(slow-2g|2g)$/.test(type)};}
 function adaptiveWorkerLimit(jobCount,kind='search'){const p=runtimeNetworkProfile();let cap=Math.min(kind==='crawler'?SEARCH_RUNTIME_POLICY.maxCrawlerWorkers:SEARCH_RUNTIME_POLICY.maxSearchWorkers,p.cores*(kind==='crawler'?1:2));cap=Math.max(1,cap);if(p.saveData)cap=Math.min(cap,2);if(p.slow)cap=Math.min(cap,kind==='crawler'?1:3);return Math.max(1,Math.min(10000,cap,Math.max(1,Number(jobCount)||1)));}
 async function runParallelSearchJobs(jobs){const limit=adaptiveWorkerLimit(jobs.length,'search');SEARCH_RUNTIME.lastSearchConcurrency=limit;SEARCH_RUNTIME.lastSearchJobs=jobs.length;const settled=new Array(jobs.length);let cursor=0;async function worker(){while(true){const i=cursor++;if(i>=jobs.length)return;const job=jobs[i];try{const value=await timedSource(job.name,job.fn);settled[i]={status:'fulfilled',value};}catch(reason){settled[i]={status:'rejected',reason};}}}await Promise.all(Array.from({length:limit},()=>worker()));return settled;}
-const VERSION=2107, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
+const VERSION=2108, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -187,7 +187,7 @@ function newsTopicTokens(q){
  const generic=new Set(['خبر','اخبار','آخرین','امروز','جدیدترین','latest','news','breaking','today','current','2026','the','and','فناوری','تکنولوژی']);
  const base=tokens(q).filter(t=>!generic.has(t));
  const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
- if(crypto)base.push('cryptocurrency','bitcoin','ethereum','tether','usdt','blockchain','stablecoin','defi','web3');
+ if(crypto)base.push('cryptocurrency','bitcoin','ethereum','tether','usdt','blockchain','stablecoin','defi','web3','tokenized','tokenization','nasdaq','kraken','coinbase','exchange','etf','digital','asset','assets');
  if(/فناوری|تکنولوژی|technology|tech/i.test(s))base.push('technology','technologies','tech','software','hardware','digital','internet','artificial','intelligence','ai','app','apps','device','devices','gadget','gadgets','computer','smartphone','robotics','chip','chips','gaming','electric','vehicle','vehicles','youtube','platform');
  return [...new Set(base)];
 }
