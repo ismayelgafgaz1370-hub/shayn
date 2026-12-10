@@ -4,10 +4,10 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
-const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:44,earlyStopOnStrongSource:true};
+const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:10000,earlyStopOnStrongSource:true};
 
 async function runParallelSearchJobs(jobs){
-  const limit=Math.max(1,Math.min(44,Number(FAST_SEARCH_POLICY.maxParallel)||44));
+  const limit=Math.max(1,Math.min(10000,Number(FAST_SEARCH_POLICY.maxParallel)||10000));
   const settled=new Array(jobs.length);
   let cursor=0;
   async function worker(){
@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2105, DB_NAME='shayn-independent-search-v24', STORE='documents';
+ const VERSION=2106, DB_NAME='shayn-independent-search-v24', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
