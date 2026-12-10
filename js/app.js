@@ -1102,6 +1102,47 @@ function normalizeAssistantText(message) {
   return text;
 }
 
+// Translate ordinary foreign-language text in search replies to the UI-selected language.
+// URLs, emails, numbers, code, tickers, acronyms and common product names remain unchanged.
+async function translateSearchReply(input) {
+  const source = String(input ?? '');
+  const target = ['fa','en','tr'].includes(localStorage.getItem('shayn.language')) ? localStorage.getItem('shayn.language') : 'fa';
+  if (!source.trim() || target === 'en' || !/[A-Za-z]{2,}/.test(source)) return source;
+
+  const protectedItems = [];
+  const protect = (value) => {
+    const token = 'SHAYNKEEP' + String(protectedItems.length).padStart(4, '0') + 'TOKEN';
+    protectedItems.push([token, value]);
+    return token;
+  };
+  const protectedText = source
+    .replace(/https?:\/\/[^\s<>]+/gi, protect)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
+    .replace(/`[^`\n]+`/g, protect)
+    .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Bitcoin|Ethereum|Shayn)\b/gi, protect)
+    .replace(/\b\d[\d.,:/%+-]*\b/g, protect);
+  const chunks = [];
+  for (let i = 0; i < protectedText.length; i += 1800) chunks.push(protectedText.slice(i, i + 1800));
+  try {
+    const translated = [];
+    for (const chunk of chunks) {
+      const endpoint = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + encodeURIComponent(target) + '&dt=t&q=' + encodeURIComponent(chunk);
+      const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
+      if (!response.ok) throw new Error('Translation service HTTP ' + response.status);
+      const payload = await response.json();
+      const text = Array.isArray(payload?.[0]) ? payload[0].map(part => part?.[0] || '').join('') : '';
+      if (!text) throw new Error('Empty translation response');
+      translated.push(text);
+    }
+    let result = translated.join('');
+    for (const [token, value] of protectedItems) result = result.split(token).join(value);
+    return result;
+  } catch (error) {
+    console.warn('Shayn translation unavailable; preserving original search text.', error);
+    return source;
+  }
+}
+
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -1693,7 +1734,8 @@ async function handleUserInput(userInput, options = {}) {
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
       'نتیجه قابل اتکایی پیدا نشد.'
     );
-    renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+    const localizedReply = await translateSearchReply(reply);
+    renderMessages(localizedReply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
   } catch (error) {
     const raw = String(error?.message || error || 'خطای نامشخص');
     const stack = String(error?.stack || '');
