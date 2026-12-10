@@ -19,6 +19,17 @@ const works=[
 // Domain expansion v302: religion, religious studies, esotericism/occult studies,
 // sports science and broad academic fields. This is a catalog/knowledge map,
 // not a claim that every book is bundled verbatim.
+
+
+// v303: global/country history and cosmic history knowledge map.
+const worldHistory={
+ scope:['world history','ancient history','medieval history','early modern history','modern history','contemporary history','global history','history of civilizations','history of science','history of technology','economic history','social history','military history','cultural history','political history','religious history','archaeological history'],
+ regions:['Africa','Asia','Europe','North America','South America','Central America','Caribbean','Oceania','Middle East','Central Asia','South Asia','East Asia','Southeast Asia','Arctic'],
+ countryCoverage:'All present-day sovereign states and territories, plus predecessor states, empires, kingdoms, dynasties and historical polities; country names and borders are treated as time-dependent.',
+ chronology:['Big Bang and cosmic evolution','formation of the Solar System','formation of Earth','geological eras','origin and evolution of life','human evolution','prehistoric societies','first cities and states','classical civilizations','medieval worlds','early modern period','industrialization','20th century','21st century'],
+ principles:['preserve dates and chronology','distinguish present-day borders from historical borders','include multiple regional perspectives','separate primary evidence from later interpretation','identify disputed historical claims and uncertainty','avoid treating any civilization or nation as historically isolated']
+};
+
 const expandedDomains={
  religion:{
   traditions:['Islam','Christianity','Judaism','Hinduism','Buddhism','Sikhism','Jainism','Zoroastrianism','Bahá’í Faith','Taoism','Confucianism','Shinto','African traditional religions','Indigenous traditions','Ancient Egyptian religion','Ancient Greek religion','Ancient Roman religion','Norse religion','Mesoamerican religions'],
@@ -48,7 +59,7 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:302,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
+ id:'shayn-knowledge-library',version:303,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
   const pool=works.concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
