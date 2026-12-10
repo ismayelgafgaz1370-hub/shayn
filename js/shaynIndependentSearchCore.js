@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2101, DB_NAME='shayn-independent-search-v20', STORE='documents';
+ const VERSION=2102, DB_NAME='shayn-independent-search-v21', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -106,6 +106,21 @@ function domainRisk(row){const s=String(row.url||'').toLocaleLowerCase();if(/cas
 
 
 function normalizeRows(rows,source){return rows.filter(Boolean).map(r=>({...r,source:r.source||source,crawledAt:r.crawledAt||Date.now(),content:clean(r.content||r.description||'')})).filter(r=>r.title||r.content)}
+async function publicSiteSearch(q,n,site,source,patterns){
+  const url='https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent('site:'+site+' '+q);
+  const html=await requestText(url,9000);
+  const rows=[]; const re=patterns;
+  for(const m of html.matchAll(re)){
+    const title=clean(m[1]||''); const u=m[2]||'';
+    if(title&&/^https?:\\/\\//i.test(u)) rows.push({title,url:canonicalUrl(u),description:'نتیجه عمومی از '+source,content:q,authority:16,source,type:'video'});
+    if(rows.length>=n)break;
+  }
+  return normalizeRows(rows,source);
+}
+async function youtubeSearch(q,n){return publicSiteSearch(q,n,'youtube.com','YouTube',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?youtube\\.com\\/(?:watch\\?v=[^"']+|shorts\\/[^"']+))["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,title:clean(r.title.replace(/<[^>]+>/g,' ')),type:'video'})));}
+async function aparatSearch(q,n){return publicSiteSearch(q,n,'aparat.com','Aparat',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?aparat\\.com\\/[^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
+async function instagramSearch(q,n){return publicSiteSearch(q,n,'instagram.com','Instagram',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?instagram\\.com\\/(?:p|reel|tv)\\/[^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
+
 async function commonsImages(q,n){const d=await requestJsonPublic('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrnamespace=6&gsrlimit='+Math.min(20,Math.max(1,n))+'&prop=imageinfo&iiprop=url|mime&iiurlwidth=1200&format=json&origin=*',10000);const pages=Object.values(d.query?.pages||{});return normalizeRows(pages.map(x=>{const info=x.imageinfo?.[0]||{};const imageUrl=info.thumburl||info.url||'';return {title:String(x.title||'').replace(/^File:/i,''),url:info.descriptionurl||('https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(x.title||''))),imageUrl,mime:info.mime||'image/jpeg',type:'image',description:'تصویر از Wikimedia Commons',content:q,authority:24,source:'Wikimedia Commons'} }).filter(x=>/^https?:\/\//i.test(x.imageUrl)),'Wikimedia Commons')}
 async function wikipedia(q,n){const lang=/[\u0600-\u06ff]/.test(q)?'fa':'en';const d=await requestJson('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit='+n);return normalizeRows((d.pages||[]).map(p=>({title:p.title,url:p.key?'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(String(p.key).replace(/ /g,'_')):'',description:p.description,content:String(p.excerpt||'').replace(/<[^>]+>/g,' '),authority:18})),'Wikipedia')}
 async function wikidata(q,n){const d=await requestJson('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(q)+'&language=fa&uselang=fa&format=json&limit='+n+'&origin=*');return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description,content:x.match?.text||x.description,authority:22})),'Wikidata')}
@@ -322,6 +337,9 @@ export const shaynIndependentSearchCore={
     if(cryptoPriceIntent){addJob('CoinGecko Crypto Price',()=>cryptoPrice(q,Math.min(8,Math.max(2,requested))));}
     if(dollarPriceIntent&&!cryptoPriceIntent){addJob('NerkhAra USD Free Market',()=>dollarPrice());}
     if(imageIntent){addJob('Wikimedia Commons Images',()=>commonsImages(q,Math.min(8,Math.max(3,requested))));}
+    if(/youtube|یوتیوب|ویدئو|ویدیو/i.test(q)) addJob('YouTube',()=>youtubeSearch(q,Math.min(10,Math.max(4,requested))));
+    if(/aparat|آپارات/i.test(q)) addJob('Aparat',()=>aparatSearch(q,Math.min(10,Math.max(4,requested))));
+    if(/instagram|اینستاگرام|اینستا/i.test(q)) addJob('Instagram',()=>instagramSearch(q,Math.min(10,Math.max(4,requested))));
     if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
     if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(40,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(60,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q);parallelNewsVariants.forEach((v,i)=>{addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(40,Math.max(10,requested))));addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(30,Math.max(8,requested))));addJob('GDELT original parallel '+(i+1),()=>gdelt(q+' '+v,Math.min(30,Math.max(8,requested))));});}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
