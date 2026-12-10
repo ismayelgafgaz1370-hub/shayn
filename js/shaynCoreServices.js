@@ -2357,7 +2357,7 @@ export class ShaynCore {
         // visual evidence is passed into the local generative brain for synthesis,
         // instead of being returned as a separate "Vision Agent" answer.
         try {
-          const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=433');
+          const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=434');
           const requestedTask = inputEnvelope.normalizedText || 'این تصویر را تحلیل کن.';
           const memoryContext = await this.getMemoryContext(requestedTask, { maxItems: 12 }).catch(() => '');
           const response = await shaynLocalChatCore.generate([
