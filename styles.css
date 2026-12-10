@@ -2680,3 +2680,20 @@ svg {
 /* v288 — نمایش درست متن دوزبانه و جهت خودکار پیام‌ها */
 .msg__bubble{direction:rtl;unicode-bidi:plaintext;text-align:start;}
 .composer__input{direction:auto;unicode-bidi:plaintext;text-align:start;}
+
+/* Shayn editorial news digest */
+.shayn-news-digest{width:100%;max-width:100%;display:flex;flex-direction:column;gap:10px;white-space:normal;text-align:right;direction:rtl}
+.shayn-news-digest__heading{font-size:1.12em;font-weight:800;margin:0;color:var(--text-primary,#f5f5f5)}
+.shayn-news-digest__date{font-size:.78em;opacity:.72;margin-top:-6px}
+.shayn-news-digest__list{display:flex;flex-direction:column;gap:12px}
+.shayn-news-digest__item{display:flex;gap:11px;align-items:flex-start;padding:0 0 12px;border-bottom:1px solid var(--border-color,rgba(255,255,255,.12));min-width:0}
+.shayn-news-digest__image{width:104px;height:82px;flex:0 0 104px;object-fit:cover;border-radius:10px;background:rgba(127,127,127,.12)}
+.shayn-news-digest__content{min-width:0;flex:1}
+.shayn-news-digest__content h4{font-size:.96em;line-height:1.55;margin:0 0 5px;font-weight:800}
+.shayn-news-digest__content p,.shayn-news-digest__summary p{font-size:.88em;line-height:1.8;margin:0;white-space:pre-wrap}
+.shayn-news-digest__meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px;font-size:.72em;opacity:.76}
+.shayn-news-digest__meta a{color:var(--accent,#69c7c0);text-decoration:underline}
+.shayn-news-digest__summary{padding-top:2px}
+.shayn-news-digest__summary h4{font-size:.96em;font-weight:800;margin:0 0 4px}
+.shayn-news-digest__note{font-size:.72em;line-height:1.7;opacity:.68;margin:0}
+@media(max-width:420px){.shayn-news-digest__image{width:88px;height:76px;flex-basis:88px}.shayn-news-digest__content h4{font-size:.9em}}
