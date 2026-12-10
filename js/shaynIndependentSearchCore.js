@@ -88,7 +88,6 @@ export const shaynIndependentSearchCore={
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const s=x.value;live.push(...(s.rows||[]));diagnostics.push({source:s.name,status:s.status,count:(s.rows||[]).length,error:s.error||null});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)});});
     const local=await allDocs(5000),normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));
     const ranked=dedupe(normalized)
-      .filter(r=>!news || !!normalizeNewsDate(r.publishedAt))
       .map(r=>{const published=normalizeNewsDate(r.publishedAt);const ageH=published?Math.max(0,(Date.now()-new Date(published).getTime())/3600000):Infinity;let boost=news&&published?Math.max(0,48-Math.min(48,ageH/4)):0;if(news&&!published)boost-=30;if(news&&ageH>24*14)boost-=55;if(news&&/GDELT|Google News|CoinDesk|Cointelegraph|The Block|TechCrunch|Ars Technica|The Verge|BBC Technology/i.test(r.source))boost+=12;if(news&&/Wikipedia|Wikidata|OpenAlex|Internet Archive/i.test(r.source))boost-=55;return {...r,publishedAt:published,searchScore:scoreResult(r,q)+boost}})
       .sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
