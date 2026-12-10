@@ -77,7 +77,7 @@ function qualityGate(answer,userText,meta={}){
  return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:290,
+ version:300,
  frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
