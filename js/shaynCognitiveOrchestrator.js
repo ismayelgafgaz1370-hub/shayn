@@ -9,6 +9,8 @@ const normalize=v=>String(v||'').normalize('NFKC').trim();
 const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
 const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,/today|now|current|latest|news|price|rate|live/i];
 const domainPatterns=[
+ ['philosophy',/فلسفه|متافیزیک|معرفت.?شناسی|اخلاق|زیبایی.?شناسی|فلسفه علم|فلسفه ذهن|فلسفه زبان|فلسفه دین|فلسفه سیاسی|اگزیستانسیالیسم|پدیدارشناسی|فلسفه تحلیلی|فلسفه اسلامی|فلسفه یونان|philosophy|metaphysics|epistemology|ethics/i],
+ ['logic',/منطق|قیاس|استدلال|مغالطه|منطق گزاره.?ای|منطق محمولات|منطق موجهات|استنتاج|برهان|logic|syllogism|fallacy|deduction|induction|abduction/i],
  ['astronomy',/نجوم|اخترفیزیک|کیهان|سیاه.?چاله|کهکشان|ستاره|سیاره|فضا|کیهان‌شناسی|تلسکوپ|exoplanet|astronomy|astrophysics|cosmology/i],
  ['history',/تاریخ|تمدن|امپراتوری|پادشاهی|کشور|جنگ جهانی|باستان|قرون وسطی|history|civilization|empire/i],
  ['religion',/دین|ادیان|اسلام|مسیحیت|یهودیت|هندو|بودا|سیک|جین|زرتشت|بهائیت|تائو|شینتو|قرآن|تورات|انجیل|حدیث|فقه|کلام|مذهب|religion|theology/i],
@@ -70,7 +72,7 @@ function qualityGate(answer,userText,meta={}){
  return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:288,
+ version:289,
  frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
@@ -108,6 +110,6 @@ export const shaynCognitiveOrchestrator={
    {id:'synthesis-01',domain:'synthesis',prompt:'دو حوزه متفاوت را با شواهد مشترک ترکیب کن بدون ساختن اطلاعات.'}
   ];
  },
- status(){return {version:288,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
+ status(){return {version:289,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
 };
 if(typeof window!=='undefined')window.shaynCognitiveOrchestrator=shaynCognitiveOrchestrator;
