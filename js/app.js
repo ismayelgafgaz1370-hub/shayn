@@ -30,7 +30,7 @@ let shayn98KnowledgeCore = null;
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=292').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=350').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -69,7 +69,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=279')
+let shaynCoreReady = import('./shaynCoreServices.js?v=350')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1837,13 +1837,13 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=170');
+            services = await import('./shaynCoreServices.js?v=350');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
         }
         if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است.');
-        const liveData = await services.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
+        const liveData = await services.webSearchEngine.search(routingText, { max_results: 50, cacheTtlMs: 0 });
         const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
