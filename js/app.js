@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=419', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=420', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=419').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=420').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -91,7 +91,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=419')
+let shaynCoreReady = import('./shaynCoreServices.js?v=420')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1278,6 +1278,17 @@ async function translateSearchReply(input) {
   return translated.join('');
 }
 function cleanNewsDigestText(value,maxLength=420){let s=String(value||'').replace(/https?:\/\/\S+/gi,'').replace(/\[[^\]]*\]\([^)]*\)/g,'').replace(/(?:read more|continue reading|subscribe now|sign up now|full story|read the full story|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'');s=s.replace(/^\s*[#>*-]+\s*/gm,'').replace(/[\\*_`]+/g,'').replace(/\s+/g,' ').trim();if(s.length>maxLength){const cut=s.slice(0,maxLength);const end=Math.max(cut.lastIndexOf('،'),cut.lastIndexOf('.'),cut.lastIndexOf('؟'),cut.lastIndexOf('!'),cut.lastIndexOf('؛'));s=(end>180?cut.slice(0,end+1):cut).trim()+'…';}return s;}
+async function resolveNewsImage(item){
+  if(item?.imageUrl&&/^https?:\/\//i.test(String(item.imageUrl))) return item.imageUrl;
+  try{
+    const q=encodeURIComponent(String(item?.title||'').replace(/\s+/g,' ').slice(0,180));
+    const res=await fetch('https://api.openverse.org/v1/images/?q='+q+'&page_size=5',{cache:'no-store'});
+    if(!res.ok) return '';
+    const data=await res.json();
+    const hit=(data.results||[]).find(x=>/^https?:\/\//i.test(String(x.url||'')));
+    return hit?.url||'';
+  }catch(_){return '';}
+}
 function renderNewsDigest(bubble,digest){
   bubble.classList.add('shayn-news-digest'); bubble.dir='rtl';
   const heading=document.createElement('h3'); heading.className='shayn-news-digest__heading'; heading.textContent=digest.heading||'آخرین اخبار تکنولوژی'; bubble.appendChild(heading);
@@ -1899,7 +1910,7 @@ async function handleUserInput(userInput, options = {}) {
       let digest=services?.summarizeNews ? await services.summarizeNews(originalUserInput,candidates) : null;
       if(!digest||!Array.isArray(digest.items)||!digest.items.length){digest={items:candidates.slice(0,5).map(r=>({title:r.title,summary:r.content||r.description||'',source:r.source||'منبع خبری',url:r.url||'',publishedAt:r.publishedAt||null,imageUrl:r.imageUrl||''})),summary:'این‌ها مهم‌ترین خبرهای مرتبطی هستند که از منابع جست‌وجوشده به دست آمدند.'};}
       const translatedItems=[];
-      for(const item of digest.items.slice(0,5)){translatedItems.push({...item,imageUrl:item.imageUrl||candidates.find(r=>r.url===item.url)?.imageUrl||candidates.find(r=>r.title===item.title)?.imageUrl||'',title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
+      for(const item of digest.items.slice(0,5)){const matched=candidates.find(r=>r.url===item.url)||candidates.find(r=>r.title===item.title)||null;const imageUrl=await resolveNewsImage({...item,imageUrl:item.imageUrl||matched?.imageUrl||''});translatedItems.push({...item,imageUrl,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
       const translatedSummary=await translateSearchReply(String(digest.summary||''));
       const faDate=new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());
       const category=/(تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز';
