@@ -65,7 +65,8 @@ async function initShaynGpuPoolPanel(){
   if(!manager||!statusEl||!providersEl)return;
   const render=()=>{
     const s=manager.snapshot();
-    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider';
+    const top=s.totals.topWorkers?.[0];
+    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider'+(top?' · امتیاز برتر '+top.score:'');
     providersEl.innerHTML=s.providers.map(p=>{
       const count=p.registeredWorkers;
       const active=p.enabled?'فعال':'فقط اطلاعاتی';
