@@ -30,52 +30,6 @@ async function stackExchange(q,n){const d=await requestJson('https://api.stackex
 
 async function directRss(url,source,n=20){const xml=await requestText(url,7000);const items=[...String(xml).matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,n).map(m=>{const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').trim();return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate')||get('dc:date'),authority:24};});return normalizeRows(items,source)}
 async function directNewsSources(q,n){const feeds=[['TechCrunch','https://techcrunch.com/feed/'],['Ars Technica','https://feeds.arstechnica.com/arstechnica/index'],['The Verge','https://www.theverge.com/rss/index.xml'],['BBC Technology','https://feeds.bbci.co.uk/news/technology/rss.xml']];const key=tokens(q);const rows=[];const settled=await Promise.allSettled(feeds.map(([name,url])=>directRss(url,name,Math.max(20,n))));settled.forEach((r,i)=>{if(r.status==='fulfilled'){const matched=r.value.filter(v=>{const hay=tokens([v.title,v.content].join(' '));return key.length<2||key.some(k=>hay.includes(k));});rows.push(...(matched.length?matched:r.value).slice(0,n));}});return rows}
-async function googleNewsRss(q,n){
-  const u='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&hl=fa&gl=IR&ceid=IR:fa';
-  const xml=await requestText(u);
-  const items=[...String(xml).matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,n).map(m=>{
-    const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').trim();
-    return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate'),authority:23};
-  });
-  return normalizeRows(items,'Google News RSS');
-}
-async function bingNewsRss(q,n){
-  const xml=await requestText('https://www.bing.com/news/search?q='+encodeURIComponent(q)+'&format=rss');
-  const items=[...String(xml).matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0,n).map(m=>{
-    const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').trim();
-    return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate'),authority:21};
-  });
-  return normalizeRows(items,'Bing News RSS');
-}
-async function hackerNews(q,n){
-  const d=await requestJson('https://hn.algolia.com/api/v1/search?query='+encodeURIComponent(q)+'&tags=story&hitsPerPage='+n);
-  return normalizeRows((d.hits||[]).map(x=>({title:x.title||'',url:x.url||('https://news.ycombinator.com/item?id='+x.objectID),description:x.author||'',content:[x.story_text,x.title].filter(Boolean).join(' '),publishedAt:x.created_at,authority:19})),'Hacker News');
-}
-async function arxiv(q,n){
-  const xml=await requestText('https://export.arxiv.org/api/query?search_query=all:'+encodeURIComponent(q)+'&start=0&max_results='+n);
-  const entries=[...String(xml).matchAll(/<entry>([\\s\\S]*?)<\\/entry>/gi)].map(m=>m[1]).map(x=>{
-    const get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').trim();
-    return {title:stripHtml(get('title')),url:(x.match(/<id>([\\s\\S]*?)<\\/id>/i)?.[1]||'').trim(),description:stripHtml(get('summary')),content:stripHtml(get('summary')),publishedAt:get('published'),authority:26};
-  });
-  return normalizeRows(entries,'arXiv');
-}
-async function semanticScholar(q,n){
-  const d=await requestJson('https://api.semanticscholar.org/graph/v1/paper/search?query='+encodeURIComponent(q)+'&limit='+n+'&fields=title,url,abstract,year,authors');
-  return normalizeRows((d.data||[]).map(x=>({title:x.title||'',url:x.url||'',description:(x.authors||[]).map(a=>a.name).join(', '),content:x.abstract||'',publishedAt:x.year?String(x.year):undefined,authority:27})),'Semantic Scholar');
-}
-async function githubSearch(q,n){
-  const d=await requestJson('https://api.github.com/search/repositories?q='+encodeURIComponent(q)+'&sort=stars&order=desc&per_page='+Math.min(100,n));
-  return normalizeRows((d.items||[]).map(x=>({title:x.full_name||x.name||'',url:x.html_url||'',description:x.description||'',content:[x.description,x.language,x.topics?.join(' ')].filter(Boolean).join(' '),publishedAt:x.updated_at,authority:20})),'GitHub Public Repositories');
-}
-async function stackExchangeNetwork(q,n){
-  const d=await requestJson('https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q='+encodeURIComponent(q)+'&pagesize='+n+'&site=stackoverflow&filter=default');
-  return normalizeRows((d.items||[]).map(x=>({title:x.title||'',url:x.link||'',description:'Stack Exchange',content:(x.tags||[]).join(' '),publishedAt:x.creation_date?new Date(x.creation_date*1000).toISOString():undefined,authority:20})),'Stack Exchange');
-}
-async function commonCrawlUrl(url){const u=encodeURIComponent(url),d=await requestJson('https://index.commoncrawl.org/CC-MAIN-2026-47-index?url='+u+'&output=json&filter=status:200&collapse=urlkey');const rows=String(d||'').split('\n').filter(Boolean).slice(0,20).map(line=>{try{const x=JSON.parse(line);return {title:x.url||url,url:x.url||url,description:'Common Crawl index',content:x.mime||'',publishedAt:x.timestamp,authority:14}}catch(_){return null}});return normalizeRows(rows,'Common Crawl')}
-function absoluteUrl(base,href){try{return new URL(href,base).href}catch(_){return ''}}
-function extractLinks(html,base){return [...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].map(m=>absoluteUrl(base,m[1])).filter(u=>/^https?:/i.test(u))}
-async function crawl(seed,{depth=1,maxPages=20}={}){const queue=[{url:seed,depth:0}],seen=new Set(),docs=[];while(queue.length&&docs.length<Math.max(1,Math.min(100,maxPages))){const item=queue.shift(),url=item.url;if(seen.has(url)||item.depth>depth)continue;seen.add(url);try{const html=await requestText(url),text=stripHtml(html);docs.push({id:url,title:(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||url),url,content:text.slice(0,30000),source:'Shayn crawler',crawledAt:Date.now(),authority:12});if(item.depth<depth)for(const link of extractLinks(html,url)){try{if(new URL(link).origin===new URL(seed).origin&&!seen.has(link))queue.push({url:link,depth:item.depth+1})}catch(_){}}}catch(_){}}await putDocs(docs);return {ok:docs.length>0,documents:docs,pages:docs.length}}
-function canonicalUrl(url){try{const u=new URL(String(url||''));u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^fbclid$|^gclid$|^ref$/i.test(k))u.searchParams.delete(k);return u.href.replace(/\\/$/,'')}catch(_){return clean(url)}}
 function expandNewsQuery(q){let s=clean(q);const map=[['ارز دیجیتال','cryptocurrency crypto digital assets'],['رمزارز','cryptocurrency crypto'],['بیت کوین','bitcoin btc'],['بیت‌کوین','bitcoin btc'],['اتریوم','ethereum eth'],['تتر','tether usdt'],['آخرین اخبار','latest news'],['اخبار','news'],['امروز','today'],['ایران','Iran'],['آمریکا','United States USA']];for(const [a,b] of map)if(s.includes(a))s+=' '+b;return s}
 function diversify(rows){const counts=new Map();return [...rows].sort((a,b)=>{const pa=counts.get(a.source)||0,pb=counts.get(b.source)||0;return (Number(b.searchScore||0)-Math.min(pb,4)*2)-(Number(a.searchScore||0)-Math.min(pa,4)*2)}).map(r=>{counts.set(r.source,(counts.get(r.source)||0)+1);return r})}
 async function enrichTop(rows,limit=18){const top=rows.slice(0,Math.max(0,Math.min(24,limit)));const enriched=await Promise.all(top.map(async row=>{const url=canonicalUrl(row.url);if(!/^https?:/i.test(url))return row;try{const html=await requestText(url,7000);const text=stripHtml(html);const meta=html.match(/<meta[^>]+(?:name|property)=[\"'](?:description|og:description)[\"'][^>]+content=[\"']([^\"']+)[\"'][^>]*>/i)?.[1]||'';return {...row,url,content:clean((row.content||'')+' '+meta+' '+text.slice(0,7000)).slice(0,9000),articleFetched:true}}catch(_){return row}}));const map=new Map(enriched.map(r=>[canonicalUrl(r.url),r]));return rows.map(r=>map.get(canonicalUrl(r.url))||r)}
