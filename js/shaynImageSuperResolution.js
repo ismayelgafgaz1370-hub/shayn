@@ -85,8 +85,18 @@ export async function shaynNeuralSuperResolution(blob, options={}){
   const outputHeight=source.height*scale;
   const maxPixels=Number(options.maxOutputPixels||12000000);
   if(outputWidth*outputHeight>maxPixels){
-    source.width=Math.max(1,Math.floor(source.width*Math.sqrt(maxPixels/(outputWidth*outputHeight))));
-    source.height=Math.max(1,Math.floor(source.height*Math.sqrt(maxPixels/(outputWidth*outputHeight))));
+    const factor=Math.sqrt(maxPixels/(outputWidth*outputHeight));
+    const resized=document.createElement('canvas');
+    resized.width=Math.max(1,Math.floor(source.width*factor));
+    resized.height=Math.max(1,Math.floor(source.height*factor));
+    const resizedCtx=resized.getContext('2d');
+    if(!resizedCtx) throw new Error('ساخت تصویر ورودی برای Super-Resolution ممکن نشد.');
+    resizedCtx.imageSmoothingEnabled=true;
+    resizedCtx.imageSmoothingQuality='high';
+    resizedCtx.drawImage(source,0,0,resized.width,resized.height);
+    source.width=resized.width;
+    source.height=resized.height;
+    source.getContext('2d').drawImage(resized,0,0);
   }
 
   const ort=await getRuntime();
