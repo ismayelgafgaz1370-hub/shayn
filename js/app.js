@@ -1095,8 +1095,7 @@ function normalizeAssistantText(message) {
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/[A-Za-z]/g, '')
-     .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -1110,6 +1109,7 @@ function renderMessages(message, type = 'assistant') {
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
+  bubble.dir = 'auto';
   bubble.style.fontSize = getFontSize();
 
   const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
@@ -1160,7 +1160,8 @@ function renderMessages(message, type = 'assistant') {
     });
     bubble.appendChild(image);
   } else {
-    bubble.textContent = normalizeAssistantText(typeof message === 'string' ? message : JSON.stringify(message));
+    const rawText = typeof message === 'string' ? message : JSON.stringify(message);
+    bubble.textContent = type === 'user' ? String(rawText ?? '') : normalizeAssistantText(rawText);
   }
 
   row.appendChild(bubble);
