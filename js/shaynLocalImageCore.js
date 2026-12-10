@@ -1,4 +1,4 @@
-import { shaynNeuralSuperResolution, shaynSuperResolutionCapabilities } from './shaynImageSuperResolution.js?v=1';
+import { shaynNeuralSuperResolution, shaynSuperResolutionCapabilities } from './shaynImageSuperResolution.js?v=2';
 // Shayn Core local image generation.
 // Local-first browser inference: WebGPU when available, experimental WASM fallback otherwise.
 // No image API, agent, Replicate, Cloudflare or Pollinations request is used for inference.
