@@ -1,4 +1,4 @@
-// Shayn Independent Search Core v2110
+// Shayn Independent Search Core v2111
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
@@ -11,10 +11,10 @@ const SEARCH_SPIDER_ARCHITECTURE={center:{id:'core',label:'هستهٔ مرکزی
 const SEARCH_RUNTIME={lastSearchConcurrency:0,lastSearchJobs:0,lastCrawlerConcurrency:0,lastCrawlerPages:0};
 function runtimeNetworkProfile(){const nav=typeof navigator!=='undefined'?navigator:{},connection=nav.connection||nav.mozConnection||nav.webkitConnection||{},type=String(connection.effectiveType||'').toLowerCase();return {cores:Math.max(1,Number(nav.hardwareConcurrency)||4),saveData:!!connection.saveData,effectiveType:type,slow:/^(slow-2g|2g)$/.test(type)};}
 function adaptiveWorkerLimit(jobCount,kind='search'){const p=runtimeNetworkProfile();let cap=Math.min(kind==='crawler'?SEARCH_RUNTIME_POLICY.maxCrawlerWorkers:SEARCH_RUNTIME_POLICY.maxSearchWorkers,p.cores*(kind==='crawler'?1:4));cap=Math.max(1,cap);if(p.saveData)cap=Math.min(cap,2);if(p.slow)cap=Math.min(cap,kind==='crawler'?1:3);return Math.max(1,Math.min(10000,cap,Math.max(1,Number(jobCount)||1)));}
-async function runParallelSearchJobs(jobs,budgetMs=5500){
+async function runParallelSearchJobs(jobs,budgetMs=6500){
  const limit=adaptiveWorkerLimit(jobs.length,'search');
  SEARCH_RUNTIME.lastSearchConcurrency=limit;SEARCH_RUNTIME.lastSearchJobs=jobs.length;
- const settled=new Array(jobs.length);let cursor=0;
+ const settled=new Array(jobs.length).fill(null);let cursor=0;
  async function worker(){while(true){const i=cursor++;if(i>=jobs.length)return;const job=jobs[i];try{const value=await timedSource(job.name,job.fn);settled[i]={status:'fulfilled',value};}catch(reason){settled[i]={status:'rejected',reason};}}}
  const work=Promise.all(Array.from({length:limit},()=>worker()));
  let timer=null;const completed=await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),budgetMs);})]);
@@ -22,7 +22,7 @@ async function runParallelSearchJobs(jobs,budgetMs=5500){
  settled.timedOut=completed===false;
  return settled;
 }
-const VERSION=2110, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
+const VERSION=2111, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -49,24 +49,7 @@ const PUBLIC_FETCH_GATEWAYS=[
   u=>'https://r.jina.ai/http://'+String(u).replace(/^https?:\/\//i,''),
   u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)
 ];
-async function requestTextPublic(url,timeoutMs=10000){
-  try{return await requestText(url,Math.min(timeoutMs,6500))}catch(primary){
-    const errors=[primary?.message||String(primary)];
-    for(const make of PUBLIC_FETCH_GATEWAYS){
-      try{return await requestText(make(url),timeoutMs)}catch(e){errors.push(e?.message||String(e))}
-    }
-    throw new Error('Direct fetch failed; public fetch gateways failed: '+errors.join(' | '));
-  }
-}
-async function requestJsonPublic(url,timeoutMs=11000){
-  try{return await requestJson(url,Math.min(timeoutMs,6500))}catch(primary){
-    const errors=[primary?.message||String(primary)];
-    for(const make of PUBLIC_FETCH_GATEWAYS){
-      try{const text=await requestText(make(url),timeoutMs);return JSON.parse(text)}catch(e){errors.push(e?.message||String(e))}
-    }
-    throw new Error('Direct JSON fetch failed; public fetch gateways failed: '+errors.join(' | '));
-  }
-}
+public gateway timeout policy
 function stripHtml(x){return clean(String(x).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&'))}
 function decodeNewsEntities(value){
  return String(value||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip|euro|pound|copy|reg);/gi,(m,k)=>{
@@ -495,7 +478,7 @@ export const shaynIndependentSearchCore={
     const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
     if(cryptoPriceIntent){addJob('CoinGecko Crypto Price',()=>cryptoPrice(q,Math.min(8,Math.max(2,requested))));}
     if(dollarPriceIntent&&!cryptoPriceIntent){addJob('NerkhAra USD Free Market',()=>dollarPrice());}
-    if(imageIntent){addJob('Wikimedia Commons Images',()=>commonsImages(q,Math.min(8,Math.max(3,requested))));}addJob('Openverse Images',()=>openverseImages(q,Math.min(8,Math.max(3,requested))));
+    if(imageIntent){addJob('Wikimedia Commons Images',()=>commonsImages(q,Math.min(8,Math.max(3,requested))));addJob('Openverse Images',()=>openverseImages(q,Math.min(8,Math.max(3,requested))));}
     if(/youtube|یوتیوب|ویدئو|ویدیو/i.test(q)) addJob('YouTube',()=>youtubeSearch(q,Math.min(10,Math.max(4,requested))));
     if(/aparat|آپارات/i.test(q)) addJob('Aparat',()=>aparatSearch(q,Math.min(10,Math.max(4,requested))));
     if(/instagram|اینستاگرام|اینستا/i.test(q)) addJob('Instagram',()=>instagramSearch(q,Math.min(10,Math.max(4,requested))));
@@ -530,7 +513,7 @@ export const shaynIndependentSearchCore={
       if(code)addJob('Package Registries',()=>packageRegistrySearch(q,Math.min(20,Math.max(6,requested))));
     }
     if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
-    if(news){['Reuters','Associated Press','Al Jazeera','DW','The Guardian','The New York Times','Fars News','Tasnim News','YJC','Tabnak','Hamshahri','ILNA'].forEach(site=>addJob(site+' discovery',()=>googleNewsRss('site:'+site.toLowerCase().replace(/\s+/g,'')+' '+q,Math.min(12,Math.max(5,requested)))));addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(40,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(60,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q).slice(0,6);parallelNewsVariants.forEach((v,i)=>{addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(24,Math.max(8,requested))));if(i<3)addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(30,Math.max(10,requested))));});}
+    if(news){['Reuters','Associated Press','BBC Technology','TechCrunch','The Verge'].forEach(site=>addJob(site+' discovery',()=>googleNewsRss('site:'+site.toLowerCase().replace(/\s+/g,'')+' '+queryForNews,Math.min(12,Math.max(5,requested)))));addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(100,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(60,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(30,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(30,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(40,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q).slice(0,3);parallelNewsVariants.forEach((v,i)=>{addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(18,Math.max(8,requested))));if(i===0)addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(25,Math.max(10,requested))));});}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
     if(code){addJob('Stack Overflow',()=>stackExchange(q,Math.min(100,Math.max(10,requested))));addJob('Stack Exchange Network',()=>stackNetwork(q,Math.min(50,Math.max(10,requested))));addJob('GitHub Public Repositories',()=>githubSearch(q,Math.min(100,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(q,Math.min(100,Math.max(10,requested))));addJob('npm Registry',()=>npmSearch(q,Math.min(50,Math.max(10,requested))));addJob('MDN Web Docs',()=>mdnSearch(q,Math.min(30,Math.max(8,requested))));}
     if(!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent&&(intent==='web'||intent==='answer')){addJob('Wikimedia broad',()=>wikipedia(queryVariants(q)[0],Math.min(40,Math.max(12,requested))));}
