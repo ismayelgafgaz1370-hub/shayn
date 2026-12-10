@@ -33,7 +33,7 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynGpuPoolManager = null;
-const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=2').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
+const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=3').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
@@ -91,7 +91,12 @@ async function initShaynGpuPoolPanel(){
       render();
     }
   });
+  await manager.refreshWorkers().catch(()=>[]);
   render();
+  window.setInterval(async()=>{
+    await manager.refreshWorkers().catch(()=>[]);
+    render();
+  },30*60*1000);
 }
 window.addEventListener('DOMContentLoaded',initShaynGpuPoolPanel);
 
