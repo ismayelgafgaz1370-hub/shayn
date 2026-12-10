@@ -4,6 +4,7 @@ import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
+import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1092,13 +1093,35 @@ async function pollinationsImageGeneration(prompt, options = {}) {
 
 // Image generation is isolated from the user-facing Shayn route while the image engine is being built/tested.
 // The engine remains available internally through imageGenerationAgent for focused development.
-const IMAGE_GENERATION_USER_ROUTE_ENABLED = false;
+const IMAGE_GENERATION_USER_ROUTE_ENABLED = true;
 
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const enrichedPrompt=String(prompt||'').trim();
-    const result=await shaynLocalImageGeneration(enrichedPrompt,options);
+    if(!enrichedPrompt) throw new Error('برای تولید تصویر باید توضیح تصویر وارد شود.');
+    // Image Brain -> Cloud GPU Pool. The pool owns discovery, ranking, quota safety,
+    // failover and validation; the main Shayn Core only supplies the user's intent.
+    const poolResult=await shaynGpuPoolManager.generateImage(enrichedPrompt,{
+      width:options.width||1024,
+      height:options.height||1024,
+      steps:options.steps||9,
+      seed:options.seed,
+      randomizeSeed:options.randomizeSeed!==false
+    });
+    const result={
+      id:'shayn_cloud_image_'+Date.now(),
+      status:'succeeded',
+      provider:'Shayn Cloud GPU Pool',
+      model:'public ZeroGPU image workers',
+      worker:poolResult.worker,
+      elapsedMs:poolResult.elapsedMs,
+      output:[poolResult.imageUrl],
+      urls:[poolResult.imageUrl],
+      local:false,
+      cloud:true,
+      poolVersion:shaynGpuPoolManager.version
+    };
     this.jobs.set(result.id,result);
     return result;
   }
