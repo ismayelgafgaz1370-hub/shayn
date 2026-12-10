@@ -1,8 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v397';
-const STABLE_CACHE = 'shayn-stable-v397';
+const CACHE_NAME = 'shayn-shell-v398';
+const STABLE_CACHE = 'shayn-stable-v398';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '?v=397', BASE).href;
+const cacheUrl = (file) => new URL(file + '?v=398', BASE).href;
 
 const SHELL_FILES = [
   'index.html',
