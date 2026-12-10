@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=412', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=413', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -1156,10 +1156,6 @@ function localSearchTranslationFallback(input) {
     [/\bconsumer gadgets\b/gi, 'وسایل مصرفی'],
     [/\bweapons\b/gi, 'تجهیزات نظامی'],
     [/\bbacklog\b/gi, 'سفارش‌های معوق'],
-    [/\band\b/gi, 'و'],
-    [/\bor\b/gi, 'یا'],
-    [/\bnow\b/gi, 'اکنون'],
-    [/\bhas\b/gi, 'دارد'],
 
     [/Sunflower's AI email app is designed to make your inbox a calmer place/gi, 'اپلیکیشن ایمیل هوش مصنوعی سان‌فلاور برای تبدیل صندوق ورودی به محیطی آرام‌تر طراحی شده است'],
     [/The US needs rare earth minerals\. This startup has a cleaner way to get them/gi, 'آمریکا به مواد معدنی کمیاب خاکی نیاز دارد؛ این استارتاپ راه پاک‌تری برای استخراج آن‌ها ارائه می‌کند'],
@@ -1173,15 +1169,6 @@ function localSearchTranslationFallback(input) {
     [/\s+Here is the latest news on daily trends and events impacting Bitcoin price,\s*/gi, ' '],
     [/\s+DeFi,\s*/gi, ' دیفای، '],
     [/\s+Web3\s*/gi, ' وب۳ '],
-    [/\band\b/gi, ' و '],
-    [/\bthe\b/gi, ''],
-    [/\bis\b/gi, 'است'],
-    [/\bHere\b/gi, 'اینجا'],
-    [/\blatest\b/gi, 'آخرین'],
-    [/\bnews\b/gi, 'اخبار'],
-    [/\btrends\b/gi, 'روندها'],
-    [/\bevents\b/gi, 'رویدادها'],
-    [/\bimpacting\b/gi, 'اثرگذار بر'],
     [/^\s*\+\s*$/gm, ''],
 
   ];
@@ -1196,8 +1183,6 @@ function localSearchTranslationFallback(input) {
     [/whether they.?re your kindred spirit/gi, 'چه هم‌روح شما باشند'],
     [/\bEveryone\b/gi, 'همه'],
     [/\b(?:has|دارد)\b(?= that traveler)/gi, 'دارند'],
-    [/\band\b/gi, 'و'],
-    [/\bor\b/gi, 'یا']
   ];
   for (const [pattern,value] of mixedCleanup) text = text.replace(pattern,value);
   // Repair partially translated English fragments that can survive when translation is mixed.
@@ -1237,47 +1222,61 @@ async function translateSearchReply(input) {
   const target = ['fa','en','tr'].includes(localStorage.getItem('shayn.language')) ? localStorage.getItem('shayn.language') : 'fa';
   if (!source.trim() || target === 'en' || !/[A-Za-z]{2,}/.test(source)) return source;
 
-  const protectedItems = [];
-  const protect = (value) => {
-    const token = 'SHAYNKEEP' + String(protectedItems.length).padStart(4, '0') + 'TOKEN';
-    protectedItems.push([token, value]);
-    return token;
-  };
-  const protectedText = source
-    .replace(/https?:\/\/[^\s<>]+/gi, protect)
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
-    .replace(/`[^`\n]+`/g, protect)
-    .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect)
-    .replace(/\b(?:BTC|ETH|USDT|USDC|API|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect);
-  const chunks = [];
-  let remaining = protectedText;
-  while (remaining.length > 1800) {
-    let cut = remaining.lastIndexOf(' ', 1800);
-    if (cut < 900) cut = 1800;
-    chunks.push(remaining.slice(0, cut));
-    remaining = remaining.slice(cut).trimStart();
-  }
-  if (remaining) chunks.push(remaining);
-  try {
-    const translated = [];
-    for (const chunk of chunks) {
-      const endpoint = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + encodeURIComponent(target) + '&dt=t&q=' + encodeURIComponent(chunk);
+  async function translateSegment(segment) {
+    if (!/[A-Za-z]{2,}/.test(segment)) return segment;
+    const protectedItems = [];
+    const protect = (value) => {
+      const token = 'SHAYNKEEP' + String(protectedItems.length).padStart(4, '0') + 'TOKEN';
+      protectedItems.push([token, value]);
+      return token;
+    };
+    const protectedText = segment
+      .replace(/https?:\/\/[^\s<>]+/gi, protect)
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
+      .replace(/\x60[^\x60\n]+\x60/g, protect)
+      .replace(/\b(?:BTC|ETH|USDT|USDC|API|RCS|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect);
+
+    const restore = (value) => {
+      let result = value;
+      for (const [token, original] of protectedItems) result = result.split(token).join(original);
+      return result;
+    };
+    const englishRatio = (value) => {
+      const unprotected = String(value || '').replace(/SHAYNKEEP\d{4}TOKEN/g, ' ');
+      const latin = (unprotected.match(/\b[A-Za-z]{3,}\b/g) || []).length;
+      const words = (unprotected.match(/\b[\p{L}]{2,}\b/gu) || []).length;
+      return words ? latin / words : 0;
+    };
+    const requestTranslation = async (sourceLanguage) => {
+      const endpoint = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + sourceLanguage + '&tl=' + encodeURIComponent(target) + '&dt=t&q=' + encodeURIComponent(protectedText);
       const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
       if (!response.ok) throw new Error('Translation service HTTP ' + response.status);
       const payload = await response.json();
-      const text = Array.isArray(payload?.[0]) ? payload[0].map(part => part?.[0] || '').join('') : '';
-      if (!text) throw new Error('Empty translation response');
-      translated.push(text);
-    }
-    let result = translated.join('');
-    for (const [token, value] of protectedItems) result = result.split(token).join(value);
-    return result;
-  } catch (error) {
-    console.warn('Shayn translation unavailable; preserving original search text.', error);
-    return source;
-  }
-}
+      const translated = Array.isArray(payload?.[0]) ? payload[0].map(part => part?.[0] || '').join('') : '';
+      if (!translated) throw new Error('Empty translation response');
+      return translated;
+    };
 
+    try {
+      let best = await requestTranslation('auto');
+      if (englishRatio(best) > 0.24 && (best.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 3) {
+        try {
+          const retry = await requestTranslation('en');
+          if (englishRatio(retry) < englishRatio(best)) best = retry;
+        } catch (_) {}
+      }
+      return restore(best);
+    } catch (error) {
+      console.warn('Shayn translation failed for one segment; preserving that segment.', error);
+      return segment;
+    }
+  }
+
+  const parts = source.split(/(\n+)/);
+  const translated = [];
+  for (const part of parts) translated.push(/^\n+$/.test(part) ? part : await translateSegment(part));
+  return translated.join('');
+}
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -1882,8 +1881,7 @@ async function handleUserInput(userInput, options = {}) {
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
       'نتیجه قابل اتکایی پیدا نشد.'
     );
-    let reply = localSearchTranslationFallback(rawReply);
-    reply = await translateSearchReply(reply);
+    let reply = await translateSearchReply(rawReply);
     reply = localSearchTranslationFallback(reply);
     reply = normalizeAssistantText(reply);
     renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
