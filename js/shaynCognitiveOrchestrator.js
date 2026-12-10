@@ -3,6 +3,7 @@
 // Private chain-of-thought is never exposed.
 
 import { shaynFrontierCapabilityLayer } from './shaynFrontierCapabilityLayer.js?v=287';
+import { shaynUniversalKnowledgeCore } from './shaynUniversalKnowledgeCore.js?v=300';
 
 const normalize=v=>String(v||'').normalize('NFKC').trim();
 const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
@@ -72,11 +73,13 @@ export const shaynCognitiveOrchestrator={
  createPlan(text,context=''){
   const analysis=analyzeRequest(text,context);
   const advanced=globalThis.shayn98ReasoningCore?.plan?.(text,context)||null;
+  const knowledgePolicy=shaynUniversalKnowledgeCore.buildPolicy(text,[],{fresh:analysis.needsFresh});
   return {
    analysis,
    advanced,
+   knowledgePolicy,
    guidance:buildExecutionGuidance(analysis,advanced),
-   retrieval:{query:normalize(text),topK:analysis.complex?24:16,rerank:true,preferRecent:analysis.needsFresh,diversity:true},
+   retrieval:{query:normalize(text),expandedQueries:knowledgePolicy.expandedQueries,domains:knowledgePolicy.domains,topK:analysis.complex?32:20,rerank:true,preferRecent:analysis.needsFresh,diversity:true,sourcePriority:'official>primary-research>reference>community>general'},
    verification:{required:analysis.requiresVerification,checks:advanced?.verificationPlan||[]}
   };
  },
