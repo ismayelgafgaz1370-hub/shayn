@@ -5,7 +5,7 @@
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
 const FAST_SEARCH_POLICY={cacheTtlMs:0,maxParallel:10,earlyStopOnStrongSource:false,sourceTimeoutMs:9000,retries:2};
- const VERSION=384, DB_NAME='shayn-independent-search-v2', STORE='documents';
+ const VERSION=386, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
@@ -14,11 +14,12 @@ function openDb(){return new Promise((resolve,reject)=>{if(typeof indexedDB==='u
 async function putDocs(rows){const db=await openDb();if(!db)return 0;return new Promise(resolve=>{try{const tx=db.transaction(STORE,'readwrite'),s=tx.objectStore(STORE);for(const row of rows)if(row?.id)s.put(row);tx.oncomplete=()=>{db.close();resolve(rows.length)};tx.onerror=()=>{db.close();resolve(0)}}catch(_){try{db.close()}catch(_){}resolve(0)}});}
 async function allDocs(limit=5000){const db=await openDb();if(!db)return [];return new Promise(resolve=>{try{const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();r.onsuccess=()=>{const out=(r.result||[]).sort((a,b)=>Number(b.crawledAt||0)-Number(a.crawledAt||0)).slice(0,limit);db.close();resolve(out)};r.onerror=()=>{db.close();resolve([])}}catch(_){try{db.close()}catch(_){}resolve([])}});}
 async function requestJson(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'application/json'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+async function requestJsonPost(url,body,timeoutMs=9000,headers={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json',Accept:'application/json',...headers},body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function requestText(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'text/html,text/plain,*/*'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}finally{clearTimeout(t)}}
 function stripHtml(x){return clean(String(x).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&'))}
 function cleanRichText(x){return clean(stripHtml(String(x??'')))}
 function parseQuery(q){const raw=clean(q),sites=[...raw.matchAll(/(?:^|\s)site:([a-z0-9._-]+(?:\.[a-z]{2,})?)/ig)].map(m=>m[1].toLowerCase()),filetypes=[...raw.matchAll(/(?:^|\s)filetype:([a-z0-9]+)/ig)].map(m=>m[1].toLowerCase()),excluded=[...raw.matchAll(/(?:^|\s)-([\p{L}\p{N}_-]{2,})/gu)].map(m=>m[1].toLocaleLowerCase());const phrases=[...raw.matchAll(/"([^"]+)"/g)].map(m=>m[1].toLocaleLowerCase());const text=raw.replace(/site:[^\s]+/ig,' ').replace(/filetype:[^\s]+/ig,' ').replace(/(?:^|\s)-[\p{L}\p{N}_-]+/gu,' ').replace(/"([^"]+)"/g,' $1 ');return {raw,text:clean(text),sites,filetypes,excluded,phrases};}
-function scoreResult(row,q){const spec=parseQuery(q),queryTokens=tokens(spec.text),titleTokens=tokens(row.title||''),bodyTokens=tokens([row.content,row.description].filter(Boolean).join(' ')),all=titleTokens.concat(bodyTokens),freq=new Map();for(const t of all)freq.set(t,(freq.get(t)||0)+1);const dl=Math.max(1,bodyTokens.length),avgdl=180;let score=0;for(const term of queryTokens){const tf=freq.get(term)||0;if(!tf)continue;const k1=1.5,b=.75;const bm25=((tf*(k1+1))/(tf+k1*(1-b+b*(dl/avgdl))));const titleBoost=titleTokens.includes(term)?3.2:1;score+=bm25*titleBoost*6;}const title=clean(row.title).toLocaleLowerCase(),query=clean(spec.text).toLocaleLowerCase();if(query&&title===query)score+=55;if(query&&(title.includes(query)||query.includes(title)))score+=24;for(const phrase of spec.phrases)if((title+' '+clean(row.content||'').toLocaleLowerCase()).includes(phrase))score+=18;const url=canonicalUrl(row.url||'').toLowerCase();if(spec.sites.length&&!spec.sites.some(s=>url.includes(s)))return -Infinity;if(spec.filetypes.length&&!spec.filetypes.some(f=>url.endsWith('.'+f)||url.includes('.'+f+'?')))return -Infinity;if(spec.excluded.some(x=>(title+' '+clean(row.content||'')).toLocaleLowerCase().includes(x)))return -Infinity;score+=Math.min(30,Number(row.authority||0));if(row.publishedAt){const ts=new Date(row.publishedAt).getTime();if(Number.isFinite(ts)){const ageH=Math.max(0,(Date.now()-ts)/3600000);score+=Math.max(0,24-Math.min(24,ageH/12));}}if(row.articleFetched)score+=6;if(row.source)score+=Math.min(8,String(row.source).length/12);return score;}
+function scoreResult(row,q){const spec=parseQuery(q),queryTokens=tokens(spec.text),titleTokens=tokens(row.title||''),bodyTokens=tokens([row.content,row.description].filter(Boolean).join(' ')),all=titleTokens.concat(bodyTokens),freq=new Map();for(const t of all)freq.set(t,(freq.get(t)||0)+1);const dl=Math.max(1,bodyTokens.length),avgdl=180;let score=0;for(const term of queryTokens){const tf=freq.get(term)||0;if(!tf)continue;const k1=1.5,b=.75;const bm25=((tf*(k1+1))/(tf+k1*(1-b+b*(dl/avgdl))));const titleBoost=titleTokens.includes(term)?3.2:1;score+=bm25*titleBoost*6;}const title=clean(row.title).toLocaleLowerCase(),query=clean(spec.text).toLocaleLowerCase();if(query&&title===query)score+=55;if(query&&(title.includes(query)||query.includes(title)))score+=24;for(const phrase of spec.phrases)if((title+' '+clean(row.content||'').toLocaleLowerCase()).includes(phrase))score+=18;const url=canonicalUrl(row.url||'').toLowerCase();if(spec.sites.length&&!spec.sites.some(s=>url.includes(s)))return -Infinity;if(spec.filetypes.length&&!spec.filetypes.some(f=>url.endsWith('.'+f)||url.includes('.'+f+'?')))return -Infinity;if(spec.excluded.some(x=>(title+' '+clean(row.content||'')).toLocaleLowerCase().includes(x)))return -Infinity;score+=Math.min(30,Number(row.authority||0));if(row.publishedAt){const ts=new Date(row.publishedAt).getTime();if(Number.isFinite(ts)){const ageH=Math.max(0,(Date.now()-ts)/3600000);score+=Math.max(0,24-Math.min(24,ageH/12));}}if(row.articleFetched)score+=6;if(row.tavilyScore)score+=Math.min(18,Number(row.tavilyScore)*18);if(row.source)score+=Math.min(8,String(row.source).length/12);return score;}
 function dedupe(rows){const seen=new Set(),out=[];for(const r of rows){const key=canonicalUrl(r.url||r.title).toLocaleLowerCase();if(!key||seen.has(key))continue;seen.add(key);out.push(r)}return out}
 function normalizeRows(rows,source){return rows.filter(Boolean).map(r=>({...r,source:r.source||source,crawledAt:r.crawledAt||Date.now(),content:cleanRichText(r.content||r.description||'')})).filter(r=>r.title||r.content)}
 async function wikipedia(q,n){const lang=/[\u0600-\u06ff]/.test(q)?'fa':'en';const d=await requestJson('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit='+n);return normalizeRows((d.pages||[]).map(p=>({title:p.title,url:p.key?'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(String(p.key).replace(/ /g,'_')):'',description:p.description,content:String(p.excerpt||'').replace(/<[^>]+>/g,' '),authority:18})),'Wikipedia')}
@@ -30,6 +31,49 @@ async function europePmc(q,n){const d=await requestJson('https://www.ebi.ac.uk/e
 async function internetArchive(q,n){const d=await requestJson('https://archive.org/advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier,title,description,date&rows='+n+'&page=1&output=json');return normalizeRows((d.response?.docs||[]).map(x=>({title:x.title||x.identifier||'',url:x.identifier?'https://archive.org/details/'+x.identifier:'',description:typeof x.description==='string'?x.description:'',content:typeof x.description==='string'?x.description:'',publishedAt:x.date,authority:16})),'Internet Archive')}
 async function gdelt(q,n){const d=await requestJson('https://api.gdeltproject.org/api/v2/doc/doc?query='+encodeURIComponent(q)+'&mode=artlist&format=json&maxrecords='+n+'&sort=HybridRel');return normalizeRows((d.articles||[]).map(x=>({title:x.title||'',url:x.url||'',description:x.domain||x.sourcecountry||'',content:x.seendate||'',publishedAt:x.seendate,authority:20})),'GDELT')}
 async function stackExchange(q,n){const d=await requestJson('https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q='+encodeURIComponent(q)+'&site=stackoverflow&pagesize='+n);return normalizeRows((d.items||[]).map(x=>({title:x.title||'',url:x.link||'',description:'Stack Overflow',content:(x.tags||[]).join(' '),publishedAt:x.creation_date?new Date(x.creation_date*1000).toISOString():undefined,authority:21})),'Stack Overflow')}
+function getTavilyKey(){
+  try{
+    const direct=String(globalThis.TAVILY_API_KEY||'').trim();
+    if(direct)return direct;
+    if(typeof localStorage==='undefined')return '';
+    for(const key of Object.keys(localStorage)){
+      if(!/tavily/i.test(key))continue;
+      const raw=String(localStorage.getItem(key)||'').trim();
+      if(!raw)continue;
+      if(/^tvly-/i.test(raw))return raw;
+      try{
+        const parsed=JSON.parse(raw);
+        const candidate=parsed?.apiKey||parsed?.key||parsed?.token||parsed?.TAVILY_API_KEY||parsed?.tavily;
+        if(candidate)return String(candidate).trim();
+      }catch(_){}
+    }
+  }catch(_){}
+  return '';
+}
+async function tavilySearch(q,n,news=false){
+  const key=getTavilyKey();
+  const body={
+    query:clean(q).slice(0,390),
+    search_depth:'advanced',
+    max_results:Math.max(5,Math.min(20,n)),
+    topic:news?'news':'general',
+    include_answer:false,
+    include_raw_content:false,
+    include_images:false
+  };
+  if(news)body.time_range='day';
+  const headers=key?{'Authorization':'Bearer '+key}:{'X-Tavily-Access-Mode':'keyless'};
+  const d=await requestJsonPost('https://api.tavily.com/search',body,12000,headers);
+  return normalizeRows((d.results||[]).map(x=>({
+    title:x.title||'',
+    url:x.url||'',
+    description:x.content||'',
+    content:x.content||'',
+    publishedAt:x.published_date||x.published||'',
+    authority:27,
+    tavilyScore:Number(x.score||0)
+  })),'Tavily Web');
+}
 async function duckDuckGo(q,n){const d=await requestJson('https://api.duckduckgo.com/?q='+encodeURIComponent(q)+'&format=json&no_html=1&skip_disambig=1&no_redirect=1');const rows=[];if(d.AbstractURL||d.AbstractText)rows.push({title:d.Heading||q,url:d.AbstractURL||'',description:d.AbstractText||'',content:d.AbstractText||'',authority:20});for(const topic of (d.RelatedTopics||[])){if(topic.Topics){for(const x of topic.Topics||[])rows.push({title:x.Text||'',url:x.FirstURL||'',description:x.Text||'',content:x.Text||'',authority:14});}else rows.push({title:topic.Text||'',url:topic.FirstURL||'',description:topic.Text||'',content:topic.Text||'',authority:14});}return normalizeRows(rows.slice(0,n),'DuckDuckGo Instant');}
 async function googleNewsRss(q,n){const url='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&hl=fa&gl=IR&ceid=IR:fa';const xml=await requestText(url,9000);const items=[...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,n).map(m=>{const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\s\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').trim();return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate'),authority:23};});return normalizeRows(items,'Google News RSS');}
 async function hackerNews(q,n){const d=await requestJson('https://hn.algolia.com/api/v1/search?query='+encodeURIComponent(q)+'&tags=story&hitsPerPage='+Math.min(50,n));return normalizeRows((d.hits||[]).map(x=>({title:x.title||'',url:x.url||('https://news.ycombinator.com/item?id='+x.objectID),description:x.story_text||'',content:x.story_text||'',publishedAt:x.created_at,authority:19})),'Hacker News');}
@@ -84,7 +128,7 @@ export const shaynIndependentSearchCore={
     q=clean(q);if(!q)return {ok:false,results:[],providers:[],independent:true,live:false,diagnostics:[]};
     const requested=Math.max(5,Math.min(20000,Number(options.max_results)||20));
     const news=isNews(q),research=isResearch(q),code=isCode(q),queryForNews=news?expandNewsQuery(q):q;
-    const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
+    const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});addJob('Tavily Web',()=>tavilySearch(q,Math.min(20,Math.max(10,requested)),news));
     addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));addJob('DuckDuckGo Instant',()=>duckDuckGo(q,Math.min(25,Math.max(8,requested))));
     if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(12,requested))));if(isCurrencyNews(q)&&!isCryptoNews(q)){addJob('Google News Iran currency',()=>googleNewsRss('ارز دلار یورو تومان ریال ایران site:irna.ir OR site:isna.ir OR site:tasnimnews.com OR site:mehrnews.com',Math.min(40,Math.max(15,requested))));addJob('GDELT Iran currency',()=>gdelt('Iran (currency OR dollar OR euro OR rial OR toman)',Math.min(100,Math.max(20,requested))));}if(isCryptoNews(q))addJob('Direct Crypto Feeds',()=>directCryptoNewsSources(queryForNews,Math.min(35,Math.max(15,requested))));else addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(30,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(queryForNews,Math.min(40,Math.max(10,requested))));}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
@@ -98,11 +142,11 @@ export const shaynIndependentSearchCore={
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
     const final=rankByIntent(dedupe(enriched),q,news).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
-    const successfulLiveSources=diagnostics.filter(x=>x.status==='success'&&Number(x.count)>0).length;return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,successfulSources:successfulLiveSources,diagnostics,deepSearch:requested>20,requested,independent:true,live:successfulLiveSources>0,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',freshness:news?'live-news-priority':'live-public-web',answer:extractiveAnswer(q,final,news)};
+    const successfulLiveSources=diagnostics.filter(x=>x.status==='success'&&Number(x.count)>0).length;return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,successfulSources:successfulLiveSources,diagnostics,deepSearch:requested>20,requested,independent:true,live:successfulLiveSources>0,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',freshness:news?'live-news-priority':'live-public-web',answer:extractiveAnswer(q,final,news),answerEvidence:final.slice(0,10).map(r=>({title:r.title,url:r.url,source:r.source,content:cleanRichText(r.content||r.description||'').slice(0,1800),publishedAt:r.publishedAt||''}))};
   },
 async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){return (await allDocs(5000)).map(r=>({...r,searchScore:scoreResult(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(100,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Direct News Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand polite same-origin browser crawl',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'federated public indexes + local index + ranking + deduplication + freshness + direct enrichment',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Tavily Web','Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Google News RSS','Direct News Feeds','Direct Crypto Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand polite same-origin browser crawl',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'federated public indexes + local index + ranking + deduplication + freshness + direct enrichment',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
