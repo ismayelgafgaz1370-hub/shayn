@@ -2687,8 +2687,8 @@ svg {
 .shayn-news-digest__date{font-size:.78em;opacity:.72;margin-top:-6px}
 .shayn-news-digest__list{display:flex;flex-direction:column;gap:12px}
 .shayn-news-digest__item{display:flex;gap:11px;align-items:flex-start;padding:0 0 12px;border-bottom:1px solid var(--border-color,rgba(255,255,255,.12));min-width:0}
-.shayn-news-digest__image{width:104px;height:82px;flex:0 0 104px;object-fit:cover;border-radius:10px;background:rgba(127,127,127,.12)}
-.shayn-news-digest__content{min-width:0;flex:1}
+.shayn-news-digest__image{display:block;width:104px;height:82px;flex:0 0 104px;object-fit:cover;border-radius:10px;background:rgba(127,127,127,.12);border:1px solid var(--border-color,rgba(255,255,255,.12))}
+.shayn-news-digest__content{min-width:0;flex:1;overflow:hidden}
 .shayn-news-digest__content h4{font-size:.96em;line-height:1.55;margin:0 0 5px;font-weight:800}
 .shayn-news-digest__content p,.shayn-news-digest__summary p{font-size:.88em;line-height:1.8;margin:0;white-space:pre-wrap}
 .shayn-news-digest__meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px;font-size:.72em;opacity:.76}
