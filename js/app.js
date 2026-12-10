@@ -2348,9 +2348,12 @@ async function handleUserInput(userInput, options = {}) {
       const deterministic = reasoning98?.solveDeterministic?.(originalUserInput);
       const deterministicReply = reasoning98?.formatDeterministicResult?.(deterministic);
       if (deterministic && deterministicReply) {
-        renderMessages(deterministicReply, 'agent');
+        const translatedDeterministicReply = colloquialUnderstanding?.translateFromCore
+          ? colloquialUnderstanding.translateFromCore(deterministicReply, originalUserInput)
+          : deterministicReply;
+        renderMessages(translatedDeterministicReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', translatedDeterministicReply);
-        if (options.speakReply && voiceActive) speakShayn(deterministicReply);
+        if (options.speakReply && voiceActive) speakShayn(translatedDeterministicReply);
         return;
       }
     } catch (deterministicError) {
