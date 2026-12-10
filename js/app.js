@@ -1865,7 +1865,7 @@ async function handleUserInput(userInput, options = {}) {
     }
     const top = (data.results || []).slice(0, 10);
     if (data.imageIntent || top.some(r => r.type === 'image' && r.imageUrl)) {
-      const imageResult = top.find(r => r.type === 'image' && /^https?:\\/\\//i.test(String(r.imageUrl || '')));
+      const imageResult = top.find(r => r.type === 'image' && /^https?:\/\//i.test(String(r.imageUrl || '')));
       if (!imageResult) throw new Error('موتور جست‌وجوی تصویر نتیجه تصویری معتبر برنگرداند.');
       renderMessages({
         type: 'image',
