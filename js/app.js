@@ -29,7 +29,7 @@ let shaynAIKnowledgeIngestionCore = null;
 let shayn98ReasoningCore = null;
 let shayn98KnowledgeCore = null;
 let shaynUniversalKnowledgeCore = null;
-const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=300').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
+const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=302').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
