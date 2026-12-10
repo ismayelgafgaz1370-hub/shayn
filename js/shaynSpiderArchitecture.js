@@ -55,10 +55,10 @@ const LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
  id:'shayn-spider-architecture',
- version:289,
+ version:290,
  center:'shayn-core',
- userGateway:'translator-core',
- userFacingCores:['translator-core'],
+ userGateway:null,
+ userFacingCores:[],
  rings:RINGS,
  nodes:NODES,
  links:LINKS,
@@ -72,7 +72,7 @@ export const shaynSpiderArchitecture = {
      version:this.version, center:this.center,
      nodeCount:NODES.length, linkCount:LINKS.length,
      rings:Object.fromEntries(Object.entries(RINGS).map(([k,v])=>[k,v.length])),
-     centralControl:true, starTopology:true, secondaryPeerLinks:false, userGatewayOnly:true, translatorGateway:true, agentIsolation:true, memoryConnected:true,
+     centralControl:true, starTopology:true, secondaryPeerLinks:false, userGatewayOnly:true, translatorGateway:false, agentIsolation:true, memoryConnected:true,
      reasoningConnected:true, knowledgeConnected:true
    };
  }
