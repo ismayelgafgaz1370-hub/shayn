@@ -4,7 +4,7 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
-const VERSION=292, DB_NAME='shayn-independent-search-v2', STORE='documents';
+const VERSION=320, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
 
@@ -30,31 +30,37 @@ async function commonCrawlUrl(url){const u=encodeURIComponent(url),d=await reque
 function absoluteUrl(base,href){try{return new URL(href,base).href}catch(_){return ''}}
 function extractLinks(html,base){return [...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].map(m=>absoluteUrl(base,m[1])).filter(u=>/^https?:/i.test(u))}
 async function crawl(seed,{depth=1,maxPages=20}={}){const queue=[{url:seed,depth:0}],seen=new Set(),docs=[];while(queue.length&&docs.length<Math.max(1,Math.min(100,maxPages))){const item=queue.shift(),url=item.url;if(seen.has(url)||item.depth>depth)continue;seen.add(url);try{const html=await requestText(url),text=stripHtml(html);docs.push({id:url,title:(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||url),url,content:text.slice(0,30000),source:'Shayn crawler',crawledAt:Date.now(),authority:12});if(item.depth<depth)for(const link of extractLinks(html,url)){try{if(new URL(link).origin===new URL(seed).origin&&!seen.has(link))queue.push({url:link,depth:item.depth+1})}catch(_){}}}catch(_){}}await putDocs(docs);return {ok:docs.length>0,documents:docs,pages:docs.length}}
+function canonicalUrl(url){try{const u=new URL(String(url||''));u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^fbclid$|^gclid$|^ref$/i.test(k))u.searchParams.delete(k);return u.href.replace(/\\/$/,'')}catch(_){return clean(url)}}
+function expandNewsQuery(q){let s=clean(q);const map=[['ارز دیجیتال','cryptocurrency crypto digital assets'],['رمزارز','cryptocurrency crypto'],['بیت کوین','bitcoin btc'],['بیت‌کوین','bitcoin btc'],['اتریوم','ethereum eth'],['تتر','tether usdt'],['آخرین اخبار','latest news'],['اخبار','news'],['امروز','today'],['ایران','Iran'],['آمریکا','United States USA']];for(const [a,b] of map)if(s.includes(a))s+=' '+b;return s}
+function diversify(rows){const counts=new Map();return [...rows].sort((a,b)=>{const pa=counts.get(a.source)||0,pb=counts.get(b.source)||0;return (Number(b.searchScore||0)-Math.min(pb,4)*2)-(Number(a.searchScore||0)-Math.min(pa,4)*2)}).map(r=>{counts.set(r.source,(counts.get(r.source)||0)+1);return r})}
+async function enrichTop(rows,limit=18){const top=rows.slice(0,Math.max(0,Math.min(24,limit)));const enriched=await Promise.all(top.map(async row=>{const url=canonicalUrl(row.url);if(!/^https?:/i.test(url))return row;try{const html=await requestText(url,7000);const text=stripHtml(html);const meta=html.match(/<meta[^>]+(?:name|property)=[\"'](?:description|og:description)[\"'][^>]+content=[\"']([^\"']+)[\"'][^>]*>/i)?.[1]||'';return {...row,url,content:clean((row.content||'')+' '+meta+' '+text.slice(0,7000)).slice(0,9000),articleFetched:true}}catch(_){return row}}));const map=new Map(enriched.map(r=>[canonicalUrl(r.url),r]));return rows.map(r=>map.get(canonicalUrl(r.url))||r)}
 function isResearch(q){return /doi|paper|research|article|مقاله|پژوهش|علمی|دانشگاه|تحقیق/i.test(q)}
 function isNews(q){return /خبر|اخبار|امروز|آخرین|latest|news|breaking|2026/i.test(q)}
 function isCode(q){return /code|کد|javascript|python|api|error|خطا|programming/i.test(q)}
+function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||'').trim().length>40).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع عمومی زنده جمع‌آوری و با توجه به تازگی و ارتباط مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content).slice(0,260)).join('\\n')}
 export const shaynIndependentSearchCore={
- version:VERSION,id:'shayn-independent-search-core',
+ version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
  async search(q,options={}){
-   q=clean(q);if(!q)return {ok:false,results:[],providers:[]};
-   const max=Math.max(5,Math.min(50,Number(options.max_results)||15));
-   const jobs=[
-     wikipedia(q,Math.min(8,max)),wikidata(q,Math.min(6,max)),openalex(q,Math.min(8,max)),
-     internetArchive(q,Math.min(6,max))
-   ];
-   if(isResearch(q)){jobs.push(crossref(q,Math.min(8,max)),europePmc(q,Math.min(8,max)),pubmed(q,Math.min(8,max)));}
-   if(isNews(q))jobs.push(gdelt(q,Math.min(10,max)));
-   if(isCode(q))jobs.push(stackExchange(q,Math.min(8,max)));
-   const settled=await Promise.allSettled(jobs),live=[];
-   settled.forEach(x=>{if(x.status==='fulfilled')live.push(...x.value)});
-   const local=await allDocs(5000);
-   const ranked=dedupe(normalizeRows([...live,...local],'Shayn')).map(r=>({...r,searchScore:scoreResult(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,max);
-   await putDocs(ranked);
-   return {ok:ranked.length>0,query:q,results:ranked,providers:[...new Set(ranked.map(x=>x.source).filter(Boolean))],sourceCount:ranked.length,independent:true,live:true,apiKeyRequired:false,coverage:'wide-public-web'};
- },
- async crawl(url,options={}){return crawl(String(url||''),options)},
+    q=clean(q);if(!q)return {ok:false,results:[],providers:[],independent:true,live:false,diagnostics:[]};
+    const requested=Math.max(5,Math.min(20000,Number(options.max_results)||20));
+    const news=isNews(q),research=isResearch(q),code=isCode(q),queryForNews=news?expandNewsQuery(q):q;
+    const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
+    addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));
+    if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(250,Math.max(30,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(150,Math.max(20,requested))));}
+    if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));}
+    if(code)addJob('Stack Overflow',()=>stackExchange(q,Math.min(100,Math.max(10,requested))));
+    const settled=await Promise.allSettled(jobs.map(x=>x.fn())),live=[];
+    settled.forEach((x,i)=>{if(x.status==='fulfilled'){const rows=Array.isArray(x.value)?x.value:[];live.push(...rows);diagnostics.push({source:jobs[i].name,status:'success',count:rows.length});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)})});
+    const local=await allDocs(5000),normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));
+    const ranked=dedupe(normalized).map(r=>({...r,searchScore:scoreResult(r,q)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)+(news&&/GDELT/i.test(r.source)?4:0)})).sort((a,b)=>b.searchScore-a.searchScore);
+    const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:12);
+    const final=dedupe(enriched.map(r=>({...r,searchScore:scoreResult(r,q)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
+    await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
+    return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,diagnostics,deepSearch:requested>20,requested,independent:true,live:true,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',answer:extractiveAnswer(q,final,news)};
+  },
+async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){return (await allDocs(5000)).map(r=>({...r,searchScore:scoreResult(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(100,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Internet Archive','Stack Overflow','Common Crawl index'],crawler:'on-demand polite same-origin browser crawl',coverage:'wide public-web federation',globalIndex:false,note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Internet Archive','Stack Overflow','Common Crawl index'],crawler:'on-demand polite same-origin browser crawl',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'federated public indexes + local index + ranking + deduplication + freshness + direct enrichment',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
