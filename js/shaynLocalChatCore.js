@@ -4,6 +4,7 @@
 let worker = null;
 let requestId = 0;
 const pending = new Map();
+const REQUEST_TIMEOUT_MS = 90000;
 
 function getWorker() {
   if (worker) return worker;
@@ -40,8 +41,23 @@ export const shaynLocalChatCore = {
 
   async generate(messages, options = {}) {
     const id = ++requestId;
-    const task = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-    getWorker().postMessage({
+    let taskResolve = null;
+    let taskReject = null;
+    const task = new Promise((resolve, reject) => { taskResolve = resolve; taskReject = reject; });
+    const activeWorker = getWorker();
+    const timeout = setTimeout(() => {
+      if (!pending.has(id)) return;
+      pending.delete(id);
+      taskReject?.(Object.assign(new Error('هسته گفت‌وگوی محلی بیش از حد منتظر ماند.'), { code: 'local_chat_timeout' }));
+    }, REQUEST_TIMEOUT_MS);
+    let taskReject = null;
+    const originalTask = task;
+    const wrappedTask = new Promise((resolve, reject) => {
+      taskReject = reject;
+      originalTask.then(value => { clearTimeout(timeout); resolve(value); }, error => { clearTimeout(timeout); reject(error); });
+    });
+    pending.set(id, { resolve: (value) => { clearTimeout(timeout); taskResolve(value); }, reject: (error) => { clearTimeout(timeout); taskReject(error); } });
+    activeWorker.postMessage({
       id,
       type: 'generate',
       messages: Array.isArray(messages) ? messages : [],
@@ -52,7 +68,7 @@ export const shaynLocalChatCore = {
         repetition_penalty: Math.min(1.5, Math.max(1, Number(options.repetition_penalty ?? 1.08)))
       }
     });
-    const result = await task;
+    const result = await wrappedTask;
     this.ready = true;
     return result;
   },
