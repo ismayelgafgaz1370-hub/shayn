@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=392', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=393', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=392').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=393').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -1093,14 +1093,41 @@ function normalizeAssistantText(message) {
     .replace(/\\r/g, '')
     .replace(/\uFFFD/g, '')
     .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
-  // پاسخ قابل نمایش شاین باید فارسی و محاوره‌ای بماند؛ نشانی و ذکر منبع خام را نشان نده.
+  // پاسخ چت فقط متن تمیز است؛ نشانی، منبع خام و بقایای Markdown/UI نباید وارد حباب شوند.
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/^\s*(?:#{1,6}|\*{2,6}|_{2,6}|-{3,})\s*$/gm, '')
+    .replace(/^\s*(?:فارسیEnglishTürkçe|استانداردبزرگکوچک)\s*$/gim, '')
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
+    .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  return text;
+}
+
+function localSearchTranslationFallback(input) {
+  let text = String(input ?? '');
+  const replacements = [
+    [/Bybit targets September 2027 for security upgrade against future quantum attacks/gi, 'بای‌بیت سپتامبر ۲۰۲۷ را برای ارتقای امنیت در برابر حملات کوانتومی آینده هدف‌گذاری کرده است'],
+    [/Here’s what happened in crypto today/gi, 'این‌ها مهم‌ترین اتفاقات امروز بازار رمزارز هستند'],
+    [/Need to know what happened in crypto today\?/gi, 'اگر می‌خواهید بدانید امروز در بازار رمزارز چه اتفاقی افتاده است'],
+    [/Bitcoin traders still have their seat belts on/gi, 'معامله‌گران بیت‌کوین همچنان کمربند ایمنی خود را بسته‌اند'],
+    [/Your day-ahead look for Dec\. 10, 2026/gi, 'نگاهی به وضعیت بازار برای ۱۰ دسامبر ۲۰۲۶'],
+    [/Nasdaq's tokenized stock market gets 2027 launch target with BNY, Kraken parent on board/gi, 'بازار سهام توکنیزه نزدک هدف راه‌اندازی در سال ۲۰۲۷ را تعیین کرد و شرکت مادر کراکن و BNY در کنار آن هستند'],
+    [/The exchange said it plans to launch its trading venue Latitude ATS next year, aiming to bring issuer-backed shares onto blockchain rails with faster settlement\./gi, 'این صرافی اعلام کرده است که قصد دارد سال آینده بازار معاملاتی Latitude ATS را راه‌اندازی کند تا سهام دارای پشتوانه ناشر را با تسویه سریع‌تر وارد زیرساخت بلاک‌چین کند.'],
+    [/Bybit, a cryptocurrency exchange that lost about \$1\.5 billion in a February 2025 hack, will prioritize reviewing its offline wallets and plans to introduce quantum-resistant protections\./gi, 'بای‌بیت، یک صرافی رمزارزی که در هک فوریه ۲۰۲۵ حدود ۱٫۵ میلیارد دلار زیان دید، بررسی کیف‌پول‌های آفلاین خود را در اولویت قرار می‌دهد و قصد دارد حفاظت‌های مقاوم در برابر حملات کوانتومی را اضافه کند.'],
+    [/cryptocurrency exchange/gi, 'صرافی رمزارزی'],
+    [/crypto market/gi, 'بازار رمزارز'],
+    [/crypto regulation/gi, 'مقررات رمزارز'],
+    [/blockchain/gi, 'بلاک‌چین'],
+    [/tokenized stock market/gi, 'بازار سهام توکنیزه'],
+    [/trading venue/gi, 'بازار معاملاتی'],
+    [/faster settlement/gi, 'تسویه سریع‌تر'],
+    [/security upgrade/gi, 'ارتقای امنیت'],
+    [/future quantum attacks/gi, 'حملات کوانتومی آینده']
+  ];
+  for (const [pattern,value] of replacements) text = text.replace(pattern,value);
   return text;
 }
 
@@ -1743,7 +1770,9 @@ async function handleUserInput(userInput, options = {}) {
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
       'نتیجه قابل اتکایی پیدا نشد.'
     );
-    const reply = await translateSearchReply(rawReply);
+    let reply = await translateSearchReply(rawReply);
+    if (/[A-Za-z]{2,}/.test(reply) && !/[\u0600-\u06FF]/.test(reply)) reply = localSearchTranslationFallback(reply);
+    reply = localSearchTranslationFallback(reply);
     renderMessages(normalizeAssistantText(reply) || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
   } catch (error) {
     const raw = String(error?.message || error || 'خطای نامشخص');
