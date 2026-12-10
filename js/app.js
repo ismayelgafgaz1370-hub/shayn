@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=391').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=392').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -1089,6 +1089,8 @@ function bind(element, eventName, handler) {
 
 function normalizeAssistantText(message) {
   let text = String(message ?? '')
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '')
     .replace(/\uFFFD/g, '')
     .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
   // پاسخ قابل نمایش شاین باید فارسی و محاوره‌ای بماند؛ نشانی و ذکر منبع خام را نشان نده.
@@ -1736,12 +1738,13 @@ async function handleUserInput(userInput, options = {}) {
       );
     }
     const top = (data.results || []).slice(0, 10);
-    const reply = normalizeAssistantText(
+    const rawReply = normalizeAssistantText(
       data.answer ||
       top.map((r, i) => (i + 1) + '. ' + (r.title || '') + '\n' + (r.content || '')).join('\n\n') ||
       'نتیجه قابل اتکایی پیدا نشد.'
     );
-    renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+    const reply = await translateSearchReply(rawReply);
+    renderMessages(normalizeAssistantText(reply) || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
   } catch (error) {
     const raw = String(error?.message || error || 'خطای نامشخص');
     const stack = String(error?.stack || '');
