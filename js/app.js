@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=370').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=372').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -1086,8 +1086,35 @@ function normalizeAssistantText(message) {
   return text;
 }
 
+const SHORT_TERM_CONTEXT_KEY = 'shayn.short_term_context.v1';
+function readShortTermConversation() {
+  try {
+    const raw = sessionStorage.getItem(SHORT_TERM_CONTEXT_KEY);
+    const items = raw ? JSON.parse(raw) : [];
+    return Array.isArray(items) ? items.filter(x => x && (x.role === 'user' || x.role === 'assistant') && String(x.content || '').trim()).slice(-16) : [];
+  } catch (_) { return []; }
+}
+function rememberShortTermConversation(role, content) {
+  const text = String(content || '').trim();
+  if (!text || !['user', 'assistant'].includes(role)) return;
+  try {
+    const items = readShortTermConversation();
+    const last = items[items.length - 1];
+    if (last && last.role === role && last.content === text) return;
+    items.push({ role, content: text.slice(0, 12000), at: Date.now() });
+    sessionStorage.setItem(SHORT_TERM_CONTEXT_KEY, JSON.stringify(items.slice(-16)));
+  } catch (_) {}
+}
+function getShortTermConversationFallback(limit = 12) {
+  return readShortTermConversation().slice(-Math.max(1, limit)).map(item =>
+    '[حافظه کوتاه‌مدت] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)
+  ).join('\n');
+}
+
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
+  if (type === 'user') rememberShortTermConversation('user', typeof message === 'string' ? message : JSON.stringify(message));
+  else if (type === 'agent' || type === 'assistant') rememberShortTermConversation('assistant', typeof message === 'string' ? message : JSON.stringify(message));
   $('#welcome')?.remove();
   const row = document.createElement('div');
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
@@ -1898,6 +1925,8 @@ async function handleUserInput(userInput, options = {}) {
       try {
         const recent = await shaynCore.getMemoryContext('', { type: 'conversation', maxItems: 12 });
         recentConversation = String(recent || '').slice(-12000);
+        const fallbackRecentConversation = getShortTermConversationFallback(12);
+        if (fallbackRecentConversation) recentConversation = [fallbackRecentConversation, recentConversation].filter(Boolean).join('\n').slice(-20000);
       } catch (_) {}
     }
 
