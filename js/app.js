@@ -1894,12 +1894,12 @@ async function handleUserInput(userInput, options = {}) {
     }
     const isNewsRequest=/(?:آخرین|جدیدترین|اخبار|خبرهای|خبر فوری|خبرها|news|breaking)/i.test(originalUserInput);
     if(isNewsRequest){
-      const candidates=top.filter(r=>r&&r.title&&String(r.content||r.description||'').trim().length>35).slice(0,8);
+      const candidates=top.filter(r=>r&&r.title&&String(r.content||r.description||'').trim().length>35).slice(0,10);
       const services=shaynServices || await shaynCoreReady.then(()=>shaynServices);
       let digest=services?.summarizeNews ? await services.summarizeNews(originalUserInput,candidates) : null;
       if(!digest||!Array.isArray(digest.items)||!digest.items.length){digest={items:candidates.slice(0,5).map(r=>({title:r.title,summary:r.content||r.description||'',source:r.source||'منبع خبری',url:r.url||'',publishedAt:r.publishedAt||null,imageUrl:r.imageUrl||''})),summary:'این‌ها مهم‌ترین خبرهای مرتبطی هستند که از منابع جست‌وجوشده به دست آمدند.'};}
       const translatedItems=[];
-      for(const item of digest.items.slice(0,5)){translatedItems.push({...item,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
+      for(const item of digest.items.slice(0,5)){translatedItems.push({...item,imageUrl:item.imageUrl||candidates.find(r=>r.url===item.url)?.imageUrl||candidates.find(r=>r.title===item.title)?.imageUrl||'',title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
       const translatedSummary=await translateSearchReply(String(digest.summary||''));
       const faDate=new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());
       const category=/(تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز';
