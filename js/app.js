@@ -86,6 +86,23 @@ let shaynCoreReady = import('./shaynCoreServices.js?v=350')
 
 const $ = (selector) => document.querySelector(selector);
 
+const SHAYN_TIME_ZONE = 'Asia/Tehran';
+const SHAYN_LOCALE = 'fa-IR-u-ca-persian';
+const shaynDateTimeFormatter = new Intl.DateTimeFormat(SHAYN_LOCALE, {
+  timeZone: SHAYN_TIME_ZONE,
+  dateStyle: 'short',
+  timeStyle: 'medium'
+});
+function formatShaynDateTime(value) {
+  try {
+    const date = value instanceof Date ? value : new Date(value);
+    if (!Number.isFinite(date.getTime())) return String(value ?? '');
+    return shaynDateTimeFormatter.format(date);
+  } catch (_) {
+    return String(value ?? '');
+  }
+}
+
 window.shaynAndroid = {
   available: () => typeof window.ShaynAndroid !== 'undefined',
   openAccessibilitySettings: () => window.ShaynAndroid?.openAccessibilitySettings?.() ?? false,
@@ -2159,7 +2176,7 @@ function toggleShaynPower() {
   const state = await api.manifest?.();
   const status = $('#codeRepoStatus');
   const filesBox = $('#codeRepoFiles');
-  if (status) status.textContent = state?.updatedAt ? 'آخرین همگام‌سازی: ' + new Date(state.updatedAt).toLocaleString('fa-IR') + ' — ' + (state.count || 0) + ' فایل' : 'مخزن هنوز همگام نشده است.';
+  if (status) status.textContent = state?.updatedAt ? 'آخرین همگام‌سازی: ' + formatShaynDateTime(state.updatedAt) + ' — ' + (state.count || 0) + ' فایل' : 'مخزن هنوز همگام نشده است.';
   if (filesBox && state?.files?.length) filesBox.textContent = state.files.join('\n');
 }
 bind($('#codeRepoSyncBtn'), 'click', async () => {
@@ -2189,7 +2206,7 @@ function renderSelfModify() {
     ? 'پیشنهاد آماده تأیید: ' + pendingSelfChange.path
     : 'آماده؛ هیچ تغییری بدون تأیید فعال نمی‌شود.';
   if (box) box.textContent = pendingSelfChange
-    ? pendingSelfChange.reason + ' — ' + pendingSelfChange.path + ' — ایجاد شده در ' + new Date(pendingSelfChange.createdAt).toLocaleString('fa-IR')
+    ? pendingSelfChange.reason + ' — ' + pendingSelfChange.path + ' — ایجاد شده در ' + formatShaynDateTime(pendingSelfChange.createdAt)
     : 'هنوز پیشنهادی ثبت نشده است.';
   if (approve) approve.disabled = !pendingSelfChange;
 }
@@ -2242,12 +2259,12 @@ function renderRecoveryPanel() {
   if (toggle) toggle.checked = state.autoRecover !== false;
   if (status) {
     status.textContent = backups.length
-      ? 'آخرین پشتیبان: ' + new Date(backups[0].createdAt).toLocaleString('fa-IR') + ' — ' + backups.length + ' نسخه ذخیره شده'
+      ? 'آخرین پشتیبان: ' + formatShaynDateTime(backups[0].createdAt) + ' — ' + backups.length + ' نسخه ذخیره شده'
       : 'هنوز پشتیبان سالمی ثبت نشده است.';
   }
   if (list) {
     list.textContent = backups.length
-      ? backups.map((b, i) => (i + 1) + '. ' + b.label + ' — ' + new Date(b.createdAt).toLocaleString('fa-IR')).join('\n')
+      ? backups.map((b, i) => (i + 1) + '. ' + b.label + ' — ' + formatShaynDateTime(b.createdAt)).join('\n')
       : 'پشتیبان‌ها: هنوز پشتیبانی ثبت نشده است.';
   }
 }
@@ -3126,7 +3143,7 @@ function escapeOperationText(value) {
 
 function formatOperationTime(value) {
   if (!value) return 'ثبت نشده';
-  try { return new Date(value).toLocaleString('fa-IR'); } catch (_) { return String(value); }
+  try { return formatShaynDateTime(value); } catch (_) { return String(value); }
 }
 
 function operationStatusLabel(status) {
