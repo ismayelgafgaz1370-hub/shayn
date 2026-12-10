@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=384').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=386').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -67,6 +67,8 @@ const interfaceInputCoreReady = import('./interfaceInputCore.js?v=279').then(m =
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=279').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let shaynMemoryCores = null;
+const shaynMemoryCoresReady = import('./shaynMemoryCores.js?v=385').then(module => { shaynMemoryCores = module.shaynMemoryCores; return shaynMemoryCores; }).catch(() => null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
@@ -1127,6 +1129,58 @@ function getShortTermConversationFallback(limit = 12) {
     '[حافظه کوتاه‌مدت] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)
   ).join('\n');
 }
+async function synthesizeLiveWebAnswer(query, data) {
+  const memory = shaynMemoryCores || await shaynMemoryCoresReady;
+  const memoryContext = memory?.buildChatContext
+    ? await memory.buildChatContext(query, 24).catch(() => '')
+    : '';
+  const recentContext = getShortTermConversationFallback(8);
+  const evidence = (data?.answerEvidence || (data?.results || []).slice(0, 10).map(r => ({
+    title: r.title, source: r.source, url: r.url,
+    content: r.content || r.description || '', publishedAt: r.publishedAt || ''
+  }))).slice(0, 10).map((r, i) =>
+    '[شاهد زنده '+(i+1)+'] منبع: '+String(r.source||'نامشخص')+
+    ' | عنوان: '+String(r.title||'بدون عنوان')+
+    ' | تاریخ: '+String(r.publishedAt||'نامشخص')+
+    ' | محتوا: '+String(r.content||'').slice(0, 1600)
+  ).join('\n');
+  const prompt = [
+    'سؤال کاربر: '+query,
+    'حافظه مرتبط شاین:',
+    memoryContext ? memoryContext.slice(-7000) : 'مورد مرتبطی در حافظه پیدا نشد.',
+    'زمینه کوتاه‌مدت:',
+    recentContext ? recentContext.slice(-5000) : 'زمینه کوتاه‌مدت مرتبطی نیست.',
+    'شواهد زنده اینترنت:',
+    evidence || 'شاهد زنده‌ای برنگشت.',
+    'قواعد پاسخ:',
+    'فقط بر پایه شواهد زنده و حافظه مرتبط پاسخ بده.',
+    'اگر شواهد با هم اختلاف دارند، اختلاف را واضح بگو و قوی‌ترین منبع را مقدم کن.',
+    'اطلاعات قدیمی حافظه را به‌جای داده زنده استفاده نکن.',
+    'اگر پاسخ از شواهد قابل اثبات نیست، صریح بگو که اطلاعات کافی پیدا نشد.',
+    'پاسخ را فارسی، طبیعی، مستقیم و بدون URL و فهرست منابع خام بنویس.',
+    'برای سؤال خبری یا زمان‌مند، تازگی و تاریخ منبع را جدی بگیر.'
+  ].join('\n');
+  try {
+    const local = shaynLocalChatCore || await localChatCoreReady;
+    if (local?.generate) {
+      const generated = await local.generate([
+        { role: 'system', content: 'تو موتور پاسخ‌گویی شاین هستی. شواهد اینترنتی و حافظه مرتبط را ترکیب کن، اما هیچ واقعیتی را بدون پشتوانه نساز.' },
+        { role: 'user', content: prompt }
+      ], { max_new_tokens: 650, temperature: 0.35, top_p: 0.85, repetition_penalty: 1.12 });
+      const text = normalizeAssistantText(generated?.text || '');
+      if (text) return text;
+    }
+  } catch (error) {
+    console.warn('Live-web synthesis skipped:', error?.message || error);
+  }
+  return normalizeAssistantText(
+    data?.answer ||
+    (data?.results || []).slice(0, 6).map((r, i) =>
+      (i+1)+'. '+(r.title||'')+' — '+(r.content||r.description||'')
+    ).join('\n\n') ||
+    'چیزی قابل استفاده پیدا نکردم.'
+  );
+}
 
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
@@ -1784,8 +1838,7 @@ async function handleUserInput(userInput, options = {}) {
       if (!data?.ok) {
         throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
       }
-      const top = (data.results || []).slice(0, 8);
-      const reply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')+'\n'+(r.url||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
+      const reply = await synthesizeLiveWebAnswer(originalUserInput, data);
       renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
       if (shaynCore) await shaynCore.rememberConversation('assistant', reply);
     } catch (error) {
@@ -1817,8 +1870,7 @@ async function handleUserInput(userInput, options = {}) {
         if (!data?.ok) {
           throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
         }
-        const top=(data.results||[]).slice(0,8);
-        const reply=normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.');
+        const reply=await synthesizeLiveWebAnswer(originalUserInput, data);
         renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
       } catch (error) {
