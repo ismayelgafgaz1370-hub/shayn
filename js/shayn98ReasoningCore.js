@@ -104,6 +104,11 @@ function solveOrderingProblem(text){
 
   const positionWords={اول:0,دوم:1,سوم:2,چهارم:3,پنجم:4};
   for(const name of names){
+    if(new RegExp(name+'\\s+نفر\\s+اول\\s+نشده').test(q)) constraints.push(order=>order[0]!==name);
+    if(new RegExp(name+'\\s+نفر\\s+دوم\\s+نشده').test(q)) constraints.push(order=>order[1]!==name);
+    if(new RegExp(name+'\\s+نفر\\s+سوم\\s+نشده').test(q)) constraints.push(order=>order[2]!==name);
+    if(new RegExp(name+'\\s+نفر\\s+چهارم\\s+نشده').test(q)) constraints.push(order=>order[3]!==name);
+    if(new RegExp(name+'\\s+نفر\\s+پنجم\\s+نشده').test(q)) constraints.push(order=>order[4]!==name);
     for(const [word,pos] of Object.entries(positionWords)){
       const re=new RegExp(name+'\\s+[^.،\\n]{0,20}'+word);
       if(re.test(q)) constraints.push(order=>order[pos]===name);
