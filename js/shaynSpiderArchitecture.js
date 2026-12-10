@@ -48,7 +48,7 @@ const LINKS = Object.freeze([
   ['shayn-core','global-knowledge'],['shayn-core','archive-memory'],['shayn-core','web'],['shayn-core','news'],
   ['shayn-core','vision'],['shayn-core','image-generation'],['shayn-core','files'],['shayn-core','documents'],
   ['shayn-core','voice'],['shayn-core','translation'],['shayn-core','coding'],['shayn-core','tools'],
-  ['shayn-core','live-data'],['shayn-core','cloud-models'],['shayn-core','approved-agents'],['shayn-core','services']
+  ['shayn-core','live-data'],['shayn-core','cloud-models'],['shayn-core','approved-agents'],['shayn-core','services'],['translator-core','shayn-core']
 ]);
 
 export const shaynSpiderArchitecture = {
