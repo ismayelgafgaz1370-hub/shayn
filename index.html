@@ -502,7 +502,12 @@
   <div class="drawer-section__head"><div><strong>استخر GPU ابری شاین</strong><small>فقط GPUهای ابری و مجاز؛ GPU محلی این استخر استفاده نمی‌شود.</small></div><span class="drawer-badge">Cloud GPU</span></div>
   <div class="setting"><div class="setting__label"><span>وضعیت استخر</span><small id="gpuPoolStatus">در حال بارگذاری…</small></div><button class="btn btn--secondary" id="gpuPoolRefresh" type="button">بررسی</button></div>
   <div id="gpuPoolProviders" style="display:grid;gap:6px;margin-top:8px"></div>
-  <small style="display:block;margin-top:8px;opacity:.72">اتصال Worker فقط با آدرس HTTPS و مجوز صاحب آن انجام می‌شود؛ سهمیه یا محدودیت سرویس‌ها دور زده نمی‌شود.</small>
+  <div style="display:grid;gap:7px;margin-top:10px">
+    <input id="gpuPoolImagePrompt" class="text-input" type="text" placeholder="مثلاً: یک موز زرد روی میز چوبی، نور طبیعی">
+    <button class="btn" id="gpuPoolImageTest" type="button">تست تولید تصویر</button>
+    <div id="gpuPoolImageOutput" style="min-height:20px;text-align:center;opacity:.9"></div>
+  </div>
+  <small style="display:block;margin-top:8px;opacity:.72">تولید خودکار فعلاً از Workerهای عمومی و رایگان ZeroGPU استفاده می‌کند و بین آن‌ها توزیع می‌شود؛ GPU محلی و کلید پولی استفاده نمی‌شود.</small>
 </section>
 
         <section class="drawer-section danger-section">
@@ -535,7 +540,7 @@ try {
 <script src="js/selfModifier.js?v=299"></script>
   <script type="module" src="js/hybridBridge.js?v=299"></script>
   <script src="js/shaynAvatar.js?v=299"></script>
-  <script type="module" src="js/app.js?v=425"></script>
+  <script type="module" src="js/app.js?v=426"></script>
   <script type="module" src="js/walletSecurity.js?v=299"></script>
 </body>
 </html>
