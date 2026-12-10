@@ -3,7 +3,7 @@
 // provenance, freshness and cross-domain synthesis. It does not claim proprietary model training.
 const clean=v=>String(v??'').normalize('NFKC').trim();
 const DOMAINS=[
- 'religion','comparative-religion','islamic-studies','quranic-studies','hadith','tafsir','fiqh','kalam','christian-theology','biblical-studies','jewish-studies','hindu-studies','buddhist-studies','sikh-studies','jain-studies','zoroastrian-studies','bahai-studies','taoism','confucianism','shinto','mythology','religious-history','mysticism','esotericism','hermeticism','alchemy-history','astrology-history','folklore','occult-studies','sports-science','exercise-physiology','biomechanics','kinesiology','sports-psychology','sports-nutrition','strength-conditioning','sports-medicine','injury-prevention','performance-analysis','sports-statistics',
+ 'world-history','country-history','ancient-history','medieval-history','modern-history','contemporary-history','civilization-history','archaeology','historical-geography','history-of-science','history-of-technology','cosmic-history','astronomy-history','geological-history','human-evolution','prehistory','religion','comparative-religion','islamic-studies','quranic-studies','hadith','tafsir','fiqh','kalam','christian-theology','biblical-studies','jewish-studies','hindu-studies','buddhist-studies','sikh-studies','jain-studies','zoroastrian-studies','bahai-studies','taoism','confucianism','shinto','mythology','religious-history','mysticism','esotericism','hermeticism','alchemy-history','astrology-history','folklore','occult-studies','sports-science','exercise-physiology','biomechanics','kinesiology','sports-psychology','sports-nutrition','strength-conditioning','sports-medicine','injury-prevention','performance-analysis','sports-statistics',
  'math','statistics','physics','chemistry','biology','medicine','pharmacology','neuroscience',
  'computer-science','software','javascript','python','web','networking','databases','cloud',
  'cybersecurity','cryptography','ai-ml','nlp','computer-vision','robotics','electronics',
@@ -70,7 +70,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:302,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:303,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
