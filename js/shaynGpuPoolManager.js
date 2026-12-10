@@ -7,6 +7,8 @@
 const STORAGE_KEY = 'shayn.gpu_pool.v3';
 const JOB_TIMEOUT_MS = 15 * 60_000;
 const COOLDOWN_MS = 20_000;
+const DISCOVERY_TTL_MS = 30 * 60_000;
+let lastDiscoveryAt = 0;
 
 const PROVIDERS = [
   { id:'huggingface-zerogpu', name:'Hugging Face ZeroGPU', mode:'public-gradio', quota:'provider/account dependent', enabled:true,
@@ -86,12 +88,14 @@ async function healthCheck(w){
     return false;
   }
 }
-async function discoverPublicZeroGpuImageWorkers(){
+async function discoverPublicZeroGpuImageWorkers(force=false){
+  if(!force && now()-lastDiscoveryAt<DISCOVERY_TTL_MS) return 0;
+  lastDiscoveryAt=now();
   const terms=['z-image','image-generation','stable-diffusion','flux'];
   const found=[];
   for(const term of terms){
     try{
-      const r=await fetch('https://huggingface.co/api/spaces?search='+encodeURIComponent(term)+'&limit=100&sort=likes&direction=-1',{cache:'no-store',headers:{Accept:'application/json'}});
+      const r=await fetch('https://huggingface.co/api/spaces?search='+encodeURIComponent(term)+'&limit=20&sort=likes&direction=-1',{cache:'no-store',headers:{Accept:'application/json'}});
       if(!r.ok) continue;
       const spaces=await r.json();
       for(const s of Array.isArray(spaces)?spaces:[]){
@@ -124,6 +128,7 @@ async function discoverPublicZeroGpuImageWorkers(){
             capabilities:['image','inference','auto-discovered'],
             latencyMs:0,failures:0,lastUsed:0,status:'unknown',
             schema:'auto-discovered',
+            endpointParameters:endpoint.parameters||endpoint.inputs||[],
             discoveredAt:now(),
             source:'Hugging Face public Space'
           });
@@ -188,6 +193,30 @@ function imageUrlFromResult(w,data){
   };
   return walk(data);
 }
+function buildPayload(w,prompt,options={}){
+  if(w.schema!=='auto-discovered') return {data:[
+    String(prompt||''),Number(options.height)||1024,Number(options.width)||1024,
+    Number(options.steps)||9,Number.isFinite(Number(options.seed))?Number(options.seed):42,
+    options.randomizeSeed!==false
+  ]};
+  const params=Array.isArray(w.endpointParameters)?w.endpointParameters:[];
+  if(!params.length) return {data:[String(prompt||''),Number(options.height)||1024,Number(options.width)||1024,Number(options.steps)||9,42,true]};
+  const data=params.map((p)=>{
+    const n=String(p?.parameter_name||p?.name||p?.label||'').toLowerCase();
+    if(n.includes('prompt')||n.includes('text')) return String(prompt||'');
+    if(n==='height'||n.includes('height')) return Number(options.height)||1024;
+    if(n==='width'||n.includes('width')) return Number(options.width)||1024;
+    if(n.includes('step')) return Number(options.steps)||9;
+    if(n.includes('seed')) return Number.isFinite(Number(options.seed))?Number(options.seed):42;
+    if(n.includes('random')) return options.randomizeSeed!==false;
+    if('default' in (p||{})) return p.default;
+    const t=String(p?.type||'').toLowerCase();
+    if(t.includes('number')||t.includes('int')) return 1;
+    if(t.includes('bool')) return false;
+    return '';
+  });
+  return {data};
+}
 async function generateImage(prompt,options={}){
   await discoverPublicZeroGpuImageWorkers().catch(()=>0);
   const workers=rankedImageWorkers();
@@ -200,14 +229,7 @@ async function generateImage(prompt,options={}){
       prompt:String(prompt||''),createdAt:now(),status:'running'};
     state.jobs.push(job); save();
     try{
-      const payload={data:[
-        String(prompt||''),
-        Number(options.height)||1024,
-        Number(options.width)||1024,
-        Number(options.steps)||9,
-        Number.isFinite(Number(options.seed))?Number(options.seed):42,
-        options.randomizeSeed!==false
-      ]};
+      const payload=buildPayload(w,prompt,options);
       const submit=await request(w.base+'/gradio_api/call'+w.api,{
         method:'POST',body:JSON.stringify(payload)
       },15000);
