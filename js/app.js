@@ -44,7 +44,7 @@ async function syncBuildMarkerToIndependentSearchVersion(){
     const status=core?.status ? await core.status() : null;
     const marker=document.getElementById('shaynBuildMarker');
     if(marker && Number.isFinite(Number(status?.version))){
-      const version=String(status.version);
+      const version=String((String(document.querySelector('script[type="module"][src*="app.js"]')?.src||'').match(/[?&]v=(\d+)/)||[])[1] || status.version);
       marker.textContent=version;
       marker.setAttribute('aria-label','نسخه تست شاین '+version);
       marker.setAttribute('title','نسخه موتور جست‌وجوی مستقل شاین '+version);
