@@ -1,10 +1,10 @@
-// Shayn Cloud GPU Pool Manager v2
+// Shayn Cloud GPU Pool Manager v3
 // Cloud-only. No local GPU, no paid API key, no quota/ToS bypass.
 // Automatic image generation currently uses public Hugging Face ZeroGPU Spaces.
 // Notebook providers are kept as informational/manual capacity because they are not
 // persistent public worker endpoints.
 
-const STORAGE_KEY = 'shayn.gpu_pool.v2';
+const STORAGE_KEY = 'shayn.gpu_pool.v3';
 const JOB_TIMEOUT_MS = 15 * 60_000;
 const COOLDOWN_MS = 20_000;
 
@@ -86,7 +86,62 @@ async function healthCheck(w){
     return false;
   }
 }
+async function discoverPublicZeroGpuImageWorkers(){
+  const terms=['z-image','image-generation','stable-diffusion','flux'];
+  const found=[];
+  for(const term of terms){
+    try{
+      const r=await fetch('https://huggingface.co/api/spaces?search='+encodeURIComponent(term)+'&limit=100&sort=likes&direction=-1',{cache:'no-store',headers:{Accept:'application/json'}});
+      if(!r.ok) continue;
+      const spaces=await r.json();
+      for(const s of Array.isArray(spaces)?spaces:[]){
+        const id=String(s?.id||'');
+        if(!id||found.some(x=>x.id===id)) continue;
+        try{
+          const meta=await fetch('https://huggingface.co/api/spaces/'+id,{cache:'no-store',headers:{Accept:'application/json'}});
+          if(!meta.ok) continue;
+          const m=await meta.json();
+          const hw=String(m?.runtime?.hardware||m?.hardware||'').toLowerCase();
+          const sdk=String(m?.sdk||m?.runtime?.sdk||'').toLowerCase();
+          if(!hw.includes('zero') || !sdk.includes('gradio')) continue;
+          const base='https://'+id.toLowerCase().replace(/[^a-z0-9._-]+/g,'-')+'.hf.space';
+          const info=await fetch(base+'/gradio_api/info',{cache:'no-store',headers:{Accept:'application/json'}});
+          if(!info.ok) continue;
+          const infoJson=await info.json();
+          const endpoints=Array.isArray(infoJson?.named_endpoints)?infoJson.named_endpoints:Object.entries(infoJson?.named_endpoints||{}).map(([k,v])=>({api_name:k,...v}));
+          const endpoint=endpoints.find(e=>{
+            const raw=JSON.stringify(e).toLowerCase();
+            return raw.includes('image') && !raw.includes('upload');
+          });
+          if(!endpoint) continue;
+          const apiName=String(endpoint.api_name||endpoint.api_name?.name||'').replace(/^\//,'');
+          if(!apiName) continue;
+          const workerId='hf-auto-'+id.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+          found.push({
+            id:workerId,providerId:'huggingface-zerogpu',
+            name:'ZeroGPU · '+id,
+            base,api:'/'+apiName,
+            capabilities:['image','inference','auto-discovered'],
+            latencyMs:0,failures:0,lastUsed:0,status:'unknown',
+            schema:'auto-discovered',
+            discoveredAt:now(),
+            source:'Hugging Face public Space'
+          });
+        }catch(_){}
+      }
+    }catch(_){}
+  }
+  const existing=new Map(state.workers.map(w=>[w.id,w]));
+  for(const w of found){
+    const old=existing.get(w.id);
+    if(old) Object.assign(old,w,{failures:old.failures||0,lastUsed:old.lastUsed||0,status:old.status||'unknown'});
+    else state.workers.push(w);
+  }
+  save();
+  return found.length;
+}
 async function refreshWorkers(){
+  await discoverPublicZeroGpuImageWorkers().catch(()=>0);
   const results=await Promise.all(state.workers.map(async w=>({id:w.id,online:await healthCheck(w)})));
   save(); return results;
 }
@@ -134,6 +189,7 @@ function imageUrlFromResult(w,data){
   return walk(data);
 }
 async function generateImage(prompt,options={}){
+  await discoverPublicZeroGpuImageWorkers().catch(()=>0);
   const workers=rankedImageWorkers();
   if(!workers.length) throw new Error('gpu_pool_no_available_free_image_worker');
   const attempts=Math.min(workers.length,3);
@@ -174,7 +230,7 @@ async function generateImage(prompt,options={}){
 }
 function snapshot(){
   return {
-    version:2,localGpu:false,cloudOnly:true,
+    version:3,localGpu:false,cloudOnly:true,
     providers:PROVIDERS.map(p=>({...p,registeredWorkers:state.workers.filter(w=>w.providerId===p.id).length})),
     workers:state.workers.map(w=>({...w})),
     jobs:state.jobs.slice(-30).map(j=>({...j})),
@@ -187,7 +243,7 @@ function snapshot(){
   };
 }
 const shaynGpuPoolManager={
-  version:2,
+  version:3,
   providers:()=>PROVIDERS.map(p=>({...p})),
   listWorkers:()=>state.workers.map(w=>({...w})),
   refreshWorkers, snapshot, generateImage,
