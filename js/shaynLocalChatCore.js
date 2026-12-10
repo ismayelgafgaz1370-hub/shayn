@@ -1,5 +1,4 @@
 // Shayn Local Neural Chat Core
-import { shaynCognitiveOrchestrator } from './shaynCognitiveOrchestrator.js?v=301';
 // Runs a chat model in the user's browser. No Groq/OpenAI/Gemini/API is used for normal chat.
 // The model is downloaded once from the public model repository and then cached by the browser.
 let worker = null;
@@ -41,42 +40,6 @@ export const shaynLocalChatCore = {
   ready: false,
 
   async generate(messages, options = {}) {
-    const preparedMessages = Array.isArray(messages) ? [...messages] : [];
-    if (options.cognitive !== false) {
-      try {
-        const lastUserMessage = [...preparedMessages].reverse().find(message => message?.role === 'user');
-        const userText = typeof lastUserMessage?.content === 'string'
-          ? lastUserMessage.content
-          : Array.isArray(lastUserMessage?.content)
-            ? lastUserMessage.content.map(part => typeof part === 'string' ? part : part?.text || '').join(' ')
-            : '';
-        if (userText.trim()) {
-          const conversationContext = preparedMessages
-            .filter(message => message !== lastUserMessage && ['user', 'assistant'].includes(message?.role))
-            .map(message => message.role + ': ' + (typeof message.content === 'string' ? message.content : ''))
-            .join('\n')
-            .slice(-8000);
-          const cognitivePlan = shaynCognitiveOrchestrator.createPlan(userText, conversationContext);
-          const cognitiveGuidance = String(cognitivePlan?.guidance || '').trim();
-          if (cognitiveGuidance) {
-            const systemIndex = preparedMessages.findIndex(message => message?.role === 'system');
-            if (systemIndex >= 0) {
-              const currentSystem = String(preparedMessages[systemIndex].content || '');
-              if (!currentSystem.includes('پروتکل شناختی شاین:')) {
-                preparedMessages[systemIndex] = {
-                  ...preparedMessages[systemIndex],
-                  content: currentSystem + '\n\n' + cognitiveGuidance
-                };
-              }
-            } else {
-              preparedMessages.unshift({ role: 'system', content: cognitiveGuidance });
-            }
-          }
-        }
-      } catch (cognitiveError) {
-        console.warn('Shayn cognitive planning skipped:', cognitiveError?.message || cognitiveError);
-      }
-    }
     const id = ++requestId;
     const activeWorker = getWorker();
     const result = await new Promise((resolve, reject) => {
@@ -92,7 +55,7 @@ export const shaynLocalChatCore = {
         activeWorker.postMessage({
           id,
           type: 'generate',
-          messages: preparedMessages,
+          messages: Array.isArray(messages) ? messages : [],
           options: {
             max_new_tokens: Math.min(1200, Math.max(64, Number(options.max_new_tokens || 480))),
             temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
