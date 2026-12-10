@@ -2,7 +2,7 @@ import { memoryManager } from './memoryManager.js?v=170';
 import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
 import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=350';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=371';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
