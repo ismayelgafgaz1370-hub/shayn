@@ -68,8 +68,19 @@ function decodeNewsEntities(value){
 function cleanNewsText(value){
  let s=decodeNewsEntities(stripHtml(String(value||'').replace(/<!\[CDATA\[|\]\]>/g,'')));
  s=s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/g,' ').replace(/\s+/g,' ').trim();
+ s=s.replace(/^(?:read more|continue reading|click here|advertisement|تبلیغات|ادامه مطلب)[:：-]?\s*/i,'');
  if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(s))return '';
  return s;
+}
+function cleanNewsSnippet(value,maxLength=320){
+ const s=cleanNewsText(value).replace(/(?:read more|continue reading|subscribe now|sign up now).*$/i,'').trim();
+ if(!s)return '';
+ if(s.length<=maxLength)return s;
+ const head=s.slice(0,maxLength+1);
+ const boundary=Math.max(head.lastIndexOf('. '),head.lastIndexOf('؟ '),head.lastIndexOf('! '),head.lastIndexOf('؛ '),head.lastIndexOf('۔ '));
+ if(boundary>=Math.floor(maxLength*0.45))return head.slice(0,boundary+1).trim();
+ const cut=head.lastIndexOf(' ');
+ return (head.slice(0,cut>0?cut:maxLength).trim().replace(/[,:;،؛—-]+$/,'')+'…');
 }
 
 function scoreResult(row,q){const qt=tokens(q),set=new Set(tokens([row.title,row.content,row.description].filter(Boolean).join(' ')));let score=qt.reduce((n,x)=>n+(set.has(x)?8:0),0);const title=clean(row.title).toLocaleLowerCase(),query=clean(q).toLocaleLowerCase();if(title===query)score+=45;if(title.includes(query)||query.includes(title))score+=20;score+=Number(row.authority||0);if(row.publishedAt){const age=Math.max(0,(Date.now()-new Date(row.publishedAt).getTime())/86400000);score+=Math.max(0,15-Math.min(15,age/30))}return score}
@@ -98,7 +109,14 @@ function sourceHealthBoost(row){const h=SOURCE_HEALTH.get(row.source);if(!h)retu
 function domainRisk(row){const s=String(row.url||'').toLocaleLowerCase();if(/casino|porn|viagra|betting|gambling|pharmacy|torrent|download-free/i.test(s))return -18;try{const host=new URL(s).hostname;const parts=host.split('.');if(parts.length>5)return -2;}catch(_){}return 0}
 
 
-function normalizeRows(rows,source){return rows.filter(Boolean).map(r=>({...r,source:r.source||source,crawledAt:r.crawledAt||Date.now(),content:clean(r.content||r.description||'')})).filter(r=>r.title||r.content)}
+function normalizeRows(rows,source){
+ return rows.filter(Boolean).map(r=>{
+  const title=cleanNewsText(r.title||'');
+  const description=cleanNewsText(r.description||'');
+  const content=cleanNewsText(r.content||r.description||'');
+  return {...r,title,description,source:r.source||source,crawledAt:r.crawledAt||Date.now(),content};
+ }).filter(r=>(r.title&&r.title.length>=4)||r.content.length>24);
+}
 async function publicSiteSearch(q,n,site,source,patterns){
   const url='https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent('site:'+site+' '+q);
   const html=await requestText(url,9000);
@@ -166,22 +184,26 @@ async function fetchRssFeed(url,source,n=30){
 async function directRss(url,source,n=20){return fetchRssFeed(url,source,n)}
 function newsTopicTokens(q){
  const s=clean(q).toLocaleLowerCase();
- const generic=new Set(['خبر','اخبار','آخرین','امروز','جدیدترین','latest','news','breaking','today','current','2026','the','and']);
+ const generic=new Set(['خبر','اخبار','آخرین','امروز','جدیدترین','latest','news','breaking','today','current','2026','the','and','فناوری','تکنولوژی']);
  const base=tokens(q).filter(t=>!generic.has(t));
  const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
  if(crypto)base.push('cryptocurrency','bitcoin','ethereum','tether','usdt','blockchain','stablecoin','defi','web3');
+ if(/فناوری|تکنولوژی|technology|tech/i.test(s))base.push('technology','technologies','tech','software','hardware','digital','internet','artificial','intelligence','ai','app','apps','device','devices','gadget','gadgets','computer','smartphone','robotics','chip','chips','gaming','electric','vehicle','vehicles','youtube','platform');
  return [...new Set(base)];
 }
 function newsTopicMatch(row,q){
  const s=clean(q).toLocaleLowerCase();
  const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
  const text=cleanNewsText([row.title,row.description,row.content].join(' ')).toLocaleLowerCase();
- if(!crypto)return true;
- const explicit=/رمزارز|ارز دیجیتال|cryptocurrency|crypto|bitcoin|btc|ethereum|eth|tether|usdt|blockchain|stablecoin|defi|web3|بیت.?کوین|اتریوم|تتر/i;
- if(!explicit.test(text))return false;
  const specific=tokens(text),wanted=new Set(newsTopicTokens(q));
+ if(!wanted.size)return true;
  const hits=[...wanted].filter(t=>specific.includes(t));
- return hits.length>=1||explicit.test(text);
+ if(crypto)return hits.length>0;
+ if(/فناوری|تکنولوژی|technology|tech/i.test(s)){
+  const techSource=/techcrunch|ars technica|the verge|bbc technology/i.test(String(row.source||''));
+  return hits.length>0||techSource;
+ }
+ return hits.length>0;
 }
 function isCorruptNewsRow(row){
  const title=cleanNewsText(row?.title||''),body=cleanNewsText(row?.description||row?.content||'');
@@ -401,7 +423,13 @@ function newsPenalty(row){const s=String(row?.source||'').toLocaleLowerCase(),u=
 function reciprocalRankFusion(groups){const map=new Map();groups.forEach(group=>group.forEach((r,i)=>{const key=canonicalUrl(r.url)||clean(r.title).toLocaleLowerCase();if(!key)return;const x=map.get(key)||{row:r,rrf:0,appearances:0};x.rrf+=1/(60+i+1);x.appearances++;if((r.content||'').length>(x.row.content||'').length)x.row=r;map.set(key,x)}));return [...map.values()].map(x=>({...x.row,searchScore:Number(x.row.searchScore||0)+x.rrf*100+x.appearances*3}))}
 async function sourceHealth(url){try{const t=await cachedRequestText(url,3500);return {ok:true,bytes:String(t).length}}catch(e){return {ok:false,error:e?.message||String(e)}}}
 function isResearch(q){return /doi|paper|research|article|مقاله|پژوهش|علمی|دانشگاه|تحقیق/i.test(q)}
-function isNews(q){return /خبر|اخبار|امروز|آخرین|جدیدترین|latest|news|breaking|2026/i.test(q)}
+function isNews(q){
+ const s=clean(q).toLocaleLowerCase();
+ const explicitNews=/(?:خبر|اخبار|خبرها|خبر فوری|سرتیتر|headline|headlines|news|breaking)/i.test(s);
+ if(explicitNews)return true;
+ if(/(?:آخرین|جدیدترین|latest|recent)/i.test(s)&&/(?:تحولات|رویدادها|گزارش‌ها|وضعیت جهانی|developments|updates|events)/i.test(s))return true;
+ return false;
+}
 function isCode(q){return /code|کد|javascript|python|api|error|خطا|programming/i.test(q)}
 function temporalIntent(q){const s=clean(q).toLocaleLowerCase();return /امروز|الان|اکنون|فعلی|فعلاً|آخرین|جدیدترین|latest|today|now|current|breaking/i.test(s)?'fresh':/دیروز|هفته گذشته|ماه گذشته|سال گذشته|yesterday|last week|last month|last year/i.test(s)?'historical':'timeless'}
 function temporalBoost(row,q){const mode=temporalIntent(q);if(!row.publishedAt)return mode==='fresh'?-6:0;const t=Date.parse(row.publishedAt);if(!Number.isFinite(t))return 0;const ageH=Math.max(0,(Date.now()-t)/3600000);if(mode==='fresh')return Math.max(0,55-ageH*1.6);if(mode==='historical')return ageH>168?8:0;return Math.max(0,6-ageH/720)}
@@ -443,9 +471,9 @@ function extractiveAnswer(q,rows,news=false){
   if(!usable.length)return '';
   return usable.slice(0,4).map((r,i)=>{
     const title=cleanNewsText(r.title||'بدون عنوان')||'بدون عنوان';
-    const body=cleanNewsText(r.description||r.content||'').replace(/^(?:[-–—•]+\s*)+/,'').slice(0,300);
+    const body=cleanNewsSnippet(r.description||r.content||'',320).replace(/^(?:[-–—•]+\s*)+/, '');
     return (i+1)+') '+title+(body?' — '+body:'');
-  }).join('\\n');
+  }).join('\n');
 }
 export const shaynIndependentSearchCore={
  version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
