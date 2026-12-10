@@ -22,6 +22,14 @@ const works=[
 
 
 // v303: global/country history and cosmic history knowledge map.
+
+const astronomyScience={
+ domains:['astronomy','astrophysics','cosmology','planetary-science','stellar-astronomy','galactic-astronomy','exoplanetology','astrobiology','solar-physics','heliophysics','observational-astronomy','radio-astronomy','optical-astronomy','infrared-astronomy','x-ray-astronomy','gamma-ray-astronomy','gravitational-wave-astronomy','celestial-mechanics','space-weather','astrometry'],
+ topics:['Big Bang','cosmic microwave background','dark matter','dark energy','galaxies','black holes','neutron stars','white dwarfs','supernovae','stars and stellar evolution','nebulae','exoplanets','planet formation','Solar System','Sun','Moon','comets','asteroids','meteoroids','trans-Neptunian objects','gravity and orbital mechanics','cosmic distances and redshift','formation and evolution of the universe','life beyond Earth'],
+ methods:['telescopes','spectroscopy','photometry','astrometry','interferometry','space observatories','computer simulations','gravitational-wave detectors','radio observations'],
+ principles:['separate observational evidence from hypothesis','report uncertainty and competing models','use current scientific consensus for established facts','distinguish astronomy from astrology']
+};
+
 const worldHistory={
  scope:['world history','ancient history','medieval history','early modern history','modern history','contemporary history','global history','history of civilizations','history of science','history of technology','economic history','social history','military history','cultural history','political history','religious history','archaeological history'],
  regions:['Africa','Asia','Europe','North America','South America','Central America','Caribbean','Oceania','Middle East','Central Asia','South Asia','East Asia','Southeast Asia','Arctic'],
@@ -59,7 +67,7 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:303,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
+ id:'shayn-knowledge-library',version:304,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
   const pool=works.concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
