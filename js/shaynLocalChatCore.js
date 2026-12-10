@@ -41,38 +41,37 @@ export const shaynLocalChatCore = {
 
   async generate(messages, options = {}) {
     const id = ++requestId;
-    let taskResolve = null;
-    let taskReject = null;
-    const task = new Promise((resolve, reject) => { taskResolve = resolve; taskReject = reject; });
     const activeWorker = getWorker();
-    const timeout = setTimeout(() => {
-      if (!pending.has(id)) return;
-      pending.delete(id);
-      taskReject?.(Object.assign(new Error('هسته گفت‌وگوی محلی بیش از حد منتظر ماند.'), { code: 'local_chat_timeout' }));
-    }, REQUEST_TIMEOUT_MS);
-    let taskReject = null;
-    const originalTask = task;
-    const wrappedTask = new Promise((resolve, reject) => {
-      taskReject = reject;
-      originalTask.then(value => { clearTimeout(timeout); resolve(value); }, error => { clearTimeout(timeout); reject(error); });
-    });
-    pending.set(id, { resolve: (value) => { clearTimeout(timeout); taskResolve(value); }, reject: (error) => { clearTimeout(timeout); taskReject(error); } });
-    activeWorker.postMessage({
-      id,
-      type: 'generate',
-      messages: Array.isArray(messages) ? messages : [],
-      options: {
-        max_new_tokens: Math.min(1200, Math.max(64, Number(options.max_new_tokens || 480))),
-        temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
-        top_p: Math.min(1, Math.max(0.5, Number(options.top_p ?? 0.9))),
-        repetition_penalty: Math.min(1.5, Math.max(1, Number(options.repetition_penalty ?? 1.08)))
+    const result = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        pending.delete(id);
+        reject(Object.assign(new Error('هسته گفت‌وگوی محلی بیش از حد منتظر ماند.'), { code: 'local_chat_timeout' }));
+      }, REQUEST_TIMEOUT_MS);
+      pending.set(id, {
+        resolve: (value) => { clearTimeout(timeout); resolve(value); },
+        reject: (error) => { clearTimeout(timeout); reject(error); }
+      });
+      try {
+        activeWorker.postMessage({
+          id,
+          type: 'generate',
+          messages: Array.isArray(messages) ? messages : [],
+          options: {
+            max_new_tokens: Math.min(1200, Math.max(64, Number(options.max_new_tokens || 480))),
+            temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
+            top_p: Math.min(1, Math.max(0.5, Number(options.top_p ?? 0.9))),
+            repetition_penalty: Math.min(1.5, Math.max(1, Number(options.repetition_penalty ?? 1.08)))
+          }
+        });
+      } catch (error) {
+        clearTimeout(timeout);
+        pending.delete(id);
+        reject(error);
       }
     });
-    const result = await wrappedTask;
     this.ready = true;
     return result;
-  },
-
+  }
   status() {
     return {
       id: this.id,
