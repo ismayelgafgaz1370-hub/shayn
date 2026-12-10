@@ -79,6 +79,12 @@ const forbiddenKnowledgeMap={
 };
 
 
+
+const detailedSportsKnowledge={
+ football:{rules:'IFAB Laws of the Game and competition-specific regulations',domains:['tactics','formations','coaching','scouting','analytics','fitness','goalkeeping','set pieces','youth','women','futsal','beach'],metrics:['goals','assists','xG','xA','shots','key passes','progressive actions','pressures','recoveries']},
+ chess:{domains:['rules','openings','middlegames','endgames','tactics','strategy','calculation','positional play','pawn structures','analysis'],formats:['classical','rapid','blitz','bullet','correspondence'],data:['PGN','FIDE ratings','tournament results','opening statistics'],principle:'separate human theory from engine evaluation and current event data'},
+ allSports:{coverage:'all sports',classification:['team','individual','combat','racket','aquatic','athletics','cycling','winter','strength','precision','motorsport','equestrian','action','multisport','adaptive','esports'],knowledge:['rules','technique','tactics','training','conditioning','nutrition','injury prevention','statistics','history','records','governance','coaching']}
+};
 const globalLawReligionNavigationSports={
  law:{jurisdictions:'all countries and their relevant subnational jurisdictions',fields:['constitutional','civil','criminal','administrative','commercial','contract','corporate','tax','labor','family','property','consumer','immigration','nationality','traffic','environmental','privacy','data protection','intellectual property','international','human rights'],sourcePriority:['official legislation','official gazettes','courts','government agencies','treaties','recognized legal databases','academic commentary'],freshness:'effective-date required'},
  religion:{traditions:['Islam','Christianity','Judaism','Hinduism','Buddhism','Sikhism','Jainism','Zoroastrianism','Bahá’í Faith','Taoism','Confucianism','Shinto','African traditional religions','Indigenous traditions','Ancient Egyptian','Ancient Greek','Ancient Roman','Norse','Mesoamerican'],fields:['scripture','hadith and tradition','tafsir','fiqh','theology','denominations','canon law','Biblical studies','Jewish law','comparative religion','mysticism','ritual','ethics','religious history'],principle:'scripture vs interpretation vs history vs scholarship'},
@@ -97,7 +103,7 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:306,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,globalLawReligionNavigationSports,
+ id:'shayn-knowledge-library',version:307,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,globalLawReligionNavigationSports,detailedSportsKnowledge,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
   const pool=works.concat(restrictedWorks).concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
