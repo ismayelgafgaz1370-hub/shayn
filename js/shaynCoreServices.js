@@ -5,6 +5,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
+import { interfaceInputCore } from './interfaceInputCore.js?v=279';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=434';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -2297,8 +2299,33 @@ export class ShaynCore {
   }
 
   async execute(requestData) {
-    const inputEnvelope = requestData?.inputEnvelope || null;
-    const userText = String(inputEnvelope?.normalizedText || requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    // Runtime gateway: user text is translated into a structured request before
+    // the main Shayn brain makes any routing/decision. The independent search
+    // core is reached only from the main brain's search bridge.
+    let inputEnvelope = requestData?.inputEnvelope || null;
+    const rawUserText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    if (!inputEnvelope) {
+      inputEnvelope = interfaceInputCore?.understand
+        ? interfaceInputCore.understand({
+            kind: requestData?.sourceType || 'text',
+            text: rawUserText,
+            payload: requestData?.payload || null,
+            fileMeta: requestData?.fileMeta || null
+          })
+        : { normalizedText: rawUserText, inputType: requestData?.sourceType || 'text' };
+    }
+    if (colloquialUnderstanding?.translateToCore && rawUserText) {
+      const translated = colloquialUnderstanding.translateToCore(rawUserText);
+      inputEnvelope = {
+        ...inputEnvelope,
+        normalizedText: inputEnvelope.normalizedText || translated.canonicalText || rawUserText,
+        canonicalText: translated.canonicalText || inputEnvelope.canonicalText || rawUserText,
+        semanticInstruction: inputEnvelope.semanticInstruction || translated.semanticInstruction || '',
+        colloquialIntent: inputEnvelope.colloquialIntent || translated.intent || 'unknown',
+        colloquialConfidence: inputEnvelope.colloquialConfidence ?? translated.confidence ?? 0
+      };
+    }
+    const userText = String(inputEnvelope?.normalizedText || rawUserText).trim();
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
