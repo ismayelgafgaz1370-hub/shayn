@@ -43,34 +43,28 @@ function isResearch(q){return /doi|paper|research|article|مقاله|پژوهش|
 function isNews(q){return /خبر|اخبار|امروز|آخرین|latest|news|breaking|2026/i.test(q)}
 function isCode(q){return /code|کد|javascript|python|api|error|خطا|programming/i.test(q)}
 function isCurrencyNews(q){return /ارز|دلار|یورو|پوند|درهم|ریال|تومان|نرخ ارز|بازار ارز|exchange rate|currency|forex|usd|eur|gbp|aed|rial/i.test(q)}
-function newsTopicTerms(q){
-  if(isCurrencyNews(q)) return ['ارز','دلار','یورو','پوند','درهم','ریال','تومان','نرخ','currency','dollar','euro','pound','dirham','rial','usd','eur','gbp','aed','forex'];
-  if(/رمزارز|ارز دیجیتال|کریپتو|bitcoin|بیت.?کوین|ethereum|اتریوم|tether|تتر|crypto/i.test(q)) return ['رمزارز','ارز دیجیتال','کریپتو','بیت کوین','bitcoin','btc','ethereum','اتریوم','eth','tether','تتر','usdt','crypto'];
-  return tokens(q).filter(x=>!['خبر','اخبار','آخرین','امروز','latest','news','today','breaking'].includes(x));
-}
+function newsTopicTerms(q){return tokens(q).filter(x=>!['خبر','اخبار','آخرین','امروز','latest','news','today','breaking'].includes(x))}
 function normalizeNewsDate(value){
-  const s=clean(value);
-  if(!s)return '';
-  if(/^\\d{8}T\\d{6}Z?$/.test(s)){
-    const m=s.match(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/);
-    if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();
-  }
+  const s=clean(value); if(!s)return '';
+  if(/^\\d{8}T\\d{6}Z?$/.test(s)){const m=s.match(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/);if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();}
   const d=new Date(s); return Number.isFinite(d.getTime())?d.toISOString():'';
 }
-function filterNewsRows(rows,q){
-  const terms=new Set(newsTopicTerms(q).map(x=>x.toLocaleLowerCase()));
-  const now=Date.now();
-  return rows.filter(r=>{
-    const title=clean(r.title).toLocaleLowerCase(), body=clean(r.description||r.content).toLocaleLowerCase(), hay=title+' '+body;
-    const topic=[...terms].some(t=>hay.includes(t));
-    if(!topic)return false;
-    const d=normalizeNewsDate(r.publishedAt);
-    if(d){
-      const ageH=(now-new Date(d).getTime())/3600000;
-      if(ageH>72)return false;
-    }
-    return true;
-  });
+function semanticNewsScore(row,q){
+  const queryTokens=new Set(newsTopicTerms(q).map(x=>x.toLocaleLowerCase()));
+  const title=tokens(row.title||''), body=tokens([row.description,row.content].filter(Boolean).join(' '));
+  const titleHits=[...queryTokens].filter(t=>title.includes(t)).length;
+  const bodyHits=[...queryTokens].filter(t=>body.includes(t)).length;
+  const coverage=queryTokens.size?((titleHits*3+bodyHits)/Math.max(1,queryTokens.size)):0;
+  let score=coverage*12;
+  const published=normalizeNewsDate(row.publishedAt);
+  if(published){const ageH=Math.max(0,(Date.now()-new Date(published).getTime())/3600000);score+=Math.max(0,42-Math.min(42,ageH/2));}
+  if(titleHits)score+=titleHits*8;
+  if(row.articleFetched)score+=5;
+  return score;
+}
+function rankByIntent(rows,q,news){
+  return rows.map(r=>({...r,semanticScore:news?semanticNewsScore(r,q):0,searchScore:Number(r.searchScore||0)+(news?semanticNewsScore(r,q):0)}))
+    .sort((a,b)=>b.searchScore-a.searchScore);
 }
 function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||r.description||'').trim().length>20).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع زنده جمع‌آوری و بر اساس ارتباط موضوعی و تازگی مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content||r.description).slice(0,260)).join('\\n')}
 export const shaynIndependentSearchCore={
@@ -87,10 +81,9 @@ export const shaynIndependentSearchCore={
     const settled=await Promise.allSettled(jobs.map(x=>safeSource(x.name,x.fn))),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const s=x.value;live.push(...(s.rows||[]));diagnostics.push({source:s.name,status:s.status,count:(s.rows||[]).length,error:s.error||null});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)});});
     const local=await allDocs(5000),normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));
-    const candidateRows=news?filterNewsRows(normalized,q):normalized;
-    const ranked=dedupe(candidateRows).map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&/GDELT|Google News/i.test(r.source)?4:0)+(news&&isCurrencyNews(q)&&/ارز|دلار|یورو|ریال|تومان|currency|dollar|euro|rial/i.test(clean(r.title))?18:0)}}).sort((a,b)=>b.searchScore-a.searchScore);
+    const ranked=dedupe(normalized).map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&/GDELT|Google News/i.test(r.source)?4:0)}}).sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
-    const final=dedupe(enriched.map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&isCurrencyNews(q)&&/ارز|دلار|یورو|ریال|تومان|currency|dollar|euro|rial/i.test(clean(r.title))?18:0)}})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
+    const final=rankByIntent(dedupe(enriched),q,news).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
     const successfulLiveSources=diagnostics.filter(x=>x.status==='success'&&Number(x.count)>0).length;return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,successfulSources:successfulLiveSources,diagnostics,deepSearch:requested>20,requested,independent:true,live:successfulLiveSources>0,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',freshness:news?'live-news-priority':'live-public-web',answer:extractiveAnswer(q,final,news)};
   },
