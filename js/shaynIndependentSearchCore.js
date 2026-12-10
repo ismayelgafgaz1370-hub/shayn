@@ -4,7 +4,8 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
-const VERSION=350, DB_NAME='shayn-independent-search-v2', STORE='documents';
+const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:6,earlyStopOnStrongSource:true};
+ VERSION=360, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
 
