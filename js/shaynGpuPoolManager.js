@@ -8,6 +8,8 @@ const STORAGE_KEY = 'shayn.gpu_pool.v3';
 const JOB_TIMEOUT_MS = 15 * 60_000;
 const COOLDOWN_MS = 20_000;
 const DISCOVERY_TTL_MS = 30 * 60_000;
+const QUARANTINE_MS = 10 * 60_000;
+const MAX_FAILURES_BEFORE_QUARANTINE = 3;
 let lastDiscoveryAt = 0;
 
 const PROVIDERS = [
@@ -32,6 +34,8 @@ const IMAGE_WORKERS = [
   { id:'hf-zimage-mrfakename', providerId:'huggingface-zerogpu', name:'Z-Image Turbo · mrfakename',
     base:'https://mrfakename-z-image-turbo.hf.space', api:'/generate_image',
     capabilities:['image','inference'], latencyMs:0, failures:0, lastUsed:0, status:'unknown',
+    score:0, queueMs:0, successes:0, totalJobs:0, quarantinedUntil:0,
+    score:0,
     schema:'prompt,height,width,num_inference_steps,seed,randomize_seed' },
   { id:'hf-zimage-linoyts', providerId:'huggingface-zerogpu', name:'Z-Image Turbo · linoyts',
     base:'https://linoyts-z-image-turbo-realism.hf.space', api:'/generate_image',
@@ -57,13 +61,26 @@ state.workers=IMAGE_WORKERS.map(w=>({...w}));
 function save(){try{state.updatedAt=now();localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(_){}}
 function providerFor(id){return PROVIDERS.find(p=>p.id===id)||null;}
 function workerReady(w){
-  return w.status!=='offline' && now()-Number(w.lastUsed||0)>=COOLDOWN_MS;
+  return w.status!=='offline' && now()-Number(w.lastUsed||0)>=COOLDOWN_MS &&
+    now()>=Number(w.quarantinedUntil||0);
+}
+function workerScore(w){
+  const successRate=Number(w.totalJobs||0)>0?Number(w.successes||0)/Number(w.totalJobs||0):0.7;
+  const failPenalty=Math.min(Number(w.failures||0)*18,72);
+  const latency=Number(w.latencyMs||0);
+  const latencyScore=latency?Math.max(0,100-Math.min(latency/100,100)):60;
+  const queue=Number(w.queueMs||0);
+  const queueScore=queue?Math.max(0,100-Math.min(queue/100,100)):60;
+  const health=w.status==='online'?100:70;
+  return Math.round((successRate*35)+(latencyScore*.25)+(queueScore*.15)+(health*.15)-failPenalty);
+}
+function rankWorkers(workers){
+  return workers.map(w=>{w.score=workerScore(w);return w;}).sort((a,b)=>
+    (b.score-a.score)||(Number(a.failures)-Number(b.failures))||
+    (Number(a.lastUsed||0)-Number(b.lastUsed||0)));
 }
 function rankedImageWorkers(){
-  return state.workers.filter(w=>workerReady(w))
-    .sort((a,b)=>(Number(a.failures)-Number(b.failures)) ||
-      (Number(a.lastUsed||0)-Number(b.lastUsed||0)) ||
-      (Number(a.latencyMs||999999)-Number(b.latencyMs||999999)));
+  return rankWorkers(state.workers.filter(w=>workerReady(w)));
 }
 async function request(url,options={},timeout=8000){
   const c=new AbortController(); const t=setTimeout(()=>c.abort(),timeout);
@@ -81,10 +98,10 @@ async function healthCheck(w){
   try{
     const r=await fetch(w.base+'/gradio_api/info',{method:'GET',cache:'no-store'});
     if(!r.ok) throw new Error('http_'+r.status);
-    w.status='online'; w.latencyMs=now()-started; w.lastError='';
+    w.status='online'; w.latencyMs=now()-started; w.lastError=''; w.score=workerScore(w);
     return true;
   }catch(e){
-    w.status='offline'; w.lastError=String(e?.message||e); w.latencyMs=now()-started;
+    w.status='offline'; w.lastError=String(e?.message||e); w.latencyMs=now()-started; w.score=workerScore(w);
     return false;
   }
 }
@@ -221,7 +238,7 @@ async function generateImage(prompt,options={}){
   await discoverPublicZeroGpuImageWorkers().catch(()=>0);
   const workers=rankedImageWorkers();
   if(!workers.length) throw new Error('gpu_pool_no_available_free_image_worker');
-  const attempts=Math.min(workers.length,3);
+  const attempts=Math.min(workers.length,Math.max(3,Math.min(8,workers.length)));
   let lastError=null;
   for(let i=0;i<attempts;i++){
     const w=workers[i]; const started=now(); w.lastUsed=now(); w.status='busy'; save();
@@ -238,13 +255,16 @@ async function generateImage(prompt,options={}){
       const result=await waitForResult(w,eventId);
       const imageUrl=imageUrlFromResult(w,result);
       if(!imageUrl) throw new Error('gpu_result_has_no_image_url');
-      w.status='online'; w.failures=0; w.latencyMs=now()-started;
+      w.status='online'; w.failures=0; w.successes=Number(w.successes||0)+1;
+      w.totalJobs=Number(w.totalJobs||0)+1; w.latencyMs=now()-started; w.queueMs=0; w.score=workerScore(w);
       job.status='completed'; job.completedAt=now(); job.imageUrl=imageUrl; job.result=result;
       save();
       return {ok:true,imageUrl,worker:{id:w.id,name:w.name,providerId:w.providerId},
         elapsedMs:now()-started,result};
     }catch(error){
-      lastError=error; w.status='offline'; w.failures=Number(w.failures||0)+1;
+      lastError=error; w.status='offline'; w.failures=Number(w.failures||0)+1; w.totalJobs=Number(w.totalJobs||0)+1;
+      if(w.failures>=MAX_FAILURES_BEFORE_QUARANTINE) w.quarantinedUntil=now()+QUARANTINE_MS;
+      w.score=workerScore(w);
       w.lastError=String(error?.message||error); job.status='failed'; job.error=w.lastError; job.completedAt=now(); save();
     }
   }
@@ -252,11 +272,12 @@ async function generateImage(prompt,options={}){
 }
 function snapshot(){
   return {
-    version:3,localGpu:false,cloudOnly:true,
+    version:4,localGpu:false,cloudOnly:true,
     providers:PROVIDERS.map(p=>({...p,registeredWorkers:state.workers.filter(w=>w.providerId===p.id).length})),
     workers:state.workers.map(w=>({...w})),
     jobs:state.jobs.slice(-30).map(j=>({...j})),
     totals:{
+      topWorkers:rankWorkers(state.workers.slice()).slice(0,5).map(w=>({id:w.id,name:w.name,score:w.score,status:w.status,latencyMs:w.latencyMs,failures:w.failures})),
       workers:state.workers.length,
       onlineWorkers:state.workers.filter(w=>w.status==='online').length,
       usableWorkers:state.workers.filter(workerReady).length,
@@ -265,10 +286,10 @@ function snapshot(){
   };
 }
 const shaynGpuPoolManager={
-  version:3,
+  version:4,
   providers:()=>PROVIDERS.map(p=>({...p})),
   listWorkers:()=>state.workers.map(w=>({...w})),
-  refreshWorkers, snapshot, generateImage,
+  refreshWorkers, snapshot, generateImage, discoverPublicZeroGpuImageWorkers, rankWorkers, workerScore,
   getLastJob:()=>state.jobs[state.jobs.length-1]||null
 };
 if(typeof window!=='undefined') window.shaynGpuPoolManager=shaynGpuPoolManager;
