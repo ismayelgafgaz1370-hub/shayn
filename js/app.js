@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=421').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=422').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -91,7 +91,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = Promise.resolve(null);
-let shaynCoreReady = import('./shaynCoreServices.js?v=421')
+let shaynCoreReady = import('./shaynCoreServices.js?v=422')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1875,6 +1875,42 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
   }
 }
 
+async function shaynUnifiedBrainAnswer(userText, webData){
+  const core=shaynServices || await shaynCoreReady;
+  let memoryContext='',shortTerm='',longTerm='';
+  try{
+    if(core?.getMemoryContext) memoryContext=String(await core.getMemoryContext(userText,{maxItems:18})||'');
+    if(core?.getShortTermContext) shortTerm=String(await core.getShortTermContext(10)||'');
+    if(core?.getLongTermContext) longTerm=String(await core.getLongTermContext(userText,12)||'');
+  }catch(_){}
+  const results=Array.isArray(webData?.results)?webData.results.slice(0,10):[];
+  const webContext=results.map((r,i)=>'['+(i+1)+'] '+String(r.title||'')+'\n'+String(r.content||r.description||'').slice(0,1800)+'\nمنبع: '+String(r.source||r.domain||'')+'\n'+String(r.url||'')).join('\n\n');
+  const prompt=[
+    'تو مغز اصلی شاین هستی. پاسخ نهایی را خودت بساز؛ موتور جست‌وجو فقط منبع اطلاعات اینترنتی است، نه پاسخ‌دهنده.',
+    'از سه لایه استفاده کن: ۱) دانش و حافظه داخلی شاین، ۲) حافظه کوتاه‌مدت و بلندمدت مرتبط، ۳) اطلاعات تازه اینترنت.',
+    'اگر اطلاعات اینترنتی با حافظه داخلی تعارض دارد، برای واقعیت‌های زمان‌دار و قابل‌تغییر اطلاعات تازه را اولویت بده و تعارض را در صورت مهم بودن روشن کن.',
+    'اگر وب نتیجه‌ای ندارد، از دانش داخلی و حافظه مرتبط استفاده کن و صرفاً به‌خاطر نبود وب پاسخ را خالی نکن.',
+    'اگر هیچ منبع کافی برای یک ادعای دقیق نداری، صادقانه بگو و حدس نزن.',
+    'پاسخ طبیعی، دقیق، منسجم و فارسی بده. لینک خام، فهرست خام نتایج جست‌وجو و عبارت‌های فنی موتور را نمایش نده.',
+    '\nحافظه مرتبط شاین:\n'+(memoryContext||'ندارد'),
+    '\nحافظه کوتاه‌مدت:\n'+(shortTerm||'ندارد'),
+    '\nدانش بلندمدت:\n'+(longTerm||'ندارد'),
+    '\nاطلاعات اینترنتی تازه:\n'+(webContext||'برای این درخواست نتیجه وب در دسترس نبود.'),
+    '\nدرخواست کاربر:\n'+userText
+  ].join('\n');
+  try{
+    const router=llmRouter || await llmRouterReady;
+    if(router?.generate){
+      const result=await router.generate([{role:'system',content:prompt},{role:'user',content:userText}],{disableEnsemble:true});
+      if(result?.text&&String(result.text).trim()) return String(result.text).trim();
+    }
+  }catch(error){console.warn('Unified Shayn brain synthesis failed:',error?.message||error);}
+  const fallback=String(webData?.answer||'').trim();
+  if(fallback&&!/^نتایج جست.?وجو/i.test(fallback)) return fallback;
+  if(memoryContext) return memoryContext.split('\n').slice(0,8).join('\n');
+  return 'اطلاعات کافی برای پاسخ مطمئن پیدا نکردم.';
+}
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -1882,76 +1918,47 @@ async function handleUserInput(userInput, options = {}) {
 
   const originalUserInput = String(userInput).trim();
 
-  // INDEPENDENT SEARCH TEST MODE:
-  // Keep Shayn's central/core response path out of execution temporarily.
-  // Every chat request goes directly to the independent search engine.
+  // UNIFIED SHAYN BRAIN: internal memory + live independent web search + final brain synthesis.
   try {
-    renderTitle('در حال جست‌وجو با موتور مستقل شاین...');
+    renderTitle('در حال اتصال مغز اصلی شاین به دانش داخلی و اینترنت...');
     const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
     if (!independent) throw new Error('موتور جست‌وجوی مستقل شاین بارگذاری نشد.');
     const data = await independent.search(originalUserInput, { max_results: 20 });
-    if (!data?.ok) {
-      throw new Error(
-        (data?.diagnostics || [])
-          .map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه')
-          .join(' | ') || 'موتور جست‌وجوی مستقل نتیجه‌ای برنگرداند.'
-      );
-    }
+    if (!data?.ok) throw new Error('موتور جست‌وجوی مستقل نتیجه قابل استفاده‌ای برنگرداند.');
     const top = (data.results || []).slice(0, 10);
     if (data.imageIntent || top.some(r => r.type === 'image' && r.imageUrl)) {
       const imageResult = top.find(r => r.type === 'image' && /^https?:\/\//i.test(String(r.imageUrl || '')));
-      if (!imageResult) throw new Error('موتور جست‌وجوی تصویر نتیجه تصویری معتبر برنگرداند.');
-      renderMessages({type:'image',display:true,src:imageResult.imageUrl,provider:imageResult.source||'Wikimedia Commons',mime:imageResult.mime||'image/jpeg',title:imageResult.title||'تصویر'},'agent');
-      return;
+      if (imageResult) {
+        renderMessages({type:'image',display:true,src:imageResult.imageUrl,provider:imageResult.source||'Wikimedia Commons',mime:imageResult.mime||'image/jpeg',title:imageResult.title||'تصویر'},'agent');
+        return;
+      }
     }
     const isNewsRequest=/(?:آخرین|جدیدترین|اخبار|خبرهای|خبر فوری|خبرها|news|breaking)/i.test(originalUserInput);
     if(isNewsRequest){
       const candidates=top.filter(r=>r&&r.title&&String(r.content||r.description||'').trim().length>35).slice(0,10);
       const services=shaynServices || await shaynCoreReady.then(()=>shaynServices);
       let digest=services?.summarizeNews ? await services.summarizeNews(originalUserInput,candidates) : null;
-      if(!digest||!Array.isArray(digest.items)||!digest.items.length){digest={items:candidates.slice(0,5).map(r=>({title:r.title,summary:r.content||r.description||'',source:r.source||'منبع خبری',url:r.url||'',publishedAt:r.publishedAt||null,imageUrl:r.imageUrl||''})),summary:'این‌ها مهم‌ترین خبرهای مرتبطی هستند که از منابع جست‌وجوشده به دست آمدند.'};}
-      const translatedItems=[];
-      for(const item of digest.items.slice(0,5)){const matched=candidates.find(r=>r.url===item.url)||candidates.find(r=>r.title===item.title)||null;const imageUrl=await resolveNewsImage({...item,imageUrl:item.imageUrl||matched?.imageUrl||''});translatedItems.push({...item,imageUrl,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
-      const translatedSummary=await translateSearchReply(String(digest.summary||''));
-      const faDate=new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());
-      const category=/(تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز';
-      renderMessages({type:'news_digest',display:true,heading:'آخرین اخبار '+category,date:faDate,items:translatedItems,summary:translatedSummary,note:'خبرها از منابع در دسترس گردآوری شده‌اند؛ مواردی که از منبع اولیه تأیید نشده‌اند، باید با احتیاط خوانده شوند.'},'agent');
-      return;
+      if(digest?.items?.length){
+        const translatedItems=[];
+        for(const item of digest.items.slice(0,5)){const matched=candidates.find(r=>r.url===item.url)||candidates.find(r=>r.title===item.title)||null;const imageUrl=await resolveNewsImage({...item,imageUrl:item.imageUrl||matched?.imageUrl||''});translatedItems.push({...item,imageUrl,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
+        renderMessages({type:'news_digest',display:true,heading:'آخرین اخبار '+(/(?:تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز'),date:new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date()),items:translatedItems,summary:await translateSearchReply(String(digest.summary||'')),note:'خبرها از منابع در دسترس گردآوری شده‌اند؛ موارد تأییدنشده باید با احتیاط خوانده شوند.'},'agent');
+        return;
+      }
     }
-    const rawReply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
-    let reply = await translateSearchReply(rawReply);
-    reply = localSearchTranslationFallback(reply);
-    reply = normalizeAssistantText(reply);
-    renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
+    let reply=await shaynUnifiedBrainAnswer(originalUserInput,data);
+    reply=normalizeAssistantText(await translateSearchReply(reply));
+    renderMessages(reply||'پاسخ قابل استفاده‌ای پیدا نکردم.','agent');
+    const core=shaynServices || await shaynCoreReady;
+    if(core?.rememberConversation){await core.rememberConversation('user',originalUserInput).catch(()=>{});await core.rememberConversation('assistant',reply).catch(()=>{});}
   } catch (error) {
-    const raw = String(error?.message || error || 'خطای نامشخص');
-    const stack = String(error?.stack || '');
-    const isRegex = /regular expression|regex|Invalid regular expression/i.test(raw + ' ' + stack);
-    const loc = (stack.match(/(?:shaynIndependentSearchCore\.js|app\.js):(?:line\s*)?(\d+)(?::(\d+))?/i) || []);
-    const details = [
-      'خطای دقیق: ' + raw,
-      isRegex ? 'نوع خطا: خطای نحوی Regex در کد JavaScript' : 'نوع خطا: ' + (error?.name || 'JavaScript Error'),
-      loc[1] ? 'محل احتمالی: js/shaynIndependentSearchCore.js، خط ' + loc[1] + (loc[2] ? '، ستون ' + loc[2] : '') : 'محل خطا: مرورگر شماره خط/ستون را در stack برنگرداند.',
-      stack ? 'Stack: ' + stack.replace(/\s+/g,' ').slice(0,1200) : 'Stack: در دسترس نیست.',
-      'مرحله اجرا: Independent Search Only',
-      'درخواست کاربر: ' + originalUserInput,
-      'نتیجه تشخیصی: موتور مستقل قبل از تولید پاسخ متوقف شد.'
-    ];
-    renderMessages('موتور جست‌وجوی مستقل شاین اجرا نشد؛ گزارش دقیق خطا در عیب‌یابی ثبت شد.', 'system_error');
-    saveDiagnosticReport({
-      title: 'تست مستقل موتور جست‌وجوی شاین — تشخیص دقیق',
-      message: details.join('\n'),
-      request: originalUserInput,
-      section: 'Independent Search Only',
-      path: 'js/shaynIndependentSearchCore.js',
-      provider: isRegex ? 'JavaScript Regex Parser' : 'Independent Search Core',
-      status: error?.name || 'ERROR'
-    });
+    const raw=String(error?.message||error||'خطای نامشخص');
+    saveDiagnosticReport({title:'خطای مغز یکپارچه شاین',message:raw,request:originalUserInput,section:'Unified Brain + Independent Search',path:'js/app.js',stack:String(error?.stack||'')});
+    renderMessages('اتصال مغز اصلی شاین به موتور جست‌وجو با خطا روبه‌رو شد: '+raw,'system_error');
   } finally {
     renderTitle('گفتگوی جدید');
     renderAll();
   }
-  return;
+  return;  return;
 
 
   const inputCore = interfaceInputCore || await interfaceInputCoreReady;
