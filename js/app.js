@@ -33,7 +33,7 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=350').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=370').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
@@ -1736,9 +1736,7 @@ async function handleUserInput(userInput, options = {}) {
       const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
       let data = independent ? await independent.search(originalUserInput, { max_results: 12 }) : null;
       if (!data?.ok) {
-        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
-        if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی مستقل و مسیرهای کمکی در دسترس نیستند.');
-        data = await services.webSearchEngine.search(originalUserInput, { max_results: 12, cacheTtlMs: 0 });
+        throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
       }
       const top = (data.results || []).slice(0, 8);
       const reply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')+'\n'+(r.url||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
@@ -1771,9 +1769,7 @@ async function handleUserInput(userInput, options = {}) {
         const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
         let data = independent ? await independent.search(originalUserInput, { max_results: 20 }) : null;
         if (!data?.ok) {
-          const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
-          if (!services?.webSearchEngine) throw new Error('موتور جست‌وجو در دسترس نیست.');
-          data = await services.webSearchEngine.search(originalUserInput, {max_results:20,deepSearch:true,cacheTtlMs:0});
+          throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
         }
         const top=(data.results||[]).slice(0,8);
         const reply=normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.');
