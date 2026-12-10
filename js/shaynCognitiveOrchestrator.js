@@ -9,6 +9,11 @@ const normalize=v=>String(v||'').normalize('NFKC').trim();
 const complexityPatterns=[/چرا|چگونه|چطور|تحلیل|استدلال|مقایسه|بررسی|طراحی|مهندسی|عیب.?یابی|برنامه.?ریزی|تصمیم|اثبات|محاسبه|سناریو|ریسک|دقیق|عمیق/i,/why|how|analy[sz]e|compare|design|debug|plan|decision|prove|calculate|scenario|risk|deep/i];
 const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین|جدیدترین|خبر|قیمت|نرخ|زنده|اکنون/i,/today|now|current|latest|news|price|rate|live/i];
 const domainPatterns=[
+ ['astronomy',/نجوم|اخترفیزیک|کیهان|سیاه.?چاله|کهکشان|ستاره|سیاره|فضا|کیهان‌شناسی|تلسکوپ|exoplanet|astronomy|astrophysics|cosmology/i],
+ ['history',/تاریخ|تمدن|امپراتوری|پادشاهی|کشور|جنگ جهانی|باستان|قرون وسطی|history|civilization|empire/i],
+ ['religion',/دین|ادیان|اسلام|مسیحیت|یهودیت|هندو|بودا|سیک|جین|زرتشت|بهائیت|تائو|شینتو|قرآن|تورات|انجیل|حدیث|فقه|کلام|مذهب|religion|theology/i],
+ ['esotericism',/علوم غریبه|علوم خفیه|هرمتیسم|کیمیاگری|احضار|جادو|فال|عرفان|باطنی|occult|esoteric|hermetic|alchemy/i],
+ ['sports-science',/علوم ورزشی|ورزش|فیزیولوژی ورزشی|بیومکانیک|کینزیولوژی|تغذیه ورزشی|بدنسازی|تمرین|آسیب ورزشی|sports|exercise|biomechanics/i],
  ['programming',/کد|برنامه.?نویسی|جاوااسکریپت|پایتون|api|github|software|code/i],
  ['engineering',/تعمیر|مهندسی|مدار|الکترونیک|مکانیک|برق|ربات|خودرو|موتور|هیدرولیک/i],
  ['science',/فیزیک|شیمی|زیست|نجوم|فضا|ریاضی|آمار|علم/i],
@@ -65,7 +70,7 @@ function qualityGate(answer,userText,meta={}){
  return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:287,
+ version:288,
  frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
@@ -74,10 +79,12 @@ export const shaynCognitiveOrchestrator={
   const analysis=analyzeRequest(text,context);
   const advanced=globalThis.shayn98ReasoningCore?.plan?.(text,context)||null;
   const knowledgePolicy=shaynUniversalKnowledgeCore.buildPolicy(text,[],{fresh:analysis.needsFresh});
+  const knowledgeProfiles=shaynUniversalKnowledgeCore.knowledgeFor(text);
   return {
    analysis,
    advanced,
    knowledgePolicy,
+   knowledgeProfiles,
    guidance:buildExecutionGuidance(analysis,advanced),
    retrieval:{query:normalize(text),expandedQueries:knowledgePolicy.expandedQueries,domains:knowledgePolicy.domains,topK:analysis.complex?32:20,rerank:true,preferRecent:analysis.needsFresh,diversity:true,sourcePriority:'official>primary-research>reference>community>general'},
    verification:{required:analysis.requiresVerification,checks:advanced?.verificationPlan||[]}
@@ -101,6 +108,6 @@ export const shaynCognitiveOrchestrator={
    {id:'synthesis-01',domain:'synthesis',prompt:'دو حوزه متفاوت را با شواهد مشترک ترکیب کن بدون ساختن اطلاعات.'}
   ];
  },
- status(){return {version:285,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
+ status(){return {version:288,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length};}
 };
 if(typeof window!=='undefined')window.shaynCognitiveOrchestrator=shaynCognitiveOrchestrator;
