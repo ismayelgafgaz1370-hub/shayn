@@ -58,6 +58,14 @@ const SOURCE_GROUPS=[
  {id:'community',priority:4,patterns:[/github\.com/i,/stackoverflow\.com/i,/reddit\.com/i]},
  {id:'general',priority:5,patterns:[]}
 ];
+const RETRIEVAL_CORPUS={
+  mode:'multi-source-live-retrieval',
+  authoritative:['NASA','NOAA','WHO','UN','World Bank','IMF','IETF','W3C','NIST','PubMed','Europe PMC','Crossref','OpenAlex','arXiv'],
+  historical:['Internet Archive','Wikidata','Wikimedia','library/catalog metadata'],
+  general:['Wikipedia'],
+  freshness:['live-web','news-indexes','official-data-apis'],
+  rule:'Domain profiles guide retrieval; retrieved evidence is the answerable knowledge layer.'
+};
 const SOURCE_HINTS={
  fa:['irna.ir','isna.ir','mehrnews.com','farsnews.ir','tasnimnews.com','khabaronline.ir','dana.ir'],
  global:['reuters.com','apnews.com','bbc.com','theguardian.com','aljazeera.com'],
@@ -103,7 +111,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:307,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:308,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
