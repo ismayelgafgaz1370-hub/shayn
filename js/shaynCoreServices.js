@@ -1,5 +1,6 @@
 import { memoryManager } from './memoryManager.js?v=170';
 import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
+import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=350';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
@@ -1993,6 +1994,15 @@ export class ShaynCore {
   async getMemoryContext(query = '', options = {}) {
     await this.memoryReady;
     return memoryManager.getContext(query, options);
+  }
+  async getShortTermContext(limit = 12) {
+    await this.memoryReady;
+    const recent = await memoryManager.getRecentConversationMessages(limit).catch(() => []);
+    return (recent || []).map(item => '[حافظه کوتاه‌مدت] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)).join('\\n');
+  }
+  async getLongTermContext(query = '', limit = 20) {
+    await this.memoryReady;
+    return ltm.getContext(query, { maxItems: limit, type: 'personal_knowledge' }).catch(() => '');
   }
 
   async rememberConversation(role, content, metadata = {}) {
