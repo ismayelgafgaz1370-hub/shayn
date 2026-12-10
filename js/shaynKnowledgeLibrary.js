@@ -78,6 +78,13 @@ const forbiddenKnowledgeMap={
  principles:['record who restricted a work, where and when','separate censorship status from factual accuracy','identify propaganda, forgery and pseudoscience explicitly','preserve competing historical interpretations','do not reproduce copyrighted full texts without a lawful source','do not include harmful operational instructions merely because a work is controversial']
 };
 
+
+const globalLawReligionNavigationSports={
+ law:{jurisdictions:'all countries and their relevant subnational jurisdictions',fields:['constitutional','civil','criminal','administrative','commercial','contract','corporate','tax','labor','family','property','consumer','immigration','nationality','traffic','environmental','privacy','data protection','intellectual property','international','human rights'],sourcePriority:['official legislation','official gazettes','courts','government agencies','treaties','recognized legal databases','academic commentary'],freshness:'effective-date required'},
+ religion:{traditions:['Islam','Christianity','Judaism','Hinduism','Buddhism','Sikhism','Jainism','Zoroastrianism','Bahá’í Faith','Taoism','Confucianism','Shinto','African traditional religions','Indigenous traditions','Ancient Egyptian','Ancient Greek','Ancient Roman','Norse','Mesoamerican'],fields:['scripture','hadith and tradition','tafsir','fiqh','theology','denominations','canon law','Biblical studies','Jewish law','comparative religion','mysticism','ritual','ethics','religious history'],principle:'scripture vs interpretation vs history vs scholarship'},
+ navigation:{fields:['geography','maps','coordinates','geocoding','routing','walking','cycling','driving','transit','rail','air','maritime','traffic','distance','ETA','wayfinding','POI','offline maps','GIS','geodesy'],providers:['OpenStreetMap','official transit agencies','road authorities','aviation and maritime authorities'],principle:'live route conditions require live verification'},
+ sports:{coverage:'all recognized sports',fields:['rules','positions','technique','tactics','training','conditioning','nutrition','injury prevention','statistics','history','governance','competition formats'],families:['team sports','racket sports','combat sports','athletics','aquatics','cycling','winter sports','gymnastics','strength sports','motorsport','precision sports','equestrian','board/action sports','multisport','adaptive/paralympic sports','esports']}
+};
 const knowledgePrinciples=[
  'در هر پاسخ، واقعیت، استنباط و فرض را جدا کن.',
  'برای ادعاهای متغیر، تاریخ داده و منبع را بررسی کن.',
@@ -90,7 +97,7 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:305,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,
+ id:'shayn-knowledge-library',version:306,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,globalLawReligionNavigationSports,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
   const pool=works.concat(restrictedWorks).concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
