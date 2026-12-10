@@ -4,7 +4,28 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
-const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:6,earlyStopOnStrongSource:true};
+const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:16,earlyStopOnStrongSource:true};
+
+async function runParallelSearchJobs(jobs){
+  const limit=Math.max(1,Math.min(16,Number(FAST_SEARCH_POLICY.maxParallel)||16));
+  const settled=new Array(jobs.length);
+  let cursor=0;
+  async function worker(){
+    while(true){
+      const i=cursor++;
+      if(i>=jobs.length)return;
+      const job=jobs[i];
+      try{
+        const value=await timedSource(job.name,job.fn);
+        settled[i]={status:'fulfilled',value};
+      }catch(reason){
+        settled[i]={status:'rejected',reason};
+      }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
+  return settled;
+}
  const VERSION=1800, DB_NAME='shayn-independent-search-v15', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
@@ -125,7 +146,7 @@ export const shaynIndependentSearchCore={
     if(intent==='web'){addJob('Hacker News broad',()=>hackerNews(q,Math.min(40,Math.max(8,requested))));}
     if(/نرخ|قیمت|داده|statistics|statistic|data/i.test(q)){addJob('Wikidata data',()=>wikidata(q,Math.min(60,Math.max(12,requested))));}
     const variants=adaptiveVariants(q);if(variants.length>1){addJob('Multi-query Wikipedia',async()=>{const parts=await Promise.all(variants.slice(1,4).map(v=>wikipedia(v,12).catch(()=>[])));return parts.flat()});if(news)addJob('Multi-query GDELT',async()=>{const parts=await Promise.all(variants.slice(0,3).map(v=>gdelt(v,Math.min(50,Math.max(12,requested))).catch(()=>[])));return parts.flat()})}
-    const settled=await Promise.allSettled(jobs.map(x=>timedSource(x.name,x.fn))),live=[];
+    const settled=await runParallelSearchJobs(jobs),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const rows=Array.isArray(x.value)?x.value:[];live.push(...rows);diagnostics.push({source:jobs[i].name,status:'success',count:rows.length});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)})});
     const local=await allDocs(5000);const corpusForDf=[...local,...live];rebuildTermDf(corpusForDf);await buildLocalIndex(local);const localIds=localCandidateIds(q);const normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));domainStats(normalized);rebuildTermDf(normalized);
     const sourceGroups=[...new Set(normalized.map(r=>sourceGroup(r.source)))].map(g=>normalized.filter(r=>sourceGroup(r.source)===g)).filter(Boolean);
