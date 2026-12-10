@@ -20,6 +20,14 @@ const DOMAINS=[
 import { shaynKnowledgeLibrary } from './shaynKnowledgeLibrary.js?v=301';
 
 
+
+const PHILOSOPHY_LOGIC={
+ philosophy:['metaphysics','epistemology','ethics','logic','aesthetics','political philosophy','philosophy of science','philosophy of mind','philosophy of language','philosophy of mathematics','philosophy of religion','social philosophy','existentialism','phenomenology','pragmatism','analytic philosophy','continental philosophy','ancient philosophy','medieval philosophy','modern philosophy','contemporary philosophy'],
+ traditions:['Greek','Islamic','Persian','Indian','Chinese','Jewish','Christian','African','Buddhist','Japanese','Western'],
+ logic:['propositional logic','predicate logic','modal logic','temporal logic','deontic logic','many-valued logic','fuzzy logic','paraconsistent logic','syllogistic logic','inductive reasoning','deductive reasoning','abductive reasoning','informal fallacies','argument analysis','proof theory','model theory','set theory','computational logic'],
+ principles:['distinguish valid inference from true premises','separate argument, evidence and conclusion','identify hidden assumptions and fallacies','represent uncertainty instead of forcing certainty','compare philosophical positions fairly']
+};
+
 const KNOWLEDGE_PROFILES={
  'astronomy':{subjects:['celestial mechanics','stars','galaxies','black holes','cosmology','exoplanets','observational methods'],methods:['observation','spectroscopy','photometry','astrometry','orbital dynamics','statistical inference'],rule:'Use physical evidence and distinguish established observations from hypotheses.'},
  'world-history':{subjects:['civilizations','states','empires','wars','trade','migration','technology','culture','politics','economics'],methods:['chronology','primary sources','archaeology','historiography','comparative history'],rule:'Treat borders, names and political entities as time-dependent and distinguish evidence from later interpretation.'},
@@ -27,6 +35,8 @@ const KNOWLEDGE_PROFILES={
  'religion':{subjects:['scriptures','theology','rituals','ethics','institutions','sects','history','mysticism','comparative religion'],methods:['textual criticism','historical analysis','comparative study','anthropology'],rule:'Separate scripture, tradition, interpretation, historical evidence and academic scholarship.'},
  'esotericism':{subjects:['hermeticism','alchemy','mysticism','symbolism','divination','occult literature','folklore'],methods:['history of ideas','textual study','anthropology','cultural history'],rule:'Present supernatural claims as beliefs or historical claims unless supported by reliable scientific evidence.'},
  'sports-science':{subjects:['exercise physiology','biomechanics','kinesiology','nutrition','psychology','strength and conditioning','injury prevention','performance analysis'],methods:['controlled studies','measurement','statistics','load monitoring','biomechanical analysis'],rule:'For medical or high-risk advice, prioritize evidence-based guidance and individual professional assessment.'},
+ 'philosophy':{subjects:[...PHILOSOPHY_LOGIC.philosophy,...PHILOSOPHY_LOGIC.traditions],methods:['conceptual analysis','argument analysis','thought experiments','historical interpretation'],rule:'Separate philosophical argument from empirical fact and identify premises and assumptions.'},
+ 'logic':{subjects:PHILOSOPHY_LOGIC.logic,methods:['formalization','proof','counterexample','truth tables','semantic analysis'],rule:'Check validity, soundness, assumptions and quantifiers before accepting a conclusion.'},
  'science':{subjects:['mathematics','physics','chemistry','biology','earth science','computer science'],methods:['hypothesis testing','measurement','experimentation','mathematical modeling','statistics'],rule:'Distinguish empirical evidence, model assumptions and uncertainty.'}
 };
 function knowledgeFor(query){
@@ -91,7 +101,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:305,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:306,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
