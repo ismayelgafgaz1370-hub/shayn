@@ -2314,18 +2314,56 @@ export class ShaynCore {
 
     if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
       try {
-        const module = await import('./visionAgent.js?v=1');
+        const module = await import('./visionAgent.js?v=433');
         const vision = module?.visionAgent;
-        if (vision?.analyzeImage) {
-          return await vision.analyzeImage(
-            inputEnvelope.payload.dataUrl,
-            inputEnvelope.normalizedText || 'این تصویر را برای کاربر کوتاه و دقیق تحلیل کن.'
-          );
+        if (!vision?.analyzeImage) throw new Error('هسته بینایی شاین آماده نیست.');
+        const visualEvidence = await vision.analyzeImage(
+          inputEnvelope.payload.dataUrl,
+          inputEnvelope.normalizedText || 'این تصویر را برای کاربر کوتاه و دقیق تحلیل کن.'
+        );
+        if (!visualEvidence) return null;
+
+        // Vision is now an input capability of the main Shayn intelligence:
+        // visual evidence is passed into the local generative brain for synthesis,
+        // instead of being returned as a separate "Vision Agent" answer.
+        try {
+          const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=433');
+          const requestedTask = inputEnvelope.normalizedText || 'این تصویر را تحلیل کن.';
+          const memoryContext = await this.getMemoryContext(requestedTask, { maxItems: 12 }).catch(() => '');
+          const response = await shaynLocalChatCore.generate([
+            {
+              role: 'system',
+              content: 'تو هوش اصلی شاین هستی. تحلیل بینایی زیر «شواهد مشاهده‌شده» است؛ آن را با درخواست کاربر ترکیب کن و پاسخ طبیعی، دقیق و فارسی بده. چیزی را که در شواهد نیست حدس نزن و اگر ابهامی وجود دارد صریح بگو. زنجیره فکر خصوصی را نمایش نده.'
+            },
+            {
+              role: 'user',
+              content: 'درخواست کاربر:\n' + requestedTask +
+                '\n\nشواهد بینایی شاین:\n' + String(visualEvidence).slice(0, 9000) +
+                (memoryContext ? '\n\nحافظه مرتبط شاین:\n' + String(memoryContext).slice(0, 7000) : '')
+            }
+          ], { max_new_tokens: 520, temperature: 0.45 });
+
+          const finalText = String(response?.text || response?.output || '').trim();
+          if (finalText) {
+            await this.rememberConversation('assistant', finalText, {
+              type: 'vision_main_brain',
+              source: 'shayn_core',
+              visualEvidence: String(visualEvidence).slice(0, 2000)
+            }).catch(() => {});
+            return finalText;
+          }
+        } catch (brainError) {
+          console.warn('Shayn main visual synthesis unavailable; returning vision evidence:', brainError?.message || brainError);
         }
+
+        await this.rememberConversation('assistant', String(visualEvidence), {
+          type: 'vision',
+          source: 'vision_core'
+        }).catch(() => {});
+        return visualEvidence;
       } catch (error) {
-        throw new Error('تحلیل تصویر از مسیر هسته دوم انجام نشد: ' + (error?.message || error));
+        throw new Error('تحلیل تصویر از مسیر هوش اصلی شاین انجام نشد: ' + (error?.message || error));
       }
-      return null;
     }
     const securityCheck = await securityGuard.checkSecurity({ request: userText });
     if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
