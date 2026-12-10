@@ -760,23 +760,21 @@ function rankNews(results,query=''){
   return out;
 }
 function fallbackNewsSummary(results){
-  const rows=(results||[]).slice(0,6).map((r,i)=>{
-    const title=String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim();
-    const body=String(r.content||'').replace(/\s+/g,' ').trim();
-    return (i+1)+'. '+title+'\n'+body.slice(0,650);
-  });
-  return rows.length?'📰 مهم‌ترین اخبار:\n\n'+rows.join('\n\n')+'\n\nجمع‌بندی: خبرهای تکراری ادغام و موارد کم‌ارتباط حذف شدند.':'خبر مرتبط و قابل اتکایی پیدا نکردم.';
+  const items=(results||[]).slice(0,5).map(r=>({title:String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim(),summary:String(r.content||r.description||'').replace(/\s+/g,' ').trim().slice(0,520),source:String(r.source||r.domain||'منبع خبری'),url:String(r.url||''),publishedAt:r.publishedAt||r.date||null,imageUrl:String(r.imageUrl||r.image||'')}));
+  return {items,summary:'خبرهای بالا مهم‌ترین محورهای مرتبطی هستند که در منابع بررسی‌شده دیده شدند.'};
 }
-async function summarizeNews(query,results){
-  if(!results.length) return 'خبر مرتبط و قابل اتکایی پیدا نکردم.';
+export async function summarizeNews(query,results){
+  if(!results.length) return {items:[],summary:'خبر مرتبط و قابل اتکایی پیدا نکردم.'};
+  const evidence=results.slice(0,8).map((r,i)=>'['+(i+1)+'] عنوان: '+(r.title||'')+'\nمنبع: '+(r.source||r.domain||'نامشخص')+'\nتاریخ: '+(r.publishedAt||r.date||'نامشخص')+'\nمتن: '+String(r.content||r.description||'').slice(0,3000)).join('\n\n');
+  const prompt='تو دبیر سرویس اخبار شاین هستی. برای درخواست «'+query+'» فقط بر اساس شواهد زیر یک بولتن خبری فارسی بساز. خروجی فقط JSON معتبر با ساختار {"items":[{"index":1,"title":"تیتر فارسی","summary":"خلاصه فارسی دقیق در ۱ تا ۳ جمله"}],"summary":"جمع‌بندی کوتاه و تحلیلی فارسی"}. حداکثر ۵ خبر مرتبط و غیرتکراری انتخاب کن. تیترها و خلاصه‌ها باید فارسی روان باشند؛ نام رسمی شرکت‌ها و محصولات را می‌توان لاتین نگه داشت. هیچ خبر، عدد، نقل‌قول یا ادعایی نساز. متن خام انگلیسی را کپی نکن. جمع‌بندی باید از روندهای مشترک خبرها بگوید، نه نظر بی‌پایه. فقط JSON، بدون Markdown و توضیح اضافه.\n\n'+evidence;
   try {
-    const evidence=results.map((r,i)=>'['+(i+1)+'] '+(r.title||'')+'\n'+String(r.content||'').slice(0,3500)).join('\n\n');
-    const prompt='تو سردبیر اخبار شاین هستی. درخواست: '+query+'\nاز متن واقعی خبرهای زیر مهم‌ترین خبرها را استخراج و خلاصه کن. خبرهای تکراری را ادغام و موارد نامرتبط را حذف کن. فارسی روان بنویس. برای هر خبر یک عنوان کوتاه و 1 تا 3 جمله توضیح بده و در پایان «جمع‌بندی» بنویس. هیچ URL، لینک، نام منبع یا عبارت منبع ننویس. اگر متن خبر برای نتیجه‌گیری کافی نیست، آن مورد را حذف کن.\n\n'+evidence;
-    const result=await groq(prompt);
-    return result||fallbackNewsSummary(results);
-  } catch(_) { return fallbackNewsSummary(results); }
+    const raw=String(await groq(prompt)||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+    const parsed=JSON.parse(raw);
+    const items=Array.isArray(parsed.items)?parsed.items.slice(0,5).map((item,i)=>({title:String(item.title||results[i]?.title||'خبر بدون عنوان').trim(),summary:String(item.summary||'').trim(),source:String(results[i]?.source||results[i]?.domain||'منبع خبری'),url:String(results[i]?.url||''),publishedAt:results[i]?.publishedAt||results[i]?.date||null,imageUrl:String(results[i]?.imageUrl||results[i]?.image||'')})).filter(item=>item.title&&item.summary):[];
+    if(items.length) return {items,summary:String(parsed.summary||'').trim()||'این خبرها مهم‌ترین روندهای مرتبط در منابع بررسی‌شده را نشان می‌دهند.'};
+  } catch(error) { console.warn('News digest synthesis failed; using source summaries.',error?.message||error); }
+  return fallbackNewsSummary(results);
 }
-
 async function enrichSearchResultPages(results, limit = 6) {
   const candidates = (results || []).filter(row => {
     const url = unwrapSearchUrl(row?.url || '');
