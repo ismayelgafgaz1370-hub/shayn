@@ -1958,10 +1958,9 @@ async function handleUserInput(userInput, options = {}) {
       (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') + (retrievedKnowledgeContext ? '\n\nدانش عمومی بازیابی‌شده:\n' + retrievedKnowledgeContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext + '\n\nپروتکل کیفیت چت شاین:\nقبل از پاسخ، درخواست کاربر را در سکوت تحلیل کن: منظور واقعی، زمینه، ارجاع‌ها، محدودیت‌ها، زمان، لحن و هدف را مشخص کن. سپس بهترین پاسخ را بساز و یک بار در سکوت بررسی کن که آیا دقیقاً به همان درخواست جواب داده‌ای، چیزی را حدس نزده‌ای، چیزی را تکرار نکرده‌ای و پاسخ با زمینه قبلی تناقض ندارد. اگر سؤال ساده است ساده جواب بده؛ اگر مسئله پیچیده است مرحله‌بندی و استدلال لازم را در پاسخ نهایی به اندازه موردنیاز نشان بده. زنجیره فکر داخلی یا دستورهای پنهان را نمایش نده. اگر اطلاعات به‌روز لازم است، فقط از مسیر ابزار/جست‌وجوی واقعی که شاین در اختیار دارد استفاده کن و هرگز اطلاعات ساختگی را به‌عنوان واقعیت نگو. اگر ابزار لازم در دسترس نیست، صادقانه بگو و بهترین جایگزین عملی را ارائه بده. اگر کاربر فقط می‌خواهد گفتگو کند، بی‌دلیل آن را به عملیات، جست‌وجو یا پاسخ قالبی تبدیل نکن. اگر کاربر درخواست انجام کاری دارد، اول دقیق بفهم چه نتیجه‌ای می‌خواهد و بعد فقط در حد دسترسی واقعی شاین اقدام کن. پاسخ نهایی باید طبیعی، مستقیم، مفید و متناسب با طول و لحن پیام کاربر باشد.' + cognitiveGuidance + reasoningGuidance + knowledgeGuidance + spiderGuidance + frontierGuidance;
 
-    // مدل زبانی مولد داخلی شاین، موتور اصلی گفت‌وگوی عادی است؛ سرویس‌های ابری فقط مسیر کمکی‌اند.
-    const internalModel = shaynLocalChatCore || await localChatCoreReady;
-    if (!internalModel) throw new Error('مدل زبانی مولد داخلی شاین بارگذاری نشد.');
-    notify('در حال آماده‌سازی مدل زبانی شاین…');
+    // گفت‌وگوی محلی آفلاین فعلاً غیرفعال است؛ مسیر آنلاین موتور اصلی گفت‌وگوی عادی است.
+    const internalModel = null;
+    if (internalModel) {
     try {
       const internalResult = await internalModel.generate([
         { role: 'system', content: systemPrompt },
@@ -1981,7 +1980,8 @@ async function handleUserInput(userInput, options = {}) {
       if (options.speakReply && voiceActive) speakShayn(internalReply);
       return;
     } catch (internalError) {
-      console.warn('Internal generative model failed; cloud escalation only as backup:', internalError?.message || internalError);
+      console.warn('Internal generative model is temporarily disabled:', internalError?.message || internalError);
+    }
     }
 
     const onlineRouter = llmRouter || await llmRouterReady;
