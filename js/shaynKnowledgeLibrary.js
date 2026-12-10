@@ -80,6 +80,13 @@ const forbiddenKnowledgeMap={
 
 
 
+
+const HUMAN_KNOWLEDGE_LIBRARY_MAP={
+ coverage:'broad human knowledge',
+ domains:['sciences','medicine','engineering','technology','law','economics','history','philosophy','religion','arts','languages','education','business','finance','navigation','sports','research methods'],
+ retrievalRule:'Use curated summaries and metadata locally; retrieve authoritative full details when needed. Respect copyright, safety and jurisdiction.',
+ evidence:'Prefer primary sources, official standards, peer-reviewed research and authoritative institutions.'
+};
 const detailedSportsKnowledge={
  football:{rules:'IFAB Laws of the Game and competition-specific regulations',domains:['tactics','formations','coaching','scouting','analytics','fitness','goalkeeping','set pieces','youth','women','futsal','beach'],metrics:['goals','assists','xG','xA','shots','key passes','progressive actions','pressures','recoveries']},
  chess:{domains:['rules','openings','middlegames','endgames','tactics','strategy','calculation','positional play','pawn structures','analysis'],formats:['classical','rapid','blitz','bullet','correspondence'],data:['PGN','FIDE ratings','tournament results','opening statistics'],principle:'separate human theory from engine evaluation and current event data'},
@@ -103,7 +110,7 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:307,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,globalLawReligionNavigationSports,detailedSportsKnowledge,
+ id:'shayn-knowledge-library',version:317,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,globalLawReligionNavigationSports,detailedSportsKnowledge,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
   const pool=works.concat(restrictedWorks).concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
