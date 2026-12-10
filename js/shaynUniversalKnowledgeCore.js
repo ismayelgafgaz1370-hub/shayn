@@ -19,6 +19,26 @@ const DOMAINS=[
 ];
 import { shaynKnowledgeLibrary } from './shaynKnowledgeLibrary.js?v=301';
 
+
+const KNOWLEDGE_PROFILES={
+ 'astronomy':{subjects:['celestial mechanics','stars','galaxies','black holes','cosmology','exoplanets','observational methods'],methods:['observation','spectroscopy','photometry','astrometry','orbital dynamics','statistical inference'],rule:'Use physical evidence and distinguish established observations from hypotheses.'},
+ 'world-history':{subjects:['civilizations','states','empires','wars','trade','migration','technology','culture','politics','economics'],methods:['chronology','primary sources','archaeology','historiography','comparative history'],rule:'Treat borders, names and political entities as time-dependent and distinguish evidence from later interpretation.'},
+ 'country-history':{subjects:['origins','dynasties','colonial periods','independence','constitutions','wars','economy','society','culture','modern politics'],methods:['national archives','primary documents','archaeology','demography','historiography'],rule:'Cover predecessor states and changing borders rather than projecting current borders backward.'},
+ 'religion':{subjects:['scriptures','theology','rituals','ethics','institutions','sects','history','mysticism','comparative religion'],methods:['textual criticism','historical analysis','comparative study','anthropology'],rule:'Separate scripture, tradition, interpretation, historical evidence and academic scholarship.'},
+ 'esotericism':{subjects:['hermeticism','alchemy','mysticism','symbolism','divination','occult literature','folklore'],methods:['history of ideas','textual study','anthropology','cultural history'],rule:'Present supernatural claims as beliefs or historical claims unless supported by reliable scientific evidence.'},
+ 'sports-science':{subjects:['exercise physiology','biomechanics','kinesiology','nutrition','psychology','strength and conditioning','injury prevention','performance analysis'],methods:['controlled studies','measurement','statistics','load monitoring','biomechanical analysis'],rule:'For medical or high-risk advice, prioritize evidence-based guidance and individual professional assessment.'},
+ 'science':{subjects:['mathematics','physics','chemistry','biology','earth science','computer science'],methods:['hypothesis testing','measurement','experimentation','mathematical modeling','statistics'],rule:'Distinguish empirical evidence, model assumptions and uncertainty.'}
+};
+function knowledgeFor(query){
+ const q=clean(query).toLocaleLowerCase();
+ const hits=[];
+ for(const [id,p] of Object.entries(KNOWLEDGE_PROFILES)){
+  const terms=[id,...p.subjects,...p.methods].map(x=>x.toLocaleLowerCase());
+  if(terms.some(t=>q.includes(t)||q.includes(t.replace(/-/g,' ')))) hits.push({domain:id,...p});
+ }
+ return hits.length?hits:[{domain:'general',subjects:[],methods:[],rule:'Separate facts, inference and assumptions; verify important claims.'}];
+}
+
 const SOURCE_GROUPS=[
  {id:'official',priority:1,patterns:[/\.gov(?:\.|$)/i,/\.int(?:\.|$)/i,/who\.int/i,/un\.org/i,/worldbank\.org/i,/imf\.org/i,/nasa\.gov/i,/noaa\.gov/i,/ietf\.org/i,/w3\.org/i,/ecma-international\.org/i,/iso\.org/i,/openai\.com/i,/anthropic\.com/i,/deepmind\.google/i,/microsoft\.com/i,/aws\.amazon\.com/i]},
  {id:'primary-research',priority:2,patterns:[/arxiv\.org/i,/pubmed\.ncbi\.nlm\.nih\.gov/i,/europepmc\.org/i,/crossref\.org/i,/openalex\.org/i,/doi\.org/i]},
@@ -53,10 +73,11 @@ function expandQuery(query,opts={}){
 }
 function buildPolicy(query,sources=[],opts={}){
  const ranked=rankSources(sources);
- const domains=domainHints(query);
+ const domains=[...new Set([...domainHints(query),...knowledgeFor(query).map(x=>x.domain)])];
  return {
   target:100,domains,sourceCount:ranked.length,topSources:ranked.slice(0,12),
   expandedQueries:expandQuery(query,opts),
+  knowledgeProfiles:knowledgeFor(query),
   requirements:[
    'پرسش را به زیرموضوع‌ها تقسیم کن و هیچ بخش را جا نینداز.',
    'دانش پایدار را از داده زنده جدا کن.',
@@ -70,7 +91,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:304,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:305,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
