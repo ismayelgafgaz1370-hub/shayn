@@ -15,7 +15,7 @@ const DOMAINS=[
  'construction','architecture','medicine-evidence','nutrition','environment','transport',
  'travel','food','culture','art','literature','music','film','sports','games','consumer-tech',
  'products','shopping','local-services','news','geopolitics','iran','middle-east','world',
- 'religion','ethics','open-source','github','standards','regulations','patents','science-news'
+ 'religion','ethics','open-source','github','standards','regulations','patents','science-news','restricted-books','censorship-history','banned-literature','controversial-works','forbidden-knowledge-history'
 ];
 import { shaynKnowledgeLibrary } from './shaynKnowledgeLibrary.js?v=301';
 
@@ -37,6 +37,8 @@ const KNOWLEDGE_PROFILES={
  'sports-science':{subjects:['exercise physiology','biomechanics','kinesiology','nutrition','psychology','strength and conditioning','injury prevention','performance analysis'],methods:['controlled studies','measurement','statistics','load monitoring','biomechanical analysis'],rule:'For medical or high-risk advice, prioritize evidence-based guidance and individual professional assessment.'},
  'philosophy':{subjects:[...PHILOSOPHY_LOGIC.philosophy,...PHILOSOPHY_LOGIC.traditions],methods:['conceptual analysis','argument analysis','thought experiments','historical interpretation'],rule:'Separate philosophical argument from empirical fact and identify premises and assumptions.'},
  'logic':{subjects:PHILOSOPHY_LOGIC.logic,methods:['formalization','proof','counterexample','truth tables','semantic analysis'],rule:'Check validity, soundness, assumptions and quantifiers before accepting a conclusion.'},
+
+ 'restricted-knowledge':{subjects:['censorship history','banned books','suppressed literature','controversial publications','political censorship','religious censorship','scientific controversies','samizdat','underground publishing','book bans','library restrictions'],methods:['bibliographic research','censorship history','archival research','textual criticism','comparative law','historiography'],rule:'Treat banned status as a historical/legal fact tied to a place and time; distinguish the reason for restriction from the truth or falsity of the work.'},
  'science':{subjects:['mathematics','physics','chemistry','biology','earth science','computer science'],methods:['hypothesis testing','measurement','experimentation','mathematical modeling','statistics'],rule:'Distinguish empirical evidence, model assumptions and uncertainty.'}
 };
 function knowledgeFor(query){
@@ -101,7 +103,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:306,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:307,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
