@@ -44,12 +44,38 @@ async function detectBackends(client){
 }
 
 function getDeviceProfile(caps){
-  const cores=Number(navigator.hardwareConcurrency||2);
-  const memory=Number(navigator.deviceMemory||0);
+  const cores=Math.max(1,Number(navigator.hardwareConcurrency||2));
+  const memory=Math.max(0,Number(navigator.deviceMemory||0));
   const strongGpu=!!caps.webgpu && !!caps.shaderF16;
-  if(strongGpu && cores>=8 && memory>=8) return {tier:'high',model:'janus-pro-1b'};
-  if(caps.webgpu && (cores>=4 || memory>=4)) return {tier:'balanced',model:'sd-turbo'};
-  return {tier:'compatibility',model:'sd-turbo'};
+  const score=(strongGpu?5:0)+(caps.webgpu?3:0)+(memory>=8?3:memory>=4?2:1)+(cores>=12?3:cores>=8?2:cores>=4?1:0);
+
+  if(score>=10) return {
+    tier:'ultra',
+    model:'janus-pro-1b',
+    promptSuffix:'high detail, refined lighting, realistic materials, intricate details, professional image quality'
+  };
+  if(score>=7) return {
+    tier:'high',
+    model:'sd-turbo',
+    promptSuffix:'high detail, refined lighting, realistic materials, crisp professional image'
+  };
+  if(score>=4) return {
+    tier:'balanced',
+    model:'sd-turbo',
+    promptSuffix:'detailed, clean lighting, sharp subject'
+  };
+  return {
+    tier:'compatibility',
+    model:'sd-turbo',
+    promptSuffix:'clear subject, clean composition'
+  };
+}
+
+function getGenerationProfile(profile, options={}){
+  const requested=String(options.quality||'auto').toLowerCase();
+  if(requested==='low') return {tier:'compatibility',suffix:'clear subject, clean composition'};
+  if(requested==='high' && profile.tier==='compatibility') return {tier:'compatibility',suffix:'detailed, clean lighting, sharp subject'};
+  return {tier:profile.tier,suffix:profile.promptSuffix};
 }
 
 async function loadModel(client, caps, profile){
@@ -72,10 +98,13 @@ async function loadModel(client, caps, profile){
 
     if(load?.ok){
       activeModel=model;
-      activeQualityTier=model==='janus-pro-1b' ? 'high' : profile.tier;
-      activeBackend=model==='janus-pro-1b' ? 'webgpu' : (caps.webgpu ? 'webgpu' : 'wasm');
+      activeQualityTier=model==='janus-pro-1b' ? 'ultra' : profile.tier;
+      activeBackend=load?.backendUsed || (model==='janus-pro-1b' ? 'webgpu' : (caps.webgpu ? 'webgpu' : 'wasm'));
       loaded=true;
       return;
+    }
+    if(model!==attempts[attempts.length-1]){
+      try{ await client.unload(); }catch{}
     }
     lastReason=load?.message||load?.reason||lastReason;
   }
@@ -96,18 +125,26 @@ export async function shaynLocalImageGeneration(prompt, options={}){
 
   if(!loaded){
     const caps=await detectBackends(client);
+    const profile=getDeviceProfile(caps);
     if(!caps.webgpu && !caps.wasm){
       throw makeError('این دستگاه هیچ backend قابل استفاده‌ای برای اجرای محلی مدل تصویر شاین ندارد.','local-backend');
     }
-    await loadModel(client,caps,getDeviceProfile(caps));
+    await loadModel(client,caps,profile);
   }
+
+  const caps=await detectBackends(client);
+  const profile=getDeviceProfile(caps);
+  const generationProfile=getGenerationProfile(profile,options);
+  const qualityPrompt=generationProfile.suffix
+    ? cleanPrompt+', '+generationProfile.suffix
+    : cleanPrompt;
 
   const seed=Number.isFinite(Number(options.seed))
     ? Number(options.seed)
     : Math.floor(Math.random()*2147483647);
 
   const {promise}=client.generate(
-    {model:activeModel,prompt:cleanPrompt,seed},
+    {model:activeModel,prompt:qualityPrompt,seed},
     ()=>{},
     {busyPolicy:'queue',debounceMs:0}
   );
@@ -130,6 +167,8 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     provider:'Shayn Core Local Image Engine',
     model:activeModel,
     qualityTier:activeQualityTier,
+    requestedQuality:String(options.quality||'auto'),
+    deviceTier:generationProfile.tier,
     backend:activeBackend,
     output:[dataUrl],
     urls:[dataUrl],
