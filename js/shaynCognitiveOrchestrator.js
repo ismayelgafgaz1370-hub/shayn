@@ -11,6 +11,7 @@ const freshnessPatterns=[/امروز|الان|فعلی|لحظه.?ای|آخرین
 const domainPatterns=[
  ['law',/قانون|قوانین|حقوق|ماده قانون|دادگاه|جرم|قرارداد|مالیات|مهاجرت|تابعیت|قانون اساسی|حقوق بشر|law|legal|legislation|court|contract|tax|immigration/i],
  ['navigation',/مسیریابی|مسیر|آدرس|مختصات|نقشه|راه|رانندگی|پیاده|دوچرخه|مترو|اتوبوس|قطار|پرواز|مسیریابی|navigation|route|routing|map|directions|coordinates|transit/i],
+ ['chess',/شطرنج|شطرنجی|فیده|گشایش|آخر بازی|مات|پات|شطرنج آنلاین|chess|FIDE|opening|middlegame|endgame|checkmate|/i],
  ['sports',/ورزش|فوتبال|بسکتبال|والیبال|تنیس|شنا|دوومیدانی|دوچرخه|بوکس|کشتی|رزمی|ژیمناستیک|وزنه|گلف|کریکت|راگبی|هاکی|موتورسواری|المپیک|پارالمپیک|esports|sport|football|basketball|tennis|swimming|athletics|boxing|wrestling|golf|cricket|rugby|hockey|motorsport/i],
  ['restricted-knowledge',/کتاب ممنوعه|کتاب.?های ممنوع|کتاب سانسور|سانسور|ممنوعه|سرکوب ادبی|آثار ممنوع|ادبیات ممنوع|تبلیغات سیاسی|سامیزدات|سانسورشده|banned book|censored|forbidden knowledge|restricted literature|samizdat/i],
  ['philosophy',/فلسفه|متافیزیک|معرفت.?شناسی|اخلاق|زیبایی.?شناسی|فلسفه علم|فلسفه ذهن|فلسفه زبان|فلسفه دین|فلسفه سیاسی|اگزیستانسیالیسم|پدیدارشناسی|فلسفه تحلیلی|فلسفه اسلامی|فلسفه یونان|philosophy|metaphysics|epistemology|ethics/i],
@@ -76,7 +77,7 @@ function qualityGate(answer,userText,meta={}){
  return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:289,
+ version:290,
  frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
