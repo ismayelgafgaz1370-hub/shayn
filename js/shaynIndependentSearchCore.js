@@ -1,4 +1,4 @@
-// Shayn Independent Search Core v2100
+// Shayn Independent Search Core v2107
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
