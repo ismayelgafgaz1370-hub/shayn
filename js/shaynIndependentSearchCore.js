@@ -105,15 +105,14 @@ async function publicSiteSearch(q,n,site,source,patterns){
   const rows=[]; const re=patterns;
   for(const m of html.matchAll(re)){
     const title=clean(m[2]||'').replace(/<[^>]+>/g,' '); const u=m[1]||'';
-    if(title&&/^https?:\\/\\//i.test(u)) rows.push({title,url:canonicalUrl(u),description:'نتیجه عمومی از '+source,content:q,authority:16,source,type:'video'});
+    if(title&&/^https?:\/\//i.test(u)) rows.push({title,url:canonicalUrl(u),description:'نتیجه عمومی از '+source,content:q,authority:16,source,type:'video'});
     if(rows.length>=n)break;
   }
   return normalizeRows(rows,source);
 }
-async function youtubeSearch(q,n){return publicSiteSearch(q,n,'youtube.com','YouTube',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?youtube\\.com\\/(?:watch\\?v=[^"']+|shorts\\/[^"']+))["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,title:clean(r.title.replace(/<[^>]+>/g,' ')),type:'video'})));}
-async function aparatSearch(q,n){return publicSiteSearch(q,n,'aparat.com','Aparat',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?aparat\\.com\\/[^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
-async function instagramSearch(q,n){return publicSiteSearch(q,n,'instagram.com','Instagram',/<a[^>]+href=["'](https?:\\/\\/(?:www\\.)?instagram\\.com\\/(?:p|reel|tv)\\/[^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
-
+async function youtubeSearch(q,n){return publicSiteSearch(q,n,'youtube.com','YouTube',/<a[^>]+href=["'](https?:\/\/(?:www\.)?youtube\.com\/(?:watch\?v=[^"']+|shorts\/[^"']+))["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,title:clean(r.title.replace(/<[^>]+>/g,' ')),type:'video'})));}
+async function aparatSearch(q,n){return publicSiteSearch(q,n,'aparat.com','Aparat',/<a[^>]+href=["'](https?:\/\/(?:www\.)?aparat\.com\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
+async function instagramSearch(q,n){return publicSiteSearch(q,n,'instagram.com','Instagram',/<a[^>]+href=["'](https?:\/\/(?:www\.)?instagram\.com\/(?:p|reel|tv)\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
 async function commonsImages(q,n){const d=await requestJsonPublic('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrnamespace=6&gsrlimit='+Math.min(20,Math.max(1,n))+'&prop=imageinfo&iiprop=url|mime&iiurlwidth=1200&format=json&origin=*',10000);const pages=Object.values(d.query?.pages||{});return normalizeRows(pages.map(x=>{const info=x.imageinfo?.[0]||{};const imageUrl=info.thumburl||info.url||'';return {title:String(x.title||'').replace(/^File:/i,''),url:info.descriptionurl||('https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(x.title||''))),imageUrl,mime:info.mime||'image/jpeg',type:'image',description:'تصویر از Wikimedia Commons',content:q,authority:24,source:'Wikimedia Commons'} }).filter(x=>/^https?:\/\//i.test(x.imageUrl)),'Wikimedia Commons')}
 async function vimeoSearch(q,n){return publicSiteSearch(q,n,'vimeo.com','Vimeo',/<a[^>]+href=["'](https?:\/\/(?:www\.)?vimeo\.com\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
 async function dailymotionSearch(q,n){return publicSiteSearch(q,n,'dailymotion.com','Dailymotion',/<a[^>]+href=["'](https?:\/\/(?:www\.)?dailymotion\.com\/video\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
