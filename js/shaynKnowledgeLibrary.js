@@ -55,6 +55,29 @@ const expandedDomains={
  sourcePolicy:['canonical primary texts when public domain or legally licensed','scholarly references','academic publications','official institutions','cross-tradition comparison','clearly labeled summaries for copyrighted works']
 };
 
+
+// v305: historically restricted/controversial works catalog.
+// This stores metadata and concise summaries, not pirated full texts or operationally dangerous manuals.
+const restrictedWorks=[
+ {title:'The Protocols of the Elders of Zion',category:'forged political text',status:'historically exposed as a forgery',topics:['antisemitism','propaganda','conspiracy history'],access:'historical-summary',note:'Study as a documented example of fabricated propaganda, not as factual evidence.'},
+ {title:'Mein Kampf',category:'extremist political propaganda',status:'historical primary source with extensive critical scholarship',topics:['Nazi ideology','propaganda','20th-century history'],access:'historical-summary',note:'Use critically and historically; distinguish description of ideology from endorsement.'},
+ {title:'The Anarchist Cookbook',category:'controversial manual',status:'restricted/controversial in some contexts',topics:['counterculture','publishing history','censorship'],access:'bibliographic-summary',note:'Store historical/bibliographic context only; do not reproduce harmful operational instructions.'},
+ {title:'The Satanic Bible',category:'religious/occult controversy',status:'controversial religious text',topics:['Satanism','religious studies','occult history'],access:'critical-summary',note:'Analyze as a religious/cultural text and distinguish doctrine from empirical claims.'},
+ {title:'The Turner Diaries',category:'extremist fiction',status:'banned/restricted in some contexts and associated with extremist propaganda',topics:['extremism','propaganda','political fiction'],access:'historical-summary',note:'Study its historical influence and propaganda mechanisms without reproducing recruitment material.'},
+ {title:'Ulysses',author:'James Joyce',category:'censorship history',status:'historically banned/obscene in some jurisdictions',topics:['modernist literature','literary censorship','obscenity law'],access:'historical-summary'},
+ {title:'Lady Chatterley’s Lover',author:'D. H. Lawrence',category:'censorship history',status:'historically prosecuted/restricted in multiple jurisdictions',topics:['literary censorship','obscenity law','publishing history'],access:'historical-summary'},
+ {title:'The Grapes of Wrath',author:'John Steinbeck',category:'censorship history',status:'historically challenged/banned in some places',topics:['literature','labor history','book challenges'],access:'historical-summary'},
+ {title:'1984',author:'George Orwell',category:'censorship history',status:'frequently challenged or restricted in various contexts',topics:['dystopian literature','political censorship','surveillance'],access:'summary-and-analysis'},
+ {title:'Brave New World',author:'Aldous Huxley',category:'censorship history',status:'frequently challenged or restricted in various contexts',topics:['dystopian literature','censorship','social control'],access:'summary-and-analysis'},
+ {title:'Fahrenheit 451',author:'Ray Bradbury',category:'censorship literature',status:'itself frequently challenged',topics:['book censorship','dystopia','literary history'],access:'summary-and-analysis'},
+ {title:'The Satanic Verses',author:'Salman Rushdie',category:'religious/political controversy',status:'subject to major censorship and controversy in multiple countries',topics:['religion','literature','free expression','censorship history'],access:'critical-summary'},
+ {title:'The Naked Lunch',author:'William S. Burroughs',category:'literary censorship',status:'historically restricted/prosecuted in some jurisdictions',topics:['beat literature','obscenity law','censorship'],access:'historical-summary'}
+];
+const forbiddenKnowledgeMap={
+ categories:['banned books','censorship','book challenges','suppressed publications','samizdat','underground presses','political propaganda','religious controversy','scientific controversies','extremist literature','obscenity law','state censorship','wartime censorship','colonial censorship'],
+ principles:['record who restricted a work, where and when','separate censorship status from factual accuracy','identify propaganda, forgery and pseudoscience explicitly','preserve competing historical interpretations','do not reproduce copyrighted full texts without a lawful source','do not include harmful operational instructions merely because a work is controversial']
+};
+
 const knowledgePrinciples=[
  'در هر پاسخ، واقعیت، استنباط و فرض را جدا کن.',
  'برای ادعاهای متغیر، تاریخ داده و منبع را بررسی کن.',
@@ -67,12 +90,12 @@ const knowledgePrinciples=[
 ];
 
 export const shaynKnowledgeLibrary={
- id:'shayn-knowledge-library',version:304,targetCoverage:100,works,knowledgePrinciples,expandedDomains,
+ id:'shayn-knowledge-library',version:305,targetCoverage:100,works,restrictedWorks,forbiddenKnowledgeMap,knowledgePrinciples,expandedDomains,
  search(query=''){
   const q=String(query||'').toLocaleLowerCase();
-  const pool=works.concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
+  const pool=works.concat(restrictedWorks).concat(Object.entries(expandedDomains).flatMap(([k,v])=>[{title:k,author:'domain-map',era:'knowledge-domain',topics:[k,...(v.fields||[]),...(v.traditions||[]),...(v.sports||[])],access:'knowledge-map',summary:JSON.stringify(v)}]));
   return pool.filter(w=>[w.title,w.author,...w.topics,w.summary].join(' ').toLocaleLowerCase().includes(q));
  },
- status(){return {version:this.version,works:this.works.length,principles:this.knowledgePrinciples.length,expandedDomains:Object.keys(this.expandedDomains).length,targetCoverage:this.targetCoverage};}
+ status(){return {version:this.version,works:this.works.length,restrictedWorks:this.restrictedWorks.length,principles:this.knowledgePrinciples.length,expandedDomains:Object.keys(this.expandedDomains).length,targetCoverage:this.targetCoverage};}
 };
 if(typeof window!=='undefined') window.shaynKnowledgeLibrary=shaynKnowledgeLibrary;
