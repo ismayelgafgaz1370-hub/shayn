@@ -1,4 +1,4 @@
-// Shayn Independent Search Core v2000
+// Shayn Independent Search Core v2100
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2000, DB_NAME='shayn-independent-search-v17', STORE='documents';
+ const VERSION=2100, DB_NAME='shayn-independent-search-v18', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -65,6 +65,20 @@ async function requestJsonPublic(url,timeoutMs=11000){
   }
 }
 function stripHtml(x){return clean(String(x).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&'))}
+function decodeNewsEntities(value){
+ return String(value||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip|euro|pound|copy|reg);/gi,(m,k)=>{
+  const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“',ndash:'–',mdash:'—',hellip:'…',euro:'€',pound:'£',copy:'©',reg:'®'};
+  if(k[0]==='#'){const n=k[1]?.toLowerCase()==='x'?parseInt(k.slice(2),16):parseInt(k.slice(1),10);try{return Number.isFinite(n)&&n>0&&n<=0x10ffff?String.fromCodePoint(n):' '}catch(_){return ' '}}
+  return named[k.toLowerCase()]||m;
+ }).replace(/&#?[a-z0-9]+;/gi,' ');
+}
+function cleanNewsText(value){
+ let s=decodeNewsEntities(stripHtml(String(value||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'')));
+ s=s.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFD]/g,' ').replace(/\\s+/g,' ').trim();
+ if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(s))return '';
+ return s;
+}
+
 function scoreResult(row,q){const qt=tokens(q),set=new Set(tokens([row.title,row.content,row.description].filter(Boolean).join(' ')));let score=qt.reduce((n,x)=>n+(set.has(x)?8:0),0);const title=clean(row.title).toLocaleLowerCase(),query=clean(q).toLocaleLowerCase();if(title===query)score+=45;if(title.includes(query)||query.includes(title))score+=20;score+=Number(row.authority||0);if(row.publishedAt){const age=Math.max(0,(Date.now()-new Date(row.publishedAt).getTime())/86400000);score+=Math.max(0,15-Math.min(15,age/30))}return score}
 function dedupe(rows){const seen=new Set(),out=[],titleBuckets=new Map();for(const r of rows){const key=canonicalUrl(r.url)||clean(r.title).toLocaleLowerCase();if(!key||seen.has(key))continue;const tk=tokens(r.title||'').slice(0,12).join(' ');let duplicate=false;if(tk&&titleBuckets.has(tk)){const prev=titleBuckets.get(tk);const a=new Set(tokens(prev)),b=new Set(tokens(r.title||''));const inter=[...a].filter(x=>b.has(x)).length,union=new Set([...a,...b]).size;if(union&&inter/union>=0.82)duplicate=true;}if(duplicate)continue;seen.add(key);if(tk)titleBuckets.set(tk,r.title||'');out.push(r)}return out}
 
@@ -120,11 +134,11 @@ function parseFeedXml(xml,source,n=30){
  return normalizeRows(blocks.map(m=>{
   const x=m[2],linkTag=x.match(/<link\b([^>]*)\/?>/i),href=linkTag?.[1]?.match(/href=["']([^"']+)["']/i)?.[1]||'';
   const link=unbox(get(x,'link'))||href;
-  const title=unbox(get(x,'title'));
-  const desc=unbox(get(x,'description')||get(x,'summary')||get(x,'content'));
+  const title=cleanNewsText(unbox(get(x,'title')));
+  const desc=cleanNewsText(unbox(get(x,'description')||get(x,'summary')||get(x,'content')));
   const date=unbox(get(x,'pubDate')||get(x,'published')||get(x,'updated')||get(x,'dc:date'));
   return {title,url:link,description:desc,content:desc,publishedAt:date,authority:24};
- }).filter(x=>x.title||x.url),source);
+ }).filter(x=>x.title||x.url),source).filter(x=>!isCorruptNewsRow(x));
 }
 async function fetchRssFeed(url,source,n=30){
  let last;
@@ -132,26 +146,38 @@ async function fetchRssFeed(url,source,n=30){
  try{
   const api='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(url);
   const data=await requestJsonPublic(api,11000);
-  const rows=normalizeRows((data.items||[]).slice(0,n).map(x=>({title:x.title||'',url:x.link||'',description:stripHtml(x.description||''),content:stripHtml(x.content||x.description||''),publishedAt:x.pubDate||'',authority:24})),source);
+  const rows=normalizeRows((data.items||[]).slice(0,n).map(x=>({title:cleanNewsText(x.title||''),url:x.link||'',description:cleanNewsText(x.description||''),content:cleanNewsText(x.content||x.description||''),publishedAt:x.pubDate||'',authority:24})),source).filter(x=>!isCorruptNewsRow(x));
   if(rows.length)return rows;
   throw new Error('RSS conversion returned no entries');
  }catch(e){throw new Error((last?.message||'RSS fetch failed')+' | RSS2JSON: '+(e?.message||String(e)))}
 }
 async function directRss(url,source,n=20){return fetchRssFeed(url,source,n)}
 function newsTopicTokens(q){
- const base=tokens(q),s=clean(q).toLocaleLowerCase();
- const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
- const aliases=crypto?['crypto','cryptocurrency','bitcoin','btc','ethereum','eth','tether','usdt','blockchain','stablecoin','altcoin','defi','web3','رمزارز','ارز','دیجیتال']: [];
+ const s=clean(q).toLocaleLowerCase();
  const generic=new Set(['خبر','اخبار','آخرین','امروز','جدیدترین','latest','news','breaking','today','current','2026','the','and']);
- return [...new Set([...base.filter(t=>!generic.has(t)),...aliases])];
+ const base=tokens(q).filter(t=>!generic.has(t));
+ const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
+ if(crypto)base.push('cryptocurrency','bitcoin','ethereum','tether','usdt','blockchain','stablecoin','defi','web3');
+ return [...new Set(base)];
 }
 function newsTopicMatch(row,q){
- const wanted=new Set(newsTopicTokens(q));
- if(!wanted.size)return true;
- const hay=new Set(tokens([row.title,row.description,row.content].join(' ')));
- if([...wanted].some(t=>hay.has(t)))return true;
- const raw=String([row.title,row.description,row.content].join(' ')).toLocaleLowerCase();
- return /ارز دیجیتال|رمزارز|bitcoin|ethereum|crypto|blockchain|stablecoin|defi|web3|بیت.?کوین|اتریوم|تتر/i.test(raw)&&/ارز دیجیتال|رمزارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر/i.test(String(q));
+ const s=clean(q).toLocaleLowerCase();
+ const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
+ const text=cleanNewsText([row.title,row.description,row.content].join(' ')).toLocaleLowerCase();
+ if(!crypto)return true;
+ const explicit=/رمزارز|ارز دیجیتال|cryptocurrency|crypto|bitcoin|btc|ethereum|eth|tether|usdt|blockchain|stablecoin|defi|web3|بیت.?کوین|اتریوم|تتر/i;
+ if(!explicit.test(text))return false;
+ const specific=tokens(text),wanted=new Set(newsTopicTokens(q));
+ const hits=[...wanted].filter(t=>specific.includes(t));
+ return hits.length>=1||explicit.test(text);
+}
+function isCorruptNewsRow(row){
+ const title=cleanNewsText(row?.title||''),body=cleanNewsText(row?.description||row?.content||'');
+ if(title.length<8||/[?]{3,}|�/.test(title))return true;
+ if(/^[\W\d_]+$/.test(title))return true;
+ const visible=(title+' '+body).trim();
+ if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(visible))return true;
+ return false;
 }
 function isNewsSource(row){return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Google News RSS|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block)$/i.test(String(row?.source||''));}
 async function directRssViaPublicGateway(url,source,n=20){return fetchRssFeed(url,source,n)}
@@ -261,12 +287,12 @@ export const shaynIndependentSearchCore={
     const variants=adaptiveVariants(q);if(variants.length>1&&!news){addJob('Multi-query Wikipedia',async()=>{const parts=await Promise.all(variants.slice(1,4).map(v=>wikipedia(v,12).catch(()=>[])));return parts.flat()});}if(variants.length>1&&news){addJob('Multi-query GDELT',async()=>{const parts=await Promise.all(variants.slice(0,3).map(v=>gdelt(v,Math.min(50,Math.max(12,requested))).catch(()=>[])));return parts.flat()})}
     const settled=await runParallelSearchJobs(jobs),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const rows=Array.isArray(x.value)?x.value:[];live.push(...rows);diagnostics.push({source:jobs[i].name,status:'success',count:rows.length});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)})});
-    const local=await allDocs(5000);const corpusForDf=[...local,...live];rebuildTermDf(corpusForDf);await buildLocalIndex(local);const localIds=localCandidateIds(q);let normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));if(news)normalized=normalized.filter(r=>isNewsSource(r));domainStats(normalized);rebuildTermDf(normalized);
+    const local=await allDocs(5000);const corpusForDf=[...local,...live];rebuildTermDf(corpusForDf);await buildLocalIndex(local);const localIds=localCandidateIds(q);let normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));if(news)normalized=normalized.filter(r=>isNewsSource(r)&&!isCorruptNewsRow(r)&&newsTopicMatch(r,q));domainStats(normalized);rebuildTermDf(normalized);
     const sourceGroups=[...new Set(normalized.map(r=>sourceGroup(r.source)))].map(g=>normalized.filter(r=>sourceGroup(r.source)===g)).filter(Boolean);
     const fused=reciprocalRankFusion(sourceGroups.length?sourceGroups:[normalized]);
     const ranked=dedupe(fused.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+(localIds.get(r.id||canonicalUrl(r.url))||0)*6+freshnessScore(r,q)+temporalBoost(r,q)+(news?newsFreshness(r,q)+newsRelevance(r,q)+newsSourceTrust(r)+newsPenalty(r):0)}))).sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?12:18);
-    const final=dedupe(enriched.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+bm25Score(r,q,Math.max(100,normalized.length))+freshnessScore(r,q)+temporalBoost(r,q)+entityMatch(r,q)*10+semanticCoverage(r,q)+phraseMatch(r,q)+fieldBoost(r,q)+domainReputation(r)+authorityConfidence(r)+sourceHealthBoost(r)+domainRisk(r)+urlQuality(r)+(news?newsFreshness(r,q)+newsRelevance(r,q)+newsSourceTrust(r)+newsPenalty(r):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
+    const final=dedupe(enriched.filter(r=>!news||(!isCorruptNewsRow(r)&&newsTopicMatch(r,q))).map(r=>({...r,searchScore:enhancedQualityScore(r,q)+bm25Score(r,q,Math.max(100,normalized.length))+freshnessScore(r,q)+temporalBoost(r,q)+entityMatch(r,q)*10+semanticCoverage(r,q)+phraseMatch(r,q)+fieldBoost(r,q)+domainReputation(r)+authorityConfidence(r)+sourceHealthBoost(r)+domainRisk(r)+urlQuality(r)+(news?newsFreshness(r,q)+newsRelevance(r,q)+newsSourceTrust(r)+newsPenalty(r):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
     const contradictions=contradictionSignals(final,q);const diversityBonus=sourceDiversityBonus(final);const result={ok:final.length>0,query:q,results:final.map(r=>({...r,provenance:provenance(r)})),providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,diagnostics,deepSearch:requested>20,requested,independent:true,live:true,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',intent,temporalIntent:temporalIntent(q),queryVariants:adaptiveVariants(q),evidenceClusters:evidenceClusters(final,q),contradictions,sourceDiversityBonus:diversityBonus,sourceHealth:sourceHealthSnapshot(),rankingSignals:['bm25','phraseMatch','fieldBoost','semanticCoverage','domainReputation','authorityConfidence','sourceHealth','domainRisk','freshness','authority','diversity'],sourceFailures:[...SOURCE_FAILURE_STREAK.entries()].filter(([,n])=>n>0).map(([source,failures])=>({source,failures})),answer:calibratedAnswer(q,final,news),cacheHit:false};cacheSet(cacheKey,result);return result;
   },
