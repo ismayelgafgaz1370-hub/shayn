@@ -2016,6 +2016,19 @@ async function handleUserInput(userInput, options = {}) {
       { role: 'user', content: originalUserInput }
     ], {});
     const assistantReply = normalizeAssistantText(onlineResult?.text || '');
+    const fiveStarQuality = fiveStar?.scoreAnswer?.(assistantReply, originalUserInput, fiveStarPlan || { classification:{}, reasoning:{}, liveKnowledge:{} }, fiveStarEvidence?.evidence || []) || { pass: !!assistantReply, score: assistantReply ? 100 : 0, issues: [] };
+    if (!fiveStarQuality.pass && fiveStarPlan?.classification?.needsEvidence) {
+      const retryPrompt = systemPrompt + '\n\nپاسخ اولیه از دروازه پنج‌ستاره عبور نکرد. بدون نمایش زنجیره فکر، پاسخ را با تمرکز بر شواهد، تازگی، اعداد و رفع ایرادهای زیر بازسازی کن: ' + fiveStarQuality.issues.join('، ');
+      const retry = await onlineRouter.generate([{ role:'system', content:retryPrompt }, { role:'user', content:originalUserInput }], {}).catch(()=>null);
+      const retryReply = normalizeAssistantText(retry?.text || '');
+      const retryQuality = fiveStar?.scoreAnswer?.(retryReply, originalUserInput, fiveStarPlan, fiveStarEvidence?.evidence || []) || { pass: !!retryReply, score: retryReply ? 100 : 0, issues: [] };
+      if (retryReply && retryQuality.score >= fiveStarQuality.score) {
+        renderMessages(retryReply, 'agent');
+        if (shaynCore) await shaynCore.rememberConversation('assistant', retryReply);
+        if (options.speakReply && voiceActive) speakShayn(retryReply);
+        return;
+      }
+    }
     renderMessages(assistantReply || 'مدل داخلی و مسیر کمکی آنلاین پاسخی تولید نکردند.', assistantReply ? 'agent' : 'system_error');
     if (shaynCore && assistantReply) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive && assistantReply) speakShayn(assistantReply);
