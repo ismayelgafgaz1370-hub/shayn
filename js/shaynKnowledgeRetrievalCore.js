@@ -1,7 +1,8 @@
 // Shayn Knowledge Retrieval Core v360
 // Multi-source retrieval layer: local corpus + authoritative public indexes + freshness.
 // It never pretends that a domain profile itself is a knowledge corpus.
-const CACHE_PREFIX='shayn.retrieval.v2:';
+const FAST_RETRIEVAL_POLICY={cacheTtlMs:120000,maxResults:12,parallel:true,fastPathSimpleQueries:true};
+ CACHE_PREFIX='shayn.retrieval.v2:';
 const clean=v=>String(v??'').normalize('NFKC').trim();
 const fa=q=>/[\u0600-\u06ff]/.test(q)?'fa':'en';
 function cacheGet(k){try{const x=JSON.parse(localStorage.getItem(CACHE_PREFIX+k)||'null');return x&&Date.now()-x.time<21600000?x.data:null}catch(_){return null}}
@@ -16,7 +17,7 @@ async function pubmed(q,n){const s=await req('https://eutils.ncbi.nlm.nih.gov/en
 function score(r,q){const terms=clean(q).toLocaleLowerCase().split(/\s+/).filter(x=>x.length>2);const text=(r.title+' '+r.description+' '+r.excerpt).toLocaleLowerCase();return Number(r.authority||0)+terms.reduce((n,t)=>n+(text.includes(t)?5:0),0)+(r.title?.toLocaleLowerCase().includes(clean(q).toLocaleLowerCase())?20:0)}
 function dedupe(rows){const seen=new Set();return rows.filter(r=>{const k=(r.url||r.title).toLocaleLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true})}
 export const shaynKnowledgeRetrievalCore={
- id:'shayn-knowledge-retrieval-core',version:360,
+ id:'shayn-knowledge-retrieval-core',version:370,
  async search(query,options={}){
   const q=clean(query);if(!q)return{ok:false,results:[],sources:[],diagnostics:[]};
   const key=q.toLocaleLowerCase(),cached=cacheGet(key);if(cached)return{...cached,cached:true};
