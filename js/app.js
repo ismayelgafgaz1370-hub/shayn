@@ -1137,7 +1137,17 @@ function localSearchTranslationFallback(input) {
     [/whether they're your kindred spirit/gi, 'چه هم‌فکر و هم‌روح شما باشند'],
     [/\s+Here is the latest news on daily trends and events impacting Bitcoin price,\s*/gi, ' '],
     [/\s+DeFi,\s*/gi, ' دیفای، '],
-    [/\s+Web3\s*/gi, ' وب۳ ']
+    [/\s+Web3\s*/gi, ' وب۳ '],
+    [/\band\b/gi, ' و '],
+    [/\bthe\b/gi, ''],
+    [/\bis\b/gi, 'است'],
+    [/\bHere\b/gi, 'اینجا'],
+    [/\blatest\b/gi, 'آخرین'],
+    [/\bnews\b/gi, 'اخبار'],
+    [/\btrends\b/gi, 'روندها'],
+    [/\bevents\b/gi, 'رویدادها'],
+    [/\bimpacting\b/gi, 'اثرگذار بر'],
+    [/^\s*\+\s*$/gm, ''],
 
   ];
   for (const [pattern,value] of replacements) text = text.replace(pattern,value);
