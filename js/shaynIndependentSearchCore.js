@@ -36,13 +36,43 @@ async function safeSource(name,fn){let last=null;for(let i=0;i<FAST_SEARCH_POLIC
 
 async function directRss(url,source,n=20){const xml=await requestText(url,7000);const items=[...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,n).map(m=>{const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\s\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').trim();return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate')||get('dc:date'),authority:24};});return normalizeRows(items,source)}
 async function directNewsSources(q,n){const feeds=[['TechCrunch','https://techcrunch.com/feed/'],['Ars Technica','https://feeds.arstechnica.com/arstechnica/index'],['The Verge','https://www.theverge.com/rss/index.xml'],['BBC Technology','https://feeds.bbci.co.uk/news/technology/rss.xml']];const key=tokens(q);const rows=[];const settled=await Promise.allSettled(feeds.map(([name,url])=>directRss(url,name,Math.max(20,n))));settled.forEach((r,i)=>{if(r.status==='fulfilled'){const matched=r.value.filter(v=>{const hay=tokens([v.title,v.content].join(' '));return key.length<2||key.some(k=>hay.includes(k));});rows.push(...(matched.length?matched:r.value).slice(0,n));}});return rows}
-function expandNewsQuery(q){let s=clean(q);const map=[['ارز دیجیتال','cryptocurrency crypto digital assets'],['رمزارز','cryptocurrency crypto'],['بیت کوین','bitcoin btc'],['بیت‌کوین','bitcoin btc'],['اتریوم','ethereum eth'],['تتر','tether usdt'],['آخرین اخبار','latest news'],['اخبار','news'],['امروز','today'],['ایران','Iran'],['آمریکا','United States USA']];for(const [a,b] of map)if(s.includes(a))s+=' '+b;return s}
+function expandNewsQuery(q){let s=clean(q);const map=[['ارز دیجیتال','cryptocurrency crypto digital assets'],['رمزارز','cryptocurrency crypto'],['بیت کوین','bitcoin btc'],['بیت‌کوین','bitcoin btc'],['اتریوم','ethereum eth'],['تتر','tether usdt'],['ارز','currency dollar euro rial toman exchange rate forex'],['دلار','dollar usd exchange rate'],['یورو','euro eur exchange rate'],['آخرین اخبار','latest news'],['اخبار','news'],['امروز','today'],['ایران','Iran'],['آمریکا','United States USA']];for(const [a,b] of map)if(s.includes(a))s+=' '+b;return s}
 function diversify(rows){const counts=new Map();return [...rows].sort((a,b)=>{const pa=counts.get(a.source)||0,pb=counts.get(b.source)||0;return (Number(b.searchScore||0)-Math.min(pb,4)*2)-(Number(a.searchScore||0)-Math.min(pa,4)*2)}).map(r=>{counts.set(r.source,(counts.get(r.source)||0)+1);return r})}
 async function enrichTop(rows,limit=18){const top=rows.slice(0,Math.max(0,Math.min(24,limit)));const enriched=await Promise.all(top.map(async row=>{const url=canonicalUrl(row.url);if(!/^https?:/i.test(url))return row;try{const html=await requestText(url,7000);const text=stripHtml(html);const meta=html.match(/<meta[^>]+(?:name|property)=[\"'](?:description|og:description)[\"'][^>]+content=[\"']([^\"']+)[\"'][^>]*>/i)?.[1]||'';return {...row,url,content:clean((row.content||'')+' '+meta+' '+text.slice(0,7000)).slice(0,9000),articleFetched:true}}catch(_){return row}}));const map=new Map(enriched.map(r=>[canonicalUrl(r.url),r]));return rows.map(r=>map.get(canonicalUrl(r.url))||r)}
 function isResearch(q){return /doi|paper|research|article|مقاله|پژوهش|علمی|دانشگاه|تحقیق/i.test(q)}
 function isNews(q){return /خبر|اخبار|امروز|آخرین|latest|news|breaking|2026/i.test(q)}
 function isCode(q){return /code|کد|javascript|python|api|error|خطا|programming/i.test(q)}
-function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||'').trim().length>40).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع عمومی زنده جمع‌آوری و با توجه به تازگی و ارتباط مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content).slice(0,260)).join('\\n')}
+function isCurrencyNews(q){return /ارز|دلار|یورو|پوند|درهم|ریال|تومان|نرخ ارز|بازار ارز|exchange rate|currency|forex|usd|eur|gbp|aed|rial/i.test(q)}
+function newsTopicTerms(q){
+  if(isCurrencyNews(q)) return ['ارز','دلار','یورو','پوند','درهم','ریال','تومان','نرخ','currency','dollar','euro','pound','dirham','rial','usd','eur','gbp','aed','forex'];
+  if(/رمزارز|ارز دیجیتال|کریپتو|bitcoin|بیت.?کوین|ethereum|اتریوم|tether|تتر|crypto/i.test(q)) return ['رمزارز','ارز دیجیتال','کریپتو','بیت کوین','bitcoin','btc','ethereum','اتریوم','eth','tether','تتر','usdt','crypto'];
+  return tokens(q).filter(x=>!['خبر','اخبار','آخرین','امروز','latest','news','today','breaking'].includes(x));
+}
+function normalizeNewsDate(value){
+  const s=clean(value);
+  if(!s)return '';
+  if(/^\\d{8}T\\d{6}Z?$/.test(s)){
+    const m=s.match(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/);
+    if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();
+  }
+  const d=new Date(s); return Number.isFinite(d.getTime())?d.toISOString():'';
+}
+function filterNewsRows(rows,q){
+  const terms=new Set(newsTopicTerms(q).map(x=>x.toLocaleLowerCase()));
+  const now=Date.now();
+  return rows.filter(r=>{
+    const title=clean(r.title).toLocaleLowerCase(), body=clean(r.description||r.content).toLocaleLowerCase(), hay=title+' '+body;
+    const topic=[...terms].some(t=>hay.includes(t));
+    if(!topic)return false;
+    const d=normalizeNewsDate(r.publishedAt);
+    if(d){
+      const ageH=(now-new Date(d).getTime())/3600000;
+      if(ageH>72)return false;
+    }
+    return true;
+  });
+}
+function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||r.description||'').trim().length>20).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع زنده جمع‌آوری و بر اساس ارتباط موضوعی و تازگی مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content||r.description).slice(0,260)).join('\\n')}
 export const shaynIndependentSearchCore={
  version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
  async search(q,options={}){
@@ -51,15 +81,16 @@ export const shaynIndependentSearchCore={
     const news=isNews(q),research=isResearch(q),code=isCode(q),queryForNews=news?expandNewsQuery(q):q;
     const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
     addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));addJob('DuckDuckGo Instant',()=>duckDuckGo(q,Math.min(25,Math.max(8,requested))));
-    if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(12,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(30,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(queryForNews,Math.min(40,Math.max(10,requested))));}
+    if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(12,requested))));if(isCurrencyNews(q)){addJob('Google News Iran currency',()=>googleNewsRss('ارز دلار یورو تومان ریال ایران site:irna.ir OR site:isna.ir OR site:tasnimnews.com OR site:mehrnews.com',Math.min(40,Math.max(15,requested))));addJob('GDELT Iran currency',()=>gdelt('Iran (currency OR dollar OR euro OR rial OR toman)',Math.min(100,Math.max(20,requested))));}addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(30,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(queryForNews,Math.min(40,Math.max(10,requested))));}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
     if(code){addJob('Stack Overflow',()=>stackExchange(q,Math.min(100,Math.max(10,requested))));addJob('GitHub Public Repositories',()=>githubSearch(q,Math.min(100,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(q,Math.min(100,Math.max(10,requested))));}
     const settled=await Promise.allSettled(jobs.map(x=>safeSource(x.name,x.fn))),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const s=x.value;live.push(...(s.rows||[]));diagnostics.push({source:s.name,status:s.status,count:(s.rows||[]).length,error:s.error||null});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)});});
     const local=await allDocs(5000),normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));
-    const ranked=dedupe(normalized).map(r=>({...r,searchScore:scoreResult(r,q)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)+(news&&/GDELT/i.test(r.source)?4:0)})).sort((a,b)=>b.searchScore-a.searchScore);
+    const candidateRows=news?filterNewsRows(normalized,q):normalized;
+    const ranked=dedupe(candidateRows).map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&/GDELT|Google News/i.test(r.source)?4:0)+(news&&isCurrencyNews(q)&&/ارز|دلار|یورو|ریال|تومان|currency|dollar|euro|rial/i.test(clean(r.title))?18:0)}}).sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
-    const final=dedupe(enriched.map(r=>({...r,searchScore:scoreResult(r,q)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
+    const final=dedupe(enriched.map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&isCurrencyNews(q)&&/ارز|دلار|یورو|ریال|تومان|currency|dollar|euro|rial/i.test(clean(r.title))?18:0)}})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
     const successfulLiveSources=diagnostics.filter(x=>x.status==='success'&&Number(x.count)>0).length;return {ok:final.length>0,query:q,results:final,providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,successfulSources:successfulLiveSources,diagnostics,deepSearch:requested>20,requested,independent:true,live:successfulLiveSources>0,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',freshness:news?'live-news-priority':'live-public-web',answer:extractiveAnswer(q,final,news)};
   },
