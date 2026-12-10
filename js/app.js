@@ -32,6 +32,8 @@ let shaynUniversalKnowledgeCore = null;
 const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=300').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
+let shaynGpuPoolManager = null;
+const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=1').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
