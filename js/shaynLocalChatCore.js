@@ -71,7 +71,7 @@ export const shaynLocalChatCore = {
     });
     this.ready = true;
     return result;
-  }
+  },
   status() {
     return {
       id: this.id,
