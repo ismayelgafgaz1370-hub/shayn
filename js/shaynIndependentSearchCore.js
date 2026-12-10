@@ -22,7 +22,7 @@ async function runParallelSearchJobs(jobs,budgetMs=6500){
  settled.timedOut=completed===false;
  return settled;
 }
-const VERSION=2112, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
+const VERSION=2113, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -144,6 +144,14 @@ async function vimeoSearch(q,n){return publicSiteSearch(q,n,'vimeo.com','Vimeo',
 async function dailymotionSearch(q,n){return publicSiteSearch(q,n,'dailymotion.com','Dailymotion',/<a[^>]+href=["'](https?:\/\/(?:www\.)?dailymotion\.com\/video\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'video'})));}
 async function redditSearch(q,n){return publicSiteSearch(q,n,'reddit.com','Reddit',/<a[^>]+href=["'](https?:\/\/(?:www\.)?reddit\.com\/r\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
 async function pinterestSearch(q,n){return publicSiteSearch(q,n,'pinterest.com','Pinterest',/<a[^>]+href=["'](https?:\/\/(?:www\.)?pinterest\.com\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
+async function wikipediaPeople(q,n=40){
+ const query=clean(q).replace(/^(اطلاعات|زندگینامه|بیوگرافی|زندگی|درباره|who is|biography|profile)\\s*/i,'');
+ const langs=['fa','en','ar','tr','es','fr','de','it','pt','ru','ja','ko','zh'];
+ const settled=await Promise.allSettled(langs.map(lang=>requestJsonPublic('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(query)+'&limit='+Math.min(10,Math.max(4,Math.ceil(n/langs.length))),9000)));
+ const rows=[];
+ settled.forEach((res,i)=>{if(res.status==='fulfilled')for(const page of (res.value.pages||[])){const key=page.key||page.title||'';rows.push({title:page.title||key,url:key?'https://'+langs[i]+'.wikipedia.org/wiki/'+encodeURIComponent(String(key).replace(/ /g,'_')):'',description:clean(page.description||''),content:clean(String(page.excerpt||'').replace(/<[^>]+>/g,' ')),authority:24,source:'Wikipedia '+langs[i].toUpperCase()});}});
+ return normalizeRows(rows,'Wikipedia People').slice(0,n);
+}
 async function wikipedia(q,n){const lang=/[\u0600-\u06ff]/.test(q)?'fa':'en';const d=await requestJson('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit='+n);return normalizeRows((d.pages||[]).map(p=>({title:p.title,url:p.key?'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(String(p.key).replace(/ /g,'_')):'',description:p.description,content:String(p.excerpt||'').replace(/<[^>]+>/g,' '),authority:18})),'Wikipedia')}
 async function wikidataPeople(q,n=30){
  const terms=clean(q).replace(/^(اطلاعات|زندگینامه|بیوگرافی|زندگی|درباره|who is|biography|profile)\\s*/i,'');
@@ -520,6 +528,7 @@ export const shaynIndependentSearchCore={
     if(/pinterest|پینترست/i.test(q)) addJob('Pinterest',()=>pinterestSearch(q,Math.min(10,Math.max(4,requested))));
     if(/ورزش|فوتبال|بسکتبال|تنیس|والیبال|sport|football|soccer|basketball|tennis|olympic|المپیک/i.test(q)) addJob('TheSportsDB',()=>sportsSearch(q,Math.min(30,Math.max(8,requested))));
     if(/فوتبالیست|بازیکن فوتبال|مربی فوتبال|footballer|soccer player|football player|coach/i.test(q)) addJob('Wikidata Football People',()=>footballPeopleSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/فوتبالیست|بازیکن فوتبال|مربی فوتبال|footballer|soccer player|football player|coach|اطلاعات.*شخص|زندگینامه|بیوگرافی|چهره مشهور|افراد مشهور|بازیگر|actor|actress|celebrity/i.test(q)) addJob('Wikipedia People Multilingual',()=>wikipediaPeople(q,Math.min(40,Math.max(12,requested))));
     if(/فیلم|سینما|سریال|بازیگر|movie|film|cinema|tv show|series|actor/i.test(q)) addJob('TVmaze',()=>tvMazeSearch(q,Math.min(30,Math.max(8,requested))));
     if(/بازیگر|هنرمند|کارگردان|ستاره سینما|actor|actress|director|film star/i.test(q)) addJob('Wikidata Actors',()=>actorPeopleSearch(q,Math.min(30,Math.max(8,requested))));
     if(/موسیقی|آهنگ|خواننده|album|song|music|artist/i.test(q)) addJob('MusicBrainz',()=>musicBrainzSearch(q,Math.min(30,Math.max(8,requested))));
