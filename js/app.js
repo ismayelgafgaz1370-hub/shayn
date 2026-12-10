@@ -54,6 +54,30 @@ async function syncBuildMarkerToIndependentSearchVersion(){
   } catch (_) {}
 }
 window.addEventListener('DOMContentLoaded', syncBuildMarkerToIndependentSearchVersion);
+async function initShaynGpuPoolPanel(){
+  const manager=await shaynGpuPoolReady;
+  const statusEl=document.getElementById('gpuPoolStatus');
+  const providersEl=document.getElementById('gpuPoolProviders');
+  const refreshBtn=document.getElementById('gpuPoolRefresh');
+  if(!manager||!statusEl||!providersEl)return;
+  const render=()=>{
+    const s=manager.snapshot();
+    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین از '+s.totals.workers+' Worker ثبت‌شده · '+s.totals.providers+' Provider آماده';
+    providersEl.innerHTML=s.providers.map(p=>{
+      const count=p.registeredWorkers;
+      const label=count?('🟢 '+count+' Worker'):('⚪ بدون Worker');
+      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(127,127,127,.08)"><span>'+p.name+'</span><small>'+label+'</small></div>';
+    }).join('');
+  };
+  refreshBtn?.addEventListener('click',async()=>{
+    refreshBtn.disabled=true; statusEl.textContent='در حال بررسی Workerها…';
+    await manager.refreshWorkers().catch(()=>[]);
+    render(); refreshBtn.disabled=false;
+  });
+  render();
+}
+window.addEventListener('DOMContentLoaded',initShaynGpuPoolPanel);
+
 
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
