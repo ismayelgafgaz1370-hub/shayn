@@ -114,11 +114,11 @@ async function githubSearch(q,n){const d=await requestJson('https://api.github.c
 async function hackerNews(q,n){const d=await requestJson('https://hn.algolia.com/api/v1/search?query='+encodeURIComponent(q)+'&tags=story&hitsPerPage='+Math.min(100,n),9000);return normalizeRows((d.hits||[]).map(x=>({title:x.title||'',url:x.url||('https://news.ycombinator.com/item?id='+x.objectID),description:x.story_text||'',content:x.story_text||x.title||'',publishedAt:x.created_at,authority:20})),'Hacker News')}
 function parseFeedXml(xml,source,n=30){
  const raw=String(xml||'');
- const blocks=[...raw.matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)].slice(0,n);
- const get=(x,k)=>x.match(new RegExp('<'+k+'(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/'+k+'>','i'))?.[1]||'';
- const unbox=v=>stripHtml(String(v||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'"));
+ const blocks=[...raw.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0,n);
+ const get=(x,k)=>x.match(new RegExp('<'+k+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'';
+ const unbox=v=>stripHtml(String(v||'').replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'"));
  return normalizeRows(blocks.map(m=>{
-  const x=m[2],linkTag=x.match(/<link\\b([^>]*)\\/?>/i),href=linkTag?.[1]?.match(/href=["']([^"']+)["']/i)?.[1]||'';
+  const x=m[2],linkTag=x.match(/<link\b([^>]*)\/?>/i),href=linkTag?.[1]?.match(/href=["']([^"']+)["']/i)?.[1]||'';
   const link=unbox(get(x,'link'))||href;
   const title=unbox(get(x,'title'));
   const desc=unbox(get(x,'description')||get(x,'summary')||get(x,'content'));
