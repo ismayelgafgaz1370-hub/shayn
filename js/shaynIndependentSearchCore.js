@@ -5,7 +5,7 @@
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
 const FAST_SEARCH_POLICY={cacheTtlMs:0,maxParallel:10,earlyStopOnStrongSource:false,sourceTimeoutMs:9000,retries:2};
- const VERSION=389, DB_NAME='shayn-independent-search-v2', STORE='documents';
+ const VERSION=390, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
