@@ -1877,11 +1877,12 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
 
 async function shaynUnifiedBrainAnswer(userText, webData){
   const core=shaynServices || await shaynCoreReady;
-  let memoryContext='',shortTerm='',longTerm='';
+  let memoryContext='',shortTerm='',longTerm='',legacyMemory='';
   try{
     if(core?.getMemoryContext) memoryContext=String(await core.getMemoryContext(userText,{maxItems:18})||'');
     if(core?.getShortTermContext) shortTerm=String(await core.getShortTermContext(10)||'');
     if(core?.getLongTermContext) longTerm=String(await core.getLongTermContext(userText,12)||'');
+    if(core?.getUnifiedMemoryContext) legacyMemory=String(await core.getUnifiedMemoryContext(userText,{maxItems:40})||'');
   }catch(_){}
   const results=Array.isArray(webData?.results)?webData.results.slice(0,10):[];
   const webContext=results.map((r,i)=>'['+(i+1)+'] '+String(r.title||'')+'\n'+String(r.content||r.description||'').slice(0,1800)+'\nمنبع: '+String(r.source||r.domain||'')+'\n'+String(r.url||'')).join('\n\n');
@@ -1894,7 +1895,7 @@ async function shaynUnifiedBrainAnswer(userText, webData){
     'پاسخ طبیعی، دقیق، منسجم و فارسی بده. لینک خام، فهرست خام نتایج جست‌وجو و عبارت‌های فنی موتور را نمایش نده.',
     '\nحافظه مرتبط شاین:\n'+(memoryContext||'ندارد'),
     '\nحافظه کوتاه‌مدت:\n'+(shortTerm||'ندارد'),
-    '\nدانش بلندمدت:\n'+(longTerm||'ندارد'),
+    '\nدانش بلندمدت:\n'+(longTerm||'ندارد'),\n    '\nحافظه‌های قبلی و لایه‌های متصل‌شده:\n'+(legacyMemory||'ندارد'),
     '\nاطلاعات اینترنتی تازه:\n'+(webContext||'برای این درخواست نتیجه وب در دسترس نبود.'),
     '\nدرخواست کاربر:\n'+userText
   ].join('\n');
