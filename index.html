@@ -32,6 +32,14 @@
   </script>
 </head>
 <body>
+<script>
+    // The visible test marker always follows the single build version above.
+    (()=>{try{
+      const build = document.querySelector('meta[name="shayn-build"]')?.content?.match(/\d+/)?.[0] || '';
+      const marker = document.getElementById('shaynBuildMarker');
+      if (marker && build) marker.textContent = build;
+    }catch(_) {}})();
+  </script>
   <div class="app" id="app">
 
     <aside class="sidebar" id="sidebar" aria-label="منوی کناری">
@@ -88,7 +96,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)">۵۸</div>
+        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
           <input type="url" id="proxyQuickInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/>
