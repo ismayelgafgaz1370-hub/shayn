@@ -58,6 +58,11 @@ const SOURCE_GROUPS=[
  {id:'community',priority:4,patterns:[/github\.com/i,/stackoverflow\.com/i,/reddit\.com/i]},
  {id:'general',priority:5,patterns:[]}
 ];
+const FULL_SPORTS_KNOWLEDGE={
+ football:{rules:['laws of the game','offside','fouls','cards','set pieces','VAR'],tactics:['formations','pressing','build-up','transitions','low block','high line','set-piece strategy'],analysis:['xG','xA','possession','pressing','passing networks','player roles','match analysis'],coverage:['club','national','women','youth','futsal','beach soccer']},
+ chess:{rules:['board and pieces','legal moves','check','checkmate','draws','castling','en passant','promotion','touch-move'],strategy:['opening principles','opening theory','middlegame plans','endgames','pawn structures','prophylaxis'],tactics:['fork','pin','skewer','discovered attack','double attack','sacrifice','zugzwang'],analysis:['PGN','notation','evaluation','engine-assisted analysis','time management'],coverage:['classical','rapid','blitz','bullet','correspondence','online','over-the-board']},
+ allSports:{scope:'all recognized sports and sporting activities',fields:['official rules','competition formats','positions and roles','technique','tactics','training','conditioning','sports nutrition','injury prevention','statistics','history','records','governance','coaching','performance analysis'],families:['team','racket','combat','athletics','aquatics','cycling','winter','gymnastics','strength','motorsport','precision','equestrian','board','action','multisport','adaptive/paralympic','esports']}
+};
 const LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE={
  laws:{scope:'all sovereign states and jurisdictions',subjects:['constitutional law','civil law','criminal law','administrative law','commercial law','contract law','labor law','family law','property law','tax law','corporate law','consumer law','intellectual property','privacy and data protection','immigration and nationality','traffic law','environmental law','international law','human rights'],rule:'Law is jurisdiction- and time-dependent; always identify country, jurisdiction, effective date and authoritative source.'},
  religions:{scope:'major and regional religious traditions',subjects:['scripture studies','theology','jurisprudence','ritual','ethics','history','denominations','comparative religion','religious law','mysticism'],rule:'Separate scripture, doctrine, tradition, historical scholarship and individual interpretation.'},
@@ -117,7 +122,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:309,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:310,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,fullSportsKnowledge:FULL_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
