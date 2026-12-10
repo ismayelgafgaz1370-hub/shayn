@@ -477,4 +477,85 @@ function understand(input, options={}) {
   };
 }
 
-export const colloquialUnderstanding={normalize:normalizeBasic,canonicalize:normalizeBasic,understand,extractEntities,extractKeywords};
+
+function translateToCore(input, options = {}) {
+  const result = understand(input, options);
+  const canonical = String(result.canonicalText || input || '').trim();
+  const semanticInstruction = [
+    'درخواست استانداردشده کاربر: ' + canonical,
+    result.semanticSummary ? 'برداشت معنایی: ' + result.semanticSummary : '',
+    result.reference?.candidate ? 'مرجع زمینه: ' + result.reference.candidate : '',
+    result.needsClarification ? 'هشدار: بخشی از درخواست مبهم است.' : ''
+  ].filter(Boolean).join('\n');
+  return {
+    ...result,
+    translatedText: canonical,
+    semanticInstruction
+  };
+}
+
+function translateFromCore(output, userInput = '', options = {}) {
+  let text = String(output ?? '').trim();
+  if (!text) return '';
+  const source = String(userInput || '').trim();
+  const style = detectConversationStyle(source, detectTone(source));
+
+  // Output-side translation: turn common formal Persian constructions into
+  // natural chat Persian without changing facts, numbers, names, URLs or intent.
+  const replacements = [
+    [/می‌توانم/g, 'می‌تونم'],
+    [/نمی‌توانم/g, 'نمی‌تونم'],
+    [/می‌خواهم/g, 'می‌خوام'],
+    [/نمی‌خواهم/g, 'نمی‌خوام'],
+    [/می‌شود/g, 'می‌شه'],
+    [/نمی‌شود/g, 'نمی‌شه'],
+    [/می‌باشد/g, 'هست'],
+    [/نمی‌باشد/g, 'نیست'],
+    [/در حال حاضر/g, 'الان'],
+    [/در صورت امکان/g, 'اگه بشه'],
+    [/در صورتی که/g, 'اگه'],
+    [/چگونه/g, 'چطوری'],
+    [/چه زمانی/g, 'کی'],
+    [/لطفاً/g, 'لطفاً'],
+    [/خواهید/g, 'می‌خوای'],
+    [/می‌خواهید/g, 'می‌خوای'],
+    [/خواهید بود/g, 'می‌شی'],
+    [/میتوانید/g, 'می‌تونید'],
+    [/می‌توانید/g, 'می‌تونید'],
+    [/نمی‌توانید/g, 'نمی‌تونید'],
+    [/امکان‌پذیر نیست/g, 'نمی‌شه'],
+    [/امکان پذیر نیست/g, 'نمی‌شه'],
+    [/اطلاع دهید/g, 'بگو'],
+    [/توضیح دهید/g, 'توضیح بده'],
+    [/ارسال کنید/g, 'بفرست'],
+    [/انجام دهید/g, 'انجام بده'],
+    [/بررسی کنید/g, 'بررسی کن'],
+    [/مشاهده کنید/g, 'ببین'],
+    [/قرار دارد/g, 'هست'],
+    [/قرار گرفته است/g, 'هست'],
+    [/می‌گردد/g, 'می‌شه'],
+    [/استفاده نمایید/g, 'استفاده کن'],
+    [/اقدام نمایید/g, 'اقدام کن'],
+    [/مورد بررسی قرار دهید/g, 'بررسی کن'],
+    [/با کمال میل/g, 'حتماً'],
+    [/در خدمت شما هستم/g, 'در خدمتم'],
+    [/خواهشمندم/g, 'لطفاً']
+  ];
+  if (style !== 'serious' && style !== 'polite') {
+    for (const [pattern, replacement] of replacements) text = text.replace(pattern, replacement);
+    text = text.replace(/^(?:سلام!\s*)?چه کمکی از دستم برمی‌آید[؟?]?$/u, 'بگو ببینم چی می‌خوای؟');
+    text = text.replace(/^(?:سلام!\s*)?چطور می‌توانم کمکتان کنم[؟?]?$/u, 'بگو ببینم چی کار داری؟');
+  }
+  return text.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export const colloquialUnderstanding={
+  normalize:normalizeBasic,
+  canonicalize:normalizeBasic,
+  understand,
+  extractEntities,
+  extractKeywords,
+  translateToCore,
+  translateFromCore
+};
+
