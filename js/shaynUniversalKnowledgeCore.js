@@ -18,6 +18,7 @@ const DOMAINS=[
  'religion','ethics','open-source','github','standards','regulations','patents','science-news','restricted-books','censorship-history','banned-literature','controversial-works','forbidden-knowledge-history'
 ];
 import { shaynKnowledgeLibrary } from './shaynKnowledgeLibrary.js?v=301';
+import { FRONTIER_LLM_KNOWLEDGE_ATLAS } from './shaynFrontierKnowledgeAtlas.js?v=1';
 
 
 
@@ -134,7 +135,7 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:320,target:100,knowledgeAtlas:HUMAN_KNOWLEDGE_ATLAS,qualityPolicy:KNOWLEDGE_QUALITY_POLICY,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,fullSportsKnowledge:FULL_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
+ id:'shayn-universal-knowledge-core',version:321,target:100,knowledgeAtlas:HUMAN_KNOWLEDGE_ATLAS,frontierLLMKnowledge:FRONTIER_LLM_KNOWLEDGE_ATLAS,qualityPolicy:KNOWLEDGE_QUALITY_POLICY,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,knowledgeProfiles:KNOWLEDGE_PROFILES,restrictedKnowledge:true,retrievalCorpus:RETRIEVAL_CORPUS,legalReligionNavigationSports:LEGAL_RELIGION_NAVIGATION_SPORTS_KNOWLEDGE,fullSportsKnowledge:FULL_SPORTS_KNOWLEDGE,knowledgeFor,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
  status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,atlasFamilies:Object.keys(HUMAN_KNOWLEDGE_ATLAS).length,measured:false};}
 };
