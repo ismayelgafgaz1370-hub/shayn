@@ -1154,6 +1154,25 @@ function localSearchTranslationFallback(input) {
 
   ];
   for (const [pattern,value] of replacements) text = text.replace(pattern,value);
+  text = text
+    .replace(/\bBitcoin\b/gi, 'بیت‌کوین')
+    .replace(/\bEthereum\b/gi, 'اتریوم')
+    .replace(/\bYahoo Finance\b/gi, 'یاهو فایننس')
+    .replace(/\bDerive\b/gi, 'دِرایو')
+    .replace(/\blong-toKEN\b/gi, 'لونگ‌توکن')
+    .replace(/\bOG Bitcoin miner\b/gi, 'ماینر قدیمی بیت‌کوین')
+    .replace(/\bBitcoin miner\b/gi, 'ماینر بیت‌کوین')
+    .replace(/\bcrypto today\b/gi, 'امروز بازار رمزارز')
+    .replace(/\bcrypto\b/gi, 'رمزارز')
+    .replace(/\bcryptocurrency\b/gi, 'ارز دیجیتال')
+    .replace(/\bmarket\b/gi, 'بازار')
+    .replace(/\bprice\b/gi, 'قیمت')
+    .replace(/\bminers?\b/gi, 'ماینر')
+    .replace(/\bexchange\b/gi, 'صرافی')
+    .replace(/\bsecurity\b/gi, 'امنیت')
+    .replace(/\bupgrade\b/gi, 'ارتقا')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
   return text;
 }
 
@@ -1174,7 +1193,7 @@ async function translateSearchReply(input) {
     .replace(/https?:\/\/[^\s<>]+/gi, protect)
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
     .replace(/`[^`\n]+`/g, protect)
-    .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Bitcoin|Ethereum|Shayn)\b/gi, protect)
+    .replace(/\b(?:BTC|ETH|USDT|USDC|API|AI|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect)
     .replace(/\b\d[\d.,:/%+-]*\b/g, protect);
   const chunks = [];
   let remaining = protectedText;
