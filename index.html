@@ -34,11 +34,11 @@
 <body>
 <script>
     // The visible test marker always follows the single build version above.
-    (()=>{try{
+    (()=>{const sync=()=>{try{
       const build = document.querySelector('meta[name="shayn-build"]')?.content?.match(/\d+/)?.[0] || '';
       const marker = document.getElementById('shaynBuildMarker');
       if (marker && build) marker.textContent = build;
-    }catch(_) {}})();
+    }catch(_) {}}; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',sync,{once:true}); else sync();})();
   </script>
   <div class="app" id="app">
 
