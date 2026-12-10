@@ -1694,13 +1694,28 @@ async function handleUserInput(userInput, options = {}) {
     );
     renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.', 'agent');
   } catch (error) {
-    renderMessages('موتور جست‌وجوی مستقل شاین نتیجه زنده‌ای برنگرداند؛ جزئیات خطا در عیب‌یابی ثبت شد.', 'system_error');
+    const raw = String(error?.message || error || 'خطای نامشخص');
+    const stack = String(error?.stack || '');
+    const isRegex = /regular expression|regex|Invalid regular expression/i.test(raw + ' ' + stack);
+    const loc = (stack.match(/(?:shaynIndependentSearchCore\.js|app\.js):(?:line\s*)?(\d+)(?::(\d+))?/i) || []);
+    const details = [
+      'خطای دقیق: ' + raw,
+      isRegex ? 'نوع خطا: خطای نحوی Regex در کد JavaScript' : 'نوع خطا: ' + (error?.name || 'JavaScript Error'),
+      loc[1] ? 'محل احتمالی: js/shaynIndependentSearchCore.js، خط ' + loc[1] + (loc[2] ? '، ستون ' + loc[2] : '') : 'محل خطا: مرورگر شماره خط/ستون را در stack برنگرداند.',
+      stack ? 'Stack: ' + stack.replace(/\s+/g,' ').slice(0,1200) : 'Stack: در دسترس نیست.',
+      'مرحله اجرا: Independent Search Only',
+      'درخواست کاربر: ' + originalUserInput,
+      'نتیجه تشخیصی: موتور مستقل قبل از تولید پاسخ متوقف شد.'
+    ];
+    renderMessages('موتور جست‌وجوی مستقل شاین اجرا نشد؛ گزارش دقیق خطا در عیب‌یابی ثبت شد.', 'system_error');
     saveDiagnosticReport({
-      title: 'تست مستقل موتور جست‌وجوی شاین',
-      message: error?.message || String(error),
+      title: 'تست مستقل موتور جست‌وجوی شاین — تشخیص دقیق',
+      message: details.join('\n'),
       request: originalUserInput,
       section: 'Independent Search Only',
-      path: 'js/shaynIndependentSearchCore.js'
+      path: 'js/shaynIndependentSearchCore.js',
+      provider: isRegex ? 'JavaScript Regex Parser' : 'Independent Search Core',
+      status: error?.name || 'ERROR'
     });
   } finally {
     renderTitle('گفتگوی جدید');
