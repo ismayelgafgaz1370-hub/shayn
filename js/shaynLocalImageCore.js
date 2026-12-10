@@ -1,8 +1,11 @@
 // Shayn Core local image generation.
-// Runs the open-weights model inside the user's browser via WebGPU; no image API,
-// agent, Replicate, Cloudflare or Pollinations request is used for inference.
+// Local-first browser inference: WebGPU when available, experimental WASM fallback otherwise.
+// No image API, agent, Replicate, Cloudflare or Pollinations request is used for inference.
 let clientPromise = null;
 let loaded = false;
+let activeBackend = null;
+
+const WASM_PATHS = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
 
 async function getClient(){
   if(!clientPromise){
@@ -21,41 +24,118 @@ function blobToDataUrl(blob){
   });
 }
 
+function makeError(message, endpoint='local-model'){
+  const e=new Error(message);
+  e.provider='Shayn Core Local Image Engine';
+  e.status=0;
+  e.endpoint=endpoint;
+  return e;
+}
+
+async function detectBackends(client){
+  const caps=await client.detect();
+  return {
+    webgpu:!!caps?.webgpu,
+    wasm:!!caps?.wasm,
+    shaderF16:!!caps?.shaderF16
+  };
+}
+
+async function loadLocalModel(client, caps){
+  const preferences=caps.webgpu ? ['webgpu','wasm'] : ['wasm'];
+  const load=await client.load('sd-turbo',{
+    backendPreference:preferences,
+    wasmPaths:WASM_PATHS,
+    wasmNumThreads:1,
+    wasmSimd:true
+  },()=>{});
+
+  if(!load?.ok){
+    const reason=load?.message||load?.reason||'unknown';
+    throw makeError(
+      caps.webgpu || caps.wasm
+        ? 'مدل تصویر داخلی شاین بارگذاری نشد: '+reason
+        : 'این دستگاه نه WebGPU قابل استفاده دارد و نه WASM مناسب برای اجرای مدل تصویر شاین.',
+      'local-backend'
+    );
+  }
+
+  activeBackend=caps.webgpu ? 'webgpu' : 'wasm';
+  loaded=true;
+}
+
 export async function shaynLocalImageGeneration(prompt, options={}){
-  if(!('gpu' in navigator)){
-    const e=new Error('موتور تصویر داخلی شاین به WebGPU نیاز دارد و در این دستگاه در دسترس نیست.');
-    e.provider='Shayn Core Local Image Engine'; e.status=0; e.endpoint='WebGPU'; throw e;
-  }
+  const cleanPrompt=String(prompt||'').trim();
+  if(!cleanPrompt) throw makeError('برای تولید تصویر باید توضیح تصویر وارد شود.','input');
+
   const client=await getClient();
+
   if(!loaded){
-    const caps=await client.detect();
-    if(!caps?.webgpu){
-      const e=new Error('WebGPU روی این دستگاه فعال نیست؛ موتور تصویر داخلی شاین نمی‌تواند مدل را اجرا کند.');
-      e.provider='Shayn Core Local Image Engine'; e.status=0; e.endpoint='WebGPU'; throw e;
+    const caps=await detectBackends(client);
+    if(!caps.webgpu && !caps.wasm){
+      throw makeError('این دستگاه هیچ backend قابل استفاده‌ای برای اجرای محلی مدل تصویر شاین ندارد.','local-backend');
     }
-    const load=await client.load('sd-turbo',{backendPreference:['webgpu']},()=>{});
-    if(!load?.ok){
-      const e=new Error('مدل تصویر داخلی شاین بارگذاری نشد: '+(load?.message||load?.reason||'unknown'));
-      e.provider='Shayn Core Local Image Engine'; e.status=0; e.endpoint='local-model'; throw e;
-    }
-    loaded=true;
+    await loadLocalModel(client,caps);
   }
-  const seed=Number.isFinite(Number(options.seed))?Number(options.seed):Math.floor(Math.random()*2147483647);
-  const {promise}=client.generate({prompt:String(prompt||'').trim(),seed},()=>{},{busyPolicy:'queue',debounceMs:0});
+
+  const seed=Number.isFinite(Number(options.seed))
+    ? Number(options.seed)
+    : Math.floor(Math.random()*2147483647);
+
+  const {promise}=client.generate(
+    {prompt:cleanPrompt,seed},
+    ()=>{},
+    {busyPolicy:'queue',debounceMs:0}
+  );
+
   const result=await promise;
+
   if(!result?.ok || !result.blob){
-    const e=new Error('موتور تصویر داخلی شاین تصویر تولید نکرد: '+(result?.message||result?.reason||'unknown'));
-    e.provider='Shayn Core Local Image Engine'; e.status=0; e.endpoint='local-model'; throw e;
+    const reason=result?.message||result?.reason||'unknown';
+    throw makeError(
+      'موتور تصویر داخلی شاین تصویر تولید نکرد: '+reason,
+      'local-model'
+    );
   }
+
   const dataUrl=await blobToDataUrl(result.blob);
-  return {id:'shayn_core_image_'+Date.now(),status:'succeeded',provider:'Shayn Core Local Image Engine',output:[dataUrl],urls:[dataUrl],local:true,timeMs:result.timeMs||0};
+
+  return {
+    id:'shayn_core_image_'+Date.now(),
+    status:'succeeded',
+    provider:'Shayn Core Local Image Engine',
+    backend:activeBackend,
+    output:[dataUrl],
+    urls:[dataUrl],
+    local:true,
+    timeMs:result.timeMs||0
+  };
 }
 
 export async function shaynLocalImageCapabilities(){
   try{
     const client=await getClient();
-    return {providers:['Shayn Core Local Image Engine'],primary:'Shayn Core Local Image Engine',fallback:[],ready:true,webgpu:!!(await client.detect())?.webgpu};
+    const caps=await detectBackends(client);
+    return {
+      providers:['Shayn Core Local Image Engine'],
+      primary:'Shayn Core Local Image Engine',
+      fallback:['WASM local inference'],
+      ready:caps.webgpu||caps.wasm,
+      webgpu:caps.webgpu,
+      wasm:caps.wasm,
+      shaderF16:caps.shaderF16,
+      activeBackend:activeBackend
+    };
   }catch(error){
-    return {providers:['Shayn Core Local Image Engine'],primary:'Shayn Core Local Image Engine',fallback:[],ready:false,error:error?.message||String(error)};
+    return {
+      providers:['Shayn Core Local Image Engine'],
+      primary:'Shayn Core Local Image Engine',
+      fallback:['WASM local inference'],
+      ready:false,
+      webgpu:false,
+      wasm:false,
+      activeBackend:null,
+      error:error?.message||String(error)
+    };
   }
 }
