@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2104, DB_NAME='shayn-independent-search-v23', STORE='documents';
+ const VERSION=2105, DB_NAME='shayn-independent-search-v24', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -360,10 +360,6 @@ async function metMuseumSearch(q,n=20){
 async function nasaSearch(q,n=20){
  const d=await requestJsonPublic('https://images-api.nasa.gov/search?q='+encodeURIComponent(q)+'&media_type=image,video&page_size='+Math.min(100,n),10000);
  return normalizeRows((d.collection?.items||[]).slice(0,n).map(x=>({title:x.data?.[0]?.title||'NASA media',url:x.links?.[0]?.href||'',description:clean(x.data?.[0]?.description||''),content:clean(x.data?.[0]?.description||x.data?.[0]?.title||''),publishedAt:x.data?.[0]?.date_created||'',authority:22,source:'NASA Images',type:x.data?.[0]?.media_type==='image'?'image':'video',imageUrl:x.links?.[0]?.href||undefined})),'NASA Images');
-}
-async function usgsSearch(q,n=20){
- const d=await requestJsonPublic('https://www.usgs.gov/search?search_api_fulltext='+encodeURIComponent(q),10000).catch(()=>null);
- return normalizeRows(d?[]:[],'USGS');
 }
 async function openFoodFactsSearch(q,n=20){
  const d=await requestJsonPublic('https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&json=1&page_size='+Math.min(100,n),10000);
