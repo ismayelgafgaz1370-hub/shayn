@@ -46,7 +46,7 @@ function isCurrencyNews(q){return /ارز|دلار|یورو|پوند|درهم|ر
 function newsTopicTerms(q){return tokens(q).filter(x=>!['خبر','اخبار','آخرین','امروز','latest','news','today','breaking'].includes(x))}
 function normalizeNewsDate(value){
   const s=clean(value); if(!s)return '';
-  if(/^\\d{8}T\\d{6}Z?$/.test(s)){const m=s.match(/^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})/);if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();}
+  if(/^\d{8}T\d{6}Z?$/.test(s)){const m=s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/);if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();}
   const d=new Date(s); return Number.isFinite(d.getTime())?d.toISOString():'';
 }
 function semanticNewsScore(row,q){
@@ -66,7 +66,7 @@ function rankByIntent(rows,q,news){
   return rows.map(r=>({...r,semanticScore:news?semanticNewsScore(r,q):0,searchScore:Number(r.searchScore||0)+(news?semanticNewsScore(r,q):0)}))
     .sort((a,b)=>b.searchScore-a.searchScore);
 }
-function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||r.description||'').trim().length>20).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع زنده جمع‌آوری و بر اساس ارتباط موضوعی و تازگی مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content||r.description).slice(0,260)).join('\\n')}
+function extractiveAnswer(q,rows,news=false){const usable=rows.filter(r=>String(r.content||r.description||'').trim().length>20).slice(0,6);if(!usable.length)return '';const lead=news?'آخرین نتایج مرتبط با «'+q+'» از چند منبع زنده جمع‌آوری و بر اساس ارتباط موضوعی و تازگی مرتب شده‌اند.':'نتایج مرتبط با «'+q+'» از چند منبع عمومی جمع‌آوری و بر اساس ارتباط و اعتبار مرتب شده‌اند.';return lead+'\n'+usable.slice(0,4).map((r,i)=>(i+1)+') '+clean(r.title||'بدون عنوان')+' — '+clean(r.content||r.description).slice(0,260)).join('\n')}
 export const shaynIndependentSearchCore={
  version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
  async search(q,options={}){
