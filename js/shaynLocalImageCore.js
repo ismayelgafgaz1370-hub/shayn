@@ -26,6 +26,37 @@ function blobToDataUrl(blob){
   });
 }
 
+function getResolutionProfile(deviceTier, options={}){
+  const requested=String(options.resolution||'auto').toLowerCase();
+  if(requested==='standard') return {label:'standard',width:512,height:512,scale:1};
+  if(requested==='high') return deviceTier==='ultra'||deviceTier==='high'
+    ? {label:'high',width:1024,height:1024,scale:2}
+    : {label:'high-compatible',width:768,height:768,scale:1.5};
+  if(requested==='ultra' && deviceTier==='ultra')
+    return {label:'ultra',width:1536,height:1536,scale:3};
+  if(deviceTier==='ultra') return {label:'ultra',width:1536,height:1536,scale:3};
+  if(deviceTier==='high') return {label:'high',width:1024,height:1024,scale:2};
+  if(deviceTier==='balanced') return {label:'balanced',width:768,height:768,scale:1.5};
+  return {label:'standard',width:512,height:512,scale:1};
+}
+
+async function upscaleImageBlob(blob, target){
+  if(target.scale===1) return blob;
+  const bitmap=await createImageBitmap(blob);
+  const canvas=document.createElement('canvas');
+  canvas.width=target.width;
+  canvas.height=target.height;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  if(!ctx) return blob;
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(bitmap,0,0,target.width,target.height);
+  bitmap.close();
+  return await new Promise((resolve,reject)=>{
+    canvas.toBlob(out=>out?resolve(out):reject(new Error('ارتقای وضوح تصویر انجام نشد.')),'image/png',0.95);
+  });
+}
+
 function makeError(message, endpoint='local-model'){
   const e=new Error(message);
   e.provider='Shayn Core Local Image Engine';
@@ -135,6 +166,7 @@ export async function shaynLocalImageGeneration(prompt, options={}){
   const caps=await detectBackends(client);
   const profile=getDeviceProfile(caps);
   const generationProfile=getGenerationProfile(profile,options);
+  const resolutionProfile=getResolutionProfile(generationProfile.tier,options);
   const qualityPrompt=generationProfile.suffix
     ? cleanPrompt+', '+generationProfile.suffix
     : cleanPrompt;
@@ -159,7 +191,8 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     );
   }
 
-  const dataUrl=await blobToDataUrl(result.blob);
+  const finalBlob=await upscaleImageBlob(result.blob,resolutionProfile);
+  const dataUrl=await blobToDataUrl(finalBlob);
 
   return {
     id:'shayn_core_image_'+Date.now(),
@@ -169,6 +202,9 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     qualityTier:activeQualityTier,
     requestedQuality:String(options.quality||'auto'),
     deviceTier:generationProfile.tier,
+    resolution:resolutionProfile.label,
+    outputWidth:resolutionProfile.width,
+    outputHeight:resolutionProfile.height,
     backend:activeBackend,
     output:[dataUrl],
     urls:[dataUrl],
