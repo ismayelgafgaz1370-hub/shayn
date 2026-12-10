@@ -86,19 +86,19 @@ function isNews(q){return /خبر|اخبار|امروز|آخرین|latest|news|b
 function isCode(q){return /code|کد|javascript|python|api|error|خطا|programming/i.test(q)}
 function isCurrencyNews(q){return /ارز|دلار|یورو|پوند|درهم|ریال|تومان|نرخ ارز|بازار ارز|exchange rate|currency|forex|usd|eur|gbp|aed|rial/i.test(q)}function queryVariants(q){
   const base=clean(q), out=[base];
-  const stripped=base.replace(/^(?:لطفاً|لطفا|میشه|می‌شه|می شه|بگو|بگو که|برام|برای من)\\s+/i,'');
+  const stripped=base.replace(/^(?:لطفاً|لطفا|میشه|می‌شه|می شه|بگو|بگو که|برام|برای من)\s+/i,'');
   if(stripped&&stripped!==base)out.push(stripped);
   const expanded=expandNewsQuery(base);
   if(expanded!==base)out.push(expanded);
-  const entities=[...base.matchAll(/[\\p{L}\\p{N}][\\p{L}\\p{N}_-]{2,}/gu)].map(m=>m[0]).slice(0,8);
+  const entities=[...base.matchAll(/[\p{L}\p{N}][\p{L}\p{N}_-]{2,}/gu)].map(m=>m[0]).slice(0,8);
   if(entities.length>1)out.push(entities.join(' '));
   return [...new Set(out.map(clean).filter(Boolean))].slice(0,4);
 }
-function domainOf(url){try{return new URL(url).hostname.replace(/^www\\./i,'').toLowerCase()}catch(_){return ''}}
+function domainOf(url){try{return new URL(url).hostname.replace(/^www\./i,'').toLowerCase()}catch(_){return ''}}
 function pageType(row){
   const u=String(row.url||'').toLowerCase(), t=String(row.title||'').toLowerCase();
-  if(/github\\.com|stackoverflow\\.com|stackexchange\\.com/.test(u))return 'code';
-  if(/doi\\.org|pubmed|europepmc|arxiv|crossref|openalex/.test(u))return 'research';
+  if(/github\.com|stackoverflow\.com|stackexchange\.com/.test(u))return 'code';
+  if(/doi\.org|pubmed|europepmc|arxiv|crossref|openalex/.test(u))return 'research';
   if(/news|reuters|bbc|guardian|cnn|apnews|coindesk|cointelegraph|theblock/.test(u)||/news|اخبار|خبر/.test(t))return 'news';
   if(/wikipedia|wikidata/.test(u))return 'reference';
   return 'web';
