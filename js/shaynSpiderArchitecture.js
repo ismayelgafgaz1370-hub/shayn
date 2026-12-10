@@ -14,7 +14,7 @@ const RINGS = Object.freeze({
 });
 
 const NODES = Object.freeze([
- {id:'shayn-core',label:'هسته اصلی شاین',ring:'core',kind:'core',role:'مرکز تصمیم‌گیری و هماهنگی'},
+ {id:'shayn-core',label:'هسته شماره یک',ring:'core',kind:'core',role:'مرکز تصمیم‌گیری و هماهنگی'},
  {id:'translator-core',label:'هسته مترجم شاین',ring:'interface',kind:'interface',role:'تنها درگاه ارتباط با کاربر؛ تبدیل محاوره به دستور برای هسته اصلی و تبدیل پاسخ هسته اصلی به فارسی محاوره‌ای'},
  {id:'reasoning-98',label:'استدلال ۹۸',ring:'cognitive',kind:'cognitive',role:'تحلیل، مقایسه، علیت، مثال نقض و راستی‌آزمایی'},
  {id:'knowledge-98',label:'دانش ۹۸',ring:'cognitive',kind:'cognitive',role:'اعتبار، تازگی، پوشش و provenance'},
