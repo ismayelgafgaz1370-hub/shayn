@@ -5,6 +5,29 @@
 
 const clean = v => String(v ?? '').trim();
 
+const MODULE_PLACEMENT = Object.freeze({
+  interface: [
+    { path: 'js/interfaceInputCore.js', role: 'فهم ورودی، نرمال‌سازی، تشخیص نیت و ساخت دستور ساختاریافته' },
+    { path: 'js/colloquialUnderstanding.js', role: 'فهم معنایی و محاوره‌ای، ارجاع، ابهام و زمینه' }
+  ],
+  main: [
+    { path: 'js/shaynCore.js', role: 'هسته مرکزی و نقطه هماهنگی' },
+    { path: 'js/shaynCognitiveOrchestrator.js', role: 'شناخت، برنامه‌ریزی، بازیابی، شواهد و کنترل کیفیت' },
+    { path: 'js/memoryManager.js', role: 'زیرساخت حافظه پایدار' },
+    { path: 'js/shaynMemoryCores.js', role: 'تفکیک حافظه گفتگو، دانش و یادگیری' },
+    { path: 'js/longTermMemory.js', role: 'حافظه بلندمدت' },
+    { path: 'js/learningEngine.js', role: 'یادگیری و اصلاح از بازخورد' },
+    { path: 'js/shaynKnowledgeRetrievalCore.js', role: 'بازیابی دانش برای هسته اصلی' },
+    { path: 'js/shaynUniversalKnowledgeCore.js', role: 'سیاست و پوشش دانش چندحوزه‌ای' },
+    { path: 'js/shaynLocalImageCore.js', role: 'تولید تصویر محلی' },
+    { path: 'js/capabilityRegistry.js', role: 'ثبت قابلیت‌ها و وضعیت آن‌ها' },
+    { path: 'js/shaynCoreServices.js', role: 'خدمات اجرایی، مجوز، تأیید، پایش، امنیت و مسیرهای قابلیت' }
+  ],
+  search: [
+    { path: 'js/shaynIndependentSearchCore.js', role: 'عنکبوت مستقل جست‌وجو، منابع، خزنده، ایندکس، رتبه‌بندی، شواهد و حافظه جست‌وجو' }
+  ]
+});
+
 const SYSTEMS = Object.freeze({
   interface: {
     id: 'user-interface-gateway',
@@ -125,11 +148,12 @@ const SYSTEM_LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
   id: 'shayn-functional-spider-architecture',
-  version: 1,
+  version: 2,
   center: SYSTEMS.main.id,
   userGateway: SYSTEMS.interface.id,
   independentSearchCore: SYSTEMS.search.id,
   systems: SYSTEMS,
+  modulePlacement: MODULE_PLACEMENT,
   mainSpider: MAIN_SPIDER,
   searchSpider: SEARCH_SPIDER,
   systemLinks: SYSTEM_LINKS,
@@ -157,7 +181,8 @@ export const shaynSpiderArchitecture = {
       separateSearchSpider: true,
       mainCoreIsSearchCore: false,
       userGatewayOnly: true,
-      agentsIncluded: false
+      agentsIncluded: false,
+      modulePlacement: MODULE_PLACEMENT
     };
   }
 };
