@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2100, DB_NAME='shayn-independent-search-v18', STORE='documents';
+ const VERSION=2100, DB_NAME='shayn-independent-search-v19', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -73,8 +73,8 @@ function decodeNewsEntities(value){
  }).replace(/&#?[a-z0-9]+;/gi,' ');
 }
 function cleanNewsText(value){
- let s=decodeNewsEntities(stripHtml(String(value||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'')));
- s=s.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFD]/g,' ').replace(/\\s+/g,' ').trim();
+ let s=decodeNewsEntities(stripHtml(String(value||'').replace(/<!\[CDATA\[|\]\]>/g,'')));
+ s=s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/g,' ').replace(/\s+/g,' ').trim();
  if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(s))return '';
  return s;
 }
