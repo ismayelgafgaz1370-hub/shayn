@@ -7,7 +7,6 @@ const clean=v=>String(v??'').trim();
 const RINGS = Object.freeze({
   core: ['shayn-core'],
   interface: ['translator-core'],
-  language: ['persian-language-core'],
   cognitive: ['reasoning-98','knowledge-98','memory','learning','planning','verification'],
   intelligence: ['knowledge-retrieval','ai-ecosystem','global-knowledge','archive-memory'],
   capabilities: ['web','news','vision','image-generation','files','documents','voice','translation','coding','tools'],
@@ -17,7 +16,6 @@ const RINGS = Object.freeze({
 const NODES = Object.freeze([
  {id:'shayn-core',label:'هسته شماره یک',ring:'core',kind:'core',role:'مرکز تصمیم‌گیری و هماهنگی'},
  {id:'translator-core',label:'هسته مترجم شاین',ring:'interface',kind:'interface',role:'تنها درگاه ارتباط با کاربر؛ تبدیل محاوره به دستور برای هسته اصلی و تبدیل پاسخ هسته اصلی به فارسی محاوره‌ای'},
- {id:'persian-language-core',label:'هسته ادبیات و زبان فارسی',ring:'language',kind:'language',role:'ادبیات، دستور زبان، نگارش، فارسی محاوره‌ای، لحن و قواعد ترجمه'},
  {id:'reasoning-98',label:'استدلال ۹۸',ring:'cognitive',kind:'cognitive',role:'تحلیل، مقایسه، علیت، مثال نقض و راستی‌آزمایی'},
  {id:'knowledge-98',label:'دانش ۹۸',ring:'cognitive',kind:'cognitive',role:'اعتبار، تازگی، پوشش و provenance'},
  {id:'memory',label:'حافظه',ring:'cognitive',kind:'memory',role:'حافظه گفتگو و دانش'},
@@ -50,15 +48,15 @@ const LINKS = Object.freeze([
   ['shayn-core','global-knowledge'],['shayn-core','archive-memory'],['shayn-core','web'],['shayn-core','news'],
   ['shayn-core','vision'],['shayn-core','image-generation'],['shayn-core','files'],['shayn-core','documents'],
   ['shayn-core','voice'],['shayn-core','translation'],['shayn-core','coding'],['shayn-core','tools'],
-  ['shayn-core','live-data'],['shayn-core','cloud-models'],['shayn-core','approved-agents'],['shayn-core','services'],['translator-core','shayn-core'],['persian-language-core','shayn-core']
+  ['shayn-core','live-data'],['shayn-core','cloud-models'],['shayn-core','approved-agents'],['shayn-core','services'],['translator-core','shayn-core']
 ]);
 
 export const shaynSpiderArchitecture = {
  id:'shayn-spider-architecture',
- version:290,
+ version:288,
  center:'shayn-core',
- userGateway:null,
- userFacingCores:[],
+ userGateway:'translator-core',
+ userFacingCores:['translator-core'],
  rings:RINGS,
  nodes:NODES,
  links:LINKS,
@@ -72,7 +70,7 @@ export const shaynSpiderArchitecture = {
      version:this.version, center:this.center,
      nodeCount:NODES.length, linkCount:LINKS.length,
      rings:Object.fromEntries(Object.entries(RINGS).map(([k,v])=>[k,v.length])),
-     centralControl:true, starTopology:true, secondaryPeerLinks:false, userGatewayOnly:true, translatorGateway:false, agentIsolation:true, memoryConnected:true,
+     centralControl:true, starTopology:true, secondaryPeerLinks:false, userGatewayOnly:true, translatorGateway:true, agentIsolation:true, memoryConnected:true,
      reasoningConnected:true, knowledgeConnected:true
    };
  }
