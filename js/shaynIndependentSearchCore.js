@@ -1,4 +1,4 @@
-// Shayn Independent Search Core v1800
+// Shayn Independent Search Core v1900
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=1800, DB_NAME='shayn-independent-search-v15', STORE='documents';
+ const VERSION=1900, DB_NAME='shayn-independent-search-v16', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -112,7 +112,32 @@ async function arxiv(q,n){const xml=await requestText('https://export.arxiv.org/
 async function semanticScholar(q,n){const d=await requestJson('https://api.semanticscholar.org/graph/v1/paper/search?query='+encodeURIComponent(q)+'&limit='+n+'&fields=title,abstract,url,year,authors,venue',9000);return normalizeRows((d.data||[]).map(x=>({title:x.title||'',url:x.url||'',description:[x.venue,x.year].filter(Boolean).join(' — '),content:[x.abstract,(x.authors||[]).map(a=>a.name).join(' ')].filter(Boolean).join(' — '),publishedAt:x.year?String(x.year)+'-01-01':'',authority:28})),'Semantic Scholar')}
 async function githubSearch(q,n){const d=await requestJson('https://api.github.com/search/repositories?q='+encodeURIComponent(q)+'&sort=stars&order=desc&per_page='+Math.min(100,n),9000);return normalizeRows((d.items||[]).map(x=>({title:x.full_name||x.name||'',url:x.html_url||'',description:x.description||'',content:[x.description,(x.topics||[]).join(' '),x.language||''].filter(Boolean).join(' — '),publishedAt:x.updated_at,authority:23})),'GitHub Public Repositories')}
 async function hackerNews(q,n){const d=await requestJson('https://hn.algolia.com/api/v1/search?query='+encodeURIComponent(q)+'&tags=story&hitsPerPage='+Math.min(100,n),9000);return normalizeRows((d.hits||[]).map(x=>({title:x.title||'',url:x.url||('https://news.ycombinator.com/item?id='+x.objectID),description:x.story_text||'',content:x.story_text||x.title||'',publishedAt:x.created_at,authority:20})),'Hacker News')}
-async function directRss(url,source,n=20){const xml=await requestText(url,7000);const items=[...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,n).map(m=>{const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\[CDATA\[|\]\]>/g,'').trim();return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate')||get('dc:date'),authority:24};});return normalizeRows(items,source)}
+function parseFeedXml(xml,source,n=30){
+ const raw=String(xml||'');
+ const blocks=[...raw.matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)].slice(0,n);
+ const get=(x,k)=>x.match(new RegExp('<'+k+'(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/'+k+'>','i'))?.[1]||'';
+ const unbox=v=>stripHtml(String(v||'').replace(/<!\\[CDATA\\[|\\]\\]>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'"));
+ return normalizeRows(blocks.map(m=>{
+  const x=m[2],linkTag=x.match(/<link\\b([^>]*)\\/?>/i),href=linkTag?.[1]?.match(/href=["']([^"']+)["']/i)?.[1]||'';
+  const link=unbox(get(x,'link'))||href;
+  const title=unbox(get(x,'title'));
+  const desc=unbox(get(x,'description')||get(x,'summary')||get(x,'content'));
+  const date=unbox(get(x,'pubDate')||get(x,'published')||get(x,'updated')||get(x,'dc:date'));
+  return {title,url:link,description:desc,content:desc,publishedAt:date,authority:24};
+ }).filter(x=>x.title||x.url),source);
+}
+async function fetchRssFeed(url,source,n=30){
+ let last;
+ try{const xml=await requestTextPublic(url,11000);const rows=parseFeedXml(xml,source,n);if(rows.length)return rows;last=new Error('Feed returned no parseable entries');}catch(e){last=e}
+ try{
+  const api='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(url);
+  const data=await requestJsonPublic(api,11000);
+  const rows=normalizeRows((data.items||[]).slice(0,n).map(x=>({title:x.title||'',url:x.link||'',description:stripHtml(x.description||''),content:stripHtml(x.content||x.description||''),publishedAt:x.pubDate||'',authority:24})),source);
+  if(rows.length)return rows;
+  throw new Error('RSS conversion returned no entries');
+ }catch(e){throw new Error((last?.message||'RSS fetch failed')+' | RSS2JSON: '+(e?.message||String(e)))}
+}
+async function directRss(url,source,n=20){return fetchRssFeed(url,source,n)}
 function newsTopicTokens(q){const generic=new Set(['خبر','اخبار','آخرین','امروز','جدیدترین','latest','news','breaking','today','current','2026']);return tokens(q).filter(t=>!generic.has(t));}
 function isNewsSource(row){return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Google News RSS)$/i.test(String(row?.source||''));}
 async function directRssViaPublicGateway(url,source,n=20){const xml=await requestTextPublic(url,10000);const items=[...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0,n).map(m=>{const x=m[1],get=k=>(x.match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]||'').replace(/<!\[CDATA\[|\]\]>/g,'').trim();return {title:stripHtml(get('title')),url:get('link'),description:stripHtml(get('description')),content:stripHtml(get('description')),publishedAt:get('pubDate')||get('dc:date'),authority:24};});return normalizeRows(items,source)}
