@@ -119,22 +119,17 @@ const SEARCH_SPIDER = Object.freeze({
     ['independent-search-core','sources'],
     ['independent-search-core','parallel'],
     ['independent-search-core','crawler'],
+    ['independent-search-core','frontier'],
     ['independent-search-core','index'],
     ['independent-search-core','ranking'],
     ['independent-search-core','dedupe'],
     ['independent-search-core','health'],
     ['independent-search-core','evidence'],
-    ['crawler','frontier'],
-    ['frontier','index'],
-    ['index','ranking'],
-    ['sources','ranking'],
-    ['ranking','dedupe'],
-    ['dedupe','evidence'],
-    ['index','memory-docs'],
+    ['independent-search-core','memory-docs'],
     ['independent-search-core','memory-cache'],
-    ['health','memory-health'],
-    ['frontier','memory-frontier'],
-    ['crawler','memory-meta']
+    ['independent-search-core','memory-health'],
+    ['independent-search-core','memory-frontier'],
+    ['independent-search-core','memory-meta']
   ]
 });
 
