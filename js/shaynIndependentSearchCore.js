@@ -49,7 +49,22 @@ const PUBLIC_FETCH_GATEWAYS=[
   u=>'https://r.jina.ai/http://'+String(u).replace(/^https?:\/\//i,''),
   u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)
 ];
-public gateway timeout policy
+async function requestTextPublic(url,timeoutMs=10000){
+  try{return await requestText(url,Math.min(timeoutMs,3500))}catch(primary){
+    const errors=[primary?.message||String(primary)];
+    const attempts=PUBLIC_FETCH_GATEWAYS.map(make=>requestText(make(url),Math.min(timeoutMs,2500)));
+    try{return await Promise.any(attempts)}catch(e){for(const item of (e?.errors||[]))errors.push(item?.message||String(item));}
+    throw new Error('Direct fetch failed; public fetch gateways failed: '+errors.join(' | '));
+  }
+}
+async function requestJsonPublic(url,timeoutMs=11000){
+  try{return await requestJson(url,Math.min(timeoutMs,3500))}catch(primary){
+    const errors=[primary?.message||String(primary)];
+    const attempts=PUBLIC_FETCH_GATEWAYS.map(async make=>JSON.parse(await requestText(make(url),Math.min(timeoutMs,2500))));
+    try{return await Promise.any(attempts)}catch(e){for(const item of (e?.errors||[]))errors.push(item?.message||String(item));}
+    throw new Error('Direct JSON fetch failed; public fetch gateways failed: '+errors.join(' | '));
+  }
+}
 function stripHtml(x){return clean(String(x).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&'))}
 function decodeNewsEntities(value){
  return String(value||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip|euro|pound|copy|reg);/gi,(m,k)=>{
