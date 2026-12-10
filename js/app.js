@@ -1186,6 +1186,20 @@ function localSearchTranslationFallback(input) {
 
   ];
   for (const [pattern,value] of replacements) text = text.replace(pattern,value);
+  // Final cleanup for mixed Persian/English fragments produced by automatic translation.
+  const mixedCleanup = [
+    [/US needs rare earth minerals\\.?/gi, 'آمریکا به مواد معدنی کمیاب خاکی نیاز دارد.'],
+    [/This startup (?:has|دارد) a cleaner way to get them\\.?/gi, 'این استارتاپ راه پاک‌تری برای استخراج آن‌ها ارائه می‌کند.'],
+    [/Everyone (?:has|دارد) that traveler in their life\\.?/gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
+    [/make friends wherever they go\\.?/gi, 'و هر جا بروند دوست پیدا می‌کنند.'],
+    [/or person you live vicariously thro(?:ugh)?/gi, 'یا کسی که ماجراجویی‌هایش را از دور دنبال می‌کنید'],
+    [/whether they.?re your kindred spirit/gi, 'چه هم‌روح شما باشند'],
+    [/\bEveryone\b/gi, 'همه'],
+    [/\b(?:has|دارد)\b(?= that traveler)/gi, 'دارند'],
+    [/\band\b/gi, 'و'],
+    [/\bor\b/gi, 'یا']
+  ];
+  for (const [pattern,value] of mixedCleanup) text = text.replace(pattern,value);
   text = text
     .replace(/\bBitcoin\b/gi, 'بیت‌کوین')
     .replace(/\bEthereum\b/gi, 'اتریوم')
