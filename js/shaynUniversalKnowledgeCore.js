@@ -16,6 +16,8 @@ const DOMAINS=[
  'products','shopping','local-services','news','geopolitics','iran','middle-east','world',
  'religion','ethics','open-source','github','standards','regulations','patents','science-news'
 ];
+import { shaynKnowledgeLibrary } from './shaynKnowledgeLibrary.js?v=301';
+
 const SOURCE_GROUPS=[
  {id:'official',priority:1,patterns:[/\.gov(?:\.|$)/i,/\.int(?:\.|$)/i,/who\.int/i,/un\.org/i,/worldbank\.org/i,/imf\.org/i,/nasa\.gov/i,/noaa\.gov/i,/ietf\.org/i,/w3\.org/i,/ecma-international\.org/i,/iso\.org/i,/openai\.com/i,/anthropic\.com/i,/deepmind\.google/i,/microsoft\.com/i,/aws\.amazon\.com/i]},
  {id:'primary-research',priority:2,patterns:[/arxiv\.org/i,/pubmed\.ncbi\.nlm\.nih\.gov/i,/europepmc\.org/i,/crossref\.org/i,/openalex\.org/i,/doi\.org/i]},
@@ -67,8 +69,8 @@ function buildPolicy(query,sources=[],opts={}){
  };
 }
 export const shaynUniversalKnowledgeCore={
- id:'shayn-universal-knowledge-core',version:300,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,
+ id:'shayn-universal-knowledge-core',version:300,target:100,domains:DOMAINS,sourceGroups:SOURCE_GROUPS,sourceHints:SOURCE_HINTS,library:shaynKnowledgeLibrary,
  tier,rankSources,domainHints,expandQuery,buildPolicy,
- status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,measured:false};}
+ status(){return {id:this.id,version:this.version,target:100,domainCount:DOMAINS.length,sourceGroupCount:SOURCE_GROUPS.length,libraryWorks:shaynKnowledgeLibrary.works.length,measured:false};}
 };
 if(typeof window!=='undefined') window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore;
