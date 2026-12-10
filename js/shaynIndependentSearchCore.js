@@ -26,7 +26,7 @@ async function runParallelSearchJobs(jobs){
   await Promise.all(Array.from({length:Math.min(limit,jobs.length)},()=>worker()));
   return settled;
 }
- const VERSION=2103, DB_NAME='shayn-independent-search-v22', STORE='documents';
+ const VERSION=2104, DB_NAME='shayn-independent-search-v23', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -250,6 +250,89 @@ async function commonCrawlUrl(url){const target=canonicalUrl(url);try{const d=aw
 async function buildLocalIndex(rows){for(const r of rows){const id=r.id||canonicalUrl(r.url)||r.title;if(!id)continue;const text=tokens([r.title,r.description,r.content].filter(Boolean).join(' '));for(const t of new Set(text)){let set=INVERTED_INDEX.get(t);if(!set){set=new Set();INVERTED_INDEX.set(t,set)}set.add(id)}}}
 function localCandidateIds(q){const ids=new Map();for(const t of tokens(q)){for(const id of (INVERTED_INDEX.get(t)||[]))ids.set(id,(ids.get(id)||0)+1)}return ids}
 
+
+async function openLibrarySearch(q,n=20){
+ const d=await requestJsonPublic('https://openlibrary.org/search.json?q='+encodeURIComponent(q)+'&limit='+n,10000);
+ return normalizeRows((d.docs||[]).slice(0,n).map(x=>({title:x.title||'بدون عنوان',url:x.key?'https://openlibrary.org'+x.key:'',description:[x.author_name?.slice(0,3).join(', '),x.first_publish_year?'سال انتشار: '+x.first_publish_year:'',x.edition_count?'نسخه‌ها: '+x.edition_count:''].filter(Boolean).join(' — '),content:x.title||'',publishedAt:x.first_publish_year?String(x.first_publish_year):'',authority:20})),'Open Library');
+}
+async function wiktionarySearch(q,n=20){
+ const d=await requestJsonPublic('https://en.wiktionary.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit='+n+'&format=json&origin=*',9000);
+ return normalizeRows((d.query?.search||[]).slice(0,n).map(x=>({title:x.title,url:'https://en.wiktionary.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_')),description:stripHtml(x.snippet||''),content:stripHtml(x.snippet||''),authority:18})),'Wiktionary');
+}
+async function wikisourceSearch(q,n=20){
+ const d=await requestJsonPublic('https://en.wikisource.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit='+n+'&format=json&origin=*',9000);
+ return normalizeRows((d.query?.search||[]).slice(0,n).map(x=>({title:x.title,url:'https://en.wikisource.org/wiki/'+encodeURIComponent(x.title.replace(/ /g,'_')),description:stripHtml(x.snippet||''),content:stripHtml(x.snippet||''),authority:18})),'Wikisource');
+}
+async function locSearch(q,n=20){
+ const d=await requestJsonPublic('https://www.loc.gov/search/?q='+encodeURIComponent(q)+'&fo=json&c='+n,10000);
+ return normalizeRows((d.results||[]).slice(0,n).map(x=>({title:x.title||x.id||'Library of Congress',url:x.id||'',description:stripHtml(x.description||x.date||''),content:stripHtml([x.title,x.description,x.notes].flat().filter(Boolean).join(' ')),publishedAt:x.date||'',authority:22})),'Library of Congress');
+}
+async function gutenbergSearch(q,n=20){
+ const d=await requestJsonPublic('https://gutendex.com/books/?search='+encodeURIComponent(q),10000);
+ return normalizeRows((d.results||[]).slice(0,n).map(x=>({title:x.title||'Project Gutenberg book',url:x.formats?.['text/html']||x.formats?.['application/epub+zip']||'',description:[(x.authors||[]).map(a=>a.name).join(', '),x.download_count?'دانلود: '+x.download_count:''].filter(Boolean).join(' — '),content:x.title||'',authority:20})),'Project Gutenberg');
+}
+async function zenodoSearch(q,n=20){
+ const d=await requestJsonPublic('https://zenodo.org/api/records/?q='+encodeURIComponent(q)+'&size='+n,11000);
+ return normalizeRows((d.hits?.hits||[]).slice(0,n).map(x=>({title:x.metadata?.title||'Zenodo record',url:x.links?.html||'',description:clean([x.metadata?.description,x.metadata?.creators?.map(a=>a.name).join(', '),x.metadata?.publication_date].filter(Boolean).join(' — ')),content:x.metadata?.description||'',publishedAt:x.metadata?.publication_date||'',authority:23})),'Zenodo');
+}
+async function doajSearch(q,n=20){
+ const d=await requestJsonPublic('https://doaj.org/api/search/articles/'+encodeURIComponent(q)+'?pageSize='+n,11000);
+ return normalizeRows((d.results||[]).slice(0,n).map(x=>{const b=x.bibjson||{};return {title:b.title||'DOAJ article',url:b.link?.[0]?.url||'',description:clean([b.journal?.title,b.year,b.author?.map(a=>a.name).join(', ')].filter(Boolean).join(' — ')),content:b.abstract||'',publishedAt:b.year||'',authority:22}}),'DOAJ');
+}
+async function dataCiteSearch(q,n=20){
+ const d=await requestJsonPublic('https://api.datacite.org/dois?query='+encodeURIComponent(q)+'&page[size]='+n,11000);
+ return normalizeRows((d.data||[]).slice(0,n).map(x=>({title:x.attributes?.titles?.[0]?.title||'DataCite DOI',url:x.attributes?.url||('https://doi.org/'+x.id),description:clean([x.attributes?.publisher,x.attributes?.publicationYear,x.attributes?.types?.resourceTypeGeneral].filter(Boolean).join(' — ')),content:x.attributes?.descriptions?.[0]?.description||'',publishedAt:x.attributes?.publicationYear?String(x.attributes.publicationYear):'',authority:21})),'DataCite');
+}
+async function openCitationsSearch(q,n=20){
+ const d=await requestJsonPublic('https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+n,11000);
+ return normalizeRows((d.results||[]).slice(0,n).map(x=>({title:x.display_name||'OpenCitations discovery',url:x.primary_location?.landing_page_url||x.doi||'',description:clean([x.publication_year,x.authorships?.slice(0,3).map(a=>a.author?.display_name).join(', '),x.cited_by_count?'استناد: '+x.cited_by_count:''].filter(Boolean).join(' — ')),content:x.abstract_inverted_index?Object.keys(x.abstract_inverted_index).join(' '):x.display_name||'',publishedAt:x.publication_date||'',authority:21})),'OpenCitations/OpenAlex');
+}
+async function orcidSearch(q,n=20){
+ const d=await requestJsonPublic('https://pub.orcid.org/v3.0/expanded-search/?q='+encodeURIComponent(q)+'&rows='+n,10000);
+ return normalizeRows((d['expanded-result']||[]).slice(0,n).map(x=>({title:[x['given-names'],x['family-name']].filter(Boolean).join(' '),url:x['orcid-id']?'https://orcid.org/'+x['orcid-id']:'',description:clean([x['institution-name'],x['email']].filter(Boolean).join(' — ')),content:clean([x['given-names'],x['family-name'],x['institution-name']].filter(Boolean).join(' ')),authority:19})),'ORCID');
+}
+async function hfSearch(q,n=20){
+ const d=await requestJsonPublic('https://huggingface.co/api/models?search='+encodeURIComponent(q)+'&limit='+n,11000);
+ return normalizeRows((d||[]).slice(0,n).map(x=>({title:x.id||'Hugging Face model',url:x.id?'https://huggingface.co/'+x.id:'',description:clean([x.pipeline_tag,x.library_name,x.downloads?'دانلود: '+x.downloads:''].filter(Boolean).join(' — ')),content:x.id||'',authority:20})),'Hugging Face');
+}
+async function hfDatasetSearch(q,n=20){
+ const d=await requestJsonPublic('https://huggingface.co/api/datasets?search='+encodeURIComponent(q)+'&limit='+n,11000);
+ return normalizeRows((d||[]).slice(0,n).map(x=>({title:x.id||'Hugging Face dataset',url:x.id?'https://huggingface.co/datasets/'+x.id:'',description:clean([x.description,x.downloads?'دانلود: '+x.downloads:''].filter(Boolean).join(' — ')),content:x.id||x.description||'',authority:20})),'Hugging Face Datasets');
+}
+async function openmlSearch(q,n=20){
+ const d=await requestJsonPublic('https://www.openml.org/api/v1/json/data/list/data_name/'+encodeURIComponent(q)+'?limit='+n,10000).catch(()=>null);
+ const rows=d?.data_set_description||[];
+ return normalizeRows((Array.isArray(rows)?rows:[]).slice(0,n).map(x=>({title:x.name||'OpenML dataset',url:x.did?'https://www.openml.org/d/'+x.did:'https://www.openml.org/search?type=data&q='+encodeURIComponent(q),description:clean([x.version?'نسخه '+x.version:'',x.status].filter(Boolean).join(' — ')),content:x.name||'',authority:19})),'OpenML');
+}
+async function devToSearch(q,n=20){
+ const d=await requestJsonPublic('https://dev.to/api/articles?per_page='+n+'&page=1&tag='+encodeURIComponent(tokens(q)[0]||''),10000);
+ return normalizeRows((d||[]).slice(0,n).map(x=>({title:x.title||'DEV article',url:x.url||'',description:clean([x.description,x.tag_list?.join(', ')].filter(Boolean).join(' — ')),content:x.description||x.title||'',publishedAt:x.published_at||'',authority:17})),'DEV Community');
+}
+async function blueskySearch(q,n=20){
+ const d=await requestJsonPublic('https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q='+encodeURIComponent(q)+'&limit='+Math.min(100,n),10000);
+ return normalizeRows((d.posts||[]).slice(0,n).map(x=>({title:clean(x.record?.text||'پست Bluesky').slice(0,140),url:x.uri?'https://bsky.app/profile/'+(x.author?.handle||x.author?.did)+'/post/'+String(x.uri).split('/').pop():'',description:clean(x.record?.text||''),content:clean(x.record?.text||''),publishedAt:x.record?.createdAt||'',authority:14})),'Bluesky');
+}
+async function mastodonSearch(q,n=20){
+ const d=await requestJsonPublic('https://mastodon.social/api/v2/search?q='+encodeURIComponent(q)+'&type=statuses&resolve=true&limit='+Math.min(40,n),10000);
+ return normalizeRows((d.statuses||[]).slice(0,n).map(x=>({title:clean(stripHtml(x.content||'')).slice(0,140),url:x.url||'',description:clean(stripHtml(x.content||'')),content:clean(stripHtml(x.content||'')),publishedAt:x.created_at||'',authority:14})),'Mastodon');
+}
+async function stackExchangeSearch(q,n=20){
+ const d=await requestJsonPublic('https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q='+encodeURIComponent(q)+'&site=stackoverflow&pagesize='+Math.min(100,n),10000);
+ return normalizeRows((d.items||[]).slice(0,n).map(x=>({title:x.title||'Stack Overflow',url:x.link||'',description:clean([x.answer_count?'پاسخ: '+x.answer_count:'',x.is_answered?'پاسخ‌داده‌شده':''].filter(Boolean).join(' — ')),content:x.title||'',publishedAt:x.creation_date?new Date(x.creation_date*1000).toISOString():'',authority:21})),'Stack Overflow API');
+}
+async function packageRegistrySearch(q,n=20){
+ const [p,npm,crates]=await Promise.allSettled([
+  requestJsonPublic('https://pypi.org/pypi/'+encodeURIComponent(tokens(q)[0]||q)+'/json',8000),
+  requestJsonPublic('https://registry.npmjs.org/-/v1/search?text='+encodeURIComponent(q)+'&size='+Math.min(20,n),8000),
+  requestJsonPublic('https://crates.io/api/v1/crates?q='+encodeURIComponent(q)+'&per_page='+Math.min(20,n),8000)
+ ]);
+ const rows=[];
+ if(p.status==='fulfilled'&&p.value?.info)rows.push({title:p.value.info.name,url:p.value.info.project_url||p.value.info.home_page||'',description:p.value.info.summary||'',content:p.value.info.description||p.value.info.summary||'',authority:20,source:'PyPI'});
+ if(npm.status==='fulfilled')rows.push(...(npm.value.objects||[]).slice(0,n).map(x=>({title:x.package?.name||'npm',url:x.package?.links?.npm||'',description:x.package?.description||'',content:x.package?.readme||x.package?.description||'',authority:20,source:'npm Registry'})));
+ if(crates.status==='fulfilled')rows.push(...(crates.value.crates||[]).slice(0,n).map(x=>({title:x.name||'crates.io',url:x.id?'https://crates.io/crates/'+x.id:'',description:x.description||'',content:x.description||'',authority:20,source:'crates.io'})));
+ return normalizeRows(rows,'Package Registries');
+}
+
 function intentOf(q){const s=clean(q).toLocaleLowerCase();if(/^(how|why|what|who|when|where|چگونه|چرا|چیست|چه کسی|کی|کجا)/i.test(s))return 'answer';if(isNews(s))return 'news';if(isResearch(s))return 'research';if(isCode(s))return 'code';if(/خرید|قیمت|فروشگاه|product|buy|price/i.test(s))return 'commerce';return 'web'}
 function intentBoost(row,q){const intent=intentOf(q),s=String(row.source||'').toLocaleLowerCase(),u=String(row.url||'').toLocaleLowerCase();if(intent==='answer')return /wikipedia|wikidata|nih.gov|who.int|britannica/i.test(s+' '+u)?10:0;if(intent==='commerce')return /archive|github/i.test(s)?-3:0;if(intent==='research')return /pubmed|europe pmc|arxiv|semantic scholar|crossref|openalex/i.test(s)?12:0;if(intent==='code')return /github|stack overflow|stack exchange/i.test(s)?12:0;return 0}
 function languageBoost(row,q){const fa=/[\u0600-\u06ff]/.test(q),txt=[row.title,row.description,row.content].join(' ');const rowFa=/[\u0600-\u06ff]/.test(txt);return fa===rowFa?4:0}
@@ -348,6 +431,24 @@ export const shaynIndependentSearchCore={
     if(/dailymotion|دیلی موشن/i.test(q)) addJob('Dailymotion',()=>dailymotionSearch(q,Math.min(10,Math.max(4,requested))));
     if(/reddit|ردیت/i.test(q)) addJob('Reddit',()=>redditSearch(q,Math.min(10,Math.max(4,requested))));
     if(/pinterest|پینترست/i.test(q)) addJob('Pinterest',()=>pinterestSearch(q,Math.min(10,Math.max(4,requested))));
+    if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){
+      addJob('Open Library',()=>openLibrarySearch(q,Math.min(30,Math.max(8,requested))));
+      addJob('Wiktionary',()=>wiktionarySearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Wikisource',()=>wikisourceSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Library of Congress',()=>locSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Project Gutenberg',()=>gutenbergSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Zenodo',()=>zenodoSearch(q,Math.min(30,Math.max(8,requested))));
+      addJob('DOAJ',()=>doajSearch(q,Math.min(30,Math.max(8,requested))));
+      addJob('DataCite',()=>dataCiteSearch(q,Math.min(30,Math.max(8,requested))));
+      addJob('ORCID',()=>orcidSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Hugging Face',()=>hfSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Hugging Face Datasets',()=>hfDatasetSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('DEV Community',()=>devToSearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Bluesky',()=>blueskySearch(q,Math.min(20,Math.max(6,requested))));
+      addJob('Mastodon',()=>mastodonSearch(q,Math.min(20,Math.max(6,requested))));
+      if(code)addJob('Stack Overflow API',()=>stackExchangeSearch(q,Math.min(40,Math.max(8,requested))));
+      if(code)addJob('Package Registries',()=>packageRegistrySearch(q,Math.min(20,Math.max(6,requested))));
+    }
     if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
     if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(40,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(60,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q);parallelNewsVariants.forEach((v,i)=>{addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(40,Math.max(10,requested))));addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(30,Math.max(8,requested))));addJob('GDELT original parallel '+(i+1),()=>gdelt(q+' '+v,Math.min(30,Math.max(8,requested))));});}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
@@ -371,6 +472,6 @@ async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlFrontier(seed,options={}){const max=Math.max(1,Math.min(200,Number(options.maxPages)||20)),maxDepth=Math.max(0,Math.min(8,Number(options.maxDepth)||3)),sameOrigin=options.sameOrigin!==false,seen=new Set(),docs=[],seedUrl=canonicalUrl(seed);if(!seedUrl)return {ok:false,seed:'',pages:0,documents:[],discovered:0};const origin=new URL(seedUrl).origin,priority=(u,depth,kind='link')=>{let s=100-depth*14;if(kind==='sitemap')s+=32;if(/\.(pdf|docx?|xlsx?|pptx?)$/i.test(u))s+=8;if(/\/article\/|\/news\/|\/blog\//i.test(u))s+=6;return s};const queue=[{url:seedUrl,depth:0,score:priority(seedUrl,0,'seed'),kind:'seed'}];for(const u of await sitemapUrls(seedUrl,Math.min(100,max*4)))queue.push({url:u,depth:0,score:priority(u,0,'sitemap'),kind:'sitemap'});while(queue.length&&docs.length<max){queue.sort((a,b)=>b.score-a.score);const item=queue.shift();const u=item?.url;if(!u||seen.has(u)||item.depth>maxDepth)continue;let parsed;try{parsed=new URL(u)}catch(_){continue}if(sameOrigin&&parsed.origin!==origin)continue;seen.add(u);const r=await crawl(u,{...options,hostDelayMs:options.hostDelayMs||700});if(r.ok){docs.push(r.document);for(const l of (r.document.links||[])){if(seen.has(l))continue;try{const lu=new URL(l);if(sameOrigin&&lu.origin!==origin)continue;const d=item.depth+1;if(d<=maxDepth)queue.push({url:l,depth:d,score:priority(l,d,'link'),kind:'link'});}catch(_){}}}}return {ok:docs.length>0,seed:seedUrl,pages:docs.length,documents:docs,discovered:seen.size,queueRemaining:queue.length,maxDepth};},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){const docs=await allDocs(10000);await buildLocalIndex(docs);const ids=localCandidateIds(q);return docs.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+(ids.get(r.id||canonicalUrl(r.url))||0)*8+freshnessScore(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(200,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','IRNA','ISNA','Mehr News','Khabaronline','TechCrunch','Ars Technica','The Verge','BBC Technology','Internet Archive','Stack Overflow','Stack Exchange Network','npm Registry','MDN Web Docs','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand polite browser crawl with robots.txt + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + same-origin controls',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,verticals:['web','news','research','code','documentation','packages','reference'],searchStrategy:'Persian-aware stemming + federated public indexes + web/news/research/code/documentation/package verticals + adaptive multi-query retrieval + intent/temporal detection + RRF fusion + source-group diversification + local inverted index + authority/relevance/freshness/language/domain ranking + spam penalty + near-duplicate removal + provenance + evidence calibration + direct enrichment + persistent cache + retry + BM25-style term scoring + crawl metadata + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + contradiction signals + source health telemetry',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','Wiktionary','Wikisource','Wikimedia Commons','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','IRNA','ISNA','Mehr News','Khabaronline','TechCrunch','Ars Technica','The Verge','BBC Technology','Reuters/AP discovery','CoinDesk','Cointelegraph','Decrypt','Blockworks','Bitcoin Magazine','The Block','Internet Archive','Open Library','Project Gutenberg','Library of Congress','Zenodo','DOAJ','DataCite','ORCID','Hugging Face','Hugging Face Datasets','OpenML','Stack Overflow','Stack Exchange Network','GitHub Public Repositories','Hacker News','npm Registry','PyPI','crates.io','DEV Community','Bluesky','Mastodon','YouTube','Aparat','Instagram','Vimeo','Dailymotion','Reddit','Pinterest','Common Crawl index'],crawler:'on-demand polite browser crawl with robots.txt + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + same-origin controls',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,verticals:['web','news','research','code','documentation','packages','reference','books','archives','datasets','models','social','video','images','developers','open-data'],searchStrategy:'Persian-aware stemming + federated public indexes + books/archives/datasets/models/social/video/images/web/news/research/code/documentation/package/open-data verticals + adaptive multi-query retrieval + intent/temporal detection + RRF fusion + source-group diversification + local inverted index + authority/relevance/freshness/language/domain ranking + spam penalty + near-duplicate removal + provenance + evidence calibration + direct enrichment + persistent cache + retry + BM25-style term scoring + crawl metadata + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + contradiction signals + source health telemetry',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
