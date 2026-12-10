@@ -33,7 +33,7 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynGpuPoolManager = null;
-const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=3').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
+const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=5').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
@@ -66,7 +66,7 @@ async function initShaynGpuPoolPanel(){
   const render=()=>{
     const s=manager.snapshot();
     const top=s.totals.topWorkers?.[0];
-    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider'+(top?' · امتیاز برتر '+top.score:'');
+    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider'+(top?' · امتیاز برتر '+top.score:'')+' · '+s.totals.pausedQuotaWorkers+' سهمیه‌تمام‌شده · '+s.totals.protectedWeeklyWorkers+' رزرو هفتگی';
     providersEl.innerHTML=s.providers.map(p=>{
       const count=p.registeredWorkers;
       const active=p.enabled?'فعال':'فقط اطلاعاتی';
