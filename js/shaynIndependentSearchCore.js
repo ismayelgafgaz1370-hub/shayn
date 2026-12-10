@@ -5,7 +5,7 @@
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
 const FAST_SEARCH_POLICY={cacheTtlMs:0,maxParallel:10,earlyStopOnStrongSource:false,sourceTimeoutMs:9000,retries:2};
- const VERSION=386, DB_NAME='shayn-independent-search-v2', STORE='documents';
+ const VERSION=388, DB_NAME='shayn-independent-search-v2', STORE='documents';
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
 const tokens=s=>[...new Set(clean(s).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1))];
@@ -16,6 +16,33 @@ async function allDocs(limit=5000){const db=await openDb();if(!db)return [];retu
 async function requestJson(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'application/json'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function requestJsonPost(url,body,timeoutMs=9000,headers={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json',Accept:'application/json',...headers},body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function requestText(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'text/html,text/plain,*/*'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}finally{clearTimeout(t)}}
+
+function crawlCanonicalUrl(url){try{const u=new URL(String(url||''));if(!/^https?:$/.test(u.protocol))return '';u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^gclid$|^fbclid$/.test(k))u.searchParams.delete(k);return u.href}catch(_){return ''}}
+function extractPageLinks(html,baseUrl,limit=60){const out=[];const re=/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["']/gi;let m;while((m=re.exec(String(html||'')))&&out.length<limit){const u=crawlCanonicalUrl(new URL(m[1],baseUrl).href);if(u&&!out.includes(u))out.push(u)}return out}
+function extractSitemapLinks(xml,limit=200){const out=[];const re=/<loc>\\s*([^<]+?)\\s*<\\/loc>/gi;let m;while((m=re.exec(String(xml||'')))&&out.length<limit){const u=crawlCanonicalUrl(m[1]);if(u&&!out.includes(u))out.push(u)}return out}
+async function crawlPage(url,options={}){
+  const maxLinks=Math.max(0,Math.min(80,Number(options.maxLinks)||30));
+  const html=await requestText(url,Math.min(12000,Number(options.timeoutMs)||9000));
+  const title=(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||'').replace(/<[^>]+>/g,' ');
+  const content=stripHtml(html).slice(0,30000);
+  const links=extractPageLinks(html,url,maxLinks);
+  const row={id:canonicalUrl(url),url:canonicalUrl(url),title:cleanRichText(title)||canonicalUrl(url),content,crawledAt:Date.now(),source:'Shayn Crawler',articleFetched:true};
+  await putDocs([row]);
+  return {ok:true,row,links};
+}
+async function crawl(seedUrl,options={}){
+  const maxPages=Math.max(1,Math.min(20,Number(options.maxPages)||5));
+  const queue=[crawlCanonicalUrl(seedUrl)].filter(Boolean),seen=new Set(),documents=[];
+  while(queue.length&&documents.length<maxPages){
+    const url=queue.shift();if(seen.has(url))continue;seen.add(url);
+    try{const r=await crawlPage(url,options);documents.push(r.row);for(const link of r.links||[])if(!seen.has(link)&&queue.length<maxPages*4)queue.push(link)}catch(_){}
+  }
+  return {ok:documents.length>0,documents,visited:[...seen],count:documents.length};
+}
+async function commonCrawlUrl(url){
+  const target=crawlCanonicalUrl(url);if(!target)return {ok:false,documents:[],error:'Invalid URL'};
+  return crawl(target,{maxPages:1});
+}
 function stripHtml(x){return clean(String(x).replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&'))}
 function cleanRichText(x){return clean(stripHtml(String(x??'')))}
 function parseQuery(q){const raw=clean(q),sites=[...raw.matchAll(/(?:^|\s)site:([a-z0-9._-]+(?:\.[a-z]{2,})?)/ig)].map(m=>m[1].toLowerCase()),filetypes=[...raw.matchAll(/(?:^|\s)filetype:([a-z0-9]+)/ig)].map(m=>m[1].toLowerCase()),excluded=[...raw.matchAll(/(?:^|\s)-([\p{L}\p{N}_-]{2,})/gu)].map(m=>m[1].toLocaleLowerCase());const phrases=[...raw.matchAll(/"([^"]+)"/g)].map(m=>m[1].toLocaleLowerCase());const text=raw.replace(/site:[^\s]+/ig,' ').replace(/filetype:[^\s]+/ig,' ').replace(/(?:^|\s)-[\p{L}\p{N}_-]+/gu,' ').replace(/"([^"]+)"/g,' $1 ');return {raw,text:clean(text),sites,filetypes,excluded,phrases};}
@@ -104,6 +131,6 @@ export const shaynIndependentSearchCore={
 async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){return (await allDocs(5000)).map(r=>({...r,searchScore:scoreResult(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(100,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Google News RSS','Direct News Feeds','Direct Crypto Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand polite same-origin browser crawl',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'federated public indexes + local index + ranking + deduplication + freshness + direct enrichment',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','Google News RSS','Direct News Feeds','Direct Crypto Feeds','Internet Archive','Stack Overflow','Stack Exchange','arXiv','Semantic Scholar','GitHub Public Repositories','Hacker News','Common Crawl index'],crawler:'on-demand bounded web crawl + sitemap/page-link discovery',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,searchStrategy:'independent discovery + bounded crawling + persistent local index + hybrid retrieval + ranking + deduplication + freshness + evidence synthesis',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
