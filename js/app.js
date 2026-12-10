@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=397', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=398', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=397').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=398').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // Keep the center test marker synchronized with the active independent-search version.
 async function syncBuildMarkerToIndependentSearchVersion(){
@@ -1102,6 +1102,9 @@ function normalizeAssistantText(message) {
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
+    .replace(/^\\s*(?:سطح پشتوانه|آخرین نتایج مرتبط|نتایج مرتبط|منابع?|روش جمع‌آوری|نحوه جمع‌آوری|جمع‌آوری شده از|از چند منبع).*$/gim, '')
+    .replace(/^\\s*\\+\\s*$/gm, '')
+    .replace(/\\n{3,}/g, '\\n\\n')
     .trim();
   return text;
 }
