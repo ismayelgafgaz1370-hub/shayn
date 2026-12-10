@@ -11,7 +11,8 @@ const MODULE_PLACEMENT = Object.freeze({
     { path: 'js/colloquialUnderstanding.js', role: 'فهم معنایی و محاوره‌ای، ارجاع، ابهام و زمینه' }
   ],
   main: [
-    { path: 'js/shaynCore.js', role: 'هسته مرکزی و نقطه هماهنگی' },
+    { path: 'js/shaynCore.js', role: 'درگاه هسته مرکزی و API اجرای معماری' },
+    { path: 'js/shaynCoreServices.js', role: 'هسته اجرایی اصلی؛ تصمیم‌گیری، حافظه، قابلیت‌ها و پل runtime به جست‌وجوی مستقل' },
     { path: 'js/shaynCognitiveOrchestrator.js', role: 'شناخت، برنامه‌ریزی، بازیابی، شواهد و کنترل کیفیت' },
     { path: 'js/memoryManager.js', role: 'زیرساخت حافظه پایدار' },
     { path: 'js/shaynMemoryCores.js', role: 'تفکیک حافظه گفتگو، دانش و یادگیری' },
@@ -148,7 +149,7 @@ const SYSTEM_LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
   id: 'shayn-functional-spider-architecture',
-  version: 2,
+  version: 3,
   center: SYSTEMS.main.id,
   userGateway: SYSTEMS.interface.id,
   independentSearchCore: SYSTEMS.search.id,
@@ -157,6 +158,14 @@ export const shaynSpiderArchitecture = {
   mainSpider: MAIN_SPIDER,
   searchSpider: SEARCH_SPIDER,
   systemLinks: SYSTEM_LINKS,
+  runtimeWiring: Object.freeze({
+    inputGateway: 'interfaceInputCore + colloquialUnderstanding',
+    mainRuntime: 'shaynCoreServices.ShaynCore',
+    searchBridge: 'shaynCoreServices -> shaynIndependentSearchCore',
+    searchReturn: 'shaynIndependentSearchCore -> shaynCoreServices',
+    outputGateway: 'colloquialUnderstanding.translateFromCore',
+    agentsIncluded: false
+  }),
   getMainNode(id) {
     const key = clean(id);
     if (key === MAIN_SPIDER.center) return { id: MAIN_SPIDER.center, ...SYSTEMS.main };
@@ -182,7 +191,8 @@ export const shaynSpiderArchitecture = {
       mainCoreIsSearchCore: false,
       userGatewayOnly: true,
       agentsIncluded: false,
-      modulePlacement: MODULE_PLACEMENT
+      modulePlacement: MODULE_PLACEMENT,
+      runtimeWiring: this.runtimeWiring
     };
   }
 };
