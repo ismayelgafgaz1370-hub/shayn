@@ -32,8 +32,6 @@ let shaynUniversalKnowledgeCore = null;
 const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=300').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
-let shaynGpuPoolManager = null;
-const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=5').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
@@ -54,52 +52,7 @@ async function syncBuildMarkerToIndependentSearchVersion(){
   } catch (_) {}
 }
 window.addEventListener('DOMContentLoaded', syncBuildMarkerToIndependentSearchVersion);
-async function initShaynGpuPoolPanel(){
-  const manager=await shaynGpuPoolReady;
-  const statusEl=document.getElementById('gpuPoolStatus');
-  const providersEl=document.getElementById('gpuPoolProviders');
-  const refreshBtn=document.getElementById('gpuPoolRefresh');
-  const imageBtn=document.getElementById('gpuPoolImageTest');
-  const imagePrompt=document.getElementById('gpuPoolImagePrompt');
-  const imageOut=document.getElementById('gpuPoolImageOutput');
-  if(!manager||!statusEl||!providersEl)return;
-  const render=()=>{
-    const s=manager.snapshot();
-    const top=s.totals.topWorkers?.[0];
-    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider'+(top?' · امتیاز برتر '+top.score:'')+' · '+s.totals.pausedQuotaWorkers+' سهمیه‌تمام‌شده · '+s.totals.protectedWeeklyWorkers+' رزرو هفتگی';
-    providersEl.innerHTML=s.providers.map(p=>{
-      const count=p.registeredWorkers;
-      const active=p.enabled?'فعال':'فقط اطلاعاتی';
-      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(127,127,127,.08)"><span>'+p.name+'</span><small>'+active+' · '+count+' Worker</small></div>';
-    }).join('');
-  };
-  refreshBtn?.addEventListener('click',async()=>{
-    refreshBtn.disabled=true; statusEl.textContent='در حال بررسی GPUهای ابری…';
-    await manager.refreshWorkers().catch(()=>[]);
-    render(); refreshBtn.disabled=false;
-  });
-  imageBtn?.addEventListener('click',async()=>{
-    if(!imagePrompt?.value.trim()) return;
-    imageBtn.disabled=true; imageBtn.textContent='در حال ساخت…';
-    if(imageOut) imageOut.textContent='در حال ارسال درخواست به استخر GPU رایگان…';
-    try{
-      const result=await manager.generateImage(imagePrompt.value.trim(),{height:768,width:768,steps:9,randomizeSeed:true});
-      if(imageOut) imageOut.innerHTML='<a href="'+result.imageUrl+'" target="_blank" rel="noopener"><img src="'+result.imageUrl+'" alt="تصویر ساخته‌شده با GPU ابری شاین" style="display:block;width:100%;max-width:360px;border-radius:12px;margin:8px auto"></a><small>Worker: '+result.worker.name+' · '+Math.round(result.elapsedMs/1000)+' ثانیه</small>';
-    }catch(error){
-      if(imageOut) imageOut.textContent='تولید تصویر ناموفق بود: '+String(error?.message||error);
-    }finally{
-      imageBtn.disabled=false; imageBtn.textContent='تست تولید تصویر';
-      render();
-    }
-  });
-  await manager.refreshWorkers().catch(()=>[]);
-  render();
-  window.setInterval(async()=>{
-    await manager.refreshWorkers().catch(()=>[]);
-    render();
-  },30*60*1000);
-}
-window.addEventListener('DOMContentLoaded',initShaynGpuPoolPanel);
+
 
 
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
