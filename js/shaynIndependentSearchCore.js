@@ -64,8 +64,12 @@ function semanticNewsScore(row,q){
   if(titleHits)score+=titleHits*8;
   if(row.articleFetched)score+=5;
   const source=String(row.source||'').toLocaleLowerCase();
+  const crypto=isCryptoNews(q);
   if(/google news|gdelt|coindesk|cointelegraph|the block|hacker news/i.test(source))score+=18;
-  if(/wikipedia|wikidata|openalex|internet archive/i.test(source))score-=35;
+  if(crypto&&/coindesk|cointelegraph|the block|reuters|decrypt|blockworks/i.test(source))score+=35;
+  if(crypto&&/wikipedia|wikidata|openalex|internet archive/i.test(source))score-=90;
+  if(crypto&&/(ارز دیجیتال|رمزارز)/i.test(String(row.title||''))&&/امنیت|مفهوم|تعریف|چیست|ویکی/i.test(String(row.title||'')))score-=45;
+  if(/wikipedia|wikidata|openalex|internet archive/i.test(source))score-=55;
   return score;
 }
 function rankByIntent(rows,q,news){
