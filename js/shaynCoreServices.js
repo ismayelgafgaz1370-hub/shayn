@@ -1326,7 +1326,10 @@ function fallbackShaynIntent(text) {
   if (/(تحلیل مالی کن|بودجه‌بندی کن|هزینه‌هایم را تحلیل کن|وضعیت مالی‌ام را بررسی کن)/.test(value)) return 'finance';
   if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
   if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
-  if (/(عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/.test(value)) return 'image_generation';
+  // Image intent fallback: natural requests such as «یه عکس موز سبز بده» must enter the image brain, not web search.
+  if (/(?:یه|یک|ی|برایم|برام)?\s*(?:عکس|تصویر)\s+(?:از|برای|در مورد)?\s*.+\s*(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)?$/i.test(value) ||
+      /(?:عکس|تصویر)\s+(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)/i.test(value) ||
+      /(?:عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/i.test(value)) return 'image_generation';
   return 'chat';
 }
 
