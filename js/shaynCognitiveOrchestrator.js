@@ -82,6 +82,8 @@ export const shaynCognitiveOrchestrator={
   const analysis=analyzeRequest(text,context);
   const advanced=globalThis.shayn98ReasoningCore?.plan?.(text,context)||null;
   const knowledgePolicy=shaynUniversalKnowledgeCore.buildPolicy(text,[],{fresh:analysis.needsFresh});
+   knowledgePolicy.retrievalMode='multi-source-live';
+   knowledgePolicy.evidenceRequired=true;
   const knowledgeProfiles=shaynUniversalKnowledgeCore.knowledgeFor(text);
   return {
    analysis,
