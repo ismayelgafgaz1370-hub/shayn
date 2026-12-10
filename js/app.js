@@ -4,7 +4,8 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     (async () => {
       try {
-        const registrations = await navigator.serviceWorker.getRegistrations();
+        const SHAYN_PERF_FASTPATH={cacheTtlMs:120000,maxParallelSources:6,skipHeavySearchForSimple:true};
+ registrations = await navigator.serviceWorker.getRegistrations();
         for (const reg of registrations) {
           const url = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
           if (url.includes('/shayn/sw.js')) {
