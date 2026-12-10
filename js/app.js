@@ -38,7 +38,7 @@ const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286'
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
 const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=286').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
-const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=285').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
+const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=360').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
 const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
 const localChatCoreReady = import('./shaynLocalChatCore.js?v=285')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
