@@ -1981,47 +1981,74 @@ async function handleUserInput(userInput, options = {}) {
     console.warn('Shayn identity routing skipped:', identityError?.message || identityError);
   }
 
-  // UNIFIED SHAYN BRAIN: internal memory + live independent web search + final brain synthesis.
+  // SHAYN CORE ARCHITECTURE: user -> input translator -> core #1 -> memory/tool routing -> external agents only when needed -> final answer.
+  // The independent search engine is a capability of the core, not the default front door.
   try {
-    renderTitle('در حال اتصال مغز اصلی شاین به دانش داخلی و اینترنت...');
-    const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
-    if (!independent) throw new Error('موتور جست‌وجوی مستقل شاین بارگذاری نشد.');
-    const data = await independent.search(originalUserInput, { max_results: 20 });
-    if (!data?.ok) throw new Error('موتور جست‌وجوی مستقل نتیجه قابل استفاده‌ای برنگرداند.');
-    const top = (data.results || []).slice(0, 10);
-    if (data.imageIntent || top.some(r => r.type === 'image' && r.imageUrl)) {
-      const imageResult = top.find(r => r.type === 'image' && /^https?:\/\//i.test(String(r.imageUrl || '')));
-      if (imageResult) {
-        renderMessages({type:'image',display:true,src:imageResult.imageUrl,provider:imageResult.source||'Wikimedia Commons',mime:imageResult.mime||'image/jpeg',title:imageResult.title||'تصویر'},'agent');
-        return;
+    renderTitle('در حال پردازش توسط هسته اصلی شاین...');
+    const inputCore = interfaceInputCore || await interfaceInputCoreReady;
+    const inputEnvelope = inputCore
+      ? inputCore.understand({
+          kind: options.sourceType || 'text',
+          text: originalUserInput,
+          payload: options.payload || null,
+          fileMeta: options.fileMeta || null
+        })
+      : {
+          normalizedText: originalUserInput,
+          inputType: options.sourceType || 'text'
+        };
+
+    const core = shaynServices || await shaynCoreReady;
+    if (!core?.execute) throw new Error('هسته شماره یک شاین بارگذاری نشد.');
+
+    // Core #1 decides whether the request can be answered internally or needs
+    // memory, live data, search, a specialized tool, or an external agent.
+    let result = await core.execute({ inputEnvelope, text: originalUserInput });
+
+    // Ordinary conversation remains on the central architecture and only reaches
+    // the configured cloud router when Core #1 explicitly has no specialized result.
+    if (result === null || result === undefined || result === false) {
+      const router = llmRouter || await llmRouterReady;
+      if (router?.generate) {
+        const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
+        const generated = await router.generate([
+          {
+            role: 'system',
+            content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین انجام شده باشد.'
+          },
+          { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
+          { role: 'user', content: originalUserInput }
+        ], { disableEnsemble: true });
+        result = generated?.text || generated?.answer || null;
       }
     }
-    const isNewsRequest=/(?:آخرین|جدیدترین|اخبار|خبرهای|خبر فوری|خبرها|news|breaking)/i.test(originalUserInput);
-    if(isNewsRequest){
-      const candidates=top.filter(r=>r&&r.title&&String(r.content||r.description||'').trim().length>35).slice(0,10);
-      const services=shaynServices || await shaynCoreReady.then(()=>shaynServices);
-      let digest=services?.summarizeNews ? await services.summarizeNews(originalUserInput,candidates) : null;
-      if(digest?.items?.length){
-        const translatedItems=[];
-        for(const item of digest.items.slice(0,5)){const matched=candidates.find(r=>r.url===item.url)||candidates.find(r=>r.title===item.title)||null;const imageUrl=await resolveNewsImage({...item,imageUrl:item.imageUrl||matched?.imageUrl||''});translatedItems.push({...item,imageUrl,title:await translateSearchReply(String(item.title||'')),summary:await translateSearchReply(String(item.summary||''))});}
-        renderMessages({type:'news_digest',display:true,heading:'آخرین اخبار '+(/(?:تکنولوژی|فناوری|technology|tech)/i.test(originalUserInput)?'تکنولوژی':'روز'),date:new Intl.DateTimeFormat('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date()),items:translatedItems,summary:await translateSearchReply(String(digest.summary||'')),note:'خبرها از منابع در دسترس گردآوری شده‌اند؛ موارد تأییدنشده باید با احتیاط خوانده شوند.'},'agent');
-        return;
-      }
+
+    if (result === null || result === undefined || result === false || !String(result).trim()) {
+      throw new Error('هسته اصلی شاین برای این درخواست نتیجه قابل استفاده‌ای برنگرداند.');
     }
-    let reply=await shaynUnifiedBrainAnswer(originalUserInput,data);
-    reply=normalizeAssistantText(await translateSearchReply(reply));
-    renderMessages(reply||'پاسخ قابل استفاده‌ای پیدا نکردم.','agent');
-    const core=shaynServices || await shaynCoreReady;
-    if(core?.rememberConversation){await core.rememberConversation('user',originalUserInput).catch(()=>{});await core.rememberConversation('assistant',reply).catch(()=>{});}
+
+    const reply = normalizeAssistantText(await translateSearchReply(String(result)));
+    renderMessages(reply, 'agent');
+    if (core?.rememberConversation) {
+      await core.rememberConversation('user', originalUserInput).catch(() => {});
+      await core.rememberConversation('assistant', reply).catch(() => {});
+    }
   } catch (error) {
-    const raw=String(error?.message||error||'خطای نامشخص');
-    saveDiagnosticReport({title:'خطای مغز یکپارچه شاین',message:raw,request:originalUserInput,section:'Unified Brain + Independent Search',path:'js/app.js',stack:String(error?.stack||'')});
-    renderMessages('اتصال مغز اصلی شاین به موتور جست‌وجو با خطا روبه‌رو شد: '+raw,'system_error');
+    const raw = String(error?.message || error || 'خطای نامشخص');
+    saveDiagnosticReport({
+      title: 'خطای معماری هسته اصلی شاین',
+      message: raw,
+      request: originalUserInput,
+      section: 'Shayn Core Architecture',
+      path: 'js/app.js',
+      stack: String(error?.stack || '')
+    });
+    renderMessages('هسته اصلی شاین در پردازش این درخواست با خطا روبه‌رو شد: ' + raw, 'system_error');
   } finally {
     renderTitle('گفتگوی جدید');
     renderAll();
   }
-  return;  return;
+  return;
 
 
   const inputCore = interfaceInputCore || await interfaceInputCoreReady;
