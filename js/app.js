@@ -1981,8 +1981,8 @@ async function handleUserInput(userInput, options = {}) {
     console.warn('Shayn identity routing skipped:', identityError?.message || identityError);
   }
 
-  // SHAYN CORE ARCHITECTURE: user -> input translator -> core #1 -> memory/tool routing -> external agents only when needed -> final answer.
-  // The independent search engine is a capability of the core, not the default front door.
+  // SHAYN CORE ARCHITECTURE: user -> translator gateway -> main Shayn core -> independent search bridge when needed -> main core -> translator gateway -> user.
+  // Agents are not part of this runtime path.
   try {
     renderTitle('در حال پردازش توسط هسته اصلی شاین...');
     const inputCore = interfaceInputCore || await interfaceInputCoreReady;
@@ -2001,8 +2001,7 @@ async function handleUserInput(userInput, options = {}) {
     const core = shaynServices || await shaynCoreReady;
     if (!core?.execute) throw new Error('هسته شماره یک شاین بارگذاری نشد.');
 
-    // Core #1 decides whether the request can be answered internally or needs
-    // memory, live data, search, a specialized tool, or an external agent.
+    // The main core decides whether the request needs memory, live data, search, or another capability.
     let result = await core.execute({ inputEnvelope, text: originalUserInput });
 
     // Ordinary conversation remains on the central architecture and only reaches
@@ -2027,7 +2026,14 @@ async function handleUserInput(userInput, options = {}) {
       throw new Error('هسته اصلی شاین برای این درخواست نتیجه قابل استفاده‌ای برنگرداند.');
     }
 
-    const reply = normalizeAssistantText(await translateSearchReply(String(result)));
+    const outputText = typeof result === 'string'
+      ? (colloquialUnderstandingReady
+          ? ((await colloquialUnderstandingReady)?.translateFromCore?.(String(result), originalUserInput) || String(result))
+          : String(result))
+      : result;
+    const reply = typeof outputText === 'string'
+      ? normalizeAssistantText(await translateSearchReply(outputText))
+      : outputText;
     renderMessages(reply, 'agent');
     if (core?.rememberConversation) {
       await core.rememberConversation('user', originalUserInput).catch(() => {});
