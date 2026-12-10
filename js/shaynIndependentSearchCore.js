@@ -50,7 +50,8 @@ function normalizeNewsDate(value){
   const d=new Date(s); return Number.isFinite(d.getTime())?d.toISOString():'';
 }
 function semanticNewsScore(row,q){
-  const queryTokens=new Set(newsTopicTerms(q).map(x=>x.toLocaleLowerCase()));
+  const expanded=expandNewsQuery(q);
+  const queryTokens=new Set(newsTopicTerms(expanded).map(x=>x.toLocaleLowerCase()));
   const title=tokens(row.title||''), body=tokens([row.description,row.content].filter(Boolean).join(' '));
   const titleHits=[...queryTokens].filter(t=>title.includes(t)).length;
   const bodyHits=[...queryTokens].filter(t=>body.includes(t)).length;
@@ -60,6 +61,9 @@ function semanticNewsScore(row,q){
   if(published){const ageH=Math.max(0,(Date.now()-new Date(published).getTime())/3600000);score+=Math.max(0,42-Math.min(42,ageH/2));}
   if(titleHits)score+=titleHits*8;
   if(row.articleFetched)score+=5;
+  const source=String(row.source||'').toLocaleLowerCase();
+  if(/google news|gdelt|coindesk|cointelegraph|the block|hacker news/i.test(source))score+=18;
+  if(/wikipedia|wikidata|openalex|internet archive/i.test(source))score-=35;
   return score;
 }
 function rankByIntent(rows,q,news){
@@ -81,7 +85,10 @@ export const shaynIndependentSearchCore={
     const settled=await Promise.allSettled(jobs.map(x=>safeSource(x.name,x.fn))),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const s=x.value;live.push(...(s.rows||[]));diagnostics.push({source:s.name,status:s.status,count:(s.rows||[]).length,error:s.error||null});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)});});
     const local=await allDocs(5000),normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));
-    const ranked=dedupe(normalized).map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&/GDELT|Google News/i.test(r.source)?4:0)}}).sort((a,b)=>b.searchScore-a.searchScore);
+    const ranked=dedupe(normalized)
+      .filter(r=>!news || !!normalizeNewsDate(r.publishedAt))
+      .map(r=>{const published=normalizeNewsDate(r.publishedAt);return {...r,publishedAt:published,searchScore:scoreResult(r,q)+(news&&published?Math.max(0,36-Math.max(0,(Date.now()-new Date(published).getTime())/3600000)):0)+(news&&/GDELT|Google News|CoinDesk|Cointelegraph|The Block/i.test(r.source)?12:0)}})
+      .sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
     const final=rankByIntent(dedupe(enriched),q,news).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
