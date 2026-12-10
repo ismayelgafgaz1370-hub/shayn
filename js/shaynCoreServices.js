@@ -1440,7 +1440,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Live data direct route failed; falling back to web search:', liveError?.message || liveError);
         }
       }
-      const data = await webSearchEngine.search(userText, { max_results: 50, deepSearch: /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText), cacheTtlMs: 0 });
+      const data = await shaynIndependentSearchCore.search(userText, { max_results: 50, deepSearch: /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText), cacheTtlMs: 0 });
       const results = (data.results || []).slice(0, 7);
       if (!results.length && !data.answer) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
       // Never expose raw search snippets or repeated SEO titles as the assistant's answer.
