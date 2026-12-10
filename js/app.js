@@ -36,6 +36,23 @@ let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
 const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=371').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+
+// Keep the center test marker synchronized with the active independent-search version.
+async function syncBuildMarkerToIndependentSearchVersion(){
+  try {
+    const core=shaynIndependentSearchCore || await shaynIndependentSearchReady;
+    const status=core?.status ? await core.status() : null;
+    const marker=document.getElementById('shaynBuildMarker');
+    if(marker && Number.isFinite(Number(status?.version))){
+      const version=String(status.version);
+      marker.textContent=version;
+      marker.setAttribute('aria-label','نسخه تست شاین '+version);
+      marker.setAttribute('title','نسخه موتور جست‌وجوی مستقل شاین '+version);
+    }
+  } catch (_) {}
+}
+window.addEventListener('DOMContentLoaded', syncBuildMarkerToIndependentSearchVersion);
+
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
