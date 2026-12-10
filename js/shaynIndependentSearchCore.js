@@ -22,7 +22,7 @@ async function runParallelSearchJobs(jobs,budgetMs=6500){
  settled.timedOut=completed===false;
  return settled;
 }
-const VERSION=2111, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
+const VERSION=2112, DB_NAME='shayn-independent-search-v24', DB_VERSION=2, STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map(), HOST_NEXT_ALLOWED=new Map();
 const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map(), TERM_DF=new Map(), DOMAIN_STATS=new Map(), DOMAIN_BLOCKS=new Set(), DOC_LENGTHS=[];
@@ -145,6 +145,23 @@ async function dailymotionSearch(q,n){return publicSiteSearch(q,n,'dailymotion.c
 async function redditSearch(q,n){return publicSiteSearch(q,n,'reddit.com','Reddit',/<a[^>]+href=["'](https?:\/\/(?:www\.)?reddit\.com\/r\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
 async function pinterestSearch(q,n){return publicSiteSearch(q,n,'pinterest.com','Pinterest',/<a[^>]+href=["'](https?:\/\/(?:www\.)?pinterest\.com\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).then(rows=>rows.map(r=>({...r,type:'social'})));}
 async function wikipedia(q,n){const lang=/[\u0600-\u06ff]/.test(q)?'fa':'en';const d=await requestJson('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit='+n);return normalizeRows((d.pages||[]).map(p=>({title:p.title,url:p.key?'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(String(p.key).replace(/ /g,'_')):'',description:p.description,content:String(p.excerpt||'').replace(/<[^>]+>/g,' '),authority:18})),'Wikipedia')}
+async function wikidataPeople(q,n=30){
+ const terms=clean(q).replace(/^(اطلاعات|زندگینامه|بیوگرافی|زندگی|درباره|who is|biography|profile)\\s*/i,'');
+ const d=await requestJsonPublic('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(terms)+'&language=fa&uselang=fa&format=json&limit='+Math.min(50,n)+'&origin=*',9000);
+ return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description||'شخص / چهره عمومی',content:[x.match?.text,x.description,terms].filter(Boolean).join(' — '),authority:26,source:'Wikidata People'})),'Wikidata People');
+}
+async function dbpediaPeople(q,n=20){
+ const d=await requestJsonPublic('https://lookup.dbpedia.org/api/search?query='+encodeURIComponent(clean(q))+'&format=json&maxResults='+Math.min(50,n),9000);
+ return normalizeRows((d.docs||[]).map(x=>({title:x.label||x.name||'',url:x.resource||'',description:clean((x.comment||[])[0]||''),content:clean([...(x.comment||[]),...(x.typeName||[])].join(' ')),authority:22,source:'DBpedia'})),'DBpedia');
+}
+async function footballPeopleSearch(q,n=30){
+ const d=await requestJsonPublic('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(clean(q)+' footballer')+'&language=en&uselang=en&format=json&limit='+Math.min(50,n)+'&origin=*',9000);
+ return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description||'Footballer / football personality',content:[x.match?.text,x.description,clean(q)].filter(Boolean).join(' — '),authority:27,source:'Wikidata Football'})),'Wikidata Football');
+}
+async function actorPeopleSearch(q,n=30){
+ const d=await requestJsonPublic('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(clean(q)+' actor actress')+'&language=en&uselang=en&format=json&limit='+Math.min(50,n)+'&origin=*',9000);
+ return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description||'Actor / actress / film personality',content:[x.match?.text,x.description,clean(q)].filter(Boolean).join(' — '),authority:27,source:'Wikidata Actors'})),'Wikidata Actors');
+}
 async function wikidata(q,n){const d=await requestJson('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(q)+'&language=fa&uselang=fa&format=json&limit='+n+'&origin=*');return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description,content:x.match?.text||x.description,authority:22})),'Wikidata')}
 async function crossref(q,n){const d=await requestJson('https://api.crossref.org/works?query.bibliographic='+encodeURIComponent(q)+'&rows='+n);return normalizeRows((d.message?.items||[]).map(x=>({title:Array.isArray(x.title)?x.title[0]:'',url:x.URL||'',description:x.publisher||'',content:[x.abstract,x.container-title?.[0],x.author?.map(a=>a.family).join(' ')].filter(Boolean).join(' — '),publishedAt:x.published?.['date-time']||x.created?.['date-time'],authority:25})),'Crossref')}
 async function openalex(q,n){const d=await requestJson('https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+n);return normalizeRows((d.results||[]).map(x=>({title:x.title||'',url:x.primary_location?.landing_page_url||x.doi||'',description:x.primary_location?.source?.display_name||'',content:x.concepts?.map(c=>c.display_name).join(' ')||'',publishedAt:x.publication_date,authority:24})),'OpenAlex')}
@@ -502,7 +519,9 @@ export const shaynIndependentSearchCore={
     if(/reddit|ردیت/i.test(q)) addJob('Reddit',()=>redditSearch(q,Math.min(10,Math.max(4,requested))));
     if(/pinterest|پینترست/i.test(q)) addJob('Pinterest',()=>pinterestSearch(q,Math.min(10,Math.max(4,requested))));
     if(/ورزش|فوتبال|بسکتبال|تنیس|والیبال|sport|football|soccer|basketball|tennis|olympic|المپیک/i.test(q)) addJob('TheSportsDB',()=>sportsSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/فوتبالیست|بازیکن فوتبال|مربی فوتبال|footballer|soccer player|football player|coach/i.test(q)) addJob('Wikidata Football People',()=>footballPeopleSearch(q,Math.min(30,Math.max(8,requested))));
     if(/فیلم|سینما|سریال|بازیگر|movie|film|cinema|tv show|series|actor/i.test(q)) addJob('TVmaze',()=>tvMazeSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/بازیگر|هنرمند|کارگردان|ستاره سینما|actor|actress|director|film star/i.test(q)) addJob('Wikidata Actors',()=>actorPeopleSearch(q,Math.min(30,Math.max(8,requested))));
     if(/موسیقی|آهنگ|خواننده|album|song|music|artist/i.test(q)) addJob('MusicBrainz',()=>musicBrainzSearch(q,Math.min(30,Math.max(8,requested))));
     if(/هنر|موزه|تابلو|نقاشی|art|museum|painting|artist/i.test(q)) addJob('The Met Museum',()=>metMuseumSearch(q,Math.min(20,Math.max(6,requested))));
     if(/ناسا|فضا|سیاره|ستاره|کهکشان|nasa|space|planet|star|galaxy/i.test(q)) addJob('NASA Images',()=>nasaSearch(q,Math.min(30,Math.max(8,requested))));
@@ -527,7 +546,7 @@ export const shaynIndependentSearchCore={
       if(code)addJob('Stack Overflow API',()=>stackExchangeSearch(q,Math.min(40,Math.max(8,requested))));
       if(code)addJob('Package Registries',()=>packageRegistrySearch(q,Math.min(20,Math.max(6,requested))));
     }
-    if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
+    if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('DBpedia People & Entities',()=>dbpediaPeople(q,Math.min(20,Math.max(6,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
     if(news){['Reuters','Associated Press','BBC Technology','TechCrunch','The Verge'].forEach(site=>addJob(site+' discovery',()=>googleNewsRss('site:'+site.toLowerCase().replace(/\s+/g,'')+' '+queryForNews,Math.min(12,Math.max(5,requested)))));addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(100,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(60,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(30,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(30,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(40,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q).slice(0,3);parallelNewsVariants.forEach((v,i)=>{addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(18,Math.max(8,requested))));if(i===0)addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(25,Math.max(10,requested))));});}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
     if(code){addJob('Stack Overflow',()=>stackExchange(q,Math.min(100,Math.max(10,requested))));addJob('Stack Exchange Network',()=>stackNetwork(q,Math.min(50,Math.max(10,requested))));addJob('GitHub Public Repositories',()=>githubSearch(q,Math.min(100,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(q,Math.min(100,Math.max(10,requested))));addJob('npm Registry',()=>npmSearch(q,Math.min(50,Math.max(10,requested))));addJob('MDN Web Docs',()=>mdnSearch(q,Math.min(30,Math.max(8,requested))));}
