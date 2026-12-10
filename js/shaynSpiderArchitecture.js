@@ -41,22 +41,17 @@ const NODES = Object.freeze([
 ]);
 
 const LINKS = Object.freeze([
- ['shayn-core','reasoning-98'],['shayn-core','knowledge-98'],['shayn-core','memory'],['shayn-core','learning'],
- ['shayn-core','planning'],['shayn-core','verification'],
- ['reasoning-98','knowledge-retrieval'],['reasoning-98','verification'],['knowledge-98','knowledge-retrieval'],
- ['knowledge-98','global-knowledge'],['memory','archive-memory'],['learning','memory'],
- ['knowledge-retrieval','global-knowledge'],['knowledge-retrieval','ai-ecosystem'],
- ['archive-memory','global-knowledge'],['archive-memory','ai-ecosystem'],
- ['shayn-core','web'],['shayn-core','news'],['shayn-core','vision'],['shayn-core','image-generation'],
- ['shayn-core','files'],['shayn-core','documents'],['shayn-core','voice'],['shayn-core','translation'],
- ['shayn-core','coding'],['shayn-core','tools'],
- ['web','live-data'],['news','live-data'],['tools','services'],['tools','cloud-models'],
- ['shayn-core','cloud-models'],['shayn-core','approved-agents']
+  ['shayn-core','reasoning-98'],['shayn-core','knowledge-98'],['shayn-core','memory'],['shayn-core','learning'],
+  ['shayn-core','planning'],['shayn-core','verification'],['shayn-core','knowledge-retrieval'],['shayn-core','ai-ecosystem'],
+  ['shayn-core','global-knowledge'],['shayn-core','archive-memory'],['shayn-core','web'],['shayn-core','news'],
+  ['shayn-core','vision'],['shayn-core','image-generation'],['shayn-core','files'],['shayn-core','documents'],
+  ['shayn-core','voice'],['shayn-core','translation'],['shayn-core','coding'],['shayn-core','tools'],
+  ['shayn-core','live-data'],['shayn-core','cloud-models'],['shayn-core','approved-agents'],['shayn-core','services']
 ]);
 
 export const shaynSpiderArchitecture = {
  id:'shayn-spider-architecture',
- version:286,
+ version:287,
  center:'shayn-core',
  rings:RINGS,
  nodes:NODES,
@@ -71,7 +66,7 @@ export const shaynSpiderArchitecture = {
      version:this.version, center:this.center,
      nodeCount:NODES.length, linkCount:LINKS.length,
      rings:Object.fromEntries(Object.entries(RINGS).map(([k,v])=>[k,v.length])),
-     centralControl:true, agentIsolation:true, memoryConnected:true,
+     centralControl:true, starTopology:true, secondaryPeerLinks:false, agentIsolation:true, memoryConnected:true,
      reasoningConnected:true, knowledgeConnected:true
    };
  }
