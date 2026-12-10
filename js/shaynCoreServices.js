@@ -3,7 +3,7 @@ import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
 import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
-import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
+import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=2';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1090,6 +1090,10 @@ async function pollinationsImageGeneration(prompt, options = {}) {
   return { id: makeId('pollinations_image'), status: 'succeeded', provider: 'Pollinations', output: [url], urls: [url] };
 }
 
+// Image generation is isolated from the user-facing Shayn route while the image engine is being built/tested.
+// The engine remains available internally through imageGenerationAgent for focused development.
+const IMAGE_GENERATION_USER_ROUTE_ENABLED = false;
+
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
@@ -1529,6 +1533,9 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       speechSynthesis.speak(utterance);
       return 'پخش صدا شروع شد.';
     case 'image_generation':
+      if (!IMAGE_GENERATION_USER_ROUTE_ENABLED) {
+        throw new Error('مسیر تولید تصویر فعلاً از مسیر کاربر شاین جداست؛ موتور تولید تصویر در حالت ساخت و آزمایش مستقل قرار دارد.');
+      }
       return JSON.stringify(await imageGenerationAgent.generateImage(userText, { memoryContext: getPersonalMemoryContext(memoryContext) }));
     default:
       return null;
