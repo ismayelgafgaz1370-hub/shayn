@@ -128,14 +128,4 @@ export const shaynMemoryCores = {
       globalKnowledgeDomains: shaynKnowledgeDomains.length
     };
   }
-};  async getRecentConversationMessages(limit = 8) {
-    await this.ready;
-    return [...this.memoryStore.values()]
-      .filter(item => item.type === 'conversation' && item.value && ['user','assistant'].includes(item.value.role))
-      .sort((a,b) => a.updatedAt.localeCompare(b.updatedAt))
-      .slice(-Math.max(2, Math.min(20, Number(limit) || 8)))
-      .map(item => ({ role: item.value.role, content: String(item.value.content || '').slice(0, 4000), timestamp: item.updatedAt }))
-      .filter(item => item.content);
-  }
-
-
+};
