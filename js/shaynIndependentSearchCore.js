@@ -1,13 +1,14 @@
-// Shayn Independent Search Core v1000
+// Shayn Independent Search Core v1100
 // Wide live-web federation without proprietary search API keys.
 // Combines public web/search indexes, research/news/open-data sources,
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
 const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:6,earlyStopOnStrongSource:true};
- const VERSION=1000, DB_NAME='shayn-independent-search-v9', STORE='documents';
+ const VERSION=1100, DB_NAME='shayn-independent-search-v10', STORE='documents';
 const RESULT_CACHE=new Map(), INVERTED_INDEX=new Map(), MAX_CACHE_ITEMS=120;
 const SOURCE_HEALTH=new Map(), ROBOTS_CACHE=new Map(), SITEMAP_CACHE=new Map();
+const SOURCE_FAILURE_STREAK=new Map(), SOURCE_LATENCY=new Map();
 const STOPWORDS=new Set(['the','and','for','with','that','this','from','are','was','were','have','has','had','about','what','when','where','which','how','why','از','به','در','با','برای','که','این','آن','را','و','یا','چه','چگونه','چرا','کدام']);
 const clean=v=>String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim();
 function canonicalUrl(value){try{const u=new URL(String(value||''));u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||/^(fbclid|gclid|dclid|mc_cid|mc_eid|ref|ref_src)$/i.test(k))u.searchParams.delete(k);return u.toString().replace(/\/$/,'')}catch(_){return clean(value)}}
@@ -27,6 +28,11 @@ function extractPageMetadata(html,url){const get=(re)=>html.match(re)?.[1]?.trim
 function contradictionSignals(rows,q){const nums=r=>[...String(r.content||'').matchAll(/(?:\d+(?:\.\d+)?%?|\b\d{2,}\b)/g)].map(m=>m[0]);const groups=new Map();for(const r of rows.slice(0,40)){const key=tokens(r.title||'').filter(t=>tokens(q).includes(t)).slice(0,3).join('|');if(!key)continue;const n=nums(r).slice(0,5).join(',');if(n){const a=groups.get(key)||new Map();a.set(n,(a.get(n)||0)+1);groups.set(key,a)}}return [...groups.entries()].filter(([,m])=>m.size>1).map(([topic,m])=>({topic,variants:[...m.entries()].map(([value,count])=>({value,count}))}));}
 function registerHealth(name,ok,latencyMs,count){const x=SOURCE_HEALTH.get(name)||{success:0,failure:0,latency:0,last:0};if(ok)x.success++;else x.failure++;x.latency=Math.round((x.latency*(x.success+x.failure-1)+latencyMs)/Math.max(1,x.success+x.failure));x.last=Date.now();x.lastCount=count;SOURCE_HEALTH.set(name,x);}
 function sourceHealthSnapshot(){return [...SOURCE_HEALTH.entries()].map(([source,x])=>({source,...x,successRate:Math.round(100*x.success/Math.max(1,x.success+x.failure))})).sort((a,b)=>b.successRate-a.successRate)}
+
+function urlFeatures(url){try{const u=new URL(url),p=u.pathname.toLocaleLowerCase();return {host:u.hostname.toLocaleLowerCase(),path:p,https:u.protocol==='https:',depth:p.split('/').filter(Boolean).length};}catch(_){return {host:'',path:'',https:false,depth:0}}}
+function urlQuality(row){const f=urlFeatures(row.url||'');let s=f.https?2:0;if(f.host.startsWith('www.'))s+=1;if(f.depth>8)s-=2;if(/login|signup|privacy|terms|tag|category|search/i.test(f.path))s-=3;if(/\.(pdf|html?)$/i.test(f.path))s+=1;return s}
+function entityMatch(row,q){const qt=tokens(q),text=tokens([row.title,row.description].filter(Boolean).join(' '));const hits=qt.filter(x=>text.includes(x)).length;return qt.length?hits/qt.length:0}
+function sourceDiversityBonus(rows){const groups=new Set(rows.slice(0,20).map(r=>sourceGroup(r.source)));return Math.min(8,groups.size*1.5)}
 function normalizeRows(rows,source){return rows.filter(Boolean).map(r=>({...r,source:r.source||source,crawledAt:r.crawledAt||Date.now(),content:clean(r.content||r.description||'')})).filter(r=>r.title||r.content)}
 async function wikipedia(q,n){const lang=/[\u0600-\u06ff]/.test(q)?'fa':'en';const d=await requestJson('https://'+lang+'.wikipedia.org/w/rest.php/v1/search/page?q='+encodeURIComponent(q)+'&limit='+n);return normalizeRows((d.pages||[]).map(p=>({title:p.title,url:p.key?'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent(String(p.key).replace(/ /g,'_')):'',description:p.description,content:String(p.excerpt||'').replace(/<[^>]+>/g,' '),authority:18})),'Wikipedia')}
 async function wikidata(q,n){const d=await requestJson('https://www.wikidata.org/w/api.php?action=wbsearchentities&search='+encodeURIComponent(q)+'&language=fa&uselang=fa&format=json&limit='+n+'&origin=*');return normalizeRows((d.search||[]).map(x=>({title:x.label||x.id,url:x.concepturi||('https://www.wikidata.org/wiki/'+x.id),description:x.description,content:x.match?.text||x.description,authority:22})),'Wikidata')}
@@ -106,9 +112,9 @@ export const shaynIndependentSearchCore={
     const fused=reciprocalRankFusion(sourceGroups.length?sourceGroups:[normalized]);
     const ranked=dedupe(fused.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+(localIds.get(r.id||canonicalUrl(r.url))||0)*6+freshnessScore(r,q)+temporalBoost(r,q)+(news&&/GDELT/i.test(r.source)?4:0)}))).sort((a,b)=>b.searchScore-a.searchScore);
     const diversified=diversify(ranked).slice(0,Math.min(requested,500)),enriched=await enrichTop(diversified,news?24:18);
-    const final=dedupe(enriched.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+bm25Score(r,q,Math.max(100,normalized.length))+freshnessScore(r,q)+temporalBoost(r,q)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
+    const final=dedupe(enriched.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+bm25Score(r,q,Math.max(100,normalized.length))+freshnessScore(r,q)+temporalBoost(r,q)+entityMatch(r,q)*10+urlQuality(r)+(news&&r.publishedAt?Math.max(0,30-Math.max(0,(Date.now()-new Date(r.publishedAt).getTime())/3600000)):0)}))).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.min(requested,200));
     await putDocs(final);const providers=[...new Set(final.map(x=>x.source).filter(Boolean))];
-    const contradictions=contradictionSignals(final,q);const result={ok:final.length>0,query:q,results:final.map(r=>({...r,provenance:provenance(r)})),providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,diagnostics,deepSearch:requested>20,requested,independent:true,live:true,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',intent,temporalIntent:temporalIntent(q),queryVariants:adaptiveVariants(q),evidenceClusters:evidenceClusters(final,q),contradictions,sourceHealth:sourceHealthSnapshot(),answer:calibratedAnswer(q,final,news),cacheHit:false};cacheSet(cacheKey,result);return result;
+    const contradictions=contradictionSignals(final,q);const diversityBonus=sourceDiversityBonus(final);const result={ok:final.length>0,query:q,results:final.map(r=>({...r,provenance:provenance(r)})),providers,sourceCount:final.length,sourcesAttempted:diagnostics.length,diagnostics,deepSearch:requested>20,requested,independent:true,live:true,apiKeyRequired:false,agentRequired:false,coverage:'wide-public-web-federation',intent,temporalIntent:temporalIntent(q),queryVariants:adaptiveVariants(q),evidenceClusters:evidenceClusters(final,q),contradictions,sourceDiversityBonus:diversityBonus,sourceHealth:sourceHealthSnapshot(),answer:calibratedAnswer(q,final,news),cacheHit:false};cacheSet(cacheKey,result);return result;
   },
 async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlFrontier(seed,options={}){const max=Math.max(1,Math.min(50,Number(options.maxPages)||10)),seen=new Set(),queue=[canonicalUrl(seed)],docs=[],sitemaps=await sitemapUrls(seed,Math.min(50,max*3));queue.push(...sitemaps);while(queue.length&&docs.length<max){const u=queue.shift();if(!u||seen.has(u))continue;seen.add(u);const r=await crawl(u,options);if(r.ok){docs.push(r.document);for(const l of (r.document.links||[]))if(!seen.has(l)&&queue.length<max*4)queue.push(l)}}return {ok:docs.length>0,seed:canonicalUrl(seed),pages:docs.length,documents:docs,discovered:seen.size};},
