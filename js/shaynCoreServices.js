@@ -760,7 +760,7 @@ function rankNews(results,query=''){
   return out;
 }
 function fallbackNewsSummary(results){
-  const items=(results||[]).slice(0,5).map(r=>({title:String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim(),summary:String(r.content||r.description||'').replace(/\s+/g,' ').trim().slice(0,520),source:String(r.source||r.domain||'منبع خبری'),url:String(r.url||''),publishedAt:r.publishedAt||r.date||null,imageUrl:String(r.imageUrl||r.image||'')}));
+  const items=(results||[]).slice(0,5).map(r=>({title:String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim(),summary:String(r.content||r.description||'').replace(/(?:read more|continue reading|subscribe now|sign up now|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'').replace(/[#*_`]+/g,'').replace(/\s+/g,' ').trim().slice(0,420),source:String(r.source||r.domain||'منبع خبری'),url:String(r.url||''),publishedAt:r.publishedAt||r.date||null,imageUrl:String(r.imageUrl||r.image||'')}));
   return {items,summary:'خبرهای بالا مهم‌ترین محورهای مرتبطی هستند که در منابع بررسی‌شده دیده شدند.'};
 }
 export async function summarizeNews(query,results){
@@ -770,7 +770,7 @@ export async function summarizeNews(query,results){
   try {
     const raw=String(await groq(prompt)||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
     const parsed=JSON.parse(raw);
-    const items=Array.isArray(parsed.items)?parsed.items.slice(0,5).map((item,i)=>({title:String(item.title||results[i]?.title||'خبر بدون عنوان').trim(),summary:String(item.summary||'').trim(),source:String(results[i]?.source||results[i]?.domain||'منبع خبری'),url:String(results[i]?.url||''),publishedAt:results[i]?.publishedAt||results[i]?.date||null,imageUrl:String(results[i]?.imageUrl||results[i]?.image||'')})).filter(item=>item.title&&item.summary):[];
+    const items=Array.isArray(parsed.items)?parsed.items.slice(0,5).map((item,i)=>({title:String(item.title||results[i]?.title||'خبر بدون عنوان').replace(/^[#*\s]+/,'').replace(/[#*`]+/g,'').replace(/\s+/g,' ').trim().slice(0,180),summary:String(item.summary||'').replace(/(?:read more|continue reading|subscribe now|sign up now|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'').replace(/[#*_`]+/g,'').replace(/\s+/g,' ').trim().slice(0,420),source:String(results[i]?.source||results[i]?.domain||'منبع خبری'),url:String(results[i]?.url||''),publishedAt:results[i]?.publishedAt||results[i]?.date||null,imageUrl:String(results[i]?.imageUrl||results[i]?.image||'')})).filter(item=>item.title&&item.summary):[];
     if(items.length) return {items,summary:String(parsed.summary||'').trim()||'این خبرها مهم‌ترین روندهای مرتبط در منابع بررسی‌شده را نشان می‌دهند.'};
   } catch(error) { console.warn('News digest synthesis failed; using source summaries.',error?.message||error); }
   return fallbackNewsSummary(results);
