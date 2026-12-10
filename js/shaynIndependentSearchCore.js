@@ -4,10 +4,10 @@
 // persistent local indexing, ranking, deduplication, and polite on-demand crawling.
 // This does NOT claim a complete copy of the entire Internet: a global index requires
 // distributed server infrastructure and continuous crawling.
-const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:16,earlyStopOnStrongSource:true};
+const FAST_SEARCH_POLICY={cacheTtlMs:120000,maxParallel:44,earlyStopOnStrongSource:true};
 
 async function runParallelSearchJobs(jobs){
-  const limit=Math.max(1,Math.min(16,Number(FAST_SEARCH_POLICY.maxParallel)||16));
+  const limit=Math.max(1,Math.min(44,Number(FAST_SEARCH_POLICY.maxParallel)||44));
   const settled=new Array(jobs.length);
   let cursor=0;
   async function worker(){
@@ -195,11 +195,16 @@ async function directNewsSources(q,n){
 function newsSearchVariants(q){
  const s=clean(q),out=[s];
  if(/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر/i.test(s)){
-  out.push('cryptocurrency market latest news','Bitcoin Ethereum crypto market news','اخبار بیت کوین اتریوم ارز دیجیتال','crypto regulation exchange ETF stablecoin news');
+  out.push(
+   'cryptocurrency market latest news','Bitcoin Ethereum crypto market news','اخبار بیت کوین اتریوم ارز دیجیتال',
+   'crypto regulation exchange ETF stablecoin news','Bitcoin price market today','Ethereum price market today',
+   'crypto exchange security hack latest','stablecoin ETF regulation latest','blockchain DeFi Web3 latest news',
+   'Nasdaq tokenized stocks Kraken BNY crypto news','Iran cryptocurrency market news','US crypto regulation latest'
+  );
  }else{
-  out.push(s+' latest news','"'+s+'" خبر امروز');
+  out.push(s+' latest news','"'+s+'" خبر امروز',s+' breaking news',s+' today latest',s+' recent developments',s+' latest updates',s+' news analysis',s+' top stories',s+' current events',s+' latest reports',s+' خبر فوری');
  }
- return [...new Set(out)].slice(0,5);
+ return [...new Set(out)].slice(0,13);
 }
 async function googleNewsMultiQuery(q,n){
  const variants=newsSearchVariants(q);
@@ -278,13 +283,13 @@ export const shaynIndependentSearchCore={
     const news=isNews(q),research=isResearch(q),code=isCode(q),intent=intentOf(q),queryForNews=news?expandNewsQuery(q):q;
     const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
     if(!news){addJob('Wikipedia',()=>wikipedia(q,Math.min(50,Math.max(10,requested))));addJob('Wikidata',()=>wikidata(q,Math.min(50,Math.max(8,requested))));addJob('OpenAlex',()=>openalex(q,Math.min(100,Math.max(10,requested))));addJob('Internet Archive',()=>internetArchive(q,Math.min(50,Math.max(8,requested))));}
-    if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(40,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(60,Math.max(20,requested))));}
+    if(news){addJob('GDELT expanded',()=>gdelt(queryForNews,Math.min(120,Math.max(20,requested))));addJob('GDELT original',()=>gdelt(q,Math.min(80,Math.max(15,requested))));addJob('Direct News Feeds',()=>directNewsSources(queryForNews,Math.min(40,Math.max(15,requested))));addJob('Google News RSS',()=>googleNewsRss(queryForNews,Math.min(40,Math.max(10,requested))));addJob('Google News Multi-query',()=>googleNewsMultiQuery(q,Math.min(60,Math.max(20,requested))));const parallelNewsVariants=newsSearchVariants(q);parallelNewsVariants.forEach((v,i)=>{addJob('GDELT parallel '+(i+1),()=>gdelt(v,Math.min(40,Math.max(10,requested))));addJob('Google News parallel '+(i+1),()=>googleNewsRss(v,Math.min(30,Math.max(8,requested))));addJob('GDELT original parallel '+(i+1),()=>gdelt(q+' '+v,Math.min(30,Math.max(8,requested))));});}
     if(research){addJob('Crossref',()=>crossref(q,Math.min(100,Math.max(10,requested))));addJob('Europe PMC',()=>europePmc(q,Math.min(100,Math.max(10,requested))));addJob('PubMed',()=>pubmed(q,Math.min(100,Math.max(10,requested))));addJob('arXiv',()=>arxiv(q,Math.min(100,Math.max(10,requested))));addJob('Semantic Scholar',()=>semanticScholar(q,Math.min(100,Math.max(10,requested))));}
     if(code){addJob('Stack Overflow',()=>stackExchange(q,Math.min(100,Math.max(10,requested))));addJob('Stack Exchange Network',()=>stackNetwork(q,Math.min(50,Math.max(10,requested))));addJob('GitHub Public Repositories',()=>githubSearch(q,Math.min(100,Math.max(10,requested))));addJob('Hacker News',()=>hackerNews(q,Math.min(100,Math.max(10,requested))));addJob('npm Registry',()=>npmSearch(q,Math.min(50,Math.max(10,requested))));addJob('MDN Web Docs',()=>mdnSearch(q,Math.min(30,Math.max(8,requested))));}
     if(intent==='web'||intent==='answer'){addJob('Wikimedia broad',()=>wikipedia(queryVariants(q)[0],Math.min(40,Math.max(12,requested))));}
     if(intent==='web'){addJob('Hacker News broad',()=>hackerNews(q,Math.min(40,Math.max(8,requested))));}
     if(/نرخ|قیمت|داده|statistics|statistic|data/i.test(q)){addJob('Wikidata data',()=>wikidata(q,Math.min(60,Math.max(12,requested))));}
-    const variants=adaptiveVariants(q);if(variants.length>1&&!news){addJob('Multi-query Wikipedia',async()=>{const parts=await Promise.all(variants.slice(1,4).map(v=>wikipedia(v,12).catch(()=>[])));return parts.flat()});}if(variants.length>1&&news){addJob('Multi-query GDELT',async()=>{const parts=await Promise.all(variants.slice(0,3).map(v=>gdelt(v,Math.min(50,Math.max(12,requested))).catch(()=>[])));return parts.flat()})}
+    const variants=adaptiveVariants(q);if(variants.length>1&&!news){addJob('Multi-query Wikipedia',async()=>{const parts=await Promise.all(variants.slice(1,4).map(v=>wikipedia(v,12).catch(()=>[])));return parts.flat()});}if(variants.length>1&&news){addJob('Multi-query GDELT',async()=>{const parts=await Promise.all(variants.slice(0,12).map(v=>gdelt(v,Math.min(50,Math.max(12,requested))).catch(()=>[])));return parts.flat()})}
     const settled=await runParallelSearchJobs(jobs),live=[];
     settled.forEach((x,i)=>{if(x.status==='fulfilled'){const rows=Array.isArray(x.value)?x.value:[];live.push(...rows);diagnostics.push({source:jobs[i].name,status:'success',count:rows.length});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)})});
     const local=await allDocs(5000);const corpusForDf=[...local,...live];rebuildTermDf(corpusForDf);await buildLocalIndex(local);const localIds=localCandidateIds(q);let normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));if(news)normalized=normalized.filter(r=>isNewsSource(r)&&!isCorruptNewsRow(r)&&newsTopicMatch(r,q));domainStats(normalized);rebuildTermDf(normalized);
