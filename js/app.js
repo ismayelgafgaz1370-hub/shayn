@@ -1125,7 +1125,20 @@ function localSearchTranslationFallback(input) {
     [/trading venue/gi, 'بازار معاملاتی'],
     [/faster settlement/gi, 'تسویه سریع‌تر'],
     [/security upgrade/gi, 'ارتقای امنیت'],
-    [/future quantum attacks/gi, 'حملات کوانتومی آینده']
+    [/future quantum attacks/gi, 'حملات کوانتومی آینده'],
+    [/Here is the latest news on daily trends and events impacting Bitcoin price,/gi, 'این‌ها آخرین خبرها و روندهای روزانه اثرگذار بر قیمت بیت‌کوین هستند،'],
+    [/DeFi/gi, 'دیفای'],
+    [/Web3/gi, 'وب۳'],
+    [/The Verge's 2026 holiday gift guide for travelers/gi, 'راهنمای هدیه تعطیلات ۲۰۲۶ ورج برای مسافران'],
+    [/Everyone has that traveler in their life\./gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
+    [/That person who feels more at home on a 14-hour train ride than a quiet Sunday on the couch\./gi, 'کسی که در سفر ۱۴ ساعته با قطار احساس راحتی بیشتری دارد تا یک یکشنبه آرام روی مبل.'],
+    [/They speak multiple languages,/gi, 'آن‌ها به چند زبان صحبت می‌کنند،'],
+    [/and make friends wherever they go\./gi, 'و هر جا بروند دوست پیدا می‌کنند.'],
+    [/whether they're your kindred spirit/gi, 'چه هم‌فکر و هم‌روح شما باشند'],
+    [/\s+Here is the latest news on daily trends and events impacting Bitcoin price,\s*/gi, ' '],
+    [/\s+DeFi,\s*/gi, ' دیفای، '],
+    [/\s+Web3\s*/gi, ' وب۳ ']
+
   ];
   for (const [pattern,value] of replacements) text = text.replace(pattern,value);
   return text;
