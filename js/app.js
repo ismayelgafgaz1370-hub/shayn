@@ -33,7 +33,7 @@ const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynGpuPoolManager = null;
-const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=1').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
+const shaynGpuPoolReady = import('./shaynGpuPoolManager.js?v=2').then(m=>{ shaynGpuPoolManager=m.shaynGpuPoolManager; window.shaynGpuPoolManager=shaynGpuPoolManager; return shaynGpuPoolManager; }).catch(()=>null);
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
@@ -59,20 +59,37 @@ async function initShaynGpuPoolPanel(){
   const statusEl=document.getElementById('gpuPoolStatus');
   const providersEl=document.getElementById('gpuPoolProviders');
   const refreshBtn=document.getElementById('gpuPoolRefresh');
+  const imageBtn=document.getElementById('gpuPoolImageTest');
+  const imagePrompt=document.getElementById('gpuPoolImagePrompt');
+  const imageOut=document.getElementById('gpuPoolImageOutput');
   if(!manager||!statusEl||!providersEl)return;
   const render=()=>{
     const s=manager.snapshot();
-    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین از '+s.totals.workers+' Worker ثبت‌شده · '+s.totals.providers+' Provider آماده';
+    statusEl.textContent=s.totals.onlineWorkers+' Worker آنلاین · '+s.totals.usableWorkers+' قابل استفاده · '+s.totals.providers+' Provider';
     providersEl.innerHTML=s.providers.map(p=>{
       const count=p.registeredWorkers;
-      const label=count?('🟢 '+count+' Worker'):('⚪ بدون Worker');
-      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(127,127,127,.08)"><span>'+p.name+'</span><small>'+label+'</small></div>';
+      const active=p.enabled?'فعال':'فقط اطلاعاتی';
+      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(127,127,127,.08)"><span>'+p.name+'</span><small>'+active+' · '+count+' Worker</small></div>';
     }).join('');
   };
   refreshBtn?.addEventListener('click',async()=>{
-    refreshBtn.disabled=true; statusEl.textContent='در حال بررسی Workerها…';
+    refreshBtn.disabled=true; statusEl.textContent='در حال بررسی GPUهای ابری…';
     await manager.refreshWorkers().catch(()=>[]);
     render(); refreshBtn.disabled=false;
+  });
+  imageBtn?.addEventListener('click',async()=>{
+    if(!imagePrompt?.value.trim()) return;
+    imageBtn.disabled=true; imageBtn.textContent='در حال ساخت…';
+    if(imageOut) imageOut.textContent='در حال ارسال درخواست به استخر GPU رایگان…';
+    try{
+      const result=await manager.generateImage(imagePrompt.value.trim(),{height:768,width:768,steps:9,randomizeSeed:true});
+      if(imageOut) imageOut.innerHTML='<a href="'+result.imageUrl+'" target="_blank" rel="noopener"><img src="'+result.imageUrl+'" alt="تصویر ساخته‌شده با GPU ابری شاین" style="display:block;width:100%;max-width:360px;border-radius:12px;margin:8px auto"></a><small>Worker: '+result.worker.name+' · '+Math.round(result.elapsedMs/1000)+' ثانیه</small>';
+    }catch(error){
+      if(imageOut) imageOut.textContent='تولید تصویر ناموفق بود: '+String(error?.message||error);
+    }finally{
+      imageBtn.disabled=false; imageBtn.textContent='تست تولید تصویر';
+      render();
+    }
   });
   render();
 }
