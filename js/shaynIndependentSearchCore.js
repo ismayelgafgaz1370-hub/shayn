@@ -337,6 +337,47 @@ async function packageRegistrySearch(q,n=20){
  return normalizeRows(rows,'Package Registries');
 }
 
+
+async function sportsSearch(q,n=20){
+ const d=await requestJsonPublic('https://www.thesportsdb.com/api/v1/json/3/search_all_leagues.php?l='+encodeURIComponent(q),9000).catch(()=>null);
+ const rows=(d?.countrys||d?.leagues||[]).slice(0,n).map(x=>({title:x.strLeague||x.strSport||'Sports result',url:x.strWebsite||('https://www.thesportsdb.com/'),description:clean([x.strSport,x.strCountry,x.strLeagueAlternate].filter(Boolean).join(' — ')),content:clean([x.strLeague,x.strSport,x.strCountry].filter(Boolean).join(' ')),authority:18,source:'TheSportsDB'}));
+ return normalizeRows(rows,'TheSportsDB');
+}
+async function tvMazeSearch(q,n=20){
+ const d=await requestJsonPublic('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(q),9000);
+ return normalizeRows((d||[]).slice(0,n).map(x=>({title:x.show?.name||'TV show',url:x.show?.url||'',description:clean([x.show?.type,x.show?.language,x.show?.premiered,x.show?.status].filter(Boolean).join(' — ')),content:stripHtml(x.show?.summary||x.show?.name||''),publishedAt:x.show?.premiered||'',authority:19,source:'TVmaze'})),'TVmaze');
+}
+async function musicBrainzSearch(q,n=20){
+ const d=await requestJsonPublic('https://musicbrainz.org/ws/2/release/?query='+encodeURIComponent(q)+'&fmt=json&limit='+Math.min(100,n),10000);
+ return normalizeRows((d.releases||[]).slice(0,n).map(x=>({title:x.title||'Music release',url:x.id?'https://musicbrainz.org/release/'+x.id:'',description:clean([x['artist-credit']?.map(a=>a.name).join(', '),x.date,x.country].filter(Boolean).join(' — ')),content:x.title||'',publishedAt:x.date||'',authority:18,source:'MusicBrainz'})),'MusicBrainz');
+}
+async function metMuseumSearch(q,n=20){
+ const d=await requestJsonPublic('https://collectionapi.metmuseum.org/public/collection/v1/search?q='+encodeURIComponent(q),10000);
+ const ids=(d?.objectIDs||[]).slice(0,n);
+ const parts=await Promise.all(ids.slice(0,Math.min(20,ids.length)).map(id=>requestJsonPublic('https://collectionapi.metmuseum.org/public/collection/v1/objects/'+id,7000).catch(()=>null)));
+ return normalizeRows(parts.filter(Boolean).map(x=>({title:x.title||'Museum object',url:x.objectURL||'',description:clean([x.artistDisplayName,x.objectDate,x.culture,x.department].filter(Boolean).join(' — ')),content:clean([x.title,x.medium,x.creditLine,x.objectDate].filter(Boolean).join(' ')),publishedAt:x.objectDate||'',authority:21,source:'The Met Museum'})),'The Met Museum');
+}
+async function nasaSearch(q,n=20){
+ const d=await requestJsonPublic('https://images-api.nasa.gov/search?q='+encodeURIComponent(q)+'&media_type=image,video&page_size='+Math.min(100,n),10000);
+ return normalizeRows((d.collection?.items||[]).slice(0,n).map(x=>({title:x.data?.[0]?.title||'NASA media',url:x.links?.[0]?.href||'',description:clean(x.data?.[0]?.description||''),content:clean(x.data?.[0]?.description||x.data?.[0]?.title||''),publishedAt:x.data?.[0]?.date_created||'',authority:22,source:'NASA Images',type:x.data?.[0]?.media_type==='image'?'image':'video',imageUrl:x.links?.[0]?.href||undefined})),'NASA Images');
+}
+async function usgsSearch(q,n=20){
+ const d=await requestJsonPublic('https://www.usgs.gov/search?search_api_fulltext='+encodeURIComponent(q),10000).catch(()=>null);
+ return normalizeRows(d?[]:[],'USGS');
+}
+async function openFoodFactsSearch(q,n=20){
+ const d=await requestJsonPublic('https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&json=1&page_size='+Math.min(100,n),10000);
+ return normalizeRows((d.products||[]).slice(0,n).map(x=>({title:x.product_name||'Food product',url:x.url||'',description:clean([x.brands,x.categories,x.countries].filter(Boolean).join(' — ')),content:clean([x.product_name,x.ingredients_text,x.categories].filter(Boolean).join(' ')),authority:16,source:'Open Food Facts'})),'Open Food Facts');
+}
+async function mealDbSearch(q,n=20){
+ const d=await requestJsonPublic('https://www.themealdb.com/api/json/v1/1/search.php?s='+encodeURIComponent(q),9000);
+ return normalizeRows((d.meals||[]).slice(0,n).map(x=>({title:x.strMeal||'Recipe',url:'https://www.themealdb.com/meal/'+x.idMeal,description:clean([x.strCategory,x.strArea,x.strTags].filter(Boolean).join(' — ')),content:clean([x.strMeal,x.strInstructions].filter(Boolean).join(' ')),authority:17,source:'TheMealDB'})),'TheMealDB');
+}
+async function openStreetMapSearch(q,n=20){
+ const d=await requestJsonPublic('https://nominatim.openstreetmap.org/search?format=jsonv2&q='+encodeURIComponent(q)+'&limit='+Math.min(50,n),10000);
+ return normalizeRows((d||[]).slice(0,n).map(x=>({title:x.display_name||'OpenStreetMap place',url:x.osm_id?'https://www.openstreetmap.org/'+x.osm_type+'/'+x.osm_id:'https://www.openstreetmap.org/',description:clean([x.type,x.category,x.address?.city,x.address?.country].filter(Boolean).join(' — ')),content:x.display_name||'',authority:17,source:'OpenStreetMap'})),'OpenStreetMap');
+}
+
 function intentOf(q){const s=clean(q).toLocaleLowerCase();if(/^(how|why|what|who|when|where|چگونه|چرا|چیست|چه کسی|کی|کجا)/i.test(s))return 'answer';if(isNews(s))return 'news';if(isResearch(s))return 'research';if(isCode(s))return 'code';if(/خرید|قیمت|فروشگاه|product|buy|price/i.test(s))return 'commerce';return 'web'}
 function intentBoost(row,q){const intent=intentOf(q),s=String(row.source||'').toLocaleLowerCase(),u=String(row.url||'').toLocaleLowerCase();if(intent==='answer')return /wikipedia|wikidata|nih.gov|who.int|britannica/i.test(s+' '+u)?10:0;if(intent==='commerce')return /archive|github/i.test(s)?-3:0;if(intent==='research')return /pubmed|europe pmc|arxiv|semantic scholar|crossref|openalex/i.test(s)?12:0;if(intent==='code')return /github|stack overflow|stack exchange/i.test(s)?12:0;return 0}
 function languageBoost(row,q){const fa=/[\u0600-\u06ff]/.test(q),txt=[row.title,row.description,row.content].join(' ');const rowFa=/[\u0600-\u06ff]/.test(txt);return fa===rowFa?4:0}
@@ -421,8 +462,8 @@ export const shaynIndependentSearchCore={
  version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
  async search(q,options={}){
     q=clean(q);if(!q)return {ok:false,results:[],providers:[],independent:true,live:false,diagnostics:[]};
-    const cacheKey=normalizeQuery(q)+'|'+String(options.max_results||20);const cached=cacheGet(cacheKey);if(cached)return {...cached,cacheHit:true};
-    const requested=Math.max(5,Math.min(20000,Number(options.max_results)||20));
+    const cacheKey=normalizeQuery(q)+'|'+String(options.max_results||10000);const cached=cacheGet(cacheKey);if(cached)return {...cached,cacheHit:true};
+    const requested=Math.max(5,Math.min(10000,Number(options.max_results)||10000));
     const news=isNews(q),research=isResearch(q),code=isCode(q),intent=intentOf(q),imageIntent=/(عکس|تصویر|عکس\\s*نشان|نشون|نمایش|image|photo|picture)/i.test(q)&&!/(بساز|تولید|ایجاد|نقاشی|پوستر)/i.test(q),priceIntent=/(قیمت|نرخ|چنده|چند(?:ه| است)?|ارزش|price|rate)/i.test(q),cryptoPriceIntent=priceIntent&&/(بیت\\s*کوی?ین|بیت‌کوی?ین|btc|bitcoin|اتریوم|ethereum|eth|رمزارز|ارز دیجیتال|کریپتو)/i.test(q),dollarPriceIntent=priceIntent&&/(دلار|usd|dollar)/i.test(q),queryForNews=news?expandNewsQuery(q):q;
     const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
     if(cryptoPriceIntent){addJob('CoinGecko Crypto Price',()=>cryptoPrice(q,Math.min(8,Math.max(2,requested))));}
@@ -435,6 +476,14 @@ export const shaynIndependentSearchCore={
     if(/dailymotion|دیلی موشن/i.test(q)) addJob('Dailymotion',()=>dailymotionSearch(q,Math.min(10,Math.max(4,requested))));
     if(/reddit|ردیت/i.test(q)) addJob('Reddit',()=>redditSearch(q,Math.min(10,Math.max(4,requested))));
     if(/pinterest|پینترست/i.test(q)) addJob('Pinterest',()=>pinterestSearch(q,Math.min(10,Math.max(4,requested))));
+    if(/ورزش|فوتبال|بسکتبال|تنیس|والیبال|sport|football|soccer|basketball|tennis|olympic|المپیک/i.test(q)) addJob('TheSportsDB',()=>sportsSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/فیلم|سینما|سریال|بازیگر|movie|film|cinema|tv show|series|actor/i.test(q)) addJob('TVmaze',()=>tvMazeSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/موسیقی|آهنگ|خواننده|album|song|music|artist/i.test(q)) addJob('MusicBrainz',()=>musicBrainzSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/هنر|موزه|تابلو|نقاشی|art|museum|painting|artist/i.test(q)) addJob('The Met Museum',()=>metMuseumSearch(q,Math.min(20,Math.max(6,requested))));
+    if(/ناسا|فضا|سیاره|ستاره|کهکشان|nasa|space|planet|star|galaxy/i.test(q)) addJob('NASA Images',()=>nasaSearch(q,Math.min(30,Math.max(8,requested))));
+    if(/غذا|غذایی|محصول غذایی|خوراک|food|recipe|meal|غذا درست|آشپزی/i.test(q)) {addJob('Open Food Facts',()=>openFoodFactsSearch(q,Math.min(30,Math.max(8,requested))));addJob('TheMealDB',()=>mealDbSearch(q,Math.min(20,Math.max(6,requested))));}
+    if(/مکان|آدرس|شهر|جاذبه|گردشگری|سفر|place|address|city|tourism|travel|attraction/i.test(q)) addJob('OpenStreetMap',()=>openStreetMapSearch(q,Math.min(30,Math.max(8,requested))));
+
     if(!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){
       addJob('Open Library',()=>openLibrarySearch(q,Math.min(30,Math.max(8,requested))));
       addJob('Wiktionary',()=>wiktionarySearch(q,Math.min(20,Math.max(6,requested))));
@@ -476,6 +525,6 @@ async crawl(url,options={}){return crawl(String(url||''),options)},
  async crawlFrontier(seed,options={}){const max=Math.max(1,Math.min(200,Number(options.maxPages)||20)),maxDepth=Math.max(0,Math.min(8,Number(options.maxDepth)||3)),sameOrigin=options.sameOrigin!==false,seen=new Set(),docs=[],seedUrl=canonicalUrl(seed);if(!seedUrl)return {ok:false,seed:'',pages:0,documents:[],discovered:0};const origin=new URL(seedUrl).origin,priority=(u,depth,kind='link')=>{let s=100-depth*14;if(kind==='sitemap')s+=32;if(/\.(pdf|docx?|xlsx?|pptx?)$/i.test(u))s+=8;if(/\/article\/|\/news\/|\/blog\//i.test(u))s+=6;return s};const queue=[{url:seedUrl,depth:0,score:priority(seedUrl,0,'seed'),kind:'seed'}];for(const u of await sitemapUrls(seedUrl,Math.min(100,max*4)))queue.push({url:u,depth:0,score:priority(u,0,'sitemap'),kind:'sitemap'});while(queue.length&&docs.length<max){queue.sort((a,b)=>b.score-a.score);const item=queue.shift();const u=item?.url;if(!u||seen.has(u)||item.depth>maxDepth)continue;let parsed;try{parsed=new URL(u)}catch(_){continue}if(sameOrigin&&parsed.origin!==origin)continue;seen.add(u);const r=await crawl(u,{...options,hostDelayMs:options.hostDelayMs||700});if(r.ok){docs.push(r.document);for(const l of (r.document.links||[])){if(seen.has(l))continue;try{const lu=new URL(l);if(sameOrigin&&lu.origin!==origin)continue;const d=item.depth+1;if(d<=maxDepth)queue.push({url:l,depth:d,score:priority(l,d,'link'),kind:'link'});}catch(_){}}}}return {ok:docs.length>0,seed:seedUrl,pages:docs.length,documents:docs,discovered:seen.size,queueRemaining:queue.length,maxDepth};},
  async crawlIndexForUrl(url){try{return await commonCrawlUrl(String(url||''))}catch(_){return {ok:false,documents:[],error:'Common Crawl index unavailable'}}},
  async searchLocal(q,limit=20){const docs=await allDocs(10000);await buildLocalIndex(docs);const ids=localCandidateIds(q);return docs.map(r=>({...r,searchScore:enhancedQualityScore(r,q)+(ids.get(r.id||canonicalUrl(r.url))||0)*8+freshnessScore(r,q)})).sort((a,b)=>b.searchScore-a.searchScore).slice(0,Math.max(1,Math.min(200,limit)))},
- async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','Wiktionary','Wikisource','Wikimedia Commons','Openverse Images','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','IRNA','ISNA','Mehr News','Khabaronline','TechCrunch','Ars Technica','The Verge','BBC Technology','Reuters/AP discovery','CoinDesk','Cointelegraph','Decrypt','Blockworks','Bitcoin Magazine','The Block','Internet Archive','Open Library','Project Gutenberg','Library of Congress','Zenodo','DOAJ','DataCite','ORCID','Hugging Face','Hugging Face Datasets','OpenML','Stack Overflow','Stack Exchange Network','GitHub Public Repositories','Hacker News','npm Registry','PyPI','crates.io','DEV Community','Bluesky','Mastodon','YouTube','Aparat','Instagram','Vimeo','Dailymotion','Reddit','Pinterest','Common Crawl index'],crawler:'on-demand polite browser crawl with robots.txt + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + same-origin controls',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,verticals:['web','news','research','code','documentation','packages','reference','books','archives','datasets','models','social','video','images','developers','open-data'],searchStrategy:'Persian-aware stemming + federated public indexes + books/archives/datasets/models/social/video/images/web/news/research/code/documentation/package/open-data verticals + adaptive multi-query retrieval + intent/temporal detection + RRF fusion + source-group diversification + local inverted index + authority/relevance/freshness/language/domain ranking + spam penalty + near-duplicate removal + provenance + evidence calibration + direct enrichment + persistent cache + retry + BM25-style term scoring + crawl metadata + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + contradiction signals + source health telemetry',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
+ async status(){return {version:VERSION,independent:true,apiKeyRequired:false,localIndexAvailable:typeof indexedDB!=='undefined',publicSources:['Wikipedia','Wikidata','Wiktionary','Wikisource','Wikimedia Commons','Openverse Images','OpenAlex','Crossref','Europe PMC','PubMed','GDELT','IRNA','ISNA','Mehr News','Khabaronline','TechCrunch','Ars Technica','The Verge','BBC Technology','Reuters/AP discovery','CoinDesk','Cointelegraph','Decrypt','Blockworks','Bitcoin Magazine','The Block','Internet Archive','Open Library','Project Gutenberg','Library of Congress','Zenodo','DOAJ','DataCite','ORCID','Hugging Face','Hugging Face Datasets','OpenML','TheSportsDB','TVmaze','MusicBrainz','The Met Museum','NASA Images','Open Food Facts','TheMealDB','OpenStreetMap','Stack Overflow','Stack Exchange Network','GitHub Public Repositories','Hacker News','npm Registry','PyPI','crates.io','DEV Community','Bluesky','Mastodon','YouTube','Aparat','Instagram','Vimeo','Dailymotion','Reddit','Pinterest','Common Crawl index'],crawler:'on-demand polite browser crawl with robots.txt + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + same-origin controls',coverage:'wide public-web federation',globalIndex:false,agentRequired:false,verticals:['web','news','research','code','documentation','packages','reference','books','archives','datasets','models','social','video','images','developers','open-data','sports','cinema','television','music','art','history','space','food','travel','maps','entertainment'],searchStrategy:'Persian-aware stemming + federated public indexes + books/archives/datasets/models/social/video/images/web/news/research/code/documentation/package/open-data verticals + adaptive multi-query retrieval + intent/temporal detection + RRF fusion + source-group diversification + local inverted index + authority/relevance/freshness/language/domain ranking + spam penalty + near-duplicate removal + provenance + evidence calibration + direct enrichment + persistent cache + retry + BM25-style term scoring + crawl metadata + recursive sitemap-index discovery + priority frontier + depth limits + per-host rate limiting + contradiction signals + source health telemetry',note:'A literal all-Internet index cannot be created inside a static browser page; web-scale search needs distributed crawling, storage and ranking infrastructure. Shayn therefore searches multiple live public indexes and can expand its own local index.'}}
 };
 if(typeof window!=='undefined')window.shaynIndependentSearchCore=shaynIndependentSearchCore;
