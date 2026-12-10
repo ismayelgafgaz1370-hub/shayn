@@ -316,7 +316,7 @@ export const shaynIndependentSearchCore={
     q=clean(q);if(!q)return {ok:false,results:[],providers:[],independent:true,live:false,diagnostics:[]};
     const cacheKey=normalizeQuery(q)+'|'+String(options.max_results||20);const cached=cacheGet(cacheKey);if(cached)return {...cached,cacheHit:true};
     const requested=Math.max(5,Math.min(20000,Number(options.max_results)||20));
-    const news=isNews(q),research=isResearch(q),code=isCode(q),intent=intentOf(q),priceIntent=/قیمت|نرخ|price|rate/i.test(q),cryptoPriceIntent=priceIntent&&/(بیت\\s*کوی?ین|بیت‌کوی?ین|btc|bitcoin|اتریوم|ethereum|eth|رمزارز|ارز دیجیتال|کریپتو)/i.test(q),dollarPriceIntent=priceIntent&&/(دلار|usd|dollar)/i.test(q),queryForNews=news?expandNewsQuery(q):q;
+    const news=isNews(q),research=isResearch(q),code=isCode(q),intent=intentOf(q),priceIntent=/(قیمت|نرخ|چنده|چند(?:ه| است)?|ارزش|price|rate)/i.test(q),cryptoPriceIntent=priceIntent&&/(بیت\\s*کوی?ین|بیت‌کوی?ین|btc|bitcoin|اتریوم|ethereum|eth|رمزارز|ارز دیجیتال|کریپتو)/i.test(q),dollarPriceIntent=priceIntent&&/(دلار|usd|dollar)/i.test(q),queryForNews=news?expandNewsQuery(q):q;
     const diagnostics=[],jobs=[];const addJob=(name,fn)=>jobs.push({name,fn});
     if(cryptoPriceIntent){addJob('CoinGecko Crypto Price',()=>cryptoPrice(q,Math.min(8,Math.max(2,requested))));}
     if(dollarPriceIntent&&!cryptoPriceIntent){addJob('NerkhAra USD Free Market',()=>dollarPrice());}
