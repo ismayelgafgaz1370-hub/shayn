@@ -2320,6 +2320,30 @@ loadKeys();
 refreshProxyState();
 }
 
+function initShaynDateTime() {
+  const el = document.getElementById('shaynDateTime');
+  if (!el) return;
+  const render = () => {
+    const now = new Date();
+    try {
+      const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(now);
+      const time = new Intl.DateTimeFormat('fa-IR', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(now);
+      el.textContent = date + ' | ' + time;
+      el.title = 'زمان محلی فعلی دستگاه';
+    } catch (_) {
+      el.textContent = now.toLocaleString('fa-IR');
+    }
+  };
+  render();
+  if (window.__shaynDateTimeTimer) clearInterval(window.__shaynDateTimeTimer);
+  window.__shaynDateTimeTimer = setInterval(render, 1000);
+}
+initShaynDateTime();
+
 function closePlusMenu() {
   const menu = $('#plusMenu');
   const button = $('#plusBtn');
