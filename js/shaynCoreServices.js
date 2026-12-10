@@ -2003,6 +2003,55 @@ export class ShaynCore {
     return ltm.getContext(query, { maxItems: limit, type: 'personal_knowledge' }).catch(() => '');
   }
 
+  // Bridge all previously built memory layers into the main Shayn brain.
+  // This keeps legacy long-term memory, personal/project knowledge, learning
+  // corrections, and the dedicated Shayn memory cores available together.
+  async getUnifiedMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    const maxItems = Math.max(8, Number(options.maxItems || 40));
+    const perType = Math.max(6, Math.ceil(maxItems / 5));
+    const sections = [];
+
+    try {
+      const personal = await memoryManager.listMemories('personal_knowledge', perType);
+      if (personal?.memories?.length) sections.push(
+        '[حافظه شخصی قدیمی و بلندمدت]\n' +
+        personal.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const projects = await memoryManager.listMemories('project_context', perType);
+      if (projects?.memories?.length) sections.push(
+        '[حافظه پروژه‌ها]\n' +
+        projects.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const corrections = await memoryManager.listMemories('learning_correction', perType);
+      if (corrections?.memories?.length) sections.push(
+        '[اصلاحات و چیزهایی که شاین یاد گرفته]\n' +
+        corrections.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const learning = await shaynMemoryCores.learning.search(query, perType);
+      if (learning?.results?.length) sections.push(
+        '[هسته یادگیری شاین]\n' +
+        learning.results.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const legacyLongTerm = await ltm.getContext(query, { maxItems: perType, type: 'personal_knowledge' });
+      if (legacyLongTerm) sections.push('[حافظه بلندمدت قبلی شاین]\n' + String(legacyLongTerm).slice(0, perType * 1800));
+    } catch (_) {}
+
+    return sections.join('\n\n').slice(0, maxItems * 2200);
+  }
+
   async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
     if (!text) return { success: false, error: 'empty_conversation_turn' };
