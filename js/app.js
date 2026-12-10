@@ -35,7 +35,7 @@ let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=388').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=389').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
 const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
