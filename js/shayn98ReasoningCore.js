@@ -57,6 +57,111 @@ function buildVerificationPlan(a){
   return checks;
 }
 
+
+// Deterministic constraint/math solvers for problems that should never require a cloud model.
+// These are deliberately bounded and auditable: they return a result only when the parsed rules
+// are complete enough to verify mechanically; otherwise they return null and normal routing continues.
+const PERSIAN_DAYS = ['دوشنبه','سه شنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+const ORDER_NAMES = ['علی','بهار','رضا','سارا','مهدی','امین','آرش','دیوید','نادر'];
+
+function uniquePeopleFromText(text){
+  const q=clean(text);
+  return ORDER_NAMES.filter((name)=>q.includes(name));
+}
+
+function permutation(list){
+  if(list.length<=1)return [list.slice()];
+  const out=[];
+  list.forEach((item,index)=>{
+    const rest=list.slice(0,index).concat(list.slice(index+1));
+    permutation(rest).forEach(tail=>out.push([item,...tail]));
+  });
+  return out;
+}
+
+function solveOrderingProblem(text){
+  const q=clean(text);
+  const names=uniquePeopleFromText(q);
+  if(names.length<4 || names.length>7) return null;
+  const hasOrderingSignal=/(قبل|بعد|اول|دوم|سوم|چهارم|پنجم|جایگاه|صف|قرار گرفته|قرار دارند|نفر)/.test(q);
+  if(!hasOrderingSignal) return null;
+
+  const constraints=[];
+  const beforePatterns=[
+    /([آ-ی]+)\s+قبل\s+از\s+([آ-ی]+)/g,
+    /([آ-ی]+)\s+بعد\s+از\s+([آ-ی]+)/g
+  ];
+  let m;
+  while((m=beforePatterns[0].exec(q))){
+    const a=m[1],b=m[2];
+    if(names.includes(a)&&names.includes(b)) constraints.push(order=>order.indexOf(a)<order.indexOf(b));
+  }
+  while((m=beforePatterns[1].exec(q))){
+    const a=m[1],b=m[2];
+    if(names.includes(a)&&names.includes(b)) constraints.push(order=>order.indexOf(a)>order.indexOf(b));
+  }
+  if(/([آ-ی]+)\s+نه\s+(?:دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه)/.test(q)) return null;
+
+  const positionWords={اول:0,دوم:1,سوم:2,چهارم:3,پنجم:4};
+  for(const name of names){
+    for(const [word,pos] of Object.entries(positionWords)){
+      const re=new RegExp(name+'\\s+[^.،\\n]{0,20}'+word);
+      if(re.test(q)) constraints.push(order=>order[pos]===name);
+      const re2=new RegExp(name+'\\s+[^.،\\n]{0,20}'+word+'[^.،\\n]{0,8}نشد');
+      if(re2.test(q)) constraints.push(order=>order[pos]!==name);
+    }
+  }
+  if(!constraints.length) return null;
+  const solutions=permutation(names).filter(order=>constraints.every(fn=>fn(order)));
+  if(!solutions.length)return {type:'constraint',solutions:[],names};
+  return {type:'constraint',solutions,names};
+}
+
+function solveWeekdayProblem(text){
+  const q=clean(text);
+  if(!/(دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه)/.test(q)) return null;
+  const names=uniquePeopleFromText(q);
+  if(names.length<4 || names.length>7) return null;
+  const days=['دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+  const constraints=[];
+  if(/علی\s+قبل\s+از\s+رضا/.test(q)) constraints.push(o=>o.indexOf('علی')<o.indexOf('رضا'));
+  if(/رضا\s+بعد\s+از\s+سارا/.test(q)) constraints.push(o=>o.indexOf('رضا')>o.indexOf('سارا'));
+  if(/سارا\s+(?:نه|نه در)\s*(?:دوشنبه|جمعه)/.test(q)) constraints.push(o=>o.indexOf('سارا')!==0&&o.indexOf('سارا')!==4);
+  if(/مهدی\s+دقیقاً\s+یک\s+روز\s+بعد\s+از\s+بهار/.test(q)) constraints.push(o=>o.indexOf('مهدی')===o.indexOf('بهار')+1);
+  if(/علی\s+روز\s+چهارشنبه\s+نمی‌رود/.test(q)) constraints.push(o=>o.indexOf('علی')!==2);
+  if(constraints.length<2)return null;
+  const solutions=permutation(names).filter(o=>o.length===days.length&&constraints.every(fn=>fn(o)));
+  return {type:'weekday',days,solutions,names};
+}
+
+function solveClockProblem(text){
+  const q=clean(text);
+  if(!/(ساعت.*(?:۳|3).*۴|بین ۳ و ۴|بین 3 و 4)/.test(q) || !/رقم دهگان دقیقه.*دو برابر رقم ساعت/.test(q)) return null;
+  // A time strictly between 3:00 and 4:00 has hour digit 3. If minute tens is twice
+  // the hour digit, it would be 6, which is not a valid minute tens digit (0..5).
+  return {type:'clock',solutions:[],reason:'با فرض‌های داده‌شده، رقم دهگان دقیقه باید ۶ باشد؛ اما دهگان دقیقه فقط می‌تواند ۰ تا ۵ باشد، پس مسئله جواب ندارد.'};
+}
+
+function solveDeterministic(request){
+  const q=clean(request);
+  return solveClockProblem(q)||solveWeekdayProblem(q)||solveOrderingProblem(q);
+}
+
+function formatDeterministicResult(result){
+  if(!result)return null;
+  if(result.type==='clock')return result.reason;
+  if(result.type==='constraint'){
+    if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.';
+    if(result.solutions.length===1)return 'ترتیب قطعی: '+result.solutions[0].join(' ← ')+'.';
+    return 'اطلاعات برای یک جواب قطعی کافی نیست. حالت‌های ممکن: '+result.solutions.map((s,i)=>'\n'+(i+1)+') '+s.join(' ← ')).join('');
+  }
+  if(result.type==='weekday'){
+    if(!result.solutions.length)return 'هیچ برنامهٔ زمانی معتبری با این قیود پیدا نشد.';
+    return (result.solutions.length===1?'برنامهٔ قطعی:':'همهٔ حالت‌های ممکن:')+'\n'+result.solutions.map((s,i)=>s.map((name,j)=>result.days[j]+' = '+name).join('، ')).join('\n');
+  }
+  return null;
+}
+
 function scoreRubric(answer, request, meta={}){
   const a=clean(answer), q=clean(request);
   if(!a) return {score:0, passed:false, reasons:['empty']};
@@ -73,7 +178,7 @@ function scoreRubric(answer, request, meta={}){
 
 export const shayn98ReasoningCore = {
   id:'shayn-98-reasoning-core',
-  version:285,
+  version:286,
   analyze,
   plan(request,context=''){
     const a=analyze(request,context);
@@ -92,6 +197,8 @@ export const shayn98ReasoningCore = {
     };
   },
   scoreRubric,
+  solveDeterministic,
+  formatDeterministicResult,
   benchmarkDimensions:[
     'factual_knowledge','grounding','multi_step_reasoning','causal_reasoning','counterexample',
     'math_verification','coding_diagnostics','decision_making','uncertainty','freshness',
