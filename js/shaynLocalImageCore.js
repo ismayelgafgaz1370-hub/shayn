@@ -1,3 +1,4 @@
+import { shaynNeuralSuperResolution, shaynSuperResolutionCapabilities } from './shaynImageSuperResolution.js?v=1';
 // Shayn Core local image generation.
 // Local-first browser inference: WebGPU when available, experimental WASM fallback otherwise.
 // No image API, agent, Replicate, Cloudflare or Pollinations request is used for inference.
@@ -40,20 +41,20 @@ function getResolutionProfile(deviceTier, options={}){
   return {label:'standard',width:512,height:512,scale:1};
 }
 
-async function upscaleImageBlob(blob, target){
+async function resizeBlobToTarget(blob, target){
   if(target.scale===1) return blob;
   const bitmap=await createImageBitmap(blob);
   const canvas=document.createElement('canvas');
   canvas.width=target.width;
   canvas.height=target.height;
   const ctx=canvas.getContext('2d',{alpha:false});
-  if(!ctx) return blob;
+  if(!ctx){bitmap.close();return blob;}
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(bitmap,0,0,target.width,target.height);
   bitmap.close();
   return await new Promise((resolve,reject)=>{
-    canvas.toBlob(out=>out?resolve(out):reject(new Error('ارتقای وضوح تصویر انجام نشد.')),'image/png',0.95);
+    canvas.toBlob(out=>out?resolve(out):reject(new Error('تغییر اندازه خروجی انجام نشد.')),'image/png',0.95);
   });
 }
 
@@ -191,7 +192,27 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     );
   }
 
-  const finalBlob=await upscaleImageBlob(result.blob,resolutionProfile);
+  let finalBlob=result.blob;
+  let superResolution=null;
+  let superResolutionWarning=null;
+  if(resolutionProfile.scale>1){
+    try{
+      const enhanced=await shaynNeuralSuperResolution(result.blob,{
+        maxOutputPixels:generationProfile.tier==='compatibility'?6000000:12000000
+      });
+      finalBlob=await resizeBlobToTarget(enhanced.blob,resolutionProfile);
+      superResolution={
+        applied:true,
+        model:enhanced.model,
+        scale:enhanced.scale,
+        timeMs:enhanced.timeMs
+      };
+    }catch(error){
+      superResolutionWarning=error?.message||String(error);
+      finalBlob=await resizeBlobToTarget(result.blob,resolutionProfile);
+      superResolution={applied:false,model:'Real-ESRGAN-general-x4v3',fallback:'high-quality canvas resize'};
+    }
+  }
   const dataUrl=await blobToDataUrl(finalBlob);
 
   return {
@@ -205,6 +226,8 @@ export async function shaynLocalImageGeneration(prompt, options={}){
     resolution:resolutionProfile.label,
     outputWidth:resolutionProfile.width,
     outputHeight:resolutionProfile.height,
+    superResolution,
+    superResolutionWarning,
     backend:activeBackend,
     output:[dataUrl],
     urls:[dataUrl],
@@ -227,7 +250,8 @@ export async function shaynLocalImageCapabilities(){
       shaderF16:caps.shaderF16,
       activeBackend:activeBackend,
       activeModel:activeModel,
-      qualityTier:activeQualityTier
+      qualityTier:activeQualityTier,
+      superResolution:await shaynSuperResolutionCapabilities()
     };
   }catch(error){
     return {
