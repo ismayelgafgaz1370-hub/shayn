@@ -92,7 +92,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
-let visionAgentReady = Promise.resolve(null);
+let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=422')
   .then((module) => {
     shaynServices = module;
