@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="424" />
+  <meta name="shayn-build" content="425" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)" >۴۲۲</div>
+        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)" >۴۲۵</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -498,6 +498,13 @@
   </div>
 </section>
 
+        <section class="drawer-section" id="gpuPoolSection">
+  <div class="drawer-section__head"><div><strong>استخر GPU ابری شاین</strong><small>فقط GPUهای ابری و مجاز؛ GPU محلی این استخر استفاده نمی‌شود.</small></div><span class="drawer-badge">Cloud GPU</span></div>
+  <div class="setting"><div class="setting__label"><span>وضعیت استخر</span><small id="gpuPoolStatus">در حال بارگذاری…</small></div><button class="btn btn--secondary" id="gpuPoolRefresh" type="button">بررسی</button></div>
+  <div id="gpuPoolProviders" style="display:grid;gap:6px;margin-top:8px"></div>
+  <small style="display:block;margin-top:8px;opacity:.72">اتصال Worker فقط با آدرس HTTPS و مجوز صاحب آن انجام می‌شود؛ سهمیه یا محدودیت سرویس‌ها دور زده نمی‌شود.</small>
+</section>
+
         <section class="drawer-section danger-section">
           <div class="drawer-section__head"><div><strong>پاک‌سازی</strong><small>این کار قابل بازگشت نیست.</small></div></div>
           <button class="menu-action menu-action--danger" id="clearHistory"><span class="menu-action__icon">🗑️</span><span><b>حذف همه گفتگوها</b><small>تاریخچه ذخیره‌شده شاین پاک می‌شود</small></span><i>←</i></button>
@@ -528,7 +535,7 @@ try {
 <script src="js/selfModifier.js?v=299"></script>
   <script type="module" src="js/hybridBridge.js?v=299"></script>
   <script src="js/shaynAvatar.js?v=299"></script>
-  <script type="module" src="js/app.js?v=424"></script>
+  <script type="module" src="js/app.js?v=425"></script>
   <script type="module" src="js/walletSecurity.js?v=299"></script>
 </body>
 </html>
