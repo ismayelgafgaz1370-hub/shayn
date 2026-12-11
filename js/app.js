@@ -93,7 +93,7 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=423')
+let shaynCoreReady = import('./shaynCoreServices.js?v=424')
   .then((module) => {
     shaynServices = module.shaynCore || null;
     return shaynServices;
