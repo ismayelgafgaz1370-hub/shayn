@@ -368,7 +368,8 @@ export const shayn98ReasoningCore = {
     };
   },
   scoreRubric,
-  solveDeterministic,\n  solveRowConstraintProblem,
+  solveDeterministic,
+  solveRowConstraintProblem,
   formatDeterministicResult,
   solveGeneralConstraintSet,
   solveTimeConstraintProblem,
