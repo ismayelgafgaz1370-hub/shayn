@@ -281,23 +281,34 @@ let voiceReplyMode = false;
 function getSpeechRecognition() {
   if (voiceRecognition) return voiceRecognition;
 
-  // اول موتور مستقل شاین را امتحان کن.
-  const engine = window.ShaynVoiceEngineCore;
-  if (engine?.createRecognition) {
-    voiceRecognition = engine.createRecognition({ lang:'fa-IR', continuous:true, interimResults:true, maxAlternatives:1 });
+  // در نسخه ۲۲۰۵ مدل محلی STT ممکن است هنوز asset نداشته باشد.
+  // برای اینکه کلید تماس صوتی بی‌عمل نماند، ابتدا SpeechRecognition خود دستگاه را امتحان می‌کنیم.
+  const BrowserRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (BrowserRecognition) {
+    try {
+      voiceRecognition = new BrowserRecognition();
+      voiceRecognition.lang = 'fa-IR';
+      voiceRecognition.continuous = true;
+      voiceRecognition.interimResults = true;
+      voiceRecognition.maxAlternatives = 1;
+    } catch (_) {
+      voiceRecognition = null;
+    }
   }
 
-  // اگر مدل محلی هنوز نصب/آماده نیست، دکمه تماس نباید بی‌عمل بماند.
-  // از موتور گفتار خود مرورگر به‌عنوان fallback روی همان دستگاه استفاده می‌کنیم.
+  // اگر مرورگر موتور گفتار نداشت، فقط آن‌وقت موتور محلی هسته یک را امتحان کن.
   if (!voiceRecognition) {
-    const BrowserRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!BrowserRecognition) return null;
-    voiceRecognition = new BrowserRecognition();
-    voiceRecognition.lang = 'fa-IR';
-    voiceRecognition.continuous = true;
-    voiceRecognition.interimResults = true;
-    voiceRecognition.maxAlternatives = 1;
+    const engine = window.ShaynVoiceEngineCore;
+    if (engine?.createRecognition) {
+      try {
+        voiceRecognition = engine.createRecognition({ lang:'fa-IR', continuous:true, interimResults:true, maxAlternatives:1 });
+      } catch (_) {
+        voiceRecognition = null;
+      }
+    }
   }
+
+  if (!voiceRecognition) return null;
 
   voiceRecognition.onstart = () => {
     voiceActive=true;
