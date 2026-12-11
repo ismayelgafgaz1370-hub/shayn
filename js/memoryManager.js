@@ -1,131 +1,323 @@
-import { shaynFoundationKnowledge, seedFoundationKnowledge } from './shaynFoundationKnowledge.js?v=274';
-import { seedAdvancedKnowledge } from './shaynAdvancedKnowledge.js?v=275';
-import { shaynGlobalKnowledgeRegistry, shaynKnowledgeDomains } from './shaynGlobalKnowledgeRegistry.js?v=277';
-import { seedPracticalKnowledge } from './shaynPracticalKnowledge.js?v=280';
-import { seedModelKnowledge } from './shaynModelKnowledge.js?v=280';
-import { seed90Knowledge } from './shayn90Knowledge.js?v=281';
-import { seedAdvancedReasoningKnowledge } from './shaynAdvancedReasoningKnowledge.js?v=281';
-import { seedOccupationalKnowledge } from './shaynOccupationalKnowledge.js?v=289';
-// Shayn Core: three dedicated memory cores.
-// They share the existing persistent MemoryManager so data is not duplicated.
-// 1) conversation: fluent dialogue context
-// 2) knowledge: books, files, notes and reference material
-// 3) learning: corrections, feedback and successful patterns
-import { memoryManager } from './memoryManager.js?v=171';
+// Shayn Core Memory: local-first persistent memory with privacy filtering.
+const DB_NAME = 'shayn-core-memory';
+const DB_VERSION = 1;
+const STORE_NAME = 'memories';
+const FALLBACK_KEY = 'shayn.core.memory.v1';
+const MAX_ITEMS = 5000;
+const MEMORY_STOP_WORDS = new Set(['من','تو','او','ما','شما','آنها','از','به','با','برای','در','را','این','آن','یک','و','یا','که','اگر','اما','هم','چی','چه','چطور','چگونه','هست','است','بود','شد','می','میخوام','میخواهم','لطفا','لطفاً']);
+const normalizeMemoryText = value => String(value || '').normalize('NFKC').toLocaleLowerCase()
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200d]/g, ' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
-const SHAYN_CHAT_KNOWLEDGE = [
-  ['persian-language','فارسی، گفت‌وگوی فارسی، زبان، لحن، نگارش: پاسخ‌ها طبیعی، روان، دقیق و متناسب با لحن کاربر باشند؛ از ترجمه تحت‌اللفظی و عبارت‌های مصنوعی پرهیز شود.'],
-  ['conversation','گفتگو، سلام، احوالپرسی، تشکر، خداحافظی: پاسخ کوتاه و انسانی باشد و بی‌دلیل توضیح طولانی ندهد.'],
-  ['context','زمینه، حافظه، ادامه گفتگو: ابتدا پیام‌های نزدیک و دانش مرتبط بررسی شود و از تکرار پرسش‌هایی که پاسخشان در زمینه موجود است پرهیز شود.'],
-  ['reasoning','استدلال، منطق، تحلیل، حل مسئله: مسئله به اجزای کوچک تقسیم شود، فرض‌ها روشن باشند و نتیجه فقط بر پایه اطلاعات موجود ارائه شود.'],
-  ['uncertainty','اطمینان، شک، خطا: اگر اطلاعات کافی نیست، صادقانه گفته شود چه چیزی نامعلوم است و از ساختن پاسخ جعلی خودداری شود.'],
-  ['math','ریاضی، محاسبه، درصد، جمع، ضرب، تقسیم: محاسبه مرحله‌ای و دقیق انجام شود و نتیجه نهایی واضح باشد.'],
-  ['writing','نوشتن، بازنویسی، ویرایش، نامه، پیام، متن: متن نهایی آماده استفاده، متناسب با مخاطب و بدون حاشیه ارائه شود.'],
-  ['translation','ترجمه، فارسی، انگلیسی، ترکی، زبان‌ها: معنی، لحن و ساختار حفظ شود و ترجمه طبیعی باشد نه کلمه‌به‌کلمه.'],
-  ['summary','خلاصه، جمع‌بندی، مقاله، کتاب، فایل: نکات اصلی، نتیجه‌ها و موارد مهم استخراج شوند و جزئیات غیرضروری حذف شوند.'],
-  ['education','آموزش، توضیح، یادگیری: از ساده شروع شود، مثال مرتبط داده شود و سپس جزئیات فنی اضافه شود.'],
-  ['coding','کدنویسی، برنامه‌نویسی، خطا، جاوااسکریپت: ابتدا علت خطا مشخص شود، سپس کمترین تغییر لازم پیشنهاد یا اعمال شود و تغییرات نامرتبط انجام نشود.'],
-  ['files','فایل، PDF، Word، Excel، PowerPoint، سند: محتوای فایل باید از خود فایل خوانده شود؛ از حدس‌زدن محتوای ندیده خودداری شود.'],
-  ['web','اینترنت، جستجو، اخبار، قیمت، داده زنده: برای اطلاعات زمان‌مند باید منبع زنده استفاده شود؛ حافظه قدیمی جای داده زنده را نگیرد.'],
-  ['privacy','حریم خصوصی، کلید، رمز، اطلاعات حساس: اطلاعات محرمانه ذخیره یا بازتولید نشود و از نمایش اسرار خودداری شود.'],
-  ['tools','ابزار، اجرا، عملیات: اگر کار به ابزار واقعی نیاز دارد، نتیجه واقعی ابزار ملاک است و نباید اجرای خیالی ادعا شود.'],
-  ['chat-style','چت، پاسخ، گفتگو: پاسخ مستقیم به درخواست داده شود؛ گزارش‌های داخلی، خطاهای فنی و جزئیات معماری نباید بی‌دلیل وارد چت کاربر شوند.'],
-  ['follow-up','ابهام، سؤال ناقص: فقط وقتی ابهام واقعاً مانع انجام کار است سؤال تکمیلی پرسیده شود؛ در غیر این صورت بهترین تفسیر معقول اجرا شود.'],
-  ['quality','کیفیت پاسخ: دقت، ارتباط با سؤال، اختصار مناسب و پیوستگی با زمینه چهار معیار اصلی پاسخ هستند.']
-];
-
-async function seedChatKnowledge() {
-  await memoryManager.ready;
-  const existing = await memoryManager.listMemories('knowledge', 500);
-  const known = new Set((existing.memories || []).map(item => item.key));
-  let added = 0;
-  for (const [key, value] of SHAYN_CHAT_KNOWLEDGE) {
-    const memoryKey = 'core-chat:' + key;
-    if (known.has(memoryKey)) continue;
-    const result = await memoryManager.saveMemory(
-      memoryKey, value, 'knowledge', 'shayn_core_bootstrap', 5,
-      { memoryCore: 'knowledge', bootstrap: true, purpose: 'fluent_chat' }
-    );
-    if (result?.success) added++;
+export class MemoryManager {
+  constructor() {
+    this.memoryStore = new Map();
+    this.backend = 'memory';
+    this.db = null;
+    this.ready = this.initialize();
   }
-  return added;
-}
 
-const safeText = value => String(value ?? '').trim();
-
-class ShaynMemoryCore {
-  constructor(id, type, label) { this.id = id; this.type = type; this.label = label; }
-
-  async put(key, value, metadata = {}, importance = 3) {
-    const text = safeText(value);
-    if (!text) return { success: false, error: 'empty_memory' };
-    return memoryManager.saveMemory(
-      this.id + ':' + safeText(key).slice(0, 180),
-      text.slice(0, 50000), this.type, 'shayn_core', importance,
-      { ...metadata, memoryCore: this.id }
-    );
-  }
-  async search(query, limit = 20) { return memoryManager.searchMemory(query, this.type, null, limit); }
-  async list(limit = 100) { return memoryManager.listMemories(this.type, limit); }
-}
-
-// Prime the knowledge core once; all data remains in the user's local persistent memory.
-seedChatKnowledge().catch(error => console.warn('Shayn chat knowledge bootstrap skipped:', error?.message || error));
-seedFoundationKnowledge(memoryManager).catch(error => console.warn('Shayn foundation knowledge bootstrap skipped:', error?.message || error));
-seedAdvancedKnowledge(memoryManager).catch(error => console.warn('Shayn advanced knowledge bootstrap skipped:', error?.message || error));
-seedModelKnowledge(memoryManager).catch(error => console.warn('Shayn model knowledge bootstrap skipped:', error?.message || error));
-seedPracticalKnowledge(memoryManager).catch(error => console.warn('Shayn practical knowledge bootstrap skipped:', error?.message || error));
-seed90Knowledge(memoryManager).catch(error => console.warn('Shayn 90 knowledge bootstrap skipped:', error?.message || error));
-seedAdvancedReasoningKnowledge(memoryManager).catch(error => console.warn('Shayn advanced reasoning bootstrap skipped:', error?.message || error));
-
-export const shaynMemoryCores = {
-  conversation: new ShaynMemoryCore('conversation', 'conversation', 'هسته حافظه گفتگو'),
-  knowledge: new ShaynMemoryCore('knowledge', 'knowledge', 'هسته حافظه دانش و فایل'),
-  learning: new ShaynMemoryCore('learning', 'learning', 'هسته حافظه یادگیری'),
-
-  async rememberConversation(role, content, metadata = {}) {
-    const text = safeText(content);
-    if (!text) return { success: false, error: 'empty_conversation' };
-    return this.conversation.put(Date.now() + ':' + role,
-      JSON.stringify({ role, content: text, at: new Date().toISOString() }), metadata, 2);
-  },
-
-  async ingestKnowledge(name, content, metadata = {}) {
-    const text = safeText(content);
-    if (!text) return { success: false, error: 'empty_knowledge' };
-    return this.knowledge.put(safeText(name) || 'document:' + Date.now(), text,
-      { ...metadata, sourceName: safeText(name) || 'document' }, 4);
-  },
-
-  async learn(kind, content, metadata = {}) {
-    return this.learning.put(safeText(kind) + ':' + Date.now(), content, metadata, 4);
-  },
-
-  async buildChatContext(query = '', maxItems = 30) {
-    const [conversation, knowledge, learning] = await Promise.all([
-      this.conversation.search(query, Math.max(8, Math.floor(maxItems * 0.4))),
-      this.knowledge.search(query, Math.max(8, Math.floor(maxItems * 0.4))),
-      this.learning.search(query, Math.max(6, Math.floor(maxItems * 0.2)))
-    ]);
-    const format = (title, items) => items.map(item => {
-      const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
-      return '[' + title + '] ' + value.slice(0, 1600);
-    });
+  _isSensitive(value) {
+    const text = typeof value === 'string' ? value : (() => {
+      try { return JSON.stringify(value); } catch (_) { return String(value); }
+    })();
+    if (!text) return false;
     return [
-      ...format('گفتگو', conversation.results || []),
-      ...format('دانش', knowledge.results || []),
-      ...format('یادگیری', learning.results || [])
-    ].join('\n');
-  },
-
-  status() {
-    return {
-      conversation: this.conversation.label,
-      knowledge: this.knowledge.label,
-      learning: this.learning.label,
-      persistentBackend: memoryManager.backend,
-      globalKnowledgeSources: shaynGlobalKnowledgeRegistry.length,
-      globalKnowledgeDomains: shaynKnowledgeDomains.length
-    };
+      /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth(?:orization)?\s*[:=]|bearer\s+[a-z0-9._-]{12,})/i,
+      /(?:password|passwd|passcode|one[- ]?time\s*password|otp|secret|private\s*key|mnemonic|seed\s*phrase|api\s*key|access\s*token|refresh\s*token)\s*(?:[:=]|is\b)/i,
+      /(?:diagnos(?:ed|is)|medical\s+condition|prescription|medication|دچار\s+بیماری|بیماری\s+من|داروی\s+مصرفی|تشخیص\s+پزشکی)/i,
+      /(?:religious\s+affiliation|religion\s+is|مذهب\s+من|دین\s+من|اعتقاد\s+مذهبی)/i,
+      /(?:political\s+party|party\s+membership|حزب\s+سیاسی|عضو\s+حزب|گرایش\s+سیاسی)/i,
+      /(?:sexual\s+orientation|گرایش\s+جنسی|زندگی\s+جنسی)/i,
+      /(?:criminal\s+record|سابقه\s+کیفری|محکومیت\s+کیفری)/i,
+      /\b(?:gsk_[a-z0-9]{12,}|tvly-[a-z0-9]{12,}|sk[_-](?:live|test)[_-][a-z0-9]{12,}|ghp_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|xox[baprs]-[a-z0-9-]{12,})\b/i,
+      /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i,
+      /\b(?:\d[ -]*?){13,19}\b/,
+      /\b09\d{9}\b|\+?98[\s-]?9\d{9}\b/,
+      /\bIR\d{24}\b/i,
+      /(?:شماره\s*ملی|کد\s*ملی|شماره\s*گذرنامه|شماره\s*کارت|شماره\s*حساب|شبا|آدرس\s*منزل|نشانی\s*منزل)\s*[:：=]?\s*[^\n]{3,}/i,
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
+    ].some(pattern => pattern.test(text));
   }
-};
+
+  async initialize() {
+    if (typeof indexedDB !== 'undefined') {
+      try {
+        this.db = await new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'memoryId' });
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+        });
+        const records = await new Promise((resolve, reject) => {
+          const request = this.db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error || new Error('IndexedDB read failed'));
+        });
+        records.forEach(record => {
+          if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
+        });
+        this.backend = 'indexeddb';
+        // Import an older local fallback only when its records are not already in IndexedDB.
+        if (typeof localStorage !== 'undefined') {
+          try {
+            const legacy = JSON.parse(localStorage.getItem(FALLBACK_KEY) || '[]');
+            if (Array.isArray(legacy)) {
+              for (const record of legacy) {
+                if (record && record.memoryId && !this._isSensitive(record) && !this.memoryStore.has(record.memoryId)) {
+                  this.memoryStore.set(record.memoryId, record);
+                }
+              }
+              if (this.memoryStore.size > records.length) await this._persistAll();
+            }
+          } catch (migrationError) {
+            console.warn('Shayn Core memory migration skipped:', migrationError?.message || migrationError);
+          }
+        }
+        this.backend = 'indexeddb';
+        return { success: true, backend: this.backend, count: this.memoryStore.size };
+      } catch (error) {
+        console.warn('Shayn Core memory: IndexedDB unavailable, using local fallback.', error?.message || error);
+      }
+    }
+    try {
+      const stored = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(FALLBACK_KEY) || '[]') : [];
+      if (Array.isArray(stored)) stored.forEach(record => {
+        if (record && record.memoryId && !this._isSensitive(record)) this.memoryStore.set(record.memoryId, record);
+      });
+      this.backend = typeof localStorage !== 'undefined' ? 'localstorage' : 'memory';
+    } catch (_) {
+      this.backend = 'memory';
+    }
+    return { success: true, backend: this.backend, count: this.memoryStore.size };
+  }
+
+  _generateId() {
+    return 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  async _persist(record) {
+    if (this.backend === 'indexeddb' && this.db) {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(record);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+        });
+        return;
+      } catch (error) {
+        if (typeof localStorage === 'undefined') throw error;
+        this.backend = 'localstorage';
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+        return;
+      }
+    }
+    if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+    }
+  }
+
+  async _persistAll() {
+    if (this.backend === 'indexeddb' && this.db) {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.clear();
+          this.memoryStore.forEach(record => store.put(record));
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB sync failed'));
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB sync aborted'));
+        });
+        return;
+      } catch (error) {
+        if (typeof localStorage === 'undefined') throw error;
+        this.backend = 'localstorage';
+      }
+    }
+    if (this.backend === 'localstorage' && typeof localStorage !== 'undefined') {
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(Array.from(this.memoryStore.values())));
+    }
+  }
+
+  async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
+    await this.ready;
+    if (this._isSensitive(key) || this._isSensitive(value) || this._isSensitive(metadata) || this._isSensitive(source) || this._isSensitive(type)) {
+      return { success: false, error: 'sensitive_data_blocked' };
+    }
+    const safeKey = String(key || '').trim().slice(0, 160);
+    if (!safeKey) return { success: false, error: 'memory_key_required' };
+    const normalizedType = String(type || 'fact').slice(0, 60);
+    let serialized;
+    try { serialized = typeof value === 'string' ? value : JSON.stringify(value); }
+    catch (_) { return { success: false, error: 'invalid_memory_value' }; }
+    if (serialized === undefined || serialized.length > 50000) return { success: false, error: 'invalid_or_oversized_memory' };
+
+    const snapshot = new Map(this.memoryStore);
+    const existing = [...this.memoryStore.values()].find(item => item.key === safeKey && item.type === normalizedType);
+    const now = new Date().toISOString();
+    const record = existing ? {
+      ...existing, value, source: String(source || existing.source).slice(0, 80),
+      importance: Math.max(existing.importance || 1, Math.min(5, Number(importance) || 1)),
+      metadata: { ...(existing.metadata || {}), ...metadata }, updatedAt: now, accessCount: (existing.accessCount || 0)
+    } : {
+      memoryId: this._generateId(), key: safeKey, value, type: normalizedType,
+      source: String(source || 'user').slice(0, 80), importance: Math.max(1, Math.min(5, Number(importance) || 1)),
+      metadata, createdAt: now, updatedAt: now, accessCount: 0
+    };
+
+    this.memoryStore.set(record.memoryId, record);
+    try {
+      let pruned = false;
+      const conversations = [...this.memoryStore.values()].filter(item => item.type === 'conversation').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+      while (conversations.length > 300 || this.memoryStore.size > MAX_ITEMS) {
+        let oldest = conversations.length > 300 ? conversations.shift() : null;
+        if (!oldest && this.memoryStore.size > MAX_ITEMS) {
+          oldest = [...this.memoryStore.values()]
+            .filter(item => !['personal_knowledge', 'learning_correction'].includes(item.type))
+            .sort((a, b) => (Number(a.importance) || 1) - (Number(b.importance) || 1) || a.updatedAt.localeCompare(b.updatedAt))[0];
+        }
+        if (!oldest) break;
+        this.memoryStore.delete(oldest.memoryId);
+        pruned = true;
+      }
+      if (pruned) await this._persistAll();
+      else await this._persist(record);
+      return { success: true, memory: record, backend: this.backend };
+    } catch (error) {
+      this.memoryStore = snapshot;
+      return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) };
+    }
+  }
+
+  async readMemory(memoryId) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    memory.accessCount = (memory.accessCount || 0) + 1;
+    memory.lastAccessedAt = new Date().toISOString();
+    try { await this._persist(memory); } catch (_) {}
+    return { success: true, memory };
+  }
+
+  async updateMemory(memoryId, updates = {}) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    const allowed = ['key', 'value', 'type', 'source', 'importance', 'metadata'];
+    const patch = Object.fromEntries(Object.entries(updates).filter(([key]) => allowed.includes(key)));
+    if (this._isSensitive(patch)) return { success: false, error: 'sensitive_data_blocked' };
+    const updated = { ...memory, ...patch, memoryId, updatedAt: new Date().toISOString() };
+    this.memoryStore.set(memoryId, updated);
+    try { await this._persist(updated); return { success: true, memory: updated }; }
+    catch (error) { this.memoryStore.set(memoryId, memory); return { success: false, error: 'memory_persistence_failed', detail: error?.message || String(error) }; }
+  }
+
+  async deleteMemory(memoryId) {
+    await this.ready;
+    const memory = this.memoryStore.get(memoryId);
+    if (!memory) return { success: false, error: 'memory_not_found' };
+    this.memoryStore.delete(memoryId);
+    try {
+      if (this.backend === 'indexeddb' && this.db) {
+        await new Promise((resolve, reject) => {
+          const tx = this.db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(memoryId);
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+      } else await this._persistAll();
+      return { success: true };
+    } catch (error) {
+      this.memoryStore.set(memoryId, memory);
+      return { success: false, error: 'memory_delete_failed', detail: error?.message || String(error) };
+    }
+  }
+
+  async searchMemory(query = '', type = null, key = null, limit = 100) {
+    await this.ready;
+    const terms = normalizeMemoryText(query).split(/\s+/).filter(term => term.length > 1 && !MEMORY_STOP_WORDS.has(term));
+    const results = [...this.memoryStore.values()].filter(memory => {
+      const body = normalizeMemoryText(String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value)));
+      return (!type || memory.type === type) && (!key || memory.key === key) && (!terms.length || terms.some(term => body.includes(term)));
+    }).map(memory => {
+      const ageDays = Math.max(0, (Date.now() - new Date(memory.updatedAt).getTime()) / 86400000);
+      const recency = 1 / (1 + ageDays);
+      const body = normalizeMemoryText(String(memory.key) + ' ' + (typeof memory.value === 'string' ? memory.value : JSON.stringify(memory.value)));
+      const matchedTerms = terms.filter(term => body.includes(term)).length;
+      const score = (Number(memory.importance) || 1) * 2 + recency + Math.log1p(memory.accessCount || 0) * 0.2 + matchedTerms * 1.5;
+      return { ...memory, relevanceScore: score };
+    }).sort((a,b) => b.relevanceScore - a.relevanceScore).slice(0, Math.max(1, Math.min(500, limit)));
+    return { success: true, results };
+  }
+
+  async listMemories(type = null, limit = 500) {
+    await this.ready;
+    const memories = [...this.memoryStore.values()].filter(item => !type || item.type === type)
+      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
+    return { success: true, memories, backend: this.backend };
+  }
+
+  async getContext(query = '', options = {}) {
+    await this.ready;
+    const maxItems = Math.max(1, Math.min(30, options.maxItems || 12));
+    const [matched, profile, projects, corrections] = await Promise.all([
+      this.searchMemory(query, null, null, Math.max(maxItems, 12)),
+      this.listMemories('personal_knowledge', 100),
+      this.listMemories('project_context', 100),
+      this.listMemories('learning_correction', 8)
+    ]);
+    const stable = [...profile.memories, ...projects.memories]
+      .sort((a,b) => (Number(b.importance) || 1) - (Number(a.importance) || 1) || b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, Math.min(12, maxItems));
+    const recent = [...this.memoryStore.values()].filter(item => item.type === 'conversation')
+      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, Math.min(10, maxItems)).reverse();
+    const selected = [...stable, ...matched.results.filter(item => !['conversation','personal_knowledge','project_context'].includes(item.type)), ...corrections.memories, ...recent];
+    const unique = [...new Map(selected.map(item => [item.memoryId, item])).values()].slice(0, maxItems * 2);
+    return unique.map(item => {
+      const value = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+      return '- [' + item.type + '] ' + item.key + ': ' + value.slice(0, 1200);
+    }).join('\n');
+  }
+
+  async clearMemories(type = null) {
+    await this.ready;
+    const previous = new Map(this.memoryStore);
+    if (type) [...this.memoryStore.values()].filter(item => item.type === type).forEach(item => this.memoryStore.delete(item.memoryId));
+    else this.memoryStore.clear();
+    try { await this._persistAll(); return { success: true, remaining: this.memoryStore.size }; }
+    catch (error) {
+      this.memoryStore = previous;
+      return { success: false, error: 'memory_clear_failed', detail: error?.message || String(error) };
+    }
+  }
+
+  async compact() {
+    await this.ready;
+    const seen = new Map();
+    for (const item of this.memoryStore.values()) {
+      const signature = item.type + '|' + normalizeMemoryText(item.key) + '|' + normalizeMemoryText(typeof item.value === 'string' ? item.value : JSON.stringify(item.value));
+      const previous = seen.get(signature);
+      if (!previous || new Date(item.updatedAt) > new Date(previous.updatedAt)) seen.set(signature, item);
+    }
+    this.memoryStore = new Map([...seen.values()].map(item => [item.memoryId, item]));
+    await this._persistAll();
+    return { success: true, count: this.memoryStore.size };
+  }
+
+  async getRecentConversationMessages(limit = 8) {
+    await this.ready;
+    return [...this.memoryStore.values()]
+      .filter(item => item.type === 'conversation' && item.value && ['user','assistant'].includes(item.value.role))
+      .sort((a,b) => a.updatedAt.localeCompare(b.updatedAt))
+      .slice(-Math.max(2, Math.min(20, Number(limit) || 8)))
+      .map(item => ({ role: item.value.role, content: String(item.value.content || '').slice(0, 4000), timestamp: item.updatedAt }))
+      .filter(item => item.content);
+  }
+}
+
+export const memoryManager = new MemoryManager();
