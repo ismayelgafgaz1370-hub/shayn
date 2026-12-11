@@ -1266,7 +1266,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
         max_tokens: 500,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,emergency_stop,chat,device_control,communication,file_management,vision باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
+          { role: 'system', content: 'تو مغز مرکزی شاین هستی. متن فارسی یا انگلیسی کاربر را دقیق بفهم. فقط JSON معتبر برگردان با فیلدهای intent, confidence, clarification, goal, steps. intent یکی از web_search,research,shopping,travel,income,finance,calendar,voice,image_generation,translation,commerce,emergency_stop,chat,device_control,communication,file_management,vision باشد. confidence عدد 0 تا 1. goal خلاصه دقیق هدف کاربر به فارسی. steps آرایه‌ای از 2 تا 5 مرحله کوتاه و عملی به فارسی باشد؛ هر مرحله فقط title و description داشته باشد. مراحل را متناسب با درخواست بساز، نه مراحل کلیشه‌ای. اگر اطلاعات ضروری برای اقدام واقعی کم است، clarification را فقط با یک سؤال کوتاه پر کن؛ اگر ضروری نیست خالی بگذار. درخواست خرید، پرداخت، ارسال پیام یا حذف داده را هرگز بدون تأیید صریح کاربر انجام‌شده فرض نکن. برای سلام و گفتگوی عادی و پرسش‌های دانشیِ غیرزمان‌دار intent=chat باشد. هر پرسشی درباره اطلاعات متغیر و به‌روز مانند نرخ ارز و قیمت دلار/یورو/درهم/لیر/تتر، قیمت طلا و سکه و رمزارزها، قیمت‌های فعلی، آب‌وهوا، اخبار تازه، نتایج و برنامه مسابقات، وضعیت بازار یا هر چیزی که پاسخ آن به زمان فعلی وابسته است باید intent=web_search باشد؛ حتی اگر کاربر صریحاً نگوید جستجو کن. عبارت‌های محاوره‌ای مانند «چنده؟»، «الان چطوره؟» و «امروز چند شده؟» را هم درست تشخیص بده. هرگز توانایی یا نتیجه ساختگی ادعا نکن.' + (memoryContext ? '\n\nحافظه مرتبط شاین (فقط در صورت ارتباط استفاده کن و آن را به عنوان حقیقت قطعیِ بدون زمینه تلقی نکن):\n' + memoryContext : '') },
           { role: 'user', content: userText }
         ]
       })
@@ -1278,7 +1278,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
-  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision','time'];
+  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision','translation','commerce','time'];
   if (!allowed.includes(parsed.intent)) return null;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
     title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
@@ -1398,6 +1398,8 @@ function fallbackShaynIntent(text) {
   if (/(برایم درآمد پیدا کن|راه درآمدزایی پیدا کن|فرصت درآمد|کسب درآمد .* شروع|چطور پول دربیاورم)/.test(value)) return 'income';
   if (/(تحلیل مالی کن|بودجه‌بندی کن|هزینه‌هایم را تحلیل کن|وضعیت مالی‌ام را بررسی کن)/.test(value)) return 'finance';
   if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
+  if (/(?:ترجمه کن|ترجمه|به انگلیسی|به فارسی|به ترکی|به آلمانی|به عربی|translate)/i.test(value)) return 'translation';
+  if (/(?:خرید|بخر|سفارش|پرداخت|رزرو|هتل|رستوران|بلیت|بلیط)/i.test(value)) return 'commerce';
   if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
   // Image intent fallback: natural requests such as «یه عکس موز سبز بده» must enter the image brain, not web search.
   if (/(?:یه|یک|ی|برایم|برام)?\s*(?:عکس|تصویر)\s+(?:از|برای|در مورد)?\s*.+\s*(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)?$/i.test(value) ||
