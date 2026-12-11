@@ -2352,6 +2352,49 @@ export class ShaynCore {
     return result;
   }
 
+function normalizeDeclaredUserName(rawName, fullText = '') {
+  let name = String(rawName || '').trim()
+    .replace(/[\u200c\u200d]/g, '')
+    .replace(/[«»"'`]/g, '')
+    .replace(/[.،,؛;:：!?؟]+$/g, '');
+
+  // Persian colloquial copula can attach directly to a name:
+  // «اسمم آرشه» means «اسمم آرش هست»، not a person named «آرشه».
+  const protectedFinalHeNames = new Set([
+    'الهه','فاطمه','زهره','سمیه','راضیه','مرضیه','مهدیه','شهره','پروانه',
+    'ستاره','فرشته','بهاره','نازنین‌زهرا','معصومه','ریحانه','مهناز','ناهید'
+  ]);
+
+  if (name.length >= 3 && /ه$/.test(name) && !protectedFinalHeNames.has(name)) {
+    const base = name.slice(0, -1);
+    // Only strip the final «ه» when the sentence itself clearly uses a
+    // name-declaration construction; this avoids altering ordinary names.
+    if (/^(?:اسم|نام)/.test(String(fullText || '').trim())) name = base;
+  }
+
+  return name;
+}
+
+function extractDeclaredUserName(text) {
+  const value = String(text || '').trim()
+    .replace(/[\u200c\u200d]/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  const patterns = [
+    /^(?:اسم|نام)\s*(?:من|م)\s*(?:این(?:ه| است)?\s*)?[:：-]?\s*([^\s]+)\s*(?:است|هست|هستم|می‌باشد|میباشد)?[.!،,؟?]*$/i,
+    /^من\s+([^\s]+)\s*(?:هستم|ام|م|استم)[.!،,؟?]*$/i,
+    /^(?:منو|مرا)\s+([^\s]+)\s+صدا\s+کن[.!،,؟?]*$/i
+  ];
+
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (!match) continue;
+    const name = normalizeDeclaredUserName(match[1], value);
+    if (/^[آ-یA-Za-z][آ-یA-Za-z-]{1,39}$/.test(name)) return name;
+  }
+  return '';
+}
+
   async handleMemoryCommand(text) {
     const value = String(text || '').trim();
 
@@ -2361,6 +2404,33 @@ export class ShaynCore {
     if (rememberMatch) {
       const fact = rememberMatch[1].trim();
       if (!fact) return 'چیزی برای ذخیره کردن مشخص نشده است.';
+
+      // Identity facts get a canonical, deterministic path. This prevents the
+      // local brain from treating colloquial Persian name declarations as raw text.
+      const declaredName = extractDeclaredUserName(fact);
+      if (declaredName) {
+        const old = await memoryManager.listMemories('personal_knowledge', 5000);
+        const stale = old.memories.filter(item => {
+          const key = String(item.key || '');
+          const text = typeof item.value === 'string' ? item.value : JSON.stringify(item.value);
+          return /^(?:user_note:|user_identity:name)/i.test(key) &&
+            /(?:اسم|نام|آرش|آرشه)/i.test(key + ' ' + text);
+        });
+        for (const item of stale) await memoryManager.deleteMemory(item.memoryId).catch(() => {});
+
+        const saved = await this.saveMemory(
+          'user_identity:name',
+          'نام کاربر: ' + declaredName,
+          'personal_knowledge',
+          'identity_extractor',
+          10,
+          { identity: 'user_name', canonical: true }
+        );
+        return saved.success
+          ? 'باشه؛ نامت را «' + declaredName + '» ذخیره کردم.'
+          : 'ذخیره نام انجام نشد: ' + (saved.error || 'خطای ذخیره‌ساز');
+      }
+
       const saved = await this.saveMemory('user_note:' + fact.slice(0, 100), fact, 'personal_knowledge', 'explicit_user_request', 5);
       return saved.success
         ? 'باشه، این مورد را در حافظه بلندمدتم ذخیره کردم.'
