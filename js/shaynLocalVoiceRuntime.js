@@ -30,7 +30,7 @@ export const shaynLocalVoiceRuntime={
  registerSTT(model){if(!usable(model))return{ok:false,error:'invalid_stt_backend'};stt=model;return{ok:true,backend:meta(model)};},
  registerTTS(model){if(!usable(model))return{ok:false,error:'invalid_tts_backend'};tts=model;return{ok:true,backend:meta(model)};},
  removeSTT(){stt=null;return true;},removeTTS(){tts=null;return true;},
- getSTT(){return stt;},getTTS(){return tts;},
+ getSTT(){return stt;},getTTS(){return tts;},voices(){return{female:VOICES.female.map(v=>({...v})),male:VOICES.male.map(v=>({...v})),selected:{...selectedVoice}}},setVoice(gender,name){const list=VOICES[gender]||VOICES.female;const found=list.find(v=>v.name===name)||list[0];selectedVoice={gender,name:found.name,sid:found.sid};return{ok:true,voice:{...selectedVoice}}},
  async transcribe(audio,options={}){if(!usable(stt))return{ok:false,error:'local_stt_not_installed'};return stt.process({audio,options});},
  async synthesize(text,options={}){if(usable(tts))return tts.process({text:String(text||''),options:{...options,voice:options.voice||selectedVoice,sid:options.sid??selectedVoice.sid}});return synthesizeWithShaynCoreVoice(String(text||''),options);}
 };
