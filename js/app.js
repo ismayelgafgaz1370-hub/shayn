@@ -1954,50 +1954,6 @@ async function shaynUnifiedBrainAnswer(userText, webData){
   return 'اطلاعات کافی برای پاسخ مطمئن پیدا نکردم.';
 }
 
-async function shaynHandleIdentityCorrection(userText, core) {
-  const value = String(userText || '').trim().replace(/[؟?]+$/g, '').trim();
-  if (!value || !core) return null;
-
-  const explicit = value.match(/^(?:اسم\s*من|اسمم|نام\s*من|نامم)\s*(?:(?:این(?:ه|هست|است)|هست|است)\s*)?([^،,؛;.!؟?]{2,60})$/i);
-  const explicitSelf = value.match(/^من\s+([^،,;.!؟?]{2,40})\s+(?:هستم|ام)$/i);
-  const callMe = value.match(/^(?:منو|مرا)\s+([^،,;.!؟?]{2,40})\s+(?:صدا\s*کن|صدا\s*بزن)$/i);
-  let name = String(explicit?.[1] || explicitSelf?.[1] || callMe?.[1] || '').trim();
-
-  // A single name is a correction only when recent context is clearly about the user's name.
-  if (!name && /^[\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\u200c\- ]{1,39}$/u.test(value)) {
-    const recent = String(await core.getShortTermContext?.(8) || '');
-    const nameContext = /(?:اسم|نام)\s*(?:من|م|تو|ت|کاربر)|اسم\s*ات|نام\s*ت/i.test(recent);
-    if (nameContext) name = value;
-  }
-
-  if (!name) return null;
-  name = name.replace(/^["'«»]+|["'«»]+$/g, '').trim();
-  if (name.length < 2 || name.length > 60) return null;
-
-  try {
-    const existing = await core.listMemories?.('personal_knowledge', 5000);
-    for (const item of (existing?.memories || [])) {
-      const body = String(item.key || '') + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value));
-      if (item.key === 'user_identity_name' || /(?:اسم|نام)\s*(?:من|م|کاربر)|user_identity_name/i.test(body)) {
-        await core.deleteMemory?.(item.memoryId);
-      }
-    }
-    await core.saveMemory(
-      'user_identity_name',
-      'اسم کاربر «' + name + '» است.',
-      'personal_knowledge',
-      'user_identity_correction',
-      10,
-      { identity: 'name', correctedAt: new Date().toISOString(), authoritative: true }
-    );
-    await core.rememberConversation?.('user', value, { identityCorrection: true, identityName: name });
-    return 'متوجه شدم؛ از این به بعد اسمت را «' + name + '» به خاطر می‌سپارم.';
-  } catch (error) {
-    console.warn('Shayn identity correction failed:', error?.message || error);
-    return null;
-  }
-}
-
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
