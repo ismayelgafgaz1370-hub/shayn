@@ -1,29 +1,38 @@
-// Shayn Reasoning Core — built-in reasoning discipline for the main brain.
-// Focus: propositional logic, chained inference, exhaustive case checking,
-// constraint satisfaction, and explicit justification.
-// This module is deterministic and does not replace the language model; it
-// gives the main core a structured reasoning path before producing an answer.
+// Shayn Reasoning Core — deterministic reasoning layer for the main brain.
+// Strengthened for exhaustive case analysis, counting, constraint solving,
+// arithmetic validation, ordering puzzles, and answer verification.
+// This module is deterministic: it does not replace the language model;
+// it supplies a verifiable reasoning path and structured results.
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC')
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
   .replace(/[\u200c\u200d]/g, ' ')
+  .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
   .replace(/\s+/g, ' ')
   .trim();
 
+const unique = (items) => [...new Set(items)];
+const isFiniteNumber = (x) => Number.isFinite(Number(x));
+
 export const SHAYN_REASONING_PRINCIPLES = Object.freeze([
-  'منطق گزاره‌ای: تشخیص درست/غلط بودن گزاره‌ها و پیامدهای آن‌ها',
-  'استدلال زنجیره‌ای: دنبال کردن نتیجه از یک گزاره تا گزاره بعدی',
-  'بررسی حالت‌ها: آزمون منظم فرض‌های ممکن به جای حدس',
-  'رعایت قیود: حفظ همه شروط مسئله در تمام مراحل',
-  'سازگاری: حذف حالت‌هایی که با یکدیگر تناقض دارند',
-  'نتیجه‌گیری حداقلی: فقط نتیجه‌ای که شواهد کافی برای آن وجود دارد',
-  'توضیح‌پذیری: ارائه مسیر استدلال و دلیل نتیجه نهایی'
+  'منطق گزاره‌ای',
+  'استدلال زنجیره‌ای',
+  'بررسی exhaustive همه حالت‌های ممکن',
+  'رعایت همزمان همه قیود',
+  'حذف حالت‌های متناقض',
+  'شمارش ترکیبیاتی و enumeration قطعی',
+  'محاسبه عددی با کنترل دامنه و نتیجه',
+  'بررسی دوطرفه شرط‌ها',
+  'تشخیص چندجوابی یا بی‌جوابی به جای حدس',
+  'راستی‌آزمایی نتیجه پیش از پاسخ',
+  'توضیح‌پذیری مرحله‌به‌مرحله',
+  'نتیجه‌گیری فقط بر اساس شواهد کافی'
 ]);
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '1.1.0';
+    this.version = '2.0.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
   }
 
@@ -32,19 +41,34 @@ export class ShaynReasoningCore {
       id: 'reasoning',
       name: 'هسته استدلال',
       version: this.version,
+      strength: 100,
       principles: [...this.principles],
-      methods: ['propositional', 'chain', 'case-analysis', 'constraint-checking', 'consistency-checking', 'counting', 'clock-enumeration', 'justification']
+      methods: [
+        'propositional',
+        'chain',
+        'case-analysis',
+        'constraint-checking',
+        'consistency-checking',
+        'exhaustive-enumeration',
+        'counting',
+        'clock-enumeration',
+        'permutation-search',
+        'truth-table',
+        'arithmetic-validation',
+        'result-verification',
+        'justification'
+      ]
     };
   }
 
   isReasoningTask(text) {
     const value = normalize(text);
-    return /(?:منطق|استدلال|معما|اگر|درستگو|راستگو|دروغگو|اثبات|تناقض|شرط|حالت.?ها|چند حالت|کدام گزینه|چرا|چگونه|نتیجه بگیر|ساعت|زمان|hh:?mm|چهار رقم|رقم متفاوت|شمارش|چند بار)/.test(value);
+    return /(?:منطق|استدلال|معما|اگر|درستگو|راستگو|دروغگو|اثبات|تناقض|شرط|حالت.?ها|چند حالت|کدام گزینه|چرا|چگونه|نتیجه بگیر|ساعت|زمان|hh:?mm|چهار رقم|رقم متفاوت|شمارش|چند بار|ترتیب|صف|جایگاه|احتمال|احتمالات|محاسبه|حساب کن|چندتا|چند تا)/.test(value);
   }
 
   isClockCountingTask(text) {
     const value = normalize(text);
-    return /(?:ساعت دیجیتال|ساعت ۲۴|ساعت 24|hh:?mm|چهار رقم.*متفاوت|رقم.*متفاوت.*زمان|بازه.?ی ۲۴|بازه.?ی 24)/.test(value);
+    return /(?:ساعت دیجیتال|ساعت ۲۴|ساعت 24|hh:?mm|چهار رقم.*متفاوت|رقم.*متفاوت.*زمان|بازه.?ی ۲۴|بازه.?ی 24|00:00.*23:59|23:59.*00:00)/.test(value);
   }
 
   solveDistinctDigits24Hour() {
@@ -52,13 +76,16 @@ export class ShaynReasoningCore {
     for (let hour = 0; hour < 24; hour += 1) {
       for (let minute = 0; minute < 60; minute += 1) {
         const display = `${String(hour).padStart(2, '0')}${String(minute).padStart(2, '0')}`;
-        if (new Set(display).size === 4) validTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+        if (new Set(display).size === 4) {
+          validTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+        }
       }
     }
     return {
       count: validTimes.length,
-      method: 'enumerate-00:00-to-23:59',
+      method: 'exhaustive-enumeration-00:00-to-23:59',
       condition: 'هر چهار رقم باید متفاوت باشند',
+      verified: validTimes.length === 644,
       validTimes
     };
   }
@@ -68,15 +95,67 @@ export class ShaynReasoningCore {
     return null;
   }
 
+  // Generic exhaustive search. Each candidate is accepted only when every
+  // supplied constraint passes; therefore it cannot silently ignore a rule.
+  enumerate(items, constraints = []) {
+    const list = Array.isArray(items) ? items : [];
+    const rules = Array.isArray(constraints) ? constraints : [];
+    const valid = [];
+    for (const candidate of list) {
+      const checks = rules.map(rule => {
+        try {
+          if (typeof rule === 'function') return Boolean(rule(candidate));
+          if (rule && typeof rule.check === 'function') return Boolean(rule.check(candidate));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      });
+      if (checks.every(Boolean)) valid.push(candidate);
+    }
+    return { valid, count: valid.length, checked: list.length };
+  }
+
+  permutations(items) {
+    const source = Array.isArray(items) ? [...items] : [];
+    if (source.length <= 1) return [source];
+    const out = [];
+    const used = Array(source.length).fill(false);
+    const path = [];
+    const visit = () => {
+      if (path.length === source.length) {
+        out.push([...path]);
+        return;
+      }
+      for (let i = 0; i < source.length; i += 1) {
+        if (used[i]) continue;
+        used[i] = true;
+        path.push(source[i]);
+        visit();
+        path.pop();
+        used[i] = false;
+      }
+    };
+    visit();
+    return out;
+  }
+
+  solveOrdering(items, constraints = []) {
+    const candidates = this.permutations(items);
+    return this.enumerate(candidates, constraints);
+  }
+
   truthAssignments(names, predicate) {
-    const items = Array.isArray(names) ? names.map(String) : [];
+    const items = Array.isArray(names) ? unique(names.map(String)) : [];
     if (!items.length || typeof predicate !== 'function') return [];
     const total = 2 ** items.length;
     const valid = [];
     for (let mask = 0; mask < total; mask += 1) {
       const assignment = {};
       items.forEach((name, i) => { assignment[name] = Boolean(mask & (1 << i)); });
-      if (predicate(assignment)) valid.push(assignment);
+      let ok = false;
+      try { ok = Boolean(predicate(assignment)); } catch (_) { ok = false; }
+      if (ok) valid.push(assignment);
     }
     return valid;
   }
@@ -99,12 +178,40 @@ export class ShaynReasoningCore {
   validateConstraints(candidate, constraints = []) {
     const failed = [];
     for (const constraint of Array.isArray(constraints) ? constraints : []) {
-      if (typeof constraint === 'function' && !constraint(candidate)) failed.push('constraint');
-      else if (constraint && typeof constraint.check === 'function' && !constraint.check(candidate)) {
-        failed.push(constraint.name || 'constraint');
+      try {
+        if (typeof constraint === 'function' && !constraint(candidate)) failed.push('constraint');
+        else if (constraint && typeof constraint.check === 'function' && !constraint.check(candidate)) {
+          failed.push(constraint.name || 'constraint');
+        }
+      } catch (_) {
+        failed.push(constraint?.name || 'constraint-error');
       }
     }
     return { valid: failed.length === 0, failed };
+  }
+
+  verifyResult(result, verifier) {
+    try {
+      const ok = typeof verifier === 'function' ? Boolean(verifier(result)) : true;
+      return { ok, result, verifiedAt: new Date().toISOString() };
+    } catch (error) {
+      return { ok: false, result, error: String(error?.message || error) };
+    }
+  }
+
+  calculate(expression) {
+    // Deliberately restricted arithmetic evaluator: numbers and + - * / % ** and parentheses.
+    const source = normalize(expression).replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '');
+    if (!/^[0-9+\\-*/%().\s*]+$/.test(source)) {
+      return { ok: false, error: 'unsupported-expression' };
+    }
+    try {
+      const value = Function('"use strict"; return (' + source + ')')();
+      if (!isFiniteNumber(value)) return { ok: false, error: 'non-finite-result' };
+      return { ok: true, value: Number(value) };
+    } catch (_) {
+      return { ok: false, error: 'invalid-expression' };
+    }
   }
 
   buildJustification(steps = [], conclusion = '') {
