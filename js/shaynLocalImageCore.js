@@ -150,6 +150,8 @@ async function loadModel(client, caps, profile){
 }
 
 export async function shaynLocalImageGeneration(prompt, options={}){
+  // Device/GPU inference is disabled. Never use the phone's GPU for image generation.
+  throw makeError('تولید تصویر با GPU گوشی این دستگاه غیرفعال است؛ تولید تصویر فقط از GPU Pool ابری استفاده می‌کند.','local-gpu-disabled');
   const cleanPrompt=String(prompt||'').trim();
   if(!cleanPrompt) throw makeError('برای تولید تصویر باید توضیح تصویر وارد شود.','input');
 
