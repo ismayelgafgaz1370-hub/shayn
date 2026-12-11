@@ -1476,8 +1476,8 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
   const advanced = /(?:SAT|SMT|CSP|مسئله\s*قیود|قیدهای پیچیده|گراف|زمان.?بندی|برنامه.?ریزی قیودی|بیز|احتمال شرطی|علّی|علیت|خلاف.?واقع|استدلال حقوقی|ادله|مغالطه)/i.test(text);
   if (advanced && reasoningCore.solveAdvancedReasoning) {
     const lower = text.toLowerCase();
-    let mode = /\\bsat\\b|قابل.?ارضای بولی/i.test(lower) ? 'sat'
-      : /\\bsmt\\b/i.test(lower) ? 'csp'
+    let mode = /\bsat\b|قابل.?ارضای بولی/i.test(lower) ? 'sat'
+      : /\bsmt\b/i.test(lower) ? 'csp'
       : /(?:CSP|مسئله\\s*قیود|قیدهای پیچیده)/i.test(text) ? 'csp'
       : /(?:گراف|رأس|یال|مسیر)/i.test(text) ? 'graph'
       : /(?:زمان.?بندی|برنامه.?ریزی قیودی)/i.test(text) ? 'schedule'
