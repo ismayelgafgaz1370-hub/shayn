@@ -1,16 +1,23 @@
 // Shayn Voice Engine Core — strict local-only voice.
 // No SpeechRecognition, SpeechSynthesis, Google TTS, LiveKit, cloud API, or external fallback.
 import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.1';
-import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=2256';
-const VERSION='3.4.2';
+let shaynKokoroWebTTS=null;
+let kokoroLoadPromise=null;
+async function loadKokoro(){
+ if(shaynKokoroWebTTS)return shaynKokoroWebTTS;
+ if(!kokoroLoadPromise){kokoroLoadPromise=import('./shaynKokoroWebTTS.js?v=209-kokoro').then(m=>{shaynKokoroWebTTS=m.shaynKokoroWebTTS;return shaynKokoroWebTTS;});}
+ return kokoroLoadPromise;
+}
+const VERSION='3.4.3';
 let localTTSInitPromise=null;
 async function ensureLocalTTS(){
- if(shaynLocalVoiceRuntime.getTTS?.()===shaynKokoroWebTTS) return shaynKokoroWebTTS.status();
+ const kokoro=await loadKokoro();
+ if(shaynLocalVoiceRuntime.getTTS?.()===kokoro) return kokoro.status();
  if(!localTTSInitPromise){
   localTTSInitPromise=(async()=>{
    try{
-    const init=await shaynKokoroWebTTS.init();
-    const registered=shaynLocalVoiceRuntime.registerTTS(shaynKokoroWebTTS);
+    const init=await kokoro.init();
+    const registered=shaynLocalVoiceRuntime.registerTTS(kokoro);
     if(!registered?.ok) throw new Error(registered.error||'tts_register_failed');
     return init;
    }catch(error){
