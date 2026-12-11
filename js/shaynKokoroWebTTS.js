@@ -146,3 +146,4 @@ export const shaynKokoroWebTTS={
     worker=null;readyPromise=null;lastError=null;workerReady=false;
   }
 };
+if(typeof window!=='undefined') window.ShaynKokoroWebTTS=shaynKokoroWebTTS;
