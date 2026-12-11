@@ -313,7 +313,8 @@ function runAdversarialChecks(result, request){
 
 function formatDeterministicResult(result){
   if(!result)return null;
-  if(result.type==='row-constraint'){ if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.'; if(result.solutions.length===1)return 'ترتیب قطعی: '+result.solutions[0].join(' ← ')+'.'; return 'تمام ترتیب‌های ممکن ('+result.solutions.length+' حالت): '+result.solutions.map((s,i)=>'\n'+(i+1)+') '+s.join(' ← ')).join(''); }\n  if(result.type==='time-constraint')return explainTimeConstraintResult(result);
+  if(result.type==='row-constraint'){ if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.'; if(result.solutions.length===1)return 'ترتیب قطعی: '+result.solutions[0].join(' ← ')+'.'; return 'تمام ترتیب‌های ممکن ('+result.solutions.length+' حالت): '+result.solutions.map((s,i)=>'\n'+(i+1)+') '+s.join(' ← ')).join(''); }
+  if(result.type==='time-constraint')return explainTimeConstraintResult(result);
   if(result.type==='clock')return result.reason;
   if(result.type==='constraint'){
     if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.';
