@@ -5,8 +5,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
-import { interfaceInputCore } from './interfaceInputCore.js?v=281';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=436';
+import { interfaceInputCore } from './interfaceInputCore.js?v=282';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -2482,7 +2482,7 @@ export class ShaynCore {
     if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
       // Core #1 owns routing. The image core is a specialized execution capability
       // called by Core #1, so image generation never becomes a parallel front door.
-      const module = await import('./shaynSpecializedCores.js?v=259');
+      const module = await import('./shaynSpecializedCores.js?v=260');
       const core = module?.shaynSpecializedCores?.image;
       if (!core?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
       const memoryContext = await this.getUnifiedMemoryContext(userText, { maxItems: 12 }).catch(() => '');
