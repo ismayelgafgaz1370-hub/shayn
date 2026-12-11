@@ -2196,7 +2196,18 @@ export class ShaynCore {
     return value;
   }
 
-  // Local memory is outside the runtime circuit. These APIs are inert by design.\n  async saveMemory() { return { success: false, disabled: true, reason: 'local_memory_disabled' }; }\n  async recallMemory() { return null; }\n  async searchMemory() { return { success: false, disabled: true, memories: [] }; }\n  async updateMemory() { return { success: false, disabled: true }; }\n  async deleteMemory() { return { success: false, disabled: true }; }\n  async listMemories() { return { success: false, disabled: true, memories: [] }; }\n  async clearMemories() { return { success: false, disabled: true }; }\n  async getMemoryContext() { return ''; }\n  async getShortTermContext() { return ''; }\n  async getLongTermContext() { return ''; }\n  async getUnifiedMemoryContext() { return ''; }\n\n  async rememberConversation(role, content, metadata = {}) {
+  // Local memory is outside the runtime circuit. These APIs are inert by design.
+  async saveMemory() { return { success: false, disabled: true, reason: 'local_memory_disabled' }; }
+  async recallMemory() { return null; }
+  async searchMemory() { return { success: false, disabled: true, memories: [] }; }
+  async updateMemory() { return { success: false, disabled: true }; }
+  async deleteMemory() { return { success: false, disabled: true }; }
+  async listMemories() { return { success: false, disabled: true, memories: [] }; }
+  async clearMemories() { return { success: false, disabled: true }; }
+  async getMemoryContext() { return ''; }
+  async getShortTermContext() { return ''; }
+  async getLongTermContext() { return ''; }
+  async getUnifiedMemoryContext() { return ''; }\n\n  async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
     // Conversation persistence is disabled while local memory is out of circuit.
     if (!text) return { success: false, disabled: true, error: 'empty_conversation_turn' };
