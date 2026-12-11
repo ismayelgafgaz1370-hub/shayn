@@ -2,7 +2,7 @@
 // No SpeechRecognition, SpeechSynthesis, Google TTS, LiveKit, cloud API, or external fallback.
 import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.1';
 import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=2256';
-const VERSION='3.4.1';
+const VERSION='3.4.2';
 let localTTSInitPromise=null;
 async function ensureLocalTTS(){
  if(shaynLocalVoiceRuntime.getTTS?.()===shaynKokoroWebTTS) return shaynKokoroWebTTS.status();
@@ -58,4 +58,7 @@ export const shaynVoiceEngineCore={
  stopListening(){mediaStream?.getTracks?.().forEach(t=>t.stop());mediaStream=null;listening=false;push('stt_stop');return true;},
  getRecognition(){return recognition;},getHistory(){return history.slice();},runtime(){return shaynLocalVoiceRuntime}
 };
-if(typeof window!=='undefined')window.ShaynVoiceEngineCore=shaynVoiceEngineCore;
+if(typeof window!=='undefined'){
+  window.ShaynVoiceEngineCore=shaynVoiceEngineCore;
+  window.dispatchEvent(new CustomEvent('shayn:voice-engine-ready',{detail:{version:VERSION}}));
+}
