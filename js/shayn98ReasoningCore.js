@@ -1,6 +1,8 @@
 // Shayn Reasoning Core v289 — target 100/100
-// Explicit reasoning, evidence, contradiction, verification and uncertainty controls.
+// Explicit reasoning, evidence, contradiction, verification, conceptual understanding and human-context controls.
 // It never exposes private chain-of-thought; it returns compact execution directives only.
+
+import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=1';
 
 const clean = v => String(v ?? '').normalize('NFKC').trim();
 const has = (s,re) => re.test(clean(s));
@@ -341,12 +343,15 @@ function scoreRubric(answer, request, meta={}){
 
 export const shayn98ReasoningCore = {
   id:'shayn-98-reasoning-core',
-  version:290,
+  version:291,
   analyze,
   plan(request,context=''){
     const a=analyze(request,context);
+    const human=shaynHumanConceptualCore.analyze(request,context);
     return {
-      analysis:a,
+      analysis:{...a,humanContext:human},
+      humanUnderstanding:human,
+      humanGuidance:shaynHumanConceptualCore.buildGuidance(human),
       evidencePlan:buildEvidencePlan(a),
       verificationPlan:buildVerificationPlan(a),
       directives:[
@@ -369,7 +374,7 @@ export const shayn98ReasoningCore = {
   benchmarkDimensions:[
     'factual_knowledge','grounding','multi_step_reasoning','causal_reasoning','counterexample',
     'math_verification','coding_diagnostics','decision_making','uncertainty','freshness',
-    'memory_retrieval','cross_domain_synthesis','constraint_satisfaction','formal_logic','proof_checking','adversarial_reasoning','self_consistency','edge_case_analysis','error_localization','multi_hypothesis_reasoning'
+    'memory_retrieval','cross_domain_synthesis','constraint_satisfaction','formal_logic','proof_checking','adversarial_reasoning','self_consistency','edge_case_analysis','error_localization','multi_hypothesis_reasoning','conceptual_understanding','context_understanding','ambiguity_resolution','emotion_tone_detection','empathetic_response_control','intent_understanding','social_language','interdisciplinary_synthesis'
   ],
   target:100,
   status(){
