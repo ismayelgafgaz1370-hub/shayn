@@ -19,7 +19,16 @@ function diag(stage,details={}){
 
 async function createWorker(){
   diag('worker_fetch_start',{url:WORKER_SOURCE_URL});
-  const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  let response;
+  try{
+    response=await fetch(WORKER_SOURCE_URL,{cache:'no-store',mode:'cors',signal:controller.signal});
+  }catch(error){
+    const message=error?.name==='AbortError'?'kokoro_worker_fetch_timeout_15000ms':String(error?.message||error);
+    diag('worker_fetch_failed',{error:message,url:WORKER_SOURCE_URL});
+    throw new Error(message);
+  }finally{clearTimeout(timeout);}
   if(!response.ok){diag('worker_fetch_failed',{httpStatus:response.status});throw new Error('kokoro_worker_http_'+response.status);}
   let source=await response.text();
   diag('worker_source_loaded',{bytes:source.length});
