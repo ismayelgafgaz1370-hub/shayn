@@ -5,7 +5,7 @@
 
 import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=4';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
-import { shaynReasoningSuperCore } from './shaynReasoningSuperCore.js?v=1';
+import { shaynReasoningSuperCore } from './shaynReasoningSuperCore.js?v=2';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC')
