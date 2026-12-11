@@ -47,6 +47,17 @@ function classifyText(text) {
   const value = normalizeText(text);
   if (!value) return { type: 'empty', intent: 'unknown', confidence: 1 };
 
+  // Identity/name understanding must run before generic question/chat rules.
+  // Examples: «اسم من چیه؟» is a memory recall question, while «نه اسمم آرشه»
+  // is a correction that should save the user's name, not the whole sentence.
+  if (/(?:اسم|نام)\s*(?:من|م|مو)\s*(?:چیه|چیست|چیه\؟|چی میشه|یادت هست|یادت مونده|یادت میاد)/i.test(value)) {
+    return { type: 'question', intent: 'memory_or_reminder', confidence: 0.99, colloquial: true, memoryOperation: 'recall_identity' };
+  }
+  if (/(?:^(?:نه|نخیر)[،,]?\s*)?(?:اسم|نام)\s*(?:من|م|مو)\s*(?:این(?:ه| است| هست)?\s*)?(?:هست|است|ـه|ه)\s+([\u0600-\u06FF]{2,20})$/i.test(value) ||
+      /(?:اسمم|نامم)\s+([\u0600-\u06FF]{2,20})$/i.test(value)) {
+    return { type: 'command', intent: 'memory_or_reminder', confidence: 0.99, colloquial: true, memoryOperation: 'save_identity' };
+  }
+
   const colloquialIntent = detectColloquialIntent(value);
   if (colloquialIntent) {
     return {
