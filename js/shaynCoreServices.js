@@ -2514,7 +2514,10 @@ export class ShaynCore {
         const simple = /^(سلام|درود|ممنون|مرسی|خوبی|چطوری|چه خبر|اسم من|من کی هستم|تو کی هستی)\b/i.test(userText)
           || /^(?:\d+\s*[+\-*/]\s*\d+|\d+(?:\.\d+)?\s*(?:به|درصد)\s*\d+)/i.test(userText);
         const needsFresh = isLiveInformationQuestion(userText);
-        const needsWeb = !simple && (needsFresh || userText.length >= 24 || /\?|؟|چرا|چگونه|چطور|چیست|کدام|مقایسه|توضیح|بررسی|علمی|آخرین|جدیدترین|امروز|فعلی/i.test(userText));
+        // Hybrid by default: for every non-trivial request, Shayn's own brain and
+        // its independent internet search are both part of the same answer pipeline.
+        // Simple greetings/arithmetic stay local to avoid unnecessary network work.
+        const needsWeb = !simple;
 
         let internalKnowledge = '';
         try {
