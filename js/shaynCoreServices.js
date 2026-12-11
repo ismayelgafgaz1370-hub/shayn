@@ -1703,7 +1703,8 @@ export class ShaynToolExecutor {
   async execute(intent, userText, memoryContext = '') {
     const humanUnderstanding = shaynHumanConceptualCore.analyze(userText, memoryContext);
     const humanGuidance = shaynHumanConceptualCore.buildGuidance(humanUnderstanding);
-    memoryContext = [memoryContext, 'فهم مفهومی/زمینه‌ای/لحن: ' + JSON.stringify(humanUnderstanding), humanGuidance.join(' | ')].filter(Boolean).join('\\n');
+    const emotionPolicy = humanUnderstanding.responseControl || [];
+    memoryContext = [memoryContext, 'فهم مفهومی/زمینه‌ای/لحن/احساس: ' + JSON.stringify(humanUnderstanding), humanGuidance.join(' | '), emotionPolicy.join(' | ')].filter(Boolean).join('\\n');
     const tool = this.getTool(intent);
     if (!tool) return executeCoreIntent(intent, userText, memoryContext);
     const startedAt = Date.now();
