@@ -2196,106 +2196,12 @@ export class ShaynCore {
     return value;
   }
 
-  async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
-    await this.memoryReady;
-    return memoryManager.saveMemory(key, value, type, source, importance, metadata);
-  }
-
-  async recallMemory(memoryId) {
-    await this.memoryReady;
-    return memoryManager.readMemory(memoryId);
-  }
-
-  async searchMemory(query = '', options = {}) {
-    await this.memoryReady;
-    return memoryManager.searchMemory(query, options.type || null, options.key || null, options.limit || 100);
-  }
-
-  async updateMemory(memoryId, updates) {
-    await this.memoryReady;
-    return memoryManager.updateMemory(memoryId, updates);
-  }
-
-  async deleteMemory(memoryId) {
-    await this.memoryReady;
-    return memoryManager.deleteMemory(memoryId);
-  }
-
-  async listMemories(type = null, limit = 500) {
-    await this.memoryReady;
-    return memoryManager.listMemories(type, limit);
-  }
-
-  async clearMemories(type = null) {
-    await this.memoryReady;
-    return memoryManager.clearMemories(type);
-  }
-
-  async getMemoryContext(query = '', options = {}) {
-    await this.memoryReady;
-    return memoryManager.getContext(query, options);
-  }
-  async getShortTermContext(limit = 12) {
-    await this.memoryReady;
-    const recent = await memoryManager.getRecentConversationMessages(limit).catch(() => []);
-    return (recent || []).map(item => '[حافظه کوتاه‌مدت] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)).join('\\n');
-  }
-  async getLongTermContext(query = '', limit = 20) {
-    await this.memoryReady;
-    return ltm.getContext(query, { maxItems: limit, type: 'personal_knowledge' }).catch(() => '');
-  }
-
-  // Bridge all previously built memory layers into the main Shayn brain.
-  // This keeps legacy long-term memory, personal/project knowledge, learning
-  // corrections, and the dedicated Shayn memory cores available together.
-  async getUnifiedMemoryContext(query = '', options = {}) {
-    await this.memoryReady;
-    const maxItems = Math.max(8, Number(options.maxItems || 40));
-    const perType = Math.max(6, Math.ceil(maxItems / 5));
-    const sections = [];
-
-    try {
-      const personal = await memoryManager.listMemories('personal_knowledge', perType);
-      if (personal?.memories?.length) sections.push(
-        '[حافظه شخصی قدیمی و بلندمدت]\n' +
-        personal.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
-      );
-    } catch (_) {}
-
-    try {
-      const projects = await memoryManager.listMemories('project_context', perType);
-      if (projects?.memories?.length) sections.push(
-        '[حافظه پروژه‌ها]\n' +
-        projects.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
-      );
-    } catch (_) {}
-
-    try {
-      const corrections = await memoryManager.listMemories('learning_correction', perType);
-      if (corrections?.memories?.length) sections.push(
-        '[اصلاحات و چیزهایی که شاین یاد گرفته]\n' +
-        corrections.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
-      );
-    } catch (_) {}
-
-    try {
-      const learning = await shaynMemoryCores.learning.search(query, perType);
-      if (learning?.results?.length) sections.push(
-        '[هسته یادگیری شاین]\n' +
-        learning.results.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
-      );
-    } catch (_) {}
-
-    try {
-      const legacyLongTerm = await ltm.getContext(query, { maxItems: perType, type: 'personal_knowledge' });
-      if (legacyLongTerm) sections.push('[حافظه بلندمدت قبلی شاین]\n' + String(legacyLongTerm).slice(0, perType * 1800));
-    } catch (_) {}
-
-    return sections.join('\n\n').slice(0, maxItems * 2200);
-  }
-
-  async rememberConversation(role, content, metadata = {}) {
+  // Local memory is outside the runtime circuit. These APIs are inert by design.\n  async saveMemory() { return { success: false, disabled: true, reason: 'local_memory_disabled' }; }\n  async recallMemory() { return null; }\n  async searchMemory() { return { success: false, disabled: true, memories: [] }; }\n  async updateMemory() { return { success: false, disabled: true }; }\n  async deleteMemory() { return { success: false, disabled: true }; }\n  async listMemories() { return { success: false, disabled: true, memories: [] }; }\n  async clearMemories() { return { success: false, disabled: true }; }\n  async getMemoryContext() { return ''; }\n  async getShortTermContext() { return ''; }\n  async getLongTermContext() { return ''; }\n  async getUnifiedMemoryContext() { return ''; }\n\n  async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
+    // Conversation persistence is disabled while local memory is out of circuit.
+    if (!text) return { success: false, disabled: true, error: 'empty_conversation_turn' };
+    return { success: false, disabled: true, reason: 'local_memory_disabled' };
+    /*
     if (!text) return { success: false, error: 'empty_conversation_turn' };
     await this.memoryReady;
     const saved = await this.saveMemory(
@@ -2328,6 +2234,7 @@ export class ShaynCore {
     }
     return saved;
   }
+    */
 
   async learnFromFeedback(feedback) {
     await this.memoryReady;
