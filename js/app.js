@@ -4173,7 +4173,7 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
           if ($('#sidebar')?.classList.contains('open')) closeSidebar(); else openSidebar();
           break;
         case 'powerBtn': toggleShaynPower(); break;
-        case 'proxyBtn': toggleProxyQuick?.(); break;
+        case 'proxyBtn': toggleProxy(); break;
         case 'plusBtn': togglePlusMenu(); break;
         case 'sendBtn': if (!el.disabled) await sendMessage(); break;
         case 'settingsBtn': openSettings(true); break;
