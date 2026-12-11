@@ -2209,45 +2209,9 @@ export class ShaynCore {
   async getLongTermContext() { return ''; }
   async getUnifiedMemoryContext() { return ''; }
 
-  async rememberConversation(role, content, metadata = {}) {
-    const text = String(content || '').trim();
-    // Conversation persistence is disabled while local memory is out of circuit.
-    if (!text) return { success: false, disabled: true, error: 'empty_conversation_turn' };
+  async rememberConversation() {
     return { success: false, disabled: true, reason: 'local_memory_disabled' };
-    /*
-    if (!text) return { success: false, error: 'empty_conversation_turn' };
-    await this.memoryReady;
-    const saved = await this.saveMemory(
-      'conversation:' + makeId('turn'),
-      { role: String(role || 'user'), content: text.slice(0, 12000), timestamp: stamp() },
-      'conversation', role === 'assistant' ? 'shayn_core' : 'user', 1, metadata
-    );
-    try { await shaynMemoryCores.rememberConversation(role, text.slice(0, 12000), metadata); }
-    catch (memoryCoreError) { console.warn('Shayn conversation memory core skipped:', memoryCoreError?.message || memoryCoreError); }
-
-    // Keep durable, useful user context separately from the rolling conversation log.
-    // The memory manager's privacy filter remains the final gate for every candidate.
-    if (role !== 'assistant' && !this.memory._isSensitive(text)) {
-      const explicit = text.match(/^(?:یادت\s*(?:باشه|بمونه)|به خاطر بسپار|ذخیره کن)\s*[:،-]?\s*(.+)$/i);
-      const stableSignal = /(?:ترجیح\s*می\s*(?:دهم|دم)|دوست\s*دارم|علاقه\s*دارم|هدفم|از\s*این\s*به\s*بعد|همیشه|من\s+.{2,90}(?:هستم|بلدم|کار\s*می\s*کنم|فعالیت\s*می\s*کنم)|مهارتم|شغلم|برای\s*پروژه|پروژه\s*شاین|شاین\s*باید)/i.test(text);
-      const isProjectContext = /(?:پروژه\s*شاین|شاین\s*باید|برای\s*شاین|در\s*شاین|اپلیکیشن\s*شاین)/i.test(text);
-      const candidate = String(explicit?.[1] || text).trim().slice(0, 3000);
-      if (candidate && (explicit || stableSignal)) {
-        const keyPrefix = isProjectContext ? 'project_context:' : 'auto_profile:';
-        const safeKey = keyPrefix + candidate.normalize('NFKC').replace(/\s+/g, ' ').slice(0, 110);
-        await this.saveMemory(
-          safeKey,
-          candidate,
-          isProjectContext ? 'project_context' : 'personal_knowledge',
-          explicit ? 'explicit_user_request' : 'conversation_auto_extract',
-          explicit ? 5 : 4,
-          { extractedAt: stamp(), conversationMetadata: metadata }
-        );
-      }
-    }
-    return saved;
   }
-    */
 
   async learnFromFeedback(feedback) {
     await this.memoryReady;
