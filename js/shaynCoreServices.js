@@ -7,7 +7,7 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2168';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2170';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1461,7 +1461,7 @@ function solveLocalReasoningTask(userText = '') {
         constraints.push(order => order.indexOf(m[1]) < order.indexOf(m[2]));
       }
     });
-    const endpoints = [...text.matchAll(/([\p{L}]+)\s+(?:(?:در\s+یکی\s+از)|(?:در\s+هیچ(?:کدام|کدام)\s+از)|(?:در\s+هیچ(?:کدام|کدام)\s+یک\s+از))\s+دو\s+انتهای\s+صف\s+نیست/gu)];
+    const endpoints = [...text.matchAll(/([\p{L}]+)\s+(?:(?:در\s+یکی\s+از)|(?:در\s+هیچ(?:‌|\s)*(?:کدام|یک)\s+از)|(?:در\s+هیچ(?:‌|\s)*(?:کدام|یک)\s+یک\s+از))\s+دو\s+انتهای\s+صف\s+نیست/gu)];
     endpoints.forEach(m => {
       if (names.includes(m[1])) constraints.push(order => order[0] !== m[1] && order[order.length - 1] !== m[1]);
     });
