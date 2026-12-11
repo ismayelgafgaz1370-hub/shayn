@@ -28,15 +28,20 @@ async function createWorker(){
   if(!response.ok){diag('worker_fetch_failed',{httpStatus:response.status});throw new Error('kokoro_worker_http_'+response.status);}
   let source=await response.text(); diag('worker_source_loaded',{bytes:source.length});
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
+  const voiceUrl=MODEL_DIR+'/voices.bin';
+  const voiceLiteral=JSON.stringify(voiceUrl);
+  const baseLiteral=JSON.stringify(base);
   source=source
-    .replace('let tts = null;',
-      'let tts = null;\nlet shaynVoiceBytes = null;\nself.addEventListener("message", function(event) {\n  const d = event.data || {};\n  if (d.type === "shayn-load-voice") shaynVoiceBytes = new Uint8Array(d.bytes || []);\n});')
-    .replace(/onRuntimeInitialized: function \(\) \{/,'onRuntimeInitialized: async function () {')
-    .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
-      'console.log("Initializing tts ......");\n    try {\n      if (!shaynVoiceBytes || !shaynVoiceBytes.length) throw new Error("kokoro_voice_not_loaded");\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin", shaynVoiceBytes);')
-    .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-wasm-main-tts.js")')
-    .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-tts.js")')
-    .replace(/return scriptDirectory \+ path;/,'return "'+base+'"+path;');
+    .replace(/onRuntimeInitialized: function \(\) \{/,
+      'onRuntimeInitialized: async function () {')
+    .replace(/console\.log\("Initializing tts \.\.\.\.?"\);\s*try \{/,
+      'console.log("Initializing tts ......");\n    try {\n      const vr = await fetch('+voiceLiteral+',{cache:"force-cache"});\n      if (!vr.ok) throw new Error("kokoro_voice_http_"+vr.status);\n      const vb = new Uint8Array(await vr.arrayBuffer());\n      if (!vb.length) throw new Error("kokoro_voice_empty");\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin", vb);')
+    .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,
+      'importScripts('+baseLiteral+'+"sherpa-onnx-wasm-main-tts.js")')
+    .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,
+      'importScripts('+baseLiteral+'+"sherpa-onnx-tts.js")')
+    .replace(/return scriptDirectory \+ path;/,
+      'return '+baseLiteral+'+path;');
   const blob=new Blob([source],{type:'application/javascript'});
   const url=URL.createObjectURL(blob);
   try{
