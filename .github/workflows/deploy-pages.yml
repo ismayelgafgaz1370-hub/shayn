@@ -126,22 +126,44 @@ jobs:
           # C standard header for every translation unit in this local WASM build.
           cd /tmp/sherpa-onnx
           export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h -include stdint.h"
-          # Force Emscripten libc++ into the final WASM link so ONNX Runtime's
-          # static archive can resolve std::align.
-          LIBCXX_ARCHIVE="$(em++ --print-file-name=libc++-noexcept.a)"
-          test -s "$LIBCXX_ARCHIVE"
-          export LDFLAGS="${LDFLAGS:-} -Wl,--whole-archive,$LIBCXX_ARCHIVE -Wl,--no-whole-archive"
-          # Pass regular libc++/libc++abi through CMake so they are appended
-          # after libonnxruntime.a in the final wasm-ld command.
+          # ONNX Runtime 1.28.2 is prebuilt with a libc++ std::align reference.
+          # Provide the exact ABI symbol from the same Emscripten toolchain as a
+          # small local shim. This keeps the current sherpa-onnx/WASM architecture
+          # and avoids changing the model or runtime path.
+          cat > wasm/tts/shayn-std-align-shim.cc <<'CPP'
+          #include <cstddef>
+          #include <cstdint>
+          extern "C" void* shayn_std_align(
+              std::size_t alignment,
+              std::size_t size,
+              void*& ptr,
+              std::size_t& space) noexcept
+              __asm__("_ZNSt3__25alignEmmRPvRm");
+          extern "C" void* shayn_std_align(
+              std::size_t alignment,
+              std::size_t size,
+              void*& ptr,
+              std::size_t& space) noexcept {
+            if (alignment == 0 || (alignment & (alignment - 1)) != 0) return nullptr;
+            const std::uintptr_t p = reinterpret_cast<std::uintptr_t>(ptr);
+            const std::uintptr_t aligned = (p + alignment - 1) & ~(alignment - 1);
+            if (aligned < p) return nullptr;
+            const std::size_t adjustment = static_cast<std::size_t>(aligned - p);
+            if (adjustment > space || size > (space - adjustment)) return nullptr;
+            ptr = reinterpret_cast<void*>(aligned);
+            space -= adjustment;
+            return ptr;
+          }
+          CPP
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('./build-wasm-simd-tts.sh')
+          p=Path('wasm/tts/CMakeLists.txt')
           s=p.read_text()
-          needle='-DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF \\\\n'
-          repl=needle+'-DCMAKE_CXX_STANDARD_LIBRARIES="-lc++ -lc++abi" \\\\n'
-          if needle not in s:
-              raise SystemExit('CMake insertion point not found')
-          p.write_text(s.replace(needle,repl,1))
+          old='add_executable(sherpa-onnx-wasm-main-tts sherpa-onnx-wasm-main-tts.cc)'
+          new='add_executable(sherpa-onnx-wasm-main-tts sherpa-onnx-wasm-main-tts.cc shayn-std-align-shim.cc)'
+          if old not in s:
+              raise SystemExit('TTS CMake target insertion point not found')
+          p.write_text(s.replace(old,new,1))
           PY
           ./build-wasm-simd-tts.sh
           rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
