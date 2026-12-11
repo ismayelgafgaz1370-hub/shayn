@@ -3,7 +3,7 @@
 // arithmetic validation, ordering puzzles, and answer verification.
 // This module is deterministic: it does not replace the language model;
 // it supplies a verifiable reasoning path and structured results.
-import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=1';
+import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=2';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC')
