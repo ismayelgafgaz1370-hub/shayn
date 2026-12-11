@@ -1,6 +1,6 @@
 import { shaynNeuralSuperResolution, shaynSuperResolutionCapabilities } from './shaynImageSuperResolution.js?v=2';
-// Shayn Core local image generation.
-// Local-first browser inference: WebGPU when available, experimental WASM fallback otherwise.
+// Shayn Core local image engine is retained as a compatibility module only.
+// Device/GPU inference is intentionally disabled: image generation must use the cloud GPU pool.
 // No image API, agent, Replicate, Cloudflare or Pollinations request is used for inference.
 let clientPromise = null;
 let loaded = false;
@@ -241,10 +241,10 @@ export async function shaynLocalImageCapabilities(){
     const client=await getClient();
     const caps=await detectBackends(client);
     return {
-      providers:['Shayn Core Local Image Engine'],
-      primary:'Shayn Core Local Image Engine',
-      fallback:['WASM local inference'],
-      ready:caps.webgpu||caps.wasm,
+      providers:['Cloud GPU Pool'],
+      primary:'Cloud GPU Pool',
+      fallback:[],
+      ready:false,
       webgpu:caps.webgpu,
       wasm:caps.wasm,
       shaderF16:caps.shaderF16,
@@ -255,9 +255,9 @@ export async function shaynLocalImageCapabilities(){
     };
   }catch(error){
     return {
-      providers:['Shayn Core Local Image Engine'],
-      primary:'Shayn Core Local Image Engine',
-      fallback:['WASM local inference'],
+      providers:['Cloud GPU Pool'],
+      primary:'Cloud GPU Pool',
+      fallback:[],
       ready:false,
       webgpu:false,
       wasm:false,
