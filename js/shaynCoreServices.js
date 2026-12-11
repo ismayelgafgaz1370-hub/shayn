@@ -14,7 +14,7 @@ import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
 import { shaynDeviceToolRegistry } from './shaynDeviceToolRegistry.js?v=2';
 import { shaynAndroidBridge } from './shaynAndroidBridge.js?v=1';
 import { shaynCapabilityHardeningCore } from './shaynCapabilityHardeningCore.js?v=1';
-import { shaynMultilingualCore } from './shaynMultilingualCore.js?v=1';
+import { shaynMultilingualCore } from './shaynMultilingualCore.js?v=2';
 import { shaynCommerceCore } from './shaynCommerceCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
