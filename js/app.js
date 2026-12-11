@@ -2020,7 +2020,21 @@ async function handleUserInput(userInput, options = {}) {
         };
 
     const core = shaynServices || await shaynCoreReady;
-    if (!core?.execute) throw new Error('هسته شماره یک شاین بارگذاری نشد.');
+    if (!core?.execute) {
+      const loadError = window.shaynCoreLoadError || shaynCoreLoadError;
+      const detail = loadError
+        ? 'جزئیات بارگذاری: ' + [loadError.name, loadError.message].filter(Boolean).join(' — ')
+        : 'جزئیات بارگذاری در دسترس نیست.';
+      saveDiagnosticReport({
+        title: 'خطای بارگذاری هسته اصلی شاین',
+        message: detail,
+        request: originalUserInput,
+        section: 'Shayn Core Architecture',
+        path: loadError?.file || 'js/shaynCoreServices.js',
+        technical: loadError || null
+      });
+      throw new Error('هسته شماره یک شاین بارگذاری نشد. ' + detail);
+    }
 
     // The main core decides whether the request needs memory, live data, search, or another capability.
     let result = await core.execute({ inputEnvelope, text: originalUserInput });
