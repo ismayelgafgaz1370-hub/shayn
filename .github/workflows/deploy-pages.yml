@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2219",
+            "version": "2220",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -86,7 +86,7 @@ jobs:
       - name: Setup Emscripten for sherpa-onnx WASM
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: latest
+          version: 4.0.23
           actions-cache-folder: emsdk-cache
 
       - name: Build Persian Geode Ava-82M Kokoro WASM voice
