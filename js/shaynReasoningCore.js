@@ -116,7 +116,7 @@ function distanceConstraint(a, b, distance) {
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '4.2.0';
+    this.version = '4.3.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
     this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
     this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
