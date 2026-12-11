@@ -4,6 +4,7 @@
 // ambiguity reporting, and bounded search. No memory dependency and no agents.
 
 import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=4';
+import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC')
@@ -119,6 +120,7 @@ export class ShaynReasoningCore {
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
     this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
     this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
+    this.rhetoricWriting = shaynRhetoricWritingCore;
     this.limits = Object.freeze({ maxPermutationItems: 8, maxCandidates: 40320, maxTruthVariables: 20 });
   }
 
@@ -128,6 +130,7 @@ export class ShaynReasoningCore {
       sciences:this.sciences.map(item=>({...item,topics:[...item.topics]})),
       books:this.books.map(item=>({...item})), principles:[...this.principles],
       limits:{...this.limits},
+      rhetoricWriting:this.rhetoricWriting.status(),
       methods:[
         'natural-language-constraint-extraction','permutation-search','constraint-satisfaction',
         'adjacency','non-adjacency','left-right','before-after','immediate-before-after',
@@ -140,7 +143,12 @@ export class ShaynReasoningCore {
   }
 
   knowledgeMap() {
-    return { sciences:this.sciences.map(item=>({...item,topics:[...item.topics]})), books:this.books.map(item=>({...item})) };
+    return { sciences:this.sciences.map(item=>({...item,topics:[...item.topics]})), books:this.books.map(item=>({...item})), rhetoricWriting:this.rhetoricWriting.status() };
+  }
+
+  analyzeWriting(text, context='') {
+    const analysis=this.rhetoricWriting.analyze(text, context);
+    return {...analysis, guidance:this.rhetoricWriting.buildGuidance(analysis)};
   }
 
   isReasoningTask(text) {
