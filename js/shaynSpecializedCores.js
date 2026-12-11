@@ -25,17 +25,28 @@ export class ImageCore extends SpecializedCore {
   }
   async generate(prompt, options = {}) {
     const sourcePrompt = String(prompt || '').trim();
+    if (!sourcePrompt) throw new Error('برای تولید تصویر باید سوژه یا توضیح تصویر مشخص باشد.');
+
+    // Extract only the grammatical wrapper. Preserve the user's actual subject
+    // and every explicitly requested visual detail verbatim.
     const subject = sourcePrompt
-      .replace(/^(?:(?:یک|یه)\\s+)?(?:تصویر|عکس)\\s+(?:از\\s+)?/u, '')
-      .replace(/\\s+(?:تولید|بساز|ایجاد)\\s+کن[.!؟?]*$/u, '')
-      .replace(/\\s+(?:بده|بیار|بساز|درست کن|تولید کن|ایجاد کن)[.!؟?]*$/u, '')
+      .replace(/^(?:(?:یک|یه)\s+)?(?:تصویر|عکس)\s+(?:از\s+)?/u, '')
+      .replace(/\s+(?:(?:رو|را)\s+)?(?:تولید|بساز|ایجاد)\s+کن[.!؟?]*$/u, '')
+      .replace(/\s+(?:بده|بیار|بساز|درست کن|تولید کن|ایجاد کن)[.!؟?]*$/u, '')
       .trim();
+
     const faithfulPrompt = [
-      'Create an image that faithfully depicts this exact requested subject and scene: ' + (subject || sourcePrompt) + '.',
-      'The requested subject must be the clear, unmistakable main subject. Do not replace it with a person, character, or unrelated object. Do not add people unless the user explicitly requested people.',
-      'Follow the original visual request closely; do not invent a different subject.',
-      'Original user image request: ' + sourcePrompt
-    ].join('\\n');
+      'IMAGE TASK: Generate the exact image requested by the user. Treat the user request below as the source of truth.',
+      'PRIMARY SUBJECT (must be visually unmistakable): ' + (subject || sourcePrompt),
+      'SUBJECT FIDELITY: Keep the requested subject as the dominant and clearly recognizable subject. Never substitute it with a person, character, animal, object, or scene that the user did not ask for.',
+      'DETAIL FIDELITY: Preserve every detail the user explicitly specifies, including quantity, appearance, pose, action, colors, materials, style, camera angle, framing, perspective, lighting, background, location, and aspect ratio. Do not silently omit or contradict any of them.',
+      'NO UNREQUESTED ADDITIONS: Do not add people, characters, extra objects, text, logos, watermarks, borders, collages, or decorative elements unless the user asks for them.',
+      'NO INVENTED STYLE: Do not impose photorealism, cartoon, 3D, illustration, cinematic lighting, or any other style unless the user specifies it. If a detail is unspecified, keep it simple and unobtrusive rather than inventing a new focal subject.',
+      'COMPOSITION: Make the requested subject prominent and easy to identify at first glance. Match the requested number of subjects and objects exactly.',
+      'Original user request, preserve its meaning and details: ' + sourcePrompt,
+      'Subject extracted from the request: ' + (subject || sourcePrompt)
+    ].join('\n');
+
     const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=260');
     const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=260');
     const raw = await imageGenerationAgent.generateImage(faithfulPrompt, options);
