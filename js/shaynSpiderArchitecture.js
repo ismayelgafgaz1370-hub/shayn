@@ -15,9 +15,9 @@ const MODULE_PLACEMENT = Object.freeze({
     { path: 'js/shaynCoreServices.js', role: 'هسته اجرایی اصلی؛ تصمیم‌گیری، حافظه، قابلیت‌ها و پل runtime به جست‌وجوی مستقل' },
     { path: 'js/shaynCognitiveOrchestrator.js', role: 'شناخت، برنامه‌ریزی، بازیابی، شواهد و کنترل کیفیت' },
     { path: 'js/shaynReasoningCore.js', role: 'هسته مستقل استدلال؛ فقط تحت مالکیت هسته شماره یک' },
-    { path: 'js/memoryManager.js', role: 'زیرساخت حافظه پایدار' },
-    { path: 'js/shaynMemoryCores.js', role: 'تفکیک حافظه گفتگو، دانش و یادگیری' },
-    { path: 'js/longTermMemory.js', role: 'حافظه بلندمدت' },
+    { path: 'js/memoryManager.js', role: 'حافظه محلی — خارج از مدار runtime' },
+    { path: 'js/shaynMemoryCores.js', role: 'حافظه محلی — خارج از مدار runtime' },
+    { path: 'js/longTermMemory.js', role: 'حافظه بلندمدت — خارج از مدار runtime' },
     { path: 'js/learningEngine.js', role: 'یادگیری و اصلاح از بازخورد' },
     { path: 'js/shaynKnowledgeRetrievalCore.js', role: 'بازیابی دانش برای هسته اصلی' },
     { path: 'js/shaynUniversalKnowledgeCore.js', role: 'سیاست و پوشش دانش چندحوزه‌ای' },
@@ -156,7 +156,7 @@ const SYSTEM_LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
   id: 'shayn-functional-spider-architecture',
-  version: 4,
+  version: 5,
   center: SYSTEMS.main.id,
   userGateway: SYSTEMS.interface.id,
   independentSearchCore: SYSTEMS.search.id,
@@ -173,6 +173,7 @@ export const shaynSpiderArchitecture = {
     outputGateway: 'colloquialUnderstanding.translateFromCore',
     reasoningRoute: 'shaynCore -> shaynReasoningCore (owner: Core #1 only)',
     reasoningMemoryIsolation: 'shaynReasoningCore has no direct memory dependency or memory link',
+    localMemoryCircuit: 'disabled',
     agentsIncluded: false
   }),
   getMainNode(id) {
