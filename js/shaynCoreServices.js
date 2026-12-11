@@ -2352,7 +2352,7 @@ export class ShaynCore {
     return result;
   }
 
-function normalizeDeclaredUserName(rawName, fullText = '') {
+  normalizeDeclaredUserName(rawName, fullText = '') {
   let name = String(rawName || '').trim()
     .replace(/[\u200c\u200d]/g, '')
     .replace(/[«»"'`]/g, '')
@@ -2375,7 +2375,7 @@ function normalizeDeclaredUserName(rawName, fullText = '') {
   return name;
 }
 
-function extractDeclaredUserName(text) {
+  extractDeclaredUserName(text) {
   const value = String(text || '').trim()
     .replace(/[\u200c\u200d]/g, ' ')
     .replace(/\s+/g, ' ');
@@ -2389,7 +2389,7 @@ function extractDeclaredUserName(text) {
   for (const pattern of patterns) {
     const match = value.match(pattern);
     if (!match) continue;
-    const name = normalizeDeclaredUserName(match[1], value);
+    const name = this.normalizeDeclaredUserName(match[1], value);
     if (/^[آ-یA-Za-z][آ-یA-Za-z-]{1,39}$/.test(name)) return name;
   }
   return '';
@@ -2407,7 +2407,7 @@ function extractDeclaredUserName(text) {
 
       // Identity facts get a canonical, deterministic path. This prevents the
       // local brain from treating colloquial Persian name declarations as raw text.
-      const declaredName = extractDeclaredUserName(fact);
+      const declaredName = this.extractDeclaredUserName(fact);
       if (declaredName) {
         const old = await memoryManager.listMemories('personal_knowledge', 5000);
         const stale = old.memories.filter(item => {
