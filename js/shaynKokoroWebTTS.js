@@ -19,7 +19,7 @@ async function createWorker(){
   source=source
     .replace(/onRuntimeInitialized: function \(\) \{/,'onRuntimeInitialized: async function () {')
     .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
-      'console.log("Initializing tts ......");\n    try {\n      const voiceResponse = await fetch("'+base+'voices.bin",{cache:"force-cache"});\n      if(!voiceResponse.ok) throw new Error("kokoro_voice_http_"+voiceResponse.status);\n      const voiceBytes = new Uint8Array(await voiceResponse.arrayBuffer());\n      if(!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin",voiceBytes);')
+      'console.log("Initializing tts ......");\n    try {\n      const voiceBytes = shaynVoiceBytes || await shaynVoicePromise;\n      if(!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin",voiceBytes);')
     .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-wasm-main-tts.js")')
     .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-tts.js")')
     .replace(/return scriptDirectory \+ path;/,'return "'+base+'"+path;');
