@@ -1,18 +1,37 @@
 // Real Persian Kokoro/Ava-82M TTS adapter for Shayn Core 1.
-// The GitHub Pages build packages the sherpa-onnx WASM runtime and the
-// Geode Persian model locally. After the first page load, inference is local.
+// GitHub Pages hosts the WASM runtime and model. The worker is created
+// from a same-origin Blob so browsers do not reject a cross-origin Worker.
 const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/tts/kokoro-fa';
+const WORKER_SOURCE_URL=MODEL_DIR+'/sherpa-onnx-tts.worker.js';
 let worker=null;
 let readyPromise=null;
 let readyResolve=null;
 let readyReject=null;
 let lastError=null;
 
+async function createWorker(){
+  const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
+  if(!response.ok) throw new Error('kokoro_worker_http_'+response.status);
+  let source=await response.text();
+  const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
+  source=source
+    .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-wasm-main-tts.js")')
+    .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-tts.js")')
+    .replace(/return scriptDirectory \+ path;/,'return "'+base+'"+path;');
+  const blob=new Blob([source],{type:'application/javascript'});
+  const url=URL.createObjectURL(blob);
+  try{
+    return new Worker(url);
+  }finally{
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+}
+
 function ensureWorker(){
   if(worker) return readyPromise;
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
-  try{
-    worker=new Worker(new URL(MODEL_DIR+'/sherpa-onnx-tts.worker.js',import.meta.url));
+  createWorker().then(w=>{
+    worker=w;
     worker.onmessage=(event)=>{
       const d=event.data||{};
       if(d.type==='sherpa-onnx-tts-ready'){
@@ -26,10 +45,10 @@ function ensureWorker(){
       lastError=String(event?.message||'kokoro_worker_error');
       readyReject(new Error(lastError));
     };
-  }catch(error){
+  }).catch(error=>{
     lastError=String(error?.message||error);
     readyReject(error);
-  }
+  });
   return readyPromise;
 }
 
