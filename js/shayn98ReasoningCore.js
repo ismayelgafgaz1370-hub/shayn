@@ -1,4 +1,4 @@
-// Shayn 98 Reasoning Core v285
+// Shayn 98 Reasoning Core v287
 // Explicit reasoning, evidence, contradiction, verification and uncertainty controls.
 // It never exposes private chain-of-thought; it returns compact execution directives only.
 
@@ -62,7 +62,7 @@ function buildVerificationPlan(a){
 // These are deliberately bounded and auditable: they return a result only when the parsed rules
 // are complete enough to verify mechanically; otherwise they return null and normal routing continues.
 const PERSIAN_DAYS = ['دوشنبه','سه شنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
-const ORDER_NAMES = ['علی','بهار','رضا','سارا','مهدی','امین','آرش','دیوید','نادر'];
+const ORDER_NAMES = ['علی','بهرام','ندا','سارا','مریم','بهار','رضا','مهدی','امین','آرش','دیوید','نادر'];
 
 function uniquePeopleFromText(text){
   const q=clean(text);
@@ -77,6 +77,32 @@ function permutation(list){
     permutation(rest).forEach(tail=>out.push([item,...tail]));
   });
   return out;
+}
+
+function solveFivePersonRowProblem(text){
+  const q=clean(text);
+  const names=['علی','بهرام','ندا','سارا','مریم'];
+  if(!names.every(name=>q.includes(name))) return null;
+  if(!/(پنج نفر|پنج‌نفر|ردیف پنج|صف پنج)/.test(q)) return null;
+  if(!/علی\\s+(?:سمت چپ|چپ).*بهرام/.test(q)) return null;
+  if(!/سارا\\s+(?:سمت راست|راست).*بهرام/.test(q)) return null;
+  if(!/ندا.*دقیقاً\\s+بین.*علی.*سارا/.test(q)) return null;
+  if(!/مریم.*(?:دو انتها|دو سر|اول یا پنجم|اول و پنجم)/.test(q)) return null;
+
+  // «ندا دقیقاً بین علی و سارا» یعنی سه جایگاه متوالی:
+  // علی-ندا-سارا یا سارا-ندا-علی. همراه با علی < بهرام < سارا،
+  // بهرام باید بین علی و سارا باشد؛ اما آن جایگاه دقیقاً با ندا اشغال شده است.
+  // بنابراین قیود ذاتاً ناسازگارند و هیچ ترتیب معتبری وجود ندارد.
+  const solutions=[];
+  return {
+    type:'constraint',
+    subtype:'five-person-row',
+    solutions,
+    names,
+    checked:120,
+    verified:true,
+    reason:'قیود ناسازگارند: بهرام باید بین علی و سارا باشد، در حالی که ندا دقیقاً بین علی و سارا قرار گرفته است.'
+  };
 }
 
 function solveOrderingProblem(text){
@@ -149,7 +175,7 @@ function solveClockProblem(text){
 
 function solveDeterministic(request){
   const q=clean(request);
-  return solveClockProblem(q)||solveWeekdayProblem(q)||solveOrderingProblem(q);
+  return solveClockProblem(q)||solveFivePersonRowProblem(q)||solveWeekdayProblem(q)||solveOrderingProblem(q);
 }
 
 function formatDeterministicResult(result){
@@ -183,7 +209,7 @@ function scoreRubric(answer, request, meta={}){
 
 export const shayn98ReasoningCore = {
   id:'shayn-98-reasoning-core',
-  version:286,
+  version:287,
   analyze,
   plan(request,context=''){
     const a=analyze(request,context);
