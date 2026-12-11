@@ -1,7 +1,7 @@
 // Real Persian Kokoro/Ava-82M TTS adapter for Shayn Core 1.
 // The GitHub Pages build packages the sherpa-onnx WASM runtime and the
 // Geode Persian model locally. After the first page load, inference is local.
-const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/voice-assets/tts/kokoro-fa';
+const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/tts/kokoro-fa';
 let worker=null;
 let readyPromise=null;
 let readyResolve=null;
