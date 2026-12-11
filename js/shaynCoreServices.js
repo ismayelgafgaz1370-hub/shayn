@@ -1968,7 +1968,13 @@ const SHAYN_RESPONSE_PIPELINE = Object.freeze([
   'معماری پاسخ: ابتدا مسئله و خروجی مورد انتظار را مشخص کن؛ سپس پاسخ را به ترتیب منطقیِ نتیجه، توضیح، شواهد/مثال و جمع‌بندی بچین.',
   'لایه نگارشی: زبان، دستور، املا، نیم‌فاصله، نشانه‌گذاری، بندبندی و قالب متناسب با نوع پاسخ را رعایت کن.',
   'ویرایش نهایی: پاسخ را از نظر صحت معنا، کامل بودن، انسجام، خوانایی، فرمول‌ها، جدول‌ها، نمودارها و قالب‌بندی بازبینی کن.',
-  'حفظ سبک کاربر: رسمی یا محاوره‌ای بودن، زبان انتخابی، میزان جزئیات و ترجیح قالبی کاربر را تا جایی که با وضوح و دقت سازگار است حفظ کن؛ سبک را تقلید اغراق‌آمیز نکن.'
+  'حفظ سبک کاربر: رسمی یا محاوره‌ای بودن، زبان انتخابی، میزان جزئیات و ترجیح قالبی کاربر را تا جایی که با وضوح و دقت سازگار است حفظ کن؛ سبک را تقلید اغراق‌آمیز نکن.',
+  'وفاداری سراسری به دستور: درخواست اصلی کاربر مرجع قطعی هدف است؛ هیچ سوژه، عمل، خروجی، قالب، تعداد، ترتیب، زبان یا شرط صریحی را خودسرانه عوض، حذف یا جایگزین نکن.',
+  'اجرای کامل: همه اجزای مستقل درخواست را استخراج کن و تا حد توان واقعی اجرا کن؛ اگر چند مرحله دارد، ترتیب اعلام‌شده را حفظ کن و مرحله‌ای را بی‌صدا جا نینداز.',
+  'عدم جعل اجرا: فقط وقتی بگو کاری انجام شد که ابزار یا قابلیت مربوط واقعاً موفق شده باشد؛ در غیر این صورت دقیقاً بگو چه چیزی انجام شد، چه چیزی نشد و علت چیست.',
+  'ابهام و تعارض: اگر ابهام مانع اجرای درست است، فقط درباره همان نکته ضروری سؤال کن؛ اگر دستورها با هم تعارض دارند، تعارض را روشن کن و خودسرانه انتخاب نکن.',
+  'محدودیت و مجوز: محدودیت فنی، امنیتی، قانونی، حریم خصوصی و تأیید صریح کاربر را رعایت کن؛ وفاداری به دستور به معنی دور زدن این محدودیت‌ها یا ادعای توانایی ناموجود نیست.',
+  'بازبینی نتیجه: پیش از اعلام پایان، نتیجه واقعی را با متن اصلی درخواست و تمام شرط‌های آن تطبیق بده؛ هر اختلاف یا بخش ناقص را شفاف اعلام کن.'
 ]);
 
 function buildShaynResponsePlan(inputEnvelope = {}, rawText = '') {
@@ -1998,7 +2004,8 @@ function buildShaynResponsePlan(inputEnvelope = {}, rawText = '') {
       'برنامه پاسخ این درخواست: ' + JSON.stringify({intent, speechAct: understanding.speechAct || inputEnvelope.speechAct || 'unknown', constraints, style}),
       ...SHAYN_RESPONSE_PIPELINE,
       'سبک کاربر را از ورودی و ترجیحات صریح موجود تشخیص بده؛ لحن را بی‌دلیل رسمی یا محاوره‌ای نکن و میزان جزئیات را با درخواست هماهنگ نگه دار.',
-      'درخواست «فقط» یا هر محدودیت صریح را دقیق اجرا کن؛ ویرایش نگارشی نباید معنا، داده، موضع یا دامنه درخواست را تغییر دهد.'
+      'درخواست «فقط» یا هر محدودیت صریح را دقیق اجرا کن؛ ویرایش نگارشی نباید معنا، داده، موضع یا دامنه درخواست را تغییر دهد.',
+      'قرارداد وفاداری دستور: ' + JSON.stringify({originalRequest: originalText, preserveAllExplicitConstraints: true, noUnrequestedSubstitution: true, executeAllFeasibleParts: true, verifyActualOutcome: true, discloseIncompleteParts: true, askOnlyForBlockingAmbiguity: true})
     ]
   };
 }
@@ -2470,6 +2477,27 @@ export class ShaynCore {
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
+    // One instruction-fidelity contract is attached at the central gateway so every
+    // Shayn capability receives the original request and its explicit constraints.
+    const instructionContract = Object.freeze({
+      originalRequest: rawUserText,
+      normalizedRequest: userText,
+      preserveExplicitConstraints: true,
+      preserveRequestedSubjectAndAction: true,
+      preserveOrderAndOutputFormat: true,
+      executeEveryFeasiblePart: true,
+      prohibitUnrequestedSubstitution: true,
+      verifyActualOutcome: true,
+      discloseIncompleteOrBlockedParts: true,
+      askOnlyWhenAmbiguityBlocksExecution: true
+    });
+    inputEnvelope = {
+      ...inputEnvelope,
+      originalText: rawUserText,
+      instructionContract,
+      semanticInstruction: [semanticInstruction, 'قرارداد وفاداری سراسری: ' + JSON.stringify(instructionContract)].filter(Boolean).join('\\n')
+    };
+
     // Core #1 consumes the middle brain's shared input-understanding and response
     // architecture plan, then carries it through writing and final review.
     const responsePlan = this.prepareResponseArchitecture(inputEnvelope, rawUserText);
@@ -2486,7 +2514,7 @@ export class ShaynCore {
       const core = module?.shaynSpecializedCores?.image;
       if (!core?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
       const memoryContext = await this.getUnifiedMemoryContext(userText, { maxItems: 12 }).catch(() => '');
-      return await core.generate(userText, { memoryContext });
+      return await core.generate(userText, { memoryContext, instructionContract });
     }
 
     if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
