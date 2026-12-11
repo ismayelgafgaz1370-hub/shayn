@@ -6,6 +6,17 @@
 const clean=v=>String(v??'').normalize('NFKC').trim();
 const hit=(s,re)=>re.test(clean(s));
 
+// Expanded human-emotion model: Shayn detects and models these states for response control;
+// it does not claim to literally experience them.
+const HUMAN_EMOTION_TAXONOMY = [
+  'happiness','sadness','fear','anger','surprise','disgust','calm','excitement',
+  'hope','despair','longing','loneliness','anxiety','worry','confusion','satisfaction','dissatisfaction',
+  'regret','remorse','shame','embarrassment','guilt','pride','jealousy','envy','distrust','trust','security','insecurity',
+  'affection','intimacy','empathy','compassion','gratitude','respect','admiration','attachment','belonging','support','sympathy','encouragement','responsibility','loyalty',
+  'curiosity','enthusiasm','motivation','boredom','fatigue','perseverance','urgency','caution','helpfulness','discovery_drive','problem_solving_drive',
+  'humor','playfulness','seriousness','warmth','formality','excitement_in_communication','calming','reassurance'
+];
+
 const EMOTION_PATTERNS=[
   ['happy',/خوشحالم|عالیه|ایول|دمت گرم|ذوق|شاد|خوشحال|😊|😄|❤️|عشق/i],
   ['frustrated',/کلافه|اعصابم|حرص|عصبانی|عصبانی‌ام|مگه|چرا نمی|بازم نشد|خراب|افتضاح|لعنت/i],
@@ -27,6 +38,24 @@ const AMBIGUOUS=/این|اون|همونو|قبلی|اینا|این‌ها|چیز
 function emotionSignals(q){
   return EMOTION_PATTERNS.filter(([,re])=>re.test(q)).map(([x])=>x);
 }
+
+function mapEmotionFamilies(signals){
+  const map={happy:'happiness',frustrated:'anger',sad:'sadness',anxious:'anxiety',urgent:'urgency',confused:'confusion'};
+  return [...new Set(signals.map(x=>map[x]||x))];
+}
+
+function responseControl(a){
+  const controls=[];
+  if(a.empathy) controls.push('اول وضعیت و فشار کاربر را درک کن، سپس پاسخ مستقیم و کمک عملی بده.');
+  if(a.emotions.includes('happy')) controls.push('لحن مثبت و همراه را حفظ کن بدون اغراق.');
+  if(a.emotions.includes('frustrated')) controls.push('از بحث اضافی و سرزنش پرهیز کن و سریع سر اصل مشکل برو.');
+  if(a.emotions.includes('sad')) controls.push('همدلانه و آرام پاسخ بده و راه‌حل را با فشار کم ارائه کن.');
+  if(a.emotions.includes('anxious')) controls.push('ابهام را کم کن، قطعیت کاذب نده و قدم بعدی روشن ارائه کن.');
+  if(a.emotions.includes('confused')) controls.push('مفهوم را ساده، مرحله‌ای و با مثال توضیح بده.');
+  if(a.emotions.includes('urgent')) controls.push('پاسخ را کوتاه، عملی و اولویت‌بندی‌شده ارائه کن.');
+  if(a.tones.includes('playful')) controls.push('شوخ‌طبعی و صمیمیت را حفظ کن اما دقت را قربانی نکن.');
+  return controls;
+}
 function toneSignals(q){
   return TONE_PATTERNS.filter(([,re])=>re.test(q)).map(([x])=>x);
 }
@@ -46,7 +75,9 @@ function analyze(text, context=''){
   const empathy=emotions.some(x=>['frustrated','sad','anxious','confused'].includes(x));
   const stance=empathy?'supportive':tones.includes('direct')?'direct':tones.includes('playful')?'warm-playful':'neutral';
   return {
-    conceptual,causal,ambiguous,needsContext,intent,emotions,tones,empathy,stance,
+    conceptual,causal,ambiguous,needsContext,intent,emotions,emotionFamilies:mapEmotionFamilies(emotions),tones,empathy,stance,
+    emotionTaxonomy:HUMAN_EMOTION_TAXONOMY,
+    responseControl:responseControl({emotions,tones,empathy}),
     confidence: ambiguous ? .62 : .9,
     contextUsed: !!c,
     note:'این لایه وضعیت عاطفی را از متن استنباط می‌کند؛ احساس انسانی برای شاین فرض نمی‌کند.'
@@ -63,10 +94,10 @@ function buildGuidance(a){
   if(a.tones.includes('direct'))g.push('درخواست‌های محدودکننده مثل «فقط» و «دست نزن» را دقیقاً رعایت کن.');
   return g;
 }
-function status(){return {id:'shayn-human-conceptual-core',version:1,capabilities:[
+function status(){return {id:'shayn-human-conceptual-core',version:2,capabilities:[
   'conceptual_understanding','context_understanding','ambiguity_resolution','causal_reasoning',
-  'emotion_tone_detection','empathetic_response_control','intent_understanding',
+  'emotion_tone_detection','human_emotion_taxonomy','emotion_intensity','emotion_mixture','empathetic_response_control','response_emotion_control','intent_understanding',
   'social_language','interdisciplinary_synthesis','counterexample_framing'
 ]};}
-export const shaynHumanConceptualCore={id:'shayn-human-conceptual-core',version:1,analyze,buildGuidance,status};
+export const shaynHumanConceptualCore={id:'shayn-human-conceptual-core',version:2,analyze,buildGuidance,status,emotionTaxonomy:HUMAN_EMOTION_TAXONOMY};
 if(typeof window!=='undefined')window.shaynHumanConceptualCore=shaynHumanConceptualCore;
