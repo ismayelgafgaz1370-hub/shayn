@@ -578,7 +578,9 @@ async function speakWithIndependentTts(text) {
 
 function speakShayn(text) {
   const message=String(text||'').replace(/\\s+/g,' ').trim();
-  if(!message||!voiceActive)return;
+  // پاسخ صوتی ممکن است دقیقاً بعد از پایان یک قطعه STT برسد؛
+  // در آن لحظه voiceActive برای چند میلی‌ثانیه false می‌شود اما voiceReplyMode هنوز فعال است.
+  if(!message||(!voiceActive&&!voiceReplyMode))return;
   voiceSpeaking=true;updateVoiceCallOverlay(true,'شاین در حال صحبت است...');
   shaynTtsQueue=shaynTtsQueue.catch(()=>{}).then(()=>speakWithIndependentTts(message)).catch(error=>{console.warn('Shayn local TTS unavailable:',error);notify('مدل TTS محلی شاین نصب/آماده نیست.',true);}).finally(()=>{voiceSpeaking=false;if(voiceActive)updateVoiceCallOverlay(true,'گوش می‌دم...');});
 }
