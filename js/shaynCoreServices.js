@@ -1207,7 +1207,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
-  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision'];
+  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision','time'];
   if (!allowed.includes(parsed.intent)) return null;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
     title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
@@ -1421,6 +1421,14 @@ async function askCoreBrainFirst(userText, memoryContext = '') {
 
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
+    case 'time': {
+      const now = new Date();
+      const locale = 'fa-IR';
+      const date = new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+      const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'زمان محلی دستگاه';
+      return 'الان ساعت ' + time + ' است.\nتاریخ: ' + date + '\nمنطقه زمانی دستگاه: ' + zone;
+    }
     case 'exchange_directory':
       return exchangeDirectory.answer(userText);
     case 'web_search': {
@@ -1434,7 +1442,8 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Core brain answer failed; falling back to external agents:', coreError?.message || coreError);
         }
       }
-      if (isLiveInformationQuestion(userText)) {
+      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i.test(userText);
+      if (isLiveInformationQuestion(userText) && !isNewsRequest) {
         try {
           const live = await liveDataRouter.answer(userText);
           if (live) return live;
@@ -1919,6 +1928,7 @@ export class ShaynMultiBrain {
   selectTools(intent, userText = '') {
     const map = {
       web_search: ['web_search'],
+      time: ['time'],
       research: ['web_search', 'research'],
       shopping: ['web_search', 'shopping'],
       travel: ['web_search', 'travel'],
@@ -2463,7 +2473,7 @@ export class ShaynCore {
         console.warn('Shayn Core classification fallback:', error?.message || error);
       }
     }
-    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat','communication','device_control','file_management','vision']);
+    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat','communication','device_control','file_management','vision','time']);
     // Execution-first policy: never stop at a conversational refusal when a real capability
     // or a safe fallback can accomplish the user's goal. Planning must prefer an executable
     // route and only ask the user when required information/permission is genuinely missing.
