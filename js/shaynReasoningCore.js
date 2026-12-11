@@ -268,7 +268,7 @@ export class ShaynReasoningCore {
 
     // Distance phrases: «دو جایگاه فاصله»، «با یک نفر فاصله».
     for(const a of names) for(const b of names) if(a!==b){
-      let m=q.match(new RegExp(`${a}[^،؛.]{0,20}(?:با|تا)\\s+${b}[^،؛.]{0,20}(?:به|با)\\s+(\\d+)\\s+(?:جایگاه|مقام)", ''));
+      let m=q.match(new RegExp(`\${a}[^،؛.]{0,20}(?:با|تا)\\s+\${b}[^،؛.]{0,20}(?:به|با)\\s+(\\d+)\\s+(?:جایگاه|مقام)`));
       if(m) add(distanceConstraint(a,b,Number(m[1])));
       if(new RegExp(`${a}[^،؛.]{0,20}(?:با|تا)\\s+${b}[^،؛.]{0,20}یک نفر فاصله`).test(q)) add(distanceConstraint(a,b,2));
     }
