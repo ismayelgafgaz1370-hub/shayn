@@ -197,32 +197,29 @@ export class ShaynReasoningCore {
   detectStructuralContradictions(constraints = []) {
     const rules = Array.isArray(constraints) ? constraints : [];
     const contradictions = [];
-    const has = (id) => rules.some(c => c && c.id === id);
     const betweenRules = rules.filter(c => typeof c?.id === 'string' && c.id.startsWith('between:'));
     const immediateRules = rules.filter(c => typeof c?.id === 'string' && (c.id.startsWith('immediately-before:') || c.id.startsWith('immediately-after:')));
 
-    // If X is exactly between Y and Z, X must occupy the middle seat and Y/Z the two
-    // endpoints of that 3-person block. Therefore X cannot also be immediately before
-    // or after either endpoint unless names are duplicated (which ordering problems forbid).
+    // «X دقیقاً بین Y و Z» means the immediate neighbors of X are exactly Y and Z.
+    // Therefore any immediate-before/after relation involving X must use Y or Z;
+    // a different name would force two distinct people into the same adjacent seat.
     for (const b of betweenRules) {
       const [, x, y, z] = b.id.split(':');
+      const endpoints = new Set([y, z]);
       for (const i of immediateRules) {
         const [, a, c] = i.id.split(':');
-        const before = i.id.startsWith('immediately-before:');
-        const first = before ? a : c;
-        const second = before ? c : a;
-        if (second === x && (first === y || first === z)) {
+        if (a === x && !endpoints.has(c)) {
           contradictions.push({
             type: 'structural-ordering-contradiction',
             rules: [b.id, i.id],
-            reason: `${x} دقیقاً بین ${y} و ${z} است، پس ${y} و ${z} دو طرف آن هستند؛ قید ${first} بلافاصله قبل/بعد از ${second} باعث هم‌پوشانی نام‌های متمایز می‌شود.`
+            reason: `${x} دقیقاً بین ${y} و ${z} است؛ بنابراین همسایه بلافاصله بعد از ${x} باید یکی از همان دو نفر باشد، نه ${c}.`
           });
         }
-        if (first === x && (second === y || second === z)) {
+        if (c === x && !endpoints.has(a)) {
           contradictions.push({
             type: 'structural-ordering-contradiction',
             rules: [b.id, i.id],
-            reason: `${x} در وسطِ ${y} و ${z} قرار دارد و نمی‌تواند همزمان در مجاورتِ مستقیم یکی از همان دو طرف به شکلی قرار گیرد که نقش‌ها را تکرار کند.`
+            reason: `${x} دقیقاً بین ${y} و ${z} است؛ بنابراین همسایه بلافاصله قبل از ${x} باید یکی از همان دو نفر باشد، نه ${a}.`
           });
         }
       }
