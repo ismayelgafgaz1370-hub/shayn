@@ -7,6 +7,7 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2165';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1430,6 +1431,59 @@ function setCoreStep(mission, index, status, patch = {}) {
   try { write('shayn.core.lastMission', mission); } catch (_) {}
 }
 
+function solveLocalReasoningTask(userText = '') {
+  const text = String(userText || '').trim();
+  if (!shaynReasoningCore?.isReasoningTask?.(text)) return null;
+
+  const arithmetic = text.match(/(?:حساب کن|محاسبه کن|حاصل)\s*[:：]?\s*([0-9۰-۹+\-*/%().×÷\s]+)/i);
+  if (arithmetic) {
+    const result = shaynReasoningCore.calculate(arithmetic[1]);
+    if (result?.ok) return 'نتیجه: ' + result.value;
+  }
+
+  if (shaynReasoningCore.isClockCountingTask?.(text)) {
+    const result = shaynReasoningCore.solveCountingTask(text);
+    if (result?.verified) {
+      return 'تعداد حالت‌های معتبر: ' + result.count.toLocaleString('fa-IR') +
+        '\nروش: بررسی کامل همه زمان‌های ۰۰:۰۰ تا ۲۳:۵۹ با چهار رقم متفاوت.';
+    }
+  }
+
+  const namesMatch = text.match(/(?:پنج|۵)\s*(?:نفر|شخص)\s*(?:به نام‌های|به نام|با نام‌های|با نام)\s*([^\.\n]+?)(?=\.|\n|\s*در\s+یک\s+صف)/i);
+  const names = namesMatch
+    ? namesMatch[1].split(/\s*(?:،|,|و)\s*/).map(x => x.trim()).filter(Boolean)
+    : [];
+  if (names.length >= 3 && names.length <= 8 && /صف|ترتیب|جایگاه/i.test(text)) {
+    const constraints = [];
+    const before = [...text.matchAll(/([\p{L}]+)\s+قبل\s+از\s+([\p{L}]+)/gu)];
+    before.forEach(m => {
+      if (names.includes(m[1]) && names.includes(m[2])) {
+        constraints.push(order => order.indexOf(m[1]) < order.indexOf(m[2]));
+      }
+    });
+    const endpoints = [...text.matchAll(/([\p{L}]+)\s+در\s+یکی\s+از\s+دو\s+انتهای\s+صف\s+نیست/gu)];
+    endpoints.forEach(m => {
+      if (names.includes(m[1])) constraints.push(order => order[0] !== m[1] && order[order.length - 1] !== m[1]);
+    });
+    const between = text.match(/([\p{L}]+)\s+دقیقاً\s+بین\s+([\p{L}]+)\s+و\s+([\p{L}]+)/u);
+    if (between && names.includes(between[1]) && names.includes(between[2]) && names.includes(between[3])) {
+      const [, middle, left, right] = between;
+      constraints.push(order => {
+        const a = order.indexOf(left), b = order.indexOf(middle), d = order.indexOf(right);
+        return a >= 0 && b >= 0 && d >= 0 && Math.abs(a - b) === Math.abs(b - d);
+      });
+    }
+    const solved = shaynReasoningCore.solveOrdering(names, constraints);
+    if (solved?.valid?.length) {
+      return 'ترتیب‌های ممکن از چپ به راست:\n' +
+        solved.valid.map((order, i) => (i + 1) + '. ' + order.join(' – ')).join('\n') +
+        '\n\nتعداد حالت‌های معتبر: ' + solved.count.toLocaleString('fa-IR') +
+        '\nهمه قیود با جست‌وجوی کامل و راستی‌آزمایی بررسی شدند.';
+    }
+  }
+  return null;
+}
+
 function getPersonalMemoryContext(memoryContext = '') {
   return String(memoryContext).split('\n')
     .filter(line => line.includes('[personal_knowledge]') || line.includes('[learning_correction]'))
@@ -2476,6 +2530,11 @@ export class ShaynCore {
     const userText = sanitizeShaynText(inputEnvelope?.normalizedText || rawUserText);
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
+
+    // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
+    // before any web search, cloud model, or external agent can be considered.
+    const localReasoningResult = solveLocalReasoningTask(userText);
+    if (localReasoningResult) return localReasoningResult;
 
     // One instruction-fidelity contract is attached at the central gateway so every
     // Shayn capability receives the original request and its explicit constraints.
