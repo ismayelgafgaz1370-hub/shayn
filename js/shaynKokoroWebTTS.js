@@ -44,7 +44,7 @@ function ensureWorker(){
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
   const timeout=setTimeout(()=>{
     if(workerReady)return;
-    lastError='kokoro_tts_ready_timeout_45000ms';
+    lastError='kokoro_tts_ready_timeout_180000ms';
     try{worker?.terminate();}catch(_){}
     worker=null;
     readyReject(new Error(lastError));
