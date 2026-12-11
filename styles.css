@@ -109,6 +109,24 @@ ul {
 .scrim:not([hidden]) {
   opacity: 1;
   pointer-events: auto;
+  z-index: 34;
+}
+
+/* Interaction layer fix: the scrim must stay below the drawer itself.
+   Keep the drawer/menu explicitly clickable even when moved to <body>. */
+.sidebar,
+.sidebar * {
+  pointer-events: auto;
+}
+.sidebar {
+  z-index: 100;
+}
+.settings-drawer {
+  z-index: 200;
+}
+.settings-drawer__panel,
+.settings-drawer__panel * {
+  pointer-events: auto;
 }
 
 /* نوار کناری */
