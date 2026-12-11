@@ -2,7 +2,7 @@
 // STT: Whisper/Parakeet through sherpa-onnx. TTS: Kokoro through sherpa-onnx.
 // No network, browser speech engine, API key, or cloud fallback.
 const VERSION='1.4.0';
-const ASSET_MANIFEST='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/voice-assets/manifest.json';
+const ASSET_MANIFEST='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/manifest.json';
 const BACKENDS=Object.freeze({stt:['sherpa-onnx/whisper'],tts:['sherpa-onnx/kokoro-geode-ava-fa-int8'],vad:['sherpa-onnx/silero-vad']});
 let assetManifest=null;
 let stt=null,tts=null;
