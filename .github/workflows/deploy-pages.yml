@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2216",
+            "version": "2217",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -108,6 +108,17 @@ jobs:
           s=s.replace("offlineTtsKokoroModelConfig.lexicon = './lexicon-us-en.txt,./lexicon-zh.txt';", "offlineTtsKokoroModelConfig.lexicon = './lexicon.txt';")
           s=s.replace("ruleFsts = './phone-zh.fst,./date-zh.fst,./number-zh.fst';", "ruleFsts = '';")
           p.write_text(s)
+          PY
+          # Emscripten does not expose strtoll through kaldifst's current include set.
+          # Add the standard C declarations locally before compiling; do not modify the upstream repo.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/sherpa-onnx/_deps/kaldifst-src/kaldifst/csrc/text-utils.h')
+          if p.exists():
+              s = p.read_text()
+              if '#include <cstdlib>' not in s:
+                  s = s.replace('#include <errno.h>', '#include <errno.h>\\n#include <cstdlib>')
+                  p.write_text(s)
           PY
           cd /tmp/sherpa-onnx
           ./build-wasm-simd-tts.sh
