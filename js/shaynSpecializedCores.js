@@ -24,9 +24,21 @@ export class ImageCore extends SpecializedCore {
     super('image', 'هسته تصویر', ['تولید تصویر', 'پاکسازی خروجی تصویر', 'تبدیل خروجی به تصویر معتبر', 'نمایش تصویر']);
   }
   async generate(prompt, options = {}) {
-    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=259');
-    const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=259');
-    const raw = await imageGenerationAgent.generateImage(prompt, options);
+    const sourcePrompt = String(prompt || '').trim();
+    const subject = sourcePrompt
+      .replace(/^(?:(?:یک|یه)\\s+)?(?:تصویر|عکس)\\s+(?:از\\s+)?/u, '')
+      .replace(/\\s+(?:تولید|بساز|ایجاد)\\s+کن[.!؟?]*$/u, '')
+      .replace(/\\s+(?:بده|بیار|بساز|درست کن|تولید کن|ایجاد کن)[.!؟?]*$/u, '')
+      .trim();
+    const faithfulPrompt = [
+      'Create an image that faithfully depicts this exact requested subject and scene: ' + (subject || sourcePrompt) + '.',
+      'The requested subject must be the clear, unmistakable main subject. Do not replace it with a person, character, or unrelated object. Do not add people unless the user explicitly requested people.',
+      'Follow the original visual request closely; do not invent a different subject.',
+      'Original user image request: ' + sourcePrompt
+    ].join('\\n');
+    const { imageGenerationAgent } = await import('./shaynCoreServices.js?v=260');
+    const { normalizeImageOutput } = await import('./imageOutputNormalizer.js?v=260');
+    const raw = await imageGenerationAgent.generateImage(faithfulPrompt, options);
     return normalizeImageOutput(raw, { provider: raw?.provider || 'image-generation' });
   }
 }
