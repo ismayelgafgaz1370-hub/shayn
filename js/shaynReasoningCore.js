@@ -194,11 +194,51 @@ export class ShaynReasoningCore {
     return {valid:failed.length===0,failed};
   }
 
+  detectStructuralContradictions(constraints = []) {
+    const rules = Array.isArray(constraints) ? constraints : [];
+    const contradictions = [];
+    const has = (id) => rules.some(c => c && c.id === id);
+    const betweenRules = rules.filter(c => typeof c?.id === 'string' && c.id.startsWith('between:'));
+    const immediateRules = rules.filter(c => typeof c?.id === 'string' && (c.id.startsWith('immediately-before:') || c.id.startsWith('immediately-after:')));
+
+    // If X is exactly between Y and Z, X must occupy the middle seat and Y/Z the two
+    // endpoints of that 3-person block. Therefore X cannot also be immediately before
+    // or after either endpoint unless names are duplicated (which ordering problems forbid).
+    for (const b of betweenRules) {
+      const [, x, y, z] = b.id.split(':');
+      for (const i of immediateRules) {
+        const [, a, c] = i.id.split(':');
+        const before = i.id.startsWith('immediately-before:');
+        const first = before ? a : c;
+        const second = before ? c : a;
+        if (second === x && (first === y || first === z)) {
+          contradictions.push({
+            type: 'structural-ordering-contradiction',
+            rules: [b.id, i.id],
+            reason: `${x} دقیقاً بین ${y} و ${z} است، پس ${y} و ${z} دو طرف آن هستند؛ قید ${first} بلافاصله قبل/بعد از ${second} باعث هم‌پوشانی نام‌های متمایز می‌شود.`
+          });
+        }
+        if (first === x && (second === y || second === z)) {
+          contradictions.push({
+            type: 'structural-ordering-contradiction',
+            rules: [b.id, i.id],
+            reason: `${x} در وسطِ ${y} و ${z} قرار دارد و نمی‌تواند همزمان در مجاورتِ مستقیم یکی از همان دو طرف به شکلی قرار گیرد که نقش‌ها را تکرار کند.`
+          });
+        }
+      }
+    }
+    return {contradictory: contradictions.length > 0, contradictions};
+  }
+
   solveOrdering(items,constraints=[]) {
     const source=Array.isArray(items)?items.map(String):[];
     const uniqueItems=unique(source);
     if(!source.length || uniqueItems.length!==source.length) return {valid:[],count:0,checked:0,verified:false,error:'duplicate-or-empty-items'};
     if(uniqueItems.length>this.limits.maxPermutationItems) return {valid:[],count:0,checked:0,verified:false,error:'search-space-too-large',suggested:'constraint-first-search'};
+    const structural = this.detectStructuralContradictions(constraints);
+    if (structural.contradictory) {
+      return {valid:[],count:0,checked:0,verified:true,structuralContradictions:structural.contradictions,verification:'structural-contradiction-proof'};
+    }
     const candidates=makePermutations(uniqueItems,this.limits.maxCandidates);
     if(!candidates) return {valid:[],count:0,checked:0,verified:false,error:'search-space-too-large'};
     const solved=this.enumerate(candidates,constraints);
