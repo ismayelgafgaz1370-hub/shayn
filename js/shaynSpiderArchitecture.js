@@ -14,6 +14,7 @@ const MODULE_PLACEMENT = Object.freeze({
     { path: 'js/shaynCore.js', role: 'درگاه هسته مرکزی و API اجرای معماری' },
     { path: 'js/shaynCoreServices.js', role: 'هسته اجرایی اصلی؛ تصمیم‌گیری، حافظه، قابلیت‌ها و پل runtime به جست‌وجوی مستقل' },
     { path: 'js/shaynCognitiveOrchestrator.js', role: 'شناخت، برنامه‌ریزی، بازیابی، شواهد و کنترل کیفیت' },
+    { path: 'js/shaynReasoningCore.js', role: 'هسته مستقل استدلال؛ فقط تحت مالکیت هسته شماره یک' },
     { path: 'js/memoryManager.js', role: 'زیرساخت حافظه پایدار' },
     { path: 'js/shaynMemoryCores.js', role: 'تفکیک حافظه گفتگو، دانش و یادگیری' },
     { path: 'js/longTermMemory.js', role: 'حافظه بلندمدت' },
@@ -88,7 +89,7 @@ const MAIN_LAYOUT_NODES = Object.freeze([
 const MAIN_LAYOUT_LINKS = Object.freeze([
  ['shayn-main-core','reasoning-98'],['shayn-main-core','knowledge-98'],['shayn-main-core','memory'],['shayn-main-core','learning'],
  ['shayn-main-core','planning'],['shayn-main-core','verification'],
- ['reasoning-98','knowledge-retrieval'],['reasoning-98','verification'],['knowledge-98','knowledge-retrieval'],
+ ['knowledge-98','knowledge-retrieval'],
  ['knowledge-98','global-knowledge'],['memory','archive-memory'],['learning','memory'],
  ['knowledge-retrieval','global-knowledge'],['knowledge-retrieval','ai-ecosystem'],
  ['archive-memory','global-knowledge'],['archive-memory','ai-ecosystem'],
@@ -155,7 +156,7 @@ const SYSTEM_LINKS = Object.freeze([
 
 export const shaynSpiderArchitecture = {
   id: 'shayn-functional-spider-architecture',
-  version: 3,
+  version: 4,
   center: SYSTEMS.main.id,
   userGateway: SYSTEMS.interface.id,
   independentSearchCore: SYSTEMS.search.id,
@@ -170,6 +171,8 @@ export const shaynSpiderArchitecture = {
     searchBridge: 'shaynCoreServices -> shaynIndependentSearchCore',
     searchReturn: 'shaynIndependentSearchCore -> shaynCoreServices',
     outputGateway: 'colloquialUnderstanding.translateFromCore',
+    reasoningRoute: 'shaynCore -> shaynReasoningCore (owner: Core #1 only)',
+    reasoningMemoryIsolation: 'shaynReasoningCore has no direct memory dependency or memory link',
     agentsIncluded: false
   }),
   getMainNode(id) {
