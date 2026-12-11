@@ -4,7 +4,7 @@
 let worker = null;
 let requestId = 0;
 const pending = new Map();
-const REQUEST_TIMEOUT_MS = 90000;
+const REQUEST_TIMEOUT_MS = 120000;
 
 function getWorker() {
   if (worker) return worker;
@@ -57,7 +57,7 @@ export const shaynLocalChatCore = {
           type: 'generate',
           messages: Array.isArray(messages) ? messages : [],
           options: {
-            max_new_tokens: Math.min(1200, Math.max(64, Number(options.max_new_tokens || 480))),
+            max_new_tokens: Math.min(1800, Math.max(64, Number(options.max_new_tokens || 720))),
             temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
             top_p: Math.min(1, Math.max(0.5, Number(options.top_p ?? 0.9))),
             repetition_penalty: Math.min(1.5, Math.max(1, Number(options.repetition_penalty ?? 1.08)))
