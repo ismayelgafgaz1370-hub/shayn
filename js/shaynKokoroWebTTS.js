@@ -9,40 +9,36 @@ let readyResolve=null;
 let readyReject=null;
 let lastError=null;
 let workerReady=false;
-const READY_TIMEOUT_MS=45000;
+const READY_TIMEOUT_MS=180000;
 
 async function createWorker(){
+  const voiceResponse=await fetch(MODEL_DIR+'/voices.bin',{cache:'force-cache'});
+  if(!voiceResponse.ok) throw new Error('kokoro_voice_http_'+voiceResponse.status);
+  const voiceBuffer=await voiceResponse.arrayBuffer();
+  if(!voiceBuffer.byteLength) throw new Error('kokoro_voice_empty');
   const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
   if(!response.ok) throw new Error('kokoro_worker_http_'+response.status);
   let source=await response.text();
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
   source=source
+    .replace('let tts = null;',
+      'let tts = null;\\nlet shaynVoiceBytes = null;\\nself.addEventListener("message", function(event) {\\n  const d = event.data || {};\\n  if (d.type === "shayn-load-voice") shaynVoiceBytes = new Uint8Array(d.bytes || []);\\n});')
     .replace(/onRuntimeInitialized: function \(\) \{/,'onRuntimeInitialized: async function () {')
     .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
-      'console.log("Initializing tts ......");\n    try {\n      const voiceBytes = shaynVoiceBytes || await shaynVoicePromise;\n      if(!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin",voiceBytes);')
+      'console.log("Initializing tts ......");\\n    try {\\n      if (!shaynVoiceBytes || !shaynVoiceBytes.length) throw new Error("kokoro_voice_not_loaded");\\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\\n      self.Module.FS.writeFile("/voices.bin", shaynVoiceBytes);')
     .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-wasm-main-tts.js")')
     .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-tts.js")')
     .replace(/return scriptDirectory \+ path;/,'return "'+base+'"+path;');
   const blob=new Blob([source],{type:'application/javascript'});
   const url=URL.createObjectURL(blob);
   try{
-    const w = new Worker(url);
-    fetch(MODEL_DIR + '/voices.bin',{cache:'force-cache'})
-      .then(async r=>{
-        if(!r.ok) throw new Error('kokoro_voice_http_'+r.status);
-        const bytes=await r.arrayBuffer();
-        w.postMessage({type:'shayn-set-voices',bytes},[bytes]);
-      })
-      .catch(error=>{
-        lastError=String(error?.message||error);
-        try{w.postMessage({type:'shayn-set-voices-error',error:lastError});}catch(_){}
-      });
+    const w=new Worker(url);
+    w.postMessage({type:'shayn-load-voice',bytes:voiceBuffer},[voiceBuffer]);
     return w;
   }finally{
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
 }
-
 function ensureWorker(){
   if(worker) return readyPromise;
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
