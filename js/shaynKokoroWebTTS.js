@@ -67,13 +67,6 @@ async function ensureWorker(){
     readyReject(e);
     return readyPromise;
   }
-  const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
-    if(workerReady)return;
-    const e=fault('worker_timeout',`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    try{worker?.terminate();}catch(_){}
-    worker=null;
-    readyReject(e);
-  },READY_TIMEOUT_MS):null;
   diag('worker_handlers_attached',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
   const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
     if(workerReady)return;
