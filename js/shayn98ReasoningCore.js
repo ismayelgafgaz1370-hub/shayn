@@ -234,9 +234,65 @@ function explainTimeConstraintResult(result){
     (result.ambiguous?'\\n\\nفرض صریح: امکان همزمانی جلسه‌ها وجود دارد، چون منع نشده است.':'');
 }
 
+
+function solveRowConstraintProblem(text){
+  const q=clean(text);
+  const known=['علی','بهرام','ندا','سارا','مریم','بهار','رضا','مهدی','امین','آرش'];
+  const names=known.filter(n=>q.includes(n));
+  if(names.length<4 || names.length>7) return null;
+  if(!/(ردیف|صف|نشسته|نشسته‌اند|نشسته اند|از چپ به راست)/.test(q)) return null;
+
+  const constraints=[];
+  const addPair=(a,b,fn)=>{ if(names.includes(a)&&names.includes(b)) constraints.push(order=>fn(order.indexOf(a),order.indexOf(b))); };
+
+  // "A کنار B" / "A در کنار B" => adjacent in either direction.
+  const adjacencyRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?کنار\s+(?:یکدیگر|هم|)(?:\s*نشسته)?(?:است|هست|نشسته است|نشسته‌اند|نشسته اند)?/g;
+  let m;
+  while((m=adjacencyRe.exec(q))){
+    const start=m.index;
+    const tail=q.slice(start);
+    const bMatch=tail.match(/کنار\s+(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)/);
+    if(bMatch) addPair(m[1],bMatch[1],(i,j)=>Math.abs(i-j)===1);
+  }
+  // Also catch "A کنار B نشسته است" when the first regex stops early.
+  const pairRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?کنار\s+(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)/g;
+  while((m=pairRe.exec(q))) addPair(m[1],m[2],(i,j)=>Math.abs(i-j)===1);
+
+  // "A کنار B نیست" / "A کنار B ننشسته" => not adjacent.
+  const notAdjRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?کنار\s+(?:یکدیگر|هم|)(?:(?:\s+نشسته)?\s+)?(?:نیست|نیستند|ننشسته|ننشسته‌اند|ننشسته اند)/g;
+  while((m=notAdjRe.exec(q))){
+    const tail=q.slice(m.index);
+    const bMatch=tail.match(/کنار\s+(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)/);
+    if(bMatch) addPair(m[1],bMatch[1],(i,j)=>Math.abs(i-j)!==1);
+  }
+  const notPairRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?کنار\s+(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:نیست|ننشسته|ننشسته‌اند|ننشسته اند)/g;
+  while((m=notPairRe.exec(q))) addPair(m[1],m[2],(i,j)=>Math.abs(i-j)!==1);
+
+  // "A در سمت چپ B" / "A در سمت راست B".
+  const leftRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?(?:سمت\s+)?چپ\s+(?:از\s+)?(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)/g;
+  while((m=leftRe.exec(q))) addPair(m[1],m[2],(i,j)=>i<j);
+  const rightRe=/(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)\s+(?:در\s+)?(?:سمت\s+)?راست\s+(?:از\s+)?(علی|بهرام|ندا|سارا|مریم|بهار|رضا|مهدی|امین|آرش)/g;
+  while((m=rightRe.exec(q))) addPair(m[1],m[2],(i,j)=>i>j);
+
+  // "A کنار B" is the most common form; require that at least one relation was parsed.
+  if(!constraints.length) return null;
+  const solutions=permutation(names).filter(order=>constraints.every(fn=>fn(order)));
+  return {
+    type:'row-constraint',
+    names,
+    solutions,
+    checked:factorial(names.length),
+    exhaustive:true,
+    verified:true,
+    constraintCount:constraints.length
+  };
+}
+
+function factorial(n){ let x=1; for(let i=2;i<=n;i++) x*=i; return x; }
+
 function solveDeterministic(request){
   const q=clean(request);
-  return solveTimeConstraintProblem(q)||solveClockProblem(q)||solveFivePersonRowProblem(q)||solveWeekdayProblem(q)||solveOrderingProblem(q)||solveGeneralConstraintSet(q);
+  return solveRowConstraintProblem(q)||solveTimeConstraintProblem(q)||solveClockProblem(q)||solveFivePersonRowProblem(q)||solveWeekdayProblem(q)||solveOrderingProblem(q)||solveGeneralConstraintSet(q);
 }
 
 function solveGeneralConstraintSet(text){
@@ -255,7 +311,7 @@ function runAdversarialChecks(result, request){
 
 function formatDeterministicResult(result){
   if(!result)return null;
-  if(result.type==='time-constraint')return explainTimeConstraintResult(result);
+  if(result.type==='row-constraint'){ if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.'; if(result.solutions.length===1)return 'ترتیب قطعی: '+result.solutions[0].join(' ← ')+'.'; return 'تمام ترتیب‌های ممکن ('+result.solutions.length+' حالت): '+result.solutions.map((s,i)=>'\n'+(i+1)+') '+s.join(' ← ')).join(''); }\n  if(result.type==='time-constraint')return explainTimeConstraintResult(result);
   if(result.type==='clock')return result.reason;
   if(result.type==='constraint'){
     if(!result.solutions.length)return 'هیچ ترتیب معتبری با این قیود وجود ندارد.';
@@ -285,7 +341,7 @@ function scoreRubric(answer, request, meta={}){
 
 export const shayn98ReasoningCore = {
   id:'shayn-98-reasoning-core',
-  version:289,
+  version:290,
   analyze,
   plan(request,context=''){
     const a=analyze(request,context);
@@ -304,7 +360,7 @@ export const shayn98ReasoningCore = {
     };
   },
   scoreRubric,
-  solveDeterministic,
+  solveDeterministic,\n  solveRowConstraintProblem,
   formatDeterministicResult,
   solveGeneralConstraintSet,
   solveTimeConstraintProblem,
