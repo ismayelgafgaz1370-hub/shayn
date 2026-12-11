@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101820">
+<title>آزمایش مستقل هسته تصویرساز شاین</title>
+<style>
+:root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#101820;color:#edf4f7}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:linear-gradient(145deg,#101820,#142b31);min-height:100vh}
+main{max-width:760px;margin:0 auto}.panel{background:#18272e;border:1px solid #31505a;border-radius:18px;padding:18px;margin:14px 0}
+h1{font-size:21px;margin:4px 0 8px}.muted{color:#a9bdc4;font-size:13px;line-height:1.8}
+label{display:block;margin:14px 0 7px;font-size:14px}
+textarea,select{width:100%;border:1px solid #45636c;border-radius:12px;background:#0f1c22;color:#fff;padding:12px;font:inherit}
+textarea{min-height:110px;resize:vertical}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button,.download{display:inline-block;border:0;border-radius:12px;background:#12a6a0;color:#062326;padding:13px 18px;font-weight:700;font-size:15px;text-decoration:none;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.55;cursor:wait}.status{white-space:pre-wrap;line-height:1.8;font-size:13px;color:#d4e5e9}
+pre{white-space:pre-wrap;word-break:break-word;background:#0d171c;padding:12px;border-radius:10px;direction:ltr;text-align:left;font-size:12px;overflow:auto}
+img{display:block;width:100%;height:auto;border-radius:12px;margin-top:12px;background:#0b1418}
+@media(max-width:520px){body{padding:10px}.controls{grid-template-columns:1fr}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<section class="panel">
+<h1>آزمایش مستقل هسته تصویرساز شاین</h1>
+<div class="muted">این صفحه فقط هسته محلی تولید تصویر و ماژول وضوح تصویر را آزمایش می‌کند. به چت شاین متصل نیست و هیچ مسیر دیگری از برنامه را تغییر نمی‌دهد.</div>
+<div id="capStatus" class="status">در حال بررسی توانایی دستگاه…</div>
+<pre id="caps">در انتظار بررسی…</pre>
+</section>
+<section class="panel">
+<label for="prompt">توضیح تصویر</label>
+<textarea id="prompt" placeholder="مثلاً: یک روباه قرمز در جنگل مه‌آلود، نور سینمایی، جزئیات طبیعی"></textarea>
+<div class="controls">
+<div><label for="quality">کیفیت پردازش</label><select id="quality"><option value="auto">خودکار بر اساس دستگاه</option><option value="low">سبک و سازگار</option><option value="high">کیفیت بالاتر</option></select></div>
+<div><label for="resolution">وضوح خروجی</label><select id="resolution"><option value="auto">خودکار</option><option value="standard">استاندارد ۵۱۲</option><option value="high">بالا</option><option value="ultra">فوق‌العاده (در دستگاه‌های قوی)</option></select></div>
+</div>
+<button id="generate">تولید تصویر با هسته مستقل</button>
+<div id="status" class="status">آمادهٔ آزمایش. بار اول ممکن است دریافت مدل زمان‌بر باشد.</div>
+<div id="result"></div>
+</section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let generateImage=null;
+try{
+  const core=await import('./js/shaynLocalImageCore.js?v=5');
+  generateImage=core.shaynLocalImageGeneration;
+  const caps=await core.shaynLocalImageCapabilities();
+  $('capStatus').textContent=caps.ready?'هسته شناسایی شد؛ آمادهٔ آزمایش اولیه.':'هسته در این دستگاه آماده نیست یا بررسی آن با خطا روبه‌رو شد.';
+  $('caps').textContent=JSON.stringify(caps,null,2);
+}catch(error){
+  $('capStatus').textContent='بارگذاری هسته ناموفق بود.';
+  $('caps').textContent=error?.stack||String(error);
+}
+$('generate').addEventListener('click',async()=>{
+  const prompt=$('prompt').value.trim();
+  if(!prompt){$('status').textContent='اول توضیح تصویر را وارد کن.';return;}
+  if(!generateImage){$('status').textContent='هسته تصویرساز بارگذاری نشده است.';return;}
+  const button=$('generate');button.disabled=true;
+  $('result').replaceChildren();
+  $('status').textContent='در حال اجرای مدل محلی… در اولین اجرا دریافت وزن‌های مدل ممکن است طول بکشد. صفحه را نبند.';
+  const started=Date.now();
+  try{
+    const result=await generateImage(prompt,{quality:$('quality').value,resolution:$('resolution').value});
+    const image=document.createElement('img');image.alt='خروجی هسته مستقل تصویرساز شاین';image.src=result.output[0];
+    const details=document.createElement('pre');
+    details.textContent=JSON.stringify({
+      status:result.status,provider:result.provider,model:result.model,backend:result.backend,
+      deviceTier:result.deviceTier,resolution:result.resolution,
+      outputWidth:result.outputWidth,outputHeight:result.outputHeight,
+      superResolution:result.superResolution,
+      superResolutionWarning:result.superResolutionWarning,
+      generationTimeMs:result.timeMs,totalElapsedMs:Date.now()-started
+    },null,2);
+    const download=document.createElement('a');download.className='download';download.textContent='ذخیره تصویر';download.href=result.output[0];download.download='shayn-independent-image.png';
+    $('result').append(image,download,details);
+    $('status').textContent='تولید تمام شد. اطلاعات فنی و وضعیت افزایش وضوح پایین تصویر آمده است.';
+  }catch(error){
+    $('status').textContent='تولید ناموفق بود: '+(error?.message||String(error));
+    const details=document.createElement('pre');details.textContent=error?.stack||String(error);$('result').append(details);
+  }finally{button.disabled=false;}
+});
+</script>
+</body>
+</html>

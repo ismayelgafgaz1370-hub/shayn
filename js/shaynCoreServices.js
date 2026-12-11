@@ -1,7 +1,12 @@
 import { memoryManager } from './memoryManager.js?v=170';
 import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
+import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=1';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
+import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
+import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
+import { interfaceInputCore } from './interfaceInputCore.js?v=279';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=434';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -758,23 +763,21 @@ function rankNews(results,query=''){
   return out;
 }
 function fallbackNewsSummary(results){
-  const rows=(results||[]).slice(0,6).map((r,i)=>{
-    const title=String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim();
-    const body=String(r.content||'').replace(/\s+/g,' ').trim();
-    return (i+1)+'. '+title+'\n'+body.slice(0,650);
-  });
-  return rows.length?'📰 مهم‌ترین اخبار:\n\n'+rows.join('\n\n')+'\n\nجمع‌بندی: خبرهای تکراری ادغام و موارد کم‌ارتباط حذف شدند.':'خبر مرتبط و قابل اتکایی پیدا نکردم.';
+  const items=(results||[]).slice(0,5).map(r=>({title:String(r.title||'خبر بدون عنوان').replace(/\s+/g,' ').trim(),summary:String(r.content||r.description||'').replace(/(?:read more|continue reading|subscribe now|sign up now|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'').replace(/[#*_`]+/g,'').replace(/\s+/g,' ').trim().slice(0,420),source:String(r.source||r.domain||'منبع خبری'),url:String(r.url||''),publishedAt:r.publishedAt||r.date||null,imageUrl:String(r.imageUrl||r.image||'')}));
+  return {items,summary:'خبرهای بالا مهم‌ترین محورهای مرتبطی هستند که در منابع بررسی‌شده دیده شدند.'};
 }
-async function summarizeNews(query,results){
-  if(!results.length) return 'خبر مرتبط و قابل اتکایی پیدا نکردم.';
+export async function summarizeNews(query,results){
+  if(!results.length) return {items:[],summary:'خبر مرتبط و قابل اتکایی پیدا نکردم.'};
+  const evidence=results.slice(0,8).map((r,i)=>'['+(i+1)+'] عنوان: '+(r.title||'')+'\nمنبع: '+(r.source||r.domain||'نامشخص')+'\nتاریخ: '+(r.publishedAt||r.date||'نامشخص')+'\nمتن: '+String(r.content||r.description||'').slice(0,3000)).join('\n\n');
+  const prompt='تو دبیر سرویس اخبار شاین هستی. برای درخواست «'+query+'» فقط بر اساس شواهد زیر یک بولتن خبری فارسی بساز. خروجی فقط JSON معتبر با ساختار {"items":[{"sourceIndex":1,"title":"تیتر فارسی","summary":"خلاصه فارسی دقیق در ۱ تا ۳ جمله"}],"summary":"جمع‌بندی کوتاه و تحلیلی فارسی"}. حداکثر ۵ خبر مرتبط و غیرتکراری انتخاب کن. تیترها و خلاصه‌ها باید فارسی روان باشند؛ نام رسمی شرکت‌ها و محصولات را می‌توان لاتین نگه داشت. هیچ خبر، عدد، نقل‌قول یا ادعایی نساز. متن خام انگلیسی را کپی نکن. جمع‌بندی باید از روندهای مشترک خبرها بگوید، نه نظر بی‌پایه. فقط JSON، بدون Markdown و توضیح اضافه.\n\n'+evidence;
   try {
-    const evidence=results.map((r,i)=>'['+(i+1)+'] '+(r.title||'')+'\n'+String(r.content||'').slice(0,3500)).join('\n\n');
-    const prompt='تو سردبیر اخبار شاین هستی. درخواست: '+query+'\nاز متن واقعی خبرهای زیر مهم‌ترین خبرها را استخراج و خلاصه کن. خبرهای تکراری را ادغام و موارد نامرتبط را حذف کن. فارسی روان بنویس. برای هر خبر یک عنوان کوتاه و 1 تا 3 جمله توضیح بده و در پایان «جمع‌بندی» بنویس. هیچ URL، لینک، نام منبع یا عبارت منبع ننویس. اگر متن خبر برای نتیجه‌گیری کافی نیست، آن مورد را حذف کن.\n\n'+evidence;
-    const result=await groq(prompt);
-    return result||fallbackNewsSummary(results);
-  } catch(_) { return fallbackNewsSummary(results); }
+    const raw=String(await groq(prompt)||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+    const parsed=JSON.parse(raw);
+    const items=Array.isArray(parsed.items)?parsed.items.slice(0,5).map((item,i)=>{const sourceIndex=Math.max(1,Math.min(results.length,Number(item.sourceIndex||item.index||i+1)));const r=results[sourceIndex-1]||results[i]||{};return {title:String(item.title||r.title||'خبر بدون عنوان').replace(/^[#*\s]+/,'').replace(/[#*`]+/g,'').replace(/\s+/g,' ').trim().slice(0,180),summary:String(item.summary||'').replace(/(?:read more|continue reading|subscribe now|sign up now|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'').replace(/[#*_`]+/g,'').replace(/\s+/g,' ').trim().slice(0,420),source:String(r.source||r.domain||'منبع خبری'),url:String(r.url||''),publishedAt:r.publishedAt||r.date||null,imageUrl:String(r.imageUrl||r.image||'')};}).filter(item=>item.title&&item.summary):[];
+    if(items.length) return {items,summary:String(parsed.summary||'').trim()||'این خبرها مهم‌ترین روندهای مرتبط در منابع بررسی‌شده را نشان می‌دهند.'};
+  } catch(error) { console.warn('News digest synthesis failed; using source summaries.',error?.message||error); }
+  return fallbackNewsSummary(results);
 }
-
 async function enrichSearchResultPages(results, limit = 6) {
   const candidates = (results || []).filter(row => {
     const url = unwrapSearchUrl(row?.url || '');
@@ -824,168 +827,11 @@ async function summarizeSearchResults(query, results, fallback = '') {
   return fallbackSearchSummary(query, results, fallback);
 }
 export class WebSearchEngine {
-  constructor(){this.cache=new Map();}
-  async search(query,options={}){
-    const cached=this.cache.get(query);
-    if(cached&&Date.now()-cached.at<(options.cacheTtlMs??60000))return cached.data;
-    const deep=options.deepSearch===true || /(?:خیلی کامل|جامع|عمیق|همه منابع|تمام منابع|deep research|deep search)/i.test(query);
-    const target=Math.min(20000,Math.max(20,Number(options.max_results)|| (deep?20000:20)));
-    const merged=[]; const seen=new Set(); const providerNames=new Set(); const answers=[];
-    const add=(data)=>{
-      if(!data) return;
-      if(data._provider) providerNames.add(data._provider);
-      if(data.answer) answers.push(data.answer);
-      for(const r of (data.results||[])){
-        const key=String(r.url||r.title||'').trim().toLowerCase();
-        if(!key||seen.has(key)) continue;
-        seen.add(key); merged.push({...r,provider:data._provider||'web'});
-      }
-    };
-    const tavilyReady=!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key'));
-    const braveReady=!!getKey('shayn.brave_search_api_key');
-    if(!tavilyReady&&!braveReady){
-      // No-key fallback: use DuckDuckGo Instant Answers for basic web lookups.
-      // Tavily/Brave remain preferred because they provide a full result index.
-      try {
-        const url='https://api.duckduckgo.com/?q='+encodeURIComponent(query)+'&format=json&no_html=1&skip_disambig=1';
-        const data=await fetchLiveJson(url);
-        const results=[];
-        if(data?.AbstractText){
-          results.push({title:data.Heading||'DuckDuckGo Instant Answer',url:data.AbstractURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:data.AbstractText});
-        }
-        const topics=Array.isArray(data?.RelatedTopics)?data.RelatedTopics:[];
-        for(const item of topics){
-          if(results.length>=20) break;
-          if(item?.Text) results.push({title:item.Text.slice(0,120),url:item.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:item.Text});
-          for(const nested of (item?.Topics||[])){
-            if(results.length>=20) break;
-            if(nested?.Text) results.push({title:nested.Text.slice(0,120),url:nested.FirstURL||'https://duckduckgo.com/?q='+encodeURIComponent(query),content:nested.Text});
-          }
-        }
-        if(results.length){
-          if(!deep && target < 100){
-            const dataOut={answer:await summarizeSearchResults(query,results,results[0].content),results,providers:['DuckDuckGo'],sourceCount:results.length,deepSearch:false,target,summaryOnly:true};
-            this.cache.set(query,{data:dataOut,at:Date.now()});
-            return dataOut;
-          }
-          add({_provider:'DuckDuckGo',results});
-        }
-      } catch(error) {
-        console.warn('DuckDuckGo no-key fallback failed:',error?.message||error);
-      }
-
-      // Keyless multi-agent web fallback: no API key or account required.
-      // Try several independent public search routes in parallel and use the first
-      // route that returns real result links.
-      const keylessSearches = [
-        {name:'Jina + Google', url:q=>'https://r.jina.ai/http://www.google.com/search?q='+encodeURIComponent(q)},
-        {name:'Jina + Bing', url:q=>'https://r.jina.ai/http://www.bing.com/search?q='+encodeURIComponent(q)},
-        {name:'Jina + Yahoo', url:q=>'https://r.jina.ai/https://search.yahoo.com/search?p='+encodeURIComponent(q)},
-        {name:'Jina + DuckDuckGo', url:q=>'https://r.jina.ai/https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)}
-      ];
-      const parseJina = (name,payload) => {
-        const content=String(payload?.data?.content||payload?.content||payload?.data||'');
-        const matches=[...content.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)];
-        const results=[]; const seenUrls=new Set();
-        for(const match of matches){
-          const title=String(match[1]||'').trim();
-          const url=String(match[2]||'').trim();
-          if(!title||!url||seenUrls.has(url)||/google\.(com|co\.)|bing\.com\/search|yahoo\.com\/search|duckduckgo\.com\/html/i.test(url)) continue;
-          seenUrls.add(url);
-          results.push({title,url,content:title});
-          if(results.length>=Math.min(25,target)) break;
-        }
-        return results.length ? {results,provider:name} : null;
-      };
-      const attempts=await Promise.allSettled(keylessSearches.map(async s=>{
-        const payload=await fetchJson(s.url(query),{method:'GET',cache:'no-store',timeoutMs:9000});
-        return parseJina(s.name,payload);
-      }));
-      const keylessMerged=[];
-      const keylessSeen=new Set();
-      for(const attempt of attempts){
-        if(attempt.status!=='fulfilled' || !attempt.value?.results?.length) continue;
-        for(const row of attempt.value.results){
-          const key=String(row.url||row.title||'').trim().toLowerCase();
-          if(!key || keylessSeen.has(key)) continue;
-          keylessSeen.add(key);
-          keylessMerged.push(row);
-          if(keylessMerged.length>=Math.min(100,target)) break;
-        }
-        if(keylessMerged.length>=Math.min(100,target)) break;
-      }
-      if(keylessMerged.length){
-        const newsQuery=isNewsSearchQuery(query);
-        const enriched=newsQuery
-          ? await enrichNewsResults(keylessMerged)
-          : await enrichSearchResultPages(keylessMerged.slice(0,Math.min(12,target)),6);
-        const finalResults=newsQuery ? rankNews(enriched,query) : enriched;
-        const answer=newsQuery
-          ? await summarizeNews(query,finalResults)
-          : await summarizeSearchResults(query,finalResults);
-        const dataOut={
-          answer,
-          results:finalResults,
-          providers:[...new Set(attempts.filter(x=>x.status==='fulfilled'&&x.value?.provider).map(x=>x.value.provider))],
-          sourceCount:finalResults.length,
-          sourcesChecked:finalResults.length,
-          deepSearch:true,target,summaryOnly:true
-        };
-        this.cache.set(query,{data:dataOut,at:Date.now()});
-        return dataOut;
-      }
-
-      throw new Error('هیچ منبع جست‌وجوی وب در دسترس نیست؛ تمام مسیرهای عمومی جست‌وجو بررسی شدند.');
-    }
-    if(braveReady){
-      const qs=deep?buildDeepSearchQueries(query,target):[query];
-      const jobs=[];
-      for(const q of qs){
-        for(let offset=0;offset<10 && merged.length<target;offset++) jobs.push(braveSearch(q,{...options,offset}));
-        if(!deep) break;
-        if(jobs.length>=100) break;
-      }
-      for(let i=0;i<jobs.length;i+=10){
-        const batch=await Promise.allSettled(jobs.slice(i,i+10));
-        batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
-        if(merged.length>=target) break;
-      }
-    }
-    if(tavilyReady && merged.length<target){
-      const q=deep?buildDeepSearchQueries(query,Math.min(2000,target)).slice(0,100):[query];
-      const batch=await Promise.allSettled(q.map(x=>tavily(x,{...options,max_results:20})));
-      batch.filter(x=>x.status==='fulfilled').forEach(x=>add(x.value));
-    }
-    const results=merged.slice(0,target);
-    // Search broadly, but never dump the raw result list to the user.
-    // First collect evidence, then synthesize a short answer from the strongest sources.
-    let synthesized=answers[0]||'';
-    try {
-      const evidence=results.slice(0,120).map((r,i)=>[
-        '['+(i+1)+']',
-        r.title||'',
-        r.url||'',
-        String(r.content||'').slice(0,900)
-      ].join(' | ')).join('\n');
-      const prompt='تو موتور جمع‌بندی شاین هستی. سؤال کاربر: '+query+
-        '\nاز شواهد زیر استفاده کن. تناقض‌ها را مقایسه کن، ادعاهای ضعیف را کنار بگذار و فقط نتیجه‌ای را بگو که بیشترین پشتوانه را دارد. پاسخ را به فارسی، خیلی کوتاه و مستقیم، حداکثر 5 جمله بده. اگر موضوع عدد/قیمت/خبر است، عدد یا نتیجه نهایی و زمان/وضعیت را واضح بگو. اگر منابع با هم اختلاف دارند، فقط اختلاف مهم را در یک جمله بگو. هیچ فهرست طولانی از لینک‌ها یا منابع خام نده. پاسخ را مرتب و قابل‌خواندن ارائه کن: نتیجه اصلی در ابتدا، سپس توضیح در پاراگراف‌های کوتاه؛ برای چند مورد از بولت یا شماره‌گذاری استفاده کن و هر مورد را در خط جدا بنویس.\n\nشواهد:\n'+evidence;
-      synthesized=await groq(prompt) || synthesized;
-    } catch (_) {}
-    const data={answer:synthesized||'نتیجه قابل اتکایی از منابع پیدا نشد.',results,providers:[...providerNames],sourceCount:results.length,deepSearch:deep,target,summaryOnly:true};
-
-    this.cache.set(query,{data,at:Date.now()});
-    return data;
-  }
+  constructor(){this.cache=new Map();this.engine=shaynIndependentSearchCore;}
+  async search(query,options={}){const key=String(query||'').trim(),ttl=options.cacheTtlMs??30000,cached=this.cache.get(key);if(cached&&Date.now()-cached.at<ttl)return cached.data;const data=await this.engine.search(key,{...options,max_results:Math.min(20000,Math.max(20,Number(options.max_results)||20))});const out={...data,provider:'Shayn Independent Search Engine',providers:data.providers||[],independent:true,apiKeyRequired:false,agentRequired:false};this.cache.set(key,{data:out,at:Date.now()});return out;}
   getSearchResultDetails(query){return this.cache.get(query)||null;}
   clearSearchCache(){this.cache.clear();}
-  getSearchStatus(){return {
-    ready:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')||getKey('shayn.brave_search_api_key')),
-    providers:{
-      tavily:!!(getKey('shayn.tavily_api_key')||getKey('shayn.web_search_api_key')),
-      brave:!!getKey('shayn.brave_search_api_key')
-    },
-    cacheSize:this.cache.size
-  };}
+  getSearchStatus(){return {ready:true,independent:true,provider:'Shayn Independent Search Engine',apiKeyRequired:false,agentRequired:false,cacheSize:this.cache.size};}
 }
 export const webSearchEngine = new WebSearchEngine();
 
@@ -1247,11 +1093,37 @@ async function pollinationsImageGeneration(prompt, options = {}) {
   return { id: makeId('pollinations_image'), status: 'succeeded', provider: 'Pollinations', output: [url], urls: [url] };
 }
 
+// Image generation is isolated from the user-facing Shayn route while the image engine is being built/tested.
+// The engine remains available internally through imageGenerationAgent for focused development.
+const IMAGE_GENERATION_USER_ROUTE_ENABLED = true;
+
 export class ImageGenerationAgent {
   constructor(){this.jobs=new Map();}
   async generateImage(prompt,options={}){
     const enrichedPrompt=String(prompt||'').trim();
-    const result=await shaynLocalImageGeneration(enrichedPrompt,options);
+    if(!enrichedPrompt) throw new Error('برای تولید تصویر باید توضیح تصویر وارد شود.');
+    // Image Brain -> Cloud GPU Pool. The pool owns discovery, ranking, quota safety,
+    // failover and validation; the main Shayn Core only supplies the user's intent.
+    const poolResult=await shaynGpuPoolManager.generateImage(enrichedPrompt,{
+      width:options.width||1024,
+      height:options.height||1024,
+      steps:options.steps||9,
+      seed:options.seed,
+      randomizeSeed:options.randomizeSeed!==false
+    });
+    const result={
+      id:'shayn_cloud_image_'+Date.now(),
+      status:'succeeded',
+      provider:'Shayn Cloud GPU Pool',
+      model:'public ZeroGPU image workers',
+      worker:poolResult.worker,
+      elapsedMs:poolResult.elapsedMs,
+      output:[poolResult.imageUrl],
+      urls:[poolResult.imageUrl],
+      local:false,
+      cloud:true,
+      poolVersion:shaynGpuPoolManager.version
+    };
     this.jobs.set(result.id,result);
     return result;
   }
@@ -1456,7 +1328,10 @@ function fallbackShaynIntent(text) {
   if (/(تحلیل مالی کن|بودجه‌بندی کن|هزینه‌هایم را تحلیل کن|وضعیت مالی‌ام را بررسی کن)/.test(value)) return 'finance';
   if (/(در تقویم ثبت کن|یادآوری کن|یادآور بساز|رویداد ثبت کن)/.test(value)) return 'calendar';
   if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
-  if (/(عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/.test(value)) return 'image_generation';
+  // Image intent fallback: natural requests such as «یه عکس موز سبز بده» must enter the image brain, not web search.
+  if (/(?:یه|یک|ی|برایم|برام)?\s*(?:عکس|تصویر)\s+(?:از|برای|در مورد)?\s*.+\s*(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)?$/i.test(value) ||
+      /(?:عکس|تصویر)\s+(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)/i.test(value) ||
+      /(?:عکس بساز|تصویر بساز|تصویر تولید کن|برایم تصویر ایجاد کن)/i.test(value)) return 'image_generation';
   return 'chat';
 }
 
@@ -1567,7 +1442,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Live data direct route failed; falling back to web search:', liveError?.message || liveError);
         }
       }
-      const data = await webSearchEngine.search(userText, { max_results: 7, cacheTtlMs: 0 });
+      const data = await shaynIndependentSearchCore.search(userText, { max_results: 50, deepSearch: /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText), cacheTtlMs: 0 });
       const results = (data.results || []).slice(0, 7);
       if (!results.length && !data.answer) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
       // Never expose raw search snippets or repeated SEO titles as the assistant's answer.
@@ -1686,6 +1561,9 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       speechSynthesis.speak(utterance);
       return 'پخش صدا شروع شد.';
     case 'image_generation':
+      if (!IMAGE_GENERATION_USER_ROUTE_ENABLED) {
+        throw new Error('مسیر تولید تصویر فعلاً از مسیر کاربر شاین جداست؛ موتور تولید تصویر در حالت ساخت و آزمایش مستقل قرار دارد.');
+      }
       return JSON.stringify(await imageGenerationAgent.generateImage(userText, { memoryContext: getPersonalMemoryContext(memoryContext) }));
     default:
       return null;
@@ -2150,6 +2028,64 @@ export class ShaynCore {
     await this.memoryReady;
     return memoryManager.getContext(query, options);
   }
+  async getShortTermContext(limit = 12) {
+    await this.memoryReady;
+    const recent = await memoryManager.getRecentConversationMessages(limit).catch(() => []);
+    return (recent || []).map(item => '[حافظه کوتاه‌مدت] ' + item.role + ': ' + String(item.content || '').slice(0, 1800)).join('\\n');
+  }
+  async getLongTermContext(query = '', limit = 20) {
+    await this.memoryReady;
+    return ltm.getContext(query, { maxItems: limit, type: 'personal_knowledge' }).catch(() => '');
+  }
+
+  // Bridge all previously built memory layers into the main Shayn brain.
+  // This keeps legacy long-term memory, personal/project knowledge, learning
+  // corrections, and the dedicated Shayn memory cores available together.
+  async getUnifiedMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    const maxItems = Math.max(8, Number(options.maxItems || 40));
+    const perType = Math.max(6, Math.ceil(maxItems / 5));
+    const sections = [];
+
+    try {
+      const personal = await memoryManager.listMemories('personal_knowledge', perType);
+      if (personal?.memories?.length) sections.push(
+        '[حافظه شخصی قدیمی و بلندمدت]\n' +
+        personal.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const projects = await memoryManager.listMemories('project_context', perType);
+      if (projects?.memories?.length) sections.push(
+        '[حافظه پروژه‌ها]\n' +
+        projects.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const corrections = await memoryManager.listMemories('learning_correction', perType);
+      if (corrections?.memories?.length) sections.push(
+        '[اصلاحات و چیزهایی که شاین یاد گرفته]\n' +
+        corrections.memories.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const learning = await shaynMemoryCores.learning.search(query, perType);
+      if (learning?.results?.length) sections.push(
+        '[هسته یادگیری شاین]\n' +
+        learning.results.map(item => String(typeof item.value === 'string' ? item.value : JSON.stringify(item.value)).slice(0, 1800)).join('\n')
+      );
+    } catch (_) {}
+
+    try {
+      const legacyLongTerm = await ltm.getContext(query, { maxItems: perType, type: 'personal_knowledge' });
+      if (legacyLongTerm) sections.push('[حافظه بلندمدت قبلی شاین]\n' + String(legacyLongTerm).slice(0, perType * 1800));
+    } catch (_) {}
+
+    return sections.join('\n\n').slice(0, maxItems * 2200);
+  }
 
   async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
@@ -2363,8 +2299,33 @@ export class ShaynCore {
   }
 
   async execute(requestData) {
-    const inputEnvelope = requestData?.inputEnvelope || null;
-    const userText = String(inputEnvelope?.normalizedText || requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    // Runtime gateway: user text is translated into a structured request before
+    // the main Shayn brain makes any routing/decision. The independent search
+    // core is reached only from the main brain's search bridge.
+    let inputEnvelope = requestData?.inputEnvelope || null;
+    const rawUserText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    if (!inputEnvelope) {
+      inputEnvelope = interfaceInputCore?.understand
+        ? interfaceInputCore.understand({
+            kind: requestData?.sourceType || 'text',
+            text: rawUserText,
+            payload: requestData?.payload || null,
+            fileMeta: requestData?.fileMeta || null
+          })
+        : { normalizedText: rawUserText, inputType: requestData?.sourceType || 'text' };
+    }
+    if (colloquialUnderstanding?.translateToCore && rawUserText) {
+      const translated = colloquialUnderstanding.translateToCore(rawUserText);
+      inputEnvelope = {
+        ...inputEnvelope,
+        normalizedText: inputEnvelope.normalizedText || translated.canonicalText || rawUserText,
+        canonicalText: translated.canonicalText || inputEnvelope.canonicalText || rawUserText,
+        semanticInstruction: inputEnvelope.semanticInstruction || translated.semanticInstruction || '',
+        colloquialIntent: inputEnvelope.colloquialIntent || translated.intent || 'unknown',
+        colloquialConfidence: inputEnvelope.colloquialConfidence ?? translated.confidence ?? 0
+      };
+    }
+    const userText = String(inputEnvelope?.normalizedText || rawUserText).trim();
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
@@ -2372,26 +2333,67 @@ export class ShaynCore {
     // before this central execution core. The central core receives the structured
     // envelope and is responsible for the actual capability/agent decision.
     if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
+      // Core #1 owns routing. The image core is a specialized execution capability
+      // called by Core #1, so image generation never becomes a parallel front door.
       const module = await import('./shaynSpecializedCores.js?v=259');
       const core = module?.shaynSpecializedCores?.image;
       if (!core?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
-      return await core.generate(userText, { memoryContext: await this.getMemoryContext(userText, { maxItems: 10 }) });
+      const memoryContext = await this.getUnifiedMemoryContext(userText, { maxItems: 12 }).catch(() => '');
+      return await core.generate(userText, { memoryContext });
     }
 
     if (inputEnvelope?.inputType === 'image' && inputEnvelope?.payload?.dataUrl) {
       try {
-        const module = await import('./visionAgent.js?v=1');
+        const module = await import('./visionAgent.js?v=433');
         const vision = module?.visionAgent;
-        if (vision?.analyzeImage) {
-          return await vision.analyzeImage(
-            inputEnvelope.payload.dataUrl,
-            inputEnvelope.normalizedText || 'این تصویر را برای کاربر کوتاه و دقیق تحلیل کن.'
-          );
+        if (!vision?.analyzeImage) throw new Error('هسته بینایی شاین آماده نیست.');
+        const visualEvidence = await vision.analyzeImage(
+          inputEnvelope.payload.dataUrl,
+          inputEnvelope.normalizedText || 'این تصویر را برای کاربر کوتاه و دقیق تحلیل کن.'
+        );
+        if (!visualEvidence) return null;
+
+        // Vision is now an input capability of the main Shayn intelligence:
+        // visual evidence is passed into the local generative brain for synthesis,
+        // instead of being returned as a separate "Vision Agent" answer.
+        try {
+          const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=433');
+          const requestedTask = inputEnvelope.normalizedText || 'این تصویر را تحلیل کن.';
+          const memoryContext = await this.getMemoryContext(requestedTask, { maxItems: 12 }).catch(() => '');
+          const response = await shaynLocalChatCore.generate([
+            {
+              role: 'system',
+              content: 'تو هوش اصلی شاین هستی. تحلیل بینایی زیر «شواهد مشاهده‌شده» است؛ آن را با درخواست کاربر ترکیب کن و پاسخ طبیعی، دقیق و فارسی بده. چیزی را که در شواهد نیست حدس نزن و اگر ابهامی وجود دارد صریح بگو. زنجیره فکر خصوصی را نمایش نده.'
+            },
+            {
+              role: 'user',
+              content: 'درخواست کاربر:\n' + requestedTask +
+                '\n\nشواهد بینایی شاین:\n' + String(visualEvidence).slice(0, 9000) +
+                (memoryContext ? '\n\nحافظه مرتبط شاین:\n' + String(memoryContext).slice(0, 7000) : '')
+            }
+          ], { max_new_tokens: 520, temperature: 0.45 });
+
+          const finalText = String(response?.text || response?.output || '').trim();
+          if (finalText) {
+            await this.rememberConversation('assistant', finalText, {
+              type: 'vision_main_brain',
+              source: 'shayn_core',
+              visualEvidence: String(visualEvidence).slice(0, 2000)
+            }).catch(() => {});
+            return finalText;
+          }
+        } catch (brainError) {
+          console.warn('Shayn main visual synthesis unavailable; returning vision evidence:', brainError?.message || brainError);
         }
+
+        await this.rememberConversation('assistant', String(visualEvidence), {
+          type: 'vision',
+          source: 'vision_core'
+        }).catch(() => {});
+        return visualEvidence;
       } catch (error) {
-        throw new Error('تحلیل تصویر از مسیر هسته دوم انجام نشد: ' + (error?.message || error));
+        throw new Error('تحلیل تصویر از مسیر هوش اصلی شاین انجام نشد: ' + (error?.message || error));
       }
-      return null;
     }
     const securityCheck = await securityGuard.checkSecurity({ request: userText });
     if (!securityCheck.allowed) return 'درخواست فعلاً اجرا نشد: ' + (securityCheck.error || 'بررسی امنیتی اجازه اجرا نداد.');
