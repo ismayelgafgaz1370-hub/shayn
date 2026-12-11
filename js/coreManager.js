@@ -58,16 +58,17 @@ export class ShaynCoreManager {
     const needsReasoning = this.reasoning.isReasoningTask(value);
     const complex = value.length > 180 || COMPLEX_PATTERN.test(value);
     const reasoningTask = this.reasoning.isReasoningTask(value);
+    const countingTask = this.reasoning.solveCountingTask(value);
     const selection = this.choose(value, { cloudAvailable, cloudCount });
     const steps = [];
-    if (needsReasoning) steps.push({ tier: 'reasoning-core', reason: 'هسته استدلال شاین قبل از پاسخ، منطق گزاره‌ای، زنجیره استدلال، بررسی حالت‌ها و قیود را اعمال می‌کند.' });
+    if (needsReasoning) steps.push({ tier: 'reasoning-core', reason: 'هسته استدلال شاین قبل از پاسخ، منطق گزاره‌ای، زنجیره استدلال، بررسی حالت‌ها، قیود و شمارش قطعی را اعمال می‌کند.', structuredResult: countingTask });
     if (selection.primary === CORE_TYPES.SPECIALIZED) steps.push({ tier: 'specialized-core', core: selection.core, reason: 'ابتدا هسته تخصصی خود شاین اجرا می‌شود.' });
     else steps.push({ tier: 'local-core', reason: 'هسته محلی شاین همیشه اولین مسیر اجرای درخواست عادی است.' });
     if (needsWeb) steps.push({ tier: 'local-web', reason: 'درخواست داده زنده است؛ ابتدا مسیر جستجوی داخلی شاین امتحان می‌شود.' });
     if (providers.length) steps.push({ tier: 'cloud-ranked', reason: 'فقط در صورت نیاز یا ناتوانی مسیر داخلی، موتورهای دارای کلید رتبه‌بندی می‌شوند.' });
     if (selection.agentFallback) steps.push({ tier: 'agent-fallback', reason: 'ایجنت فقط پس از ناتوانی هسته شاین و برای کار پیچیده فعال می‌شود.' });
     steps.push({ tier: 'local-fallback', reason: 'در صورت شکست مسیرهای بالاتر، پاسخ محلی امن باقی می‌ماند.' });
-    return { simple, complex, needsWeb, needsReasoning, selected: selection, steps, configuredProviderCount: providers.length };
+    return { simple, complex, needsWeb, needsReasoning, countingTask, selected: selection, steps, configuredProviderCount: providers.length };
   }
 
   choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
