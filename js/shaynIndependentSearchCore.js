@@ -509,7 +509,7 @@ function extractiveAnswer(q,rows,news=false){
   }).join('\n');
 }
 export const shaynIndependentSearchCore={
- version:VERSION,id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
+ id:'shayn-independent-search-core',name:'Shayn Independent Search Engine',
  async search(q,options={}){
     q=clean(q);if(!q)return {ok:false,results:[],providers:[],independent:true,live:false,diagnostics:[]};
     await hydrateMemoryState();const cacheKey=normalizeQuery(q)+'|'+String(options.max_results||10000);const cached=await cacheGetPersistent(cacheKey);if(cached)return {...cached,cacheHit:true};
