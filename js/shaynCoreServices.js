@@ -7,7 +7,7 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2171';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2172';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1431,18 +1431,18 @@ function setCoreStep(mission, index, status, patch = {}) {
   try { write('shayn.core.lastMission', mission); } catch (_) {}
 }
 
-function solveLocalReasoningTask(userText = '') {
+function solveLocalReasoningTask(reasoningCore, userText = '') {
   const text = String(userText || '').trim();
-  if (!shaynReasoningCore?.isReasoningTask?.(text)) return null;
+  if (!reasoningCore?.isReasoningTask?.(text)) return null;
 
   const arithmetic = text.match(/(?:حساب کن|محاسبه کن|حاصل)\s*[:：]?\s*([0-9۰-۹+\-*/%().×÷\s]+)/i);
   if (arithmetic) {
-    const result = shaynReasoningCore.calculate(arithmetic[1]);
+    const result = reasoningCore.calculate(arithmetic[1]);
     if (result?.ok) return 'نتیجه: ' + result.value;
   }
 
-  if (shaynReasoningCore.isClockCountingTask?.(text)) {
-    const result = shaynReasoningCore.solveCountingTask(text);
+  if (reasoningCore.isClockCountingTask?.(text)) {
+    const result = reasoningCore.solveCountingTask(text);
     if (result?.verified) {
       return 'تعداد حالت‌های معتبر: ' + result.count.toLocaleString('fa-IR') +
         '\nروش: بررسی کامل همه زمان‌های ۰۰:۰۰ تا ۲۳:۵۹ با چهار رقم متفاوت.';
@@ -1477,7 +1477,7 @@ function solveLocalReasoningTask(userText = '') {
     const hasEndpointRule = /(?:در\s+یکی\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+یک\s+از\s+دو)\s+انتهای\s+صف\s+نیست/.test(text);
     const parsedEndpointNames = endpoints.map(m => m[1]).filter(name => names.includes(name));
     if (hasEndpointRule && parsedEndpointNames.length === 0) return null;
-    const solved = shaynReasoningCore.solveOrdering(names, constraints);
+    const solved = reasoningCore.solveOrdering(names, constraints);
     if (solved?.valid?.length) {
       return 'ترتیب‌های ممکن از چپ به راست:\n' +
         solved.valid.map((order, i) => (i + 1) + '. ' + order.join(' – ')).join('\n') +
@@ -2168,6 +2168,12 @@ export class ShaynCore {
     this.learning = learningEngine;
     this.memoryReady = memoryManager.ready;
     this.responsePipeline = SHAYN_RESPONSE_PIPELINE;
+    // Core #1 is the sole owner/consumer of the local reasoning core.
+    this.localReasoningCore = shaynReasoningCore;
+  }
+
+  runLocalReasoning(userText = '') {
+    return solveLocalReasoningTask(this.localReasoningCore, userText);
   }
 
   prepareResponseArchitecture(inputEnvelope = {}, rawText = '') {
@@ -2537,7 +2543,7 @@ export class ShaynCore {
 
     // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
     // before any web search, cloud model, or external agent can be considered.
-    const localReasoningResult = solveLocalReasoningTask(userText);
+    const localReasoningResult = this.runLocalReasoning(userText);
     if (localReasoningResult) return localReasoningResult;
 
     // One instruction-fidelity contract is attached at the central gateway so every
