@@ -9,16 +9,24 @@ let readyResolve=null;
 let readyReject=null;
 let lastError=null;
 let workerReady=false;
+let diagnosticStage='idle';
+let diagnosticDetails={};
 const READY_TIMEOUT_MS=180000;
+function diag(stage,details={}){
+  diagnosticStage=stage; diagnosticDetails={...details};
+  try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic-stage',{detail:{stage,...details}}));}catch(_){}
+}
 
 async function createWorker(){
+  diag('voice_fetch_start',{url:MODEL_DIR+'/voices.bin'});
   const voiceResponse=await fetch(MODEL_DIR+'/voices.bin',{cache:'force-cache'});
-  if(!voiceResponse.ok) throw new Error('kokoro_voice_http_'+voiceResponse.status);
+  if(!voiceResponse.ok){diag('voice_fetch_failed',{httpStatus:voiceResponse.status});throw new Error('kokoro_voice_http_'+voiceResponse.status);}
   const voiceBuffer=await voiceResponse.arrayBuffer();
-  if(!voiceBuffer.byteLength) throw new Error('kokoro_voice_empty');
+  if(!voiceBuffer.byteLength){diag('voice_empty');throw new Error('kokoro_voice_empty');} diag('voice_loaded',{bytes:voiceBuffer.byteLength});
+  diag('worker_fetch_start',{url:WORKER_SOURCE_URL});
   const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
-  if(!response.ok) throw new Error('kokoro_worker_http_'+response.status);
-  let source=await response.text();
+  if(!response.ok){diag('worker_fetch_failed',{httpStatus:response.status});throw new Error('kokoro_worker_http_'+response.status);}
+  let source=await response.text(); diag('worker_source_loaded',{bytes:source.length});
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
   source=source
     .replace('let tts = null;',
@@ -32,8 +40,9 @@ async function createWorker(){
   const blob=new Blob([source],{type:'application/javascript'});
   const url=URL.createObjectURL(blob);
   try{
+    diag('worker_create_start');
     const w=new Worker(url);
-    w.postMessage({type:'shayn-load-voice',bytes:voiceBuffer},[voiceBuffer]);
+    w.postMessage({type:'shayn-load-voice',bytes:voiceBuffer},[voiceBuffer]); diag('voice_sent_to_worker',{bytes:voiceBuffer.byteLength});
     return w;
   }finally{
     setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -41,6 +50,7 @@ async function createWorker(){
 }
 function ensureWorker(){
   if(worker) return readyPromise;
+  diag('worker_waiting_ready');
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
   const timeout=setTimeout(()=>{
     if(workerReady)return;
@@ -54,23 +64,23 @@ function ensureWorker(){
     worker.onmessage=(event)=>{
       const d=event.data||{};
       if(d.type==='sherpa-onnx-tts-ready'){
-        workerReady=true;
+        workerReady=true; diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
         clearTimeout(timeout);
         readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
       }else if(d.type==='error'){
         clearTimeout(timeout);
-        lastError=String(d.message||'kokoro_tts_error');
+        lastError=String(d.message||'kokoro_tts_error'); diag('worker_reported_error',{error:lastError});
         readyReject(new Error(lastError));
       }
     };
     worker.onerror=(event)=>{
       clearTimeout(timeout);
-      lastError=String(event?.message||'kokoro_worker_error');
+      lastError=String(event?.message||'kokoro_worker_error'); diag('worker_error',{error:lastError});
       readyReject(new Error(lastError));
     };
   }).catch(error=>{
     clearTimeout(timeout);
-    lastError=String(error?.message||error);
+    lastError=String(error?.message||error); diag('worker_creation_error',{error:lastError});
     readyReject(error);
   });
   return readyPromise;
@@ -84,6 +94,8 @@ export const shaynKokoroWebTTS={
     name:this.name,
     version:this.version,
     ready:workerReady && !!worker && !lastError,
+    diagnosticStage,
+    diagnosticDetails,
     model:'Ava-82M Persian',
     precision:'int8',
     localOnly:true,
@@ -92,9 +104,11 @@ export const shaynKokoroWebTTS={
     error:lastError
   };},
   async process({text,options={}}={}){
+    diag('synthesis_start',{textLength:String(text||'').trim().length});
     const value=String(text||'').trim();
-    if(!value)return{ok:false,error:'empty_text'};
+    if(!value){diag('synthesis_failed',{error:'empty_text'});return{ok:false,error:'empty_text'};}
     await ensureWorker();
+    diag('synthesis_worker_ready');
     const sid=0;
     const speed=Math.max(.5,Math.min(1.8,Number(options.rate||options.speed||.92)));
     return new Promise((resolve,reject)=>{
@@ -103,10 +117,11 @@ export const shaynKokoroWebTTS={
         if(d.type==='sherpa-onnx-tts-result'){
           worker.removeEventListener('message',onMessage);
           const samples=Float32Array.from(d.samples||[]);
-          if(!samples.length){
+          if(!samples.length){ diag('generate_empty',{error:'kokoro_empty_audio'});
             reject(new Error('kokoro_empty_audio'));
             return;
           }
+          diag('generate_success',{samples:samples.length,sampleRate:Number(d.sampleRate||24000)});
           resolve({
             ok:true,
             samples,
@@ -117,12 +132,12 @@ export const shaynKokoroWebTTS={
           });
         }else if(d.type==='error'){
           worker.removeEventListener('message',onMessage);
-          lastError=String(d.message||'kokoro_generation_failed');
+          lastError=String(d.message||'kokoro_generation_failed'); diag('generate_failed',{error:lastError});
           reject(new Error(lastError));
         }
       };
       worker.addEventListener('message',onMessage);
-      worker.postMessage({type:'generate',text:value,sid,speed});
+      worker.postMessage({type:'generate',text:value,sid,speed}); diag('generate_sent',{speakerId:sid,speed});
     });
   },
   dispose(){
