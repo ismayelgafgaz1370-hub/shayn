@@ -592,7 +592,7 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
         const t=a?.tts;
         if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error'));
         else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق');
-        const kt=window.ShaynLocalVoiceRuntime?.getTTS?.();
+        const kt=window.ShaynLocalVoiceRuntime?.getTTS?.() || window.ShaynKokoroWebTTS;
         const ks=kt?.status?.();
         if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error));
         if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
