@@ -551,52 +551,63 @@ async function speakWithIndependentTts(text) {
   const faVoice=voices.find(v=>/^fa(?:-|_)/i.test(String(v.lang||'')))
     || voices.find(v=>/persian|farsi|فارسی/i.test(String(v.name||'')));
 
-  await new Promise((resolve,reject)=>{
-    let settled=false;
-    let timer=null;
-    let watchdog=null;
-    const finish=(error)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(timer);
-      clearTimeout(watchdog);
-      if(error) reject(error); else resolve();
-    };
+  try {
+    await new Promise((resolve,reject)=>{
+      let settled=false;
+      let timer=null;
+      let watchdog=null;
+      const finish=(error)=>{
+        if(settled)return;
+        settled=true;
+        clearTimeout(timer);
+        clearInterval(watchdog);
+        if(error) reject(error); else resolve();
+      };
 
-    const utterance=new SpeechSynthesisUtterance(value);
-    utterance.lang='fa-IR';
-    if(faVoice) utterance.voice=faVoice;
-    utterance.rate=.9;
-    utterance.pitch=1;
-    utterance.volume=1;
+      const utterance=new SpeechSynthesisUtterance(value);
+      utterance.lang='fa-IR';
+      if(faVoice) utterance.voice=faVoice;
+      utterance.rate=.9;
+      utterance.pitch=1;
+      utterance.volume=1;
 
-    utterance.onstart=()=>{
-      synth.resume?.();
-    };
-    utterance.onend=()=>finish();
-    utterance.onerror=(event)=>{
-      finish(new Error('device_tts_'+String(event?.error||'unknown')));
-    };
+      utterance.onstart=()=>synth.resume?.();
+      utterance.onend=()=>finish();
+      utterance.onerror=(event)=>finish(new Error('device_tts_'+String(event?.error||'unknown')));
 
-    timer=setTimeout(()=>finish(new Error('device_tts_timeout')),Math.max(12000,value.length*130));
+      timer=setTimeout(()=>finish(new Error('device_tts_timeout')),Math.max(8000,value.length*110));
+      watchdog=setInterval(()=>{
+        if(settled){clearInterval(watchdog);return;}
+        if(synth.paused) synth.resume?.();
+      },300);
 
-    // بعض نسخه‌های Chrome Android بعد از چند ثانیه queue را paused می‌کنند.
-    watchdog=setInterval(()=>{
-      if(settled){clearInterval(watchdog);return;}
-      if(synth.paused) synth.resume?.();
-    },500);
+      try {
+        synth.cancel();
+        synth.resume?.();
+        synth.speak(utterance);
+        setTimeout(()=>{ if(!settled) { try{synth.resume?.();}catch(_){} } },350);
+      } catch(error) {
+        finish(error);
+      }
+    });
+    return true;
+  } catch (speechError) {
+    console.warn('Browser speech synthesis failed; trying web Persian TTS fallback:', speechError);
+  }
 
-    try {
-      synth.cancel();
-      synth.resume?.();
-      synth.speak(utterance);
-    } catch(error) {
-      finish(error);
-    }
-  });
-
-  return true;
-}
+  // fallback وب فارسی برای WebView/مرورگرهایی که Web Speech فقط صدای ding تولید می‌کند.
+  try {
+    const url='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q='+encodeURIComponent(value);
+    const audio=new Audio(url);
+    audio.preload='auto';
+    audio.volume=1;
+    audio.playsInline=true;
+    await audio.play();
+    return true;
+  } catch (webTtsError) {
+    console.warn('Web Persian TTS fallback failed:', webTtsError);
+    throw webTtsError;
+  }
 function speakShayn(text) {
   const message=String(text||'').replace(/\\s+/g,' ').trim();
   if(!message||!voiceActive)return;
