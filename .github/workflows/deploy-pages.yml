@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2221",
+            "version": "2222",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -101,6 +101,18 @@ jobs:
           wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/lexicon.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/lexicon.txt
           python3 - <<'PY'
           from pathlib import Path
+          # Use the ONNX Runtime WASM archive built for the older sherpa-onnx
+          # Emscripten toolchain family. The 1.28.2 prebuilt archive is ABI-
+          # incompatible with the emsdk libc++ used here (undefined std::__2::align).
+          cmake_p=Path('/tmp/sherpa-onnx/cmake/onnxruntime-wasm-simd.cmake')
+          cmake_s=cmake_p.read_text()
+          cmake_s=cmake_s.replace('v1.28.2/onnxruntime-wasm-static_lib-simd-1.28.2.zip','v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip')
+          cmake_s=cmake_s.replace('v1.28.2/onnxruntime-wasm-static_lib-simd-1.28.2.zip','v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip')
+          cmake_s=cmake_s.replace('SHA256=','SHA256=')
+          import re
+          cmake_s=re.sub(r'v1\.28\.2/onnxruntime-wasm-static_lib-simd-1\.28\.2\.zip', 'v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip', cmake_s)
+          cmake_s=re.sub(r'SHA256=[0-9a-f]{64}', 'SHA256=0ee6120d2ade093eff731af792fd137ac2db580eb2dc5b8bf39e0897b0d7afd9', cmake_s, count=1)
+          cmake_p.write_text(cmake_s)
           p=Path('/tmp/sherpa-onnx/wasm/tts/sherpa-onnx-tts.js')
           s=p.read_text()
           s=s.replace('let modelType = 0;', 'let modelType = 8;')
