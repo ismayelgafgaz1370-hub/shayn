@@ -497,61 +497,93 @@ function splitTtsText(text, maxLength = 180) {
 }
 
 async function speakWithIndependentTts(text) {
-  const value=String(text||'').replace(/\\s+/g,' ').trim();
+  const value=String(text||'').replace(/\s+/g,' ').trim();
   if(!value) return false;
 
-  // اول TTS مستقل هسته یک شاین.
+  // اولویت مطلق با TTS مستقل هسته یک شاین.
   const engine=window.ShaynVoiceEngineCore;
   if(engine?.speak) {
     try {
       const result=await engine.speak(value,{lang:'fa-IR',rate:.92,pitch:1,volume:1});
       if(result?.ok) return true;
-    } catch(_) {}
+    } catch(error) {
+      console.warn('Shayn local TTS unavailable:',error);
+    }
   }
 
-  // اگر مدل TTS محلی هنوز نصب نیست، صدای مرورگر را با آماده‌سازی صریح صداها اجرا کن.
-  if('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
-    const synth=window.speechSynthesis;
-    if (!shaynTtsUnlocked) primeSpeechSynthesis();
-    synth.resume?.();
-    const waitForVoices=()=>new Promise(resolve=>{
-      const voices=synth.getVoices?.()||[];
-      if(voices.length) return resolve(voices);
-      let done=false;
-      const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',finish);resolve(synth.getVoices?.()||[]);};
-      synth.addEventListener?.('voiceschanged',finish);
-      setTimeout(finish,1200);
-    });
-    const voices=await waitForVoices();
-    const faVoice=voices.find(v=>/^fa(?:-|_)/i.test(v.lang)) || voices.find(v=>/persian|فارسی/i.test(v.name||'')) || null;
+  // fallback واقعی دستگاه: Android/Chrome speech synthesis.
+  if(!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance==='undefined') {
+    throw new Error('device_tts_unavailable');
+  }
 
-    await new Promise((resolve,reject)=>{
-      let settled=false;
-      const finish=(error)=>{
-        if(settled)return;
-        settled=true;
-        clearTimeout(timer);
-        error?reject(error):resolve();
-      };
-      const utterance=new SpeechSynthesisUtterance(value);
-      utterance.lang='fa-IR';
-      if(faVoice) utterance.voice=faVoice;
-      utterance.rate=.92;
-      utterance.pitch=1;
-      utterance.volume=1;
-      utterance.onend=()=>finish();
-      utterance.onerror=(event)=>finish(new Error(event?.error||'browser_tts_error'));
-      const timer=setTimeout(()=>finish(new Error('browser_tts_timeout')),Math.max(8000,value.length*90));
+  const synth=window.speechSynthesis;
+  synth.cancel();
+  synth.resume?.();
+
+  const voices=await new Promise(resolve=>{
+    let done=false;
+    const finish=()=>{
+      if(done)return;
+      done=true;
+      synth.removeEventListener?.('voiceschanged',finish);
+      resolve(synth.getVoices?.()||[]);
+    };
+    const current=synth.getVoices?.()||[];
+    if(current.length) return finish();
+    synth.addEventListener?.('voiceschanged',finish);
+    setTimeout(finish,1500);
+  });
+
+  // روی اندروید، انتخاب voice فارسی مهم است؛ اگر نبود، fa-IR را بدون voice اجباری اجرا می‌کنیم.
+  const faVoice=voices.find(v=>/^fa(?:-|_)/i.test(String(v.lang||'')))
+    || voices.find(v=>/persian|farsi|فارسی/i.test(String(v.name||'')));
+
+  await new Promise((resolve,reject)=>{
+    let settled=false;
+    let timer=null;
+    let watchdog=null;
+    const finish=(error)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      clearTimeout(watchdog);
+      if(error) reject(error); else resolve();
+    };
+
+    const utterance=new SpeechSynthesisUtterance(value);
+    utterance.lang='fa-IR';
+    if(faVoice) utterance.voice=faVoice;
+    utterance.rate=.9;
+    utterance.pitch=1;
+    utterance.volume=1;
+
+    utterance.onstart=()=>{
+      synth.resume?.();
+    };
+    utterance.onend=()=>finish();
+    utterance.onerror=(event)=>{
+      finish(new Error('device_tts_'+String(event?.error||'unknown')));
+    };
+
+    timer=setTimeout(()=>finish(new Error('device_tts_timeout')),Math.max(12000,value.length*130));
+
+    // بعض نسخه‌های Chrome Android بعد از چند ثانیه queue را paused می‌کنند.
+    watchdog=setInterval(()=>{
+      if(settled){clearInterval(watchdog);return;}
+      if(synth.paused) synth.resume?.();
+    },500);
+
+    try {
       synth.cancel();
       synth.resume?.();
       synth.speak(utterance);
-      setTimeout(()=>{ if(synth.paused) synth.resume?.(); },250);
-    });
-    return true;
-  }
-  throw new Error('voice_output_unavailable');
-}
+    } catch(error) {
+      finish(error);
+    }
+  });
 
+  return true;
+}
 function speakShayn(text) {
   const message=String(text||'').replace(/\\s+/g,' ').trim();
   if(!message||!voiceActive)return;
