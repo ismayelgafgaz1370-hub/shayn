@@ -38,7 +38,7 @@ function codeFault(file, symbol, message, stage = 'runtime') {
 async function loadKokoro() {
   if (shaynKokoroWebTTS) return shaynKokoroWebTTS;
   if (!kokoroLoadPromise) {
-    kokoroLoadPromise = import('./shaynKokoroWebTTS.js?v=218-kokoro')
+    kokoroLoadPromise = import('./shaynKokoroWebTTS.js?v=220-kokoro')
       .then((module) => {
         if (!module || !module.shaynKokoroWebTTS) {
           throw new Error('kokoro_export_missing');
