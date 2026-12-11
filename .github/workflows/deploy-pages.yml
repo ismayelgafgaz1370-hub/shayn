@@ -1,7 +1,6 @@
 name: Deploy Shayn to GitHub Pages
 
 on:
-  # Keep push deployment active so every main update can publish the current Shayn test.
   push:
     branches:
       - main
@@ -28,6 +27,47 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+
+      - name: Download Shayn local voice assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p voice-assets/asr/whisper-tiny voice-assets/tts/fa-haaniye-low voice-assets/vad
+          wget -q --show-progress -O /tmp/whisper.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2
+          tar -xjf /tmp/whisper.tar.bz2 -C voice-assets/asr/whisper-tiny --strip-components=1
+          rm /tmp/whisper.tar.bz2
+
+          wget -q --show-progress -O /tmp/fa-haaniye.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fa-haaniye_low.tar.bz2
+          tar -xjf /tmp/fa-haaniye.tar.bz2 -C voice-assets/tts/fa-haaniye-low --strip-components=1
+          rm /tmp/fa-haaniye.tar.bz2
+
+          wget -q --show-progress -O voice-assets/vad/silero_vad.onnx \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+
+          cat > voice-assets/manifest.json <<'JSON'
+          {
+            "version": "2197",
+            "runtime": "sherpa-onnx",
+            "networkAllowedAtRuntime": false,
+            "assets": {
+              "stt": {
+                "whisperTinyMultilingual": "voice-assets/asr/whisper-tiny"
+              },
+              "tts": {
+                "persianHaaniyeLow": "voice-assets/tts/fa-haaniye-low"
+              },
+              "vad": {
+                "silero": "voice-assets/vad/silero_vad.onnx"
+              }
+            }
+          }
+          JSON
+
+          test -s voice-assets/vad/silero_vad.onnx
+          test -f voice-assets/manifest.json
+          find voice-assets -type f -printf '%p %s bytes\n' | sort
 
       - name: Stamp build version
         run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
