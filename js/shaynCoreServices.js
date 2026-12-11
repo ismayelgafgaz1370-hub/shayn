@@ -814,15 +814,17 @@ function sanitizeShaynText(value) {
 
 function repairShaynMath(value) {
   let text = String(value ?? '');
-  text = text.replace(/\\&#91;/g, '\\[').replace(/\\&#93;/g, '\\]')
-    .replace(/G\s*\*T/g, 'G_T').replace(/Prov\s*\*T/g, 'Prov_T')
-    .replace(/Phi\s*\*([0-9]+)/g, 'Phi_$1').replace(/V\s*\*i/g, 'V_i')
-    .replace(/\\sum\s*\*i/g, '\\sum_i').replace(/r\s*\*s/g, 'r_s')
-    .replace(/T\s*\*\{?\\!H\}?/g, 'T_H').replace(/S\s*\*\{([^}]+)\}/g, 'S_{$1}')
+  // Repair encoded brackets and common asterisk-subscript corruption in TeX.
+  text = text
+    .replace(/&amp;#91;|&#91;/gi, '[').replace(/&amp;#93;|&#93;/gi, ']')
+    .replace(/\\&#91;/g, '\\[').replace(/\\&#93;/g, '\\]')
+    .replace(/([A-Za-z])\s*\*\s*\{/g, '$1_{')
+    .replace(/(\\(?:sum|prod|int))\s*\*\s*\{/g, '$1_{')
+    .replace(/([A-Za-z])\s*\*\s*([A-Za-z])/g, '$1_$2')
+    .replace(/T\s*\*\{?\\!H\}?/g, 'T_H')
     .replace(/\\Psi\\rangle\{([^}]+)\}/g, '\\Psi_{$1}');
   return text;
 }
-
 function isIncompleteShaynOutput(value) {
   const text = String(value ?? '').trim();
   if (!text || text.length < 20) return true;
@@ -840,9 +842,11 @@ function isIncompleteShaynOutput(value) {
 
 function sanitizeGeneratedShaynText(value) {
   let text = repairShaynMath(String(value ?? '').replace(/\r/g, '').trim());
-  const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|فارسی\s*English\s*Türkçe|استاندارد\s*بزرگ\s*کوچک)/i);
+  // UI labels and architecture dumps are not assistant-answer content.
+  const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|فارسی\s*English\s*Türkçe|استاندارد\s*بزرگ\s*کوچک|کاربرهسته\s+مترجم)/i);
   if (marker >= 0) text = text.slice(0, marker).trim();
-  return text.replace(/(?:\n\s*){3,}/g, '\n\n').trim();
+  text = text.replace(/[ \t]*\|[ \t]*$/, '').replace(/(?:\n\s*){3,}/g, '\n\n');
+  return text.trim();
 }
 function fallbackSearchSummary(query, results, fallback = '') {
   const usable = (results || []).map(row => {
