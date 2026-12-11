@@ -115,7 +115,7 @@ function distanceConstraint(a, b, distance) {
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '4.1.0';
+    this.version = '4.2.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
     this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
     this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
@@ -227,15 +227,15 @@ export class ShaynReasoningCore {
     ];
     // Precise known-name matching is more reliable than arbitrary Persian tokenization.
     for(const a of names) for(const b of names) if(a!==b){
-      if(new RegExp(`\\b${a}\\s+(?:در\\s+)?(?:سمت\\s+)?چپ\\s+(?:از\\s+)?${b}\\b`).test(q)) add(relationConstraint('left',a,b));
-      if(new RegExp(`\\b${a}\\s+(?:در\\s+)?(?:سمت\\s+)?راست\\s+(?:از\\s+)?${b}\\b`).test(q)) add(relationConstraint('right',a,b));
-      if(new RegExp(`\\b${a}\\s+قبل\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('before',a,b));
-      if(new RegExp(`\\b${a}\\s+بعد\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('after',a,b));
+      if(new RegExp(`${a}\\s+(?:در\\s+)?(?:سمت\\s+)?چپ\\s+(?:از\\s+)?${b}`).test(q)) add(relationConstraint('left',a,b));
+      if(new RegExp(`${a}\\s+(?:در\\s+)?(?:سمت\\s+)?راست\\s+(?:از\\s+)?${b}`).test(q)) add(relationConstraint('right',a,b));
+      if(new RegExp(`${a}\\s+قبل\\s+از\\s+${b}`).test(q)) add(relationConstraint('before',a,b));
+      if(new RegExp(`${a}\\s+بعد\\s+از\\s+${b}`).test(q)) add(relationConstraint('after',a,b));
       // Check negative adjacency before positive adjacency: «A کنار B نیست» must never become «A کنار B».
-      if(new RegExp(`\\b${a}\\s+(?:در\\s+)?کنار\\s+${b}\\s+(?:نیست|نیستند|ننشسته|ننشسته اند|ننشسته‌اند)\\b`).test(q)) add(relationConstraint('not-adjacent',a,b));
-      else if(new RegExp(`\\b${a}\\s+(?:در\\s+)?کنار\\s+${b}\\b`).test(q)) add(relationConstraint('adjacent',a,b));
-      if(new RegExp(`\\b${a}\\s+بلافاصله\\s+قبل\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('immediately-before',a,b));
-      if(new RegExp(`\\b${a}\\s+بلافاصله\\s+بعد\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('immediately-after',a,b));
+      if(new RegExp(`${a}\\s+(?:در\\s+)?کنار\\s+${b}\\s+(?:نیست|نیستند|ننشسته|ننشسته اند|ننشسته‌اند)`).test(q)) add(relationConstraint('not-adjacent',a,b));
+      else if(new RegExp(`${a}\\s+(?:در\\s+)?کنار\\s+${b}`).test(q)) add(relationConstraint('adjacent',a,b));
+      if(new RegExp(`${a}\\s+بلافاصله\\s+قبل\\s+از\\s+${b}`).test(q)) add(relationConstraint('immediately-before',a,b));
+      if(new RegExp(`${a}\\s+بلافاصله\\s+بعد\\s+از\\s+${b}`).test(q)) add(relationConstraint('immediately-after',a,b));
     }
 
     // Negative adjacency fallback: cover «A ... کنار B ... نیست» without creating a positive adjacency constraint.
