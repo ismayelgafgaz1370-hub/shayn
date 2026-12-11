@@ -1,4 +1,4 @@
-import { memoryManager } from './memoryManager.js?v=170';
+import { memoryManager } from './memoryManager.js?v=171';
 import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
 import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
