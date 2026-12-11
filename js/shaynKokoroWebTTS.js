@@ -108,7 +108,7 @@ function ensureWorker(){
 
 export const shaynKokoroWebTTS={
   name:'Geode Ava-82M Persian int8',
-  version:'1.13.9-wasm-kokoro-fa-2252',
+  version:'1.13.9-wasm-kokoro-fa-2253',
   async init(){return ensureWorker();},
   status(){return{
     name:this.name,
