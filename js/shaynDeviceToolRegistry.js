@@ -7,12 +7,21 @@
  * access to the phone. Sensitive actions remain user-mediated unless a native
  * ShaynAndroid bridge explicitly implements the operation and Android grants it.
  */
+import { shaynAndroidBridge } from './shaynAndroidBridge.js?v=1';
+
 const KEY = 'shayn.device_tools.v1';
 
 const hasAndroid = () => typeof window !== 'undefined' && !!window.ShaynAndroid;
 const native = async (method, payload = {}) => {
-  if (!hasAndroid() || typeof window.ShaynAndroid[method] !== 'function') return null;
-  return await window.ShaynAndroid[method](payload);
+  if (!hasAndroid()) return null;
+  try {
+    if (method === 'callPhone') return (await shaynAndroidBridge.call(payload.phone)).result;
+    if (method === 'sendSms') return (await shaynAndroidBridge.sms(payload.phone, payload.message)).result;
+    if (typeof window.ShaynAndroid[method] !== 'function') return null;
+    return await window.ShaynAndroid[method](payload);
+  } catch (error) {
+    throw new Error('Android Bridge: ' + String(error?.message || error));
+  }
 };
 
 const normalizePhone = (value) => String(value || '').trim().replace(/[^+\d*#]/g, '');
@@ -159,6 +168,7 @@ class ShaynDeviceToolRegistry {
       keyless:true,
       browserNative:true,
       androidBridge:hasAndroid(),
+      androidBridgeAdapter:shaynAndroidBridge.status(),
       tools:this.list().map(x => ({
         ...x,
         available:
