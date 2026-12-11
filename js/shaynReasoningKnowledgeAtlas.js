@@ -181,3 +181,97 @@ export const SHAYN_REASONING_METHOD_ATLAS = Object.freeze([
   'hypothesis testing','falsification','source criticism','argument mapping','fallacy detection',
   'uncertainty calibration','error propagation','model comparison','simulation','formal verification'
 ]);
+
+
+export const SHAYN_REASONING_LEGAL_ATLAS = Object.freeze([
+  ['legal-method','روش‌شناسی حقوقی',['تفسیر لفظی','تفسیر سیستمی','تفسیر غایی','تفسیر تاریخی','تفسیر مضیق','تفسیر موسع','تعارض هنجارها','ترتیب منابع حقوق']],
+  ['judge-reasoning','استدلال قضایی',['تشخیص مسئله','تعیین مسائل مورد اختلاف','احراز وقایع','تطبیق قاعده با واقعه','ارزیابی ادله','تعارض ادله','صدور نتیجه مستدل','بازبینی تصمیم']],
+  ['lawyer-reasoning','استدلال وکالتی',['صورت‌بندی ادعا','دفاع و حمله به ادعا','شناسایی عناصر دعوا','بار اثبات','استاندارد اثبات','استدلال جایگزین','پیش‌بینی استدلال طرف مقابل','آزمون نقاط ضعف']],
+  ['evidence-reasoning','استدلال ادله',['ارتباط','قابلیت پذیرش','اعتبار شاهد','اعتبار سند','ادله مستقیم','ادله قرینه‌ای','کارشناس','زنجیره استدلال از شواهد']],
+  ['precedent-reasoning','سابقه و رویه',['تشخیص نسبت پرونده‌ها','تمایز پرونده','قیاس حقوقی','استدلال از سابقه','تعارض آراء','تغییر رویه']],
+  ['norm-reasoning','استدلال هنجاری',['الزام','منع','اجازه','استثنا','شرط','دامنه قاعده','تعارض هنجاری','اولویت قواعد']],
+  ['legal-argument-schemes','الگوهای استدلال حقوقی',['از قاعده','از قیاس','از تفاوت','از سابقه','از قصد قانون‌گذار','از غایت','از پیامد','از عرف','از اصل','از دلیل و شاهد']],
+  ['constitutional-reasoning','استدلال قانون اساسی',['تفسیر اصول','تعارض حقوق','تناسب','ضرورت','محدودیت حق','موازنه منافع']],
+  ['comparative-law-reasoning','استدلال تطبیقی',['مقایسه نظام‌ها','انتقال نهاد حقوقی','تشخیص تفاوت زمینه','محدودیت قیاس تطبیقی']],
+  ['adversarial-check','بازبینی خصمانه',['ساخت قوی‌ترین اعتراض','یافتن ضدنمونه','آزمون تناقض','آزمون بار اثبات','آزمون کفایت دلیل','آزمون تفسیر بدیل']]
+]);
+
+export const SHAYN_REASONING_CONSTRAINT_ATLAS = Object.freeze([
+  ['ordering','ترتیب',['قبل','بعد','بلافاصله قبل','بلافاصله بعد','چپ','راست','در ابتدا','در انتها','در وسط']],
+  ['adjacency','همجواری',['کنار','مجاور','چسبیده','غیرمجاور','حداقل یک فاصله','دقیقاً یک نفر بین']],
+  ['distance','فاصله',['فاصله دقیق','حداقل فاصله','حداکثر فاصله','k خانه فاصله']],
+  ['position','موقعیت',['جایگاه دقیق','اول','آخر','وسط','یکی از جایگاه‌ها','ممنوعیت جایگاه']],
+  ['between','بین‌بودن',['دقیقاً بین دو نفر','بین چند عنصر','در هر دو طرف']],
+  ['count','شمارشی',['دقیقاً k','حداقل k','حداکثر k','همه','هیچ‌کدام']],
+  ['grouping','گروه‌بندی',['هم‌گروه','غیرهم‌گروه','بلوک متوالی','تقسیم به گروه‌ها']],
+  ['conditional','شرطی',['اگر آنگاه','اگر و فقط اگر','مگر اینکه','تنها در صورتی که','یا ... یا ...']],
+  ['exclusive','انحصاری',['دقیقاً یکی','حداکثر یکی','حداقل یکی','هیچ‌کدام']],
+  ['set-relations','روابط مجموعه‌ای',['عضویت','زیرمجموعه','اشتراک','اجتماع','تفاضل','متمم']],
+  ['graph','قیدهای گرافی',['وصل‌بودن','عدم اتصال','مسیر','دور','درجه','رنگ‌آمیزی']],
+  ['scheduling','زمان‌بندی',['پیش‌نیاز','همزمانی','عدم همزمانی','پنجره زمانی','مدت','ظرفیت']],
+  ['resource','منابع',['ظرفیت','تخصیص','منابع مشترک','تعارض منابع','محدودیت بودجه']],
+  ['logical','قید منطقی',['AND','OR','NOT','XOR','IMPLIES','IFF','NAND','NOR']]
+]);
+
+export const SHAYN_REASONING_ARGUMENT_ATLAS = Object.freeze([
+  ['deductive','قیاسی','premises => necessary conclusion'],
+  ['inductive','استقرایی','evidence => probable generalization'],
+  ['abductive','بهترین تبیین','effects => candidate cause/explanation'],
+  ['analogical','تمثیلی','relevant similarities => tentative transfer'],
+  ['practical','عملی','goals + values + facts => action'],
+  ['causal','علّی','cause/mechanism => effect'],
+  ['precedential','سابقه‌ای','prior case + relevant similarity => proposed treatment'],
+  ['rule-based','قاعده‌ای','rule + facts => application'],
+  ['exception-based','استثنایی','rule + exception facts => defeat'],
+  ['evidential','شاهدی','evidence + reliability => degree of support'],
+  ['counterargument','اعتراض','claim => strongest challenge'],
+  ['rebuttal','پاسخ به اعتراض','objection => response with evidence/reason'],
+  ['consistency','سازگاری','set of claims => consistency/contradiction'],
+  ['coherence','انسجام','claims + relations => global explanatory fit']
+]);
+
+export const SHAYN_REASONING_FALLACY_ATLAS = Object.freeze([
+  'تأیید تالی','انکار مقدم','مصادره به مطلوب','دور باطل','دوگانه کاذب','مرد پوشالی',
+  'حمله شخصی','توسل به اکثریت','توسل به اقتدار','توسل به جهل','شیب لغزنده','قیاس مع‌الفارق',
+  'تعمیم شتاب‌زده','نمونه‌گیری سوگیرانه','علت‌پنداری پس از وقوع','خلط همبستگی و علیت',
+  'انتخاب گزینشی شواهد','جابجایی بار اثبات','ابهام واژگانی','ابهام نحوی','توسل به احساسات',
+  'مغالطه ترکیب','مغالطه تقسیم','استدلال دایره‌ای','استنتاج از نبود شواهد بدون توجه به قدرت آزمون',
+  'نادیده‌گرفتن نرخ پایه','نادیده‌گرفتن مقیاس','سوگیری تأییدی','لنگراندازی','در دسترس بودن',
+  'بقا‌نگری','پس‌نگری','اعتمادبه‌نفس بیش‌ازحد','خطای هزینه هدررفته'
+]);
+
+export const SHAYN_REASONING_COURT_WORKFLOW = Object.freeze([
+  '1. استخراج ادعاها و وقایع',
+  '2. تفکیک وقایع قطعی، مورد اختلاف و اثبات‌نشده',
+  '3. استخراج قواعد و استثناها',
+  '4. تعیین عناصر لازم برای هر ادعا',
+  '5. نگاشت هر عنصر به دلیل یا شاهد',
+  '6. بررسی اعتبار، ارتباط و کفایت شواهد',
+  '7. ساخت استدلال موافق و مخالف',
+  '8. آزمون قیاسی، تمثیلی، علّی و احتمالی',
+  '9. بررسی تعارض قواعد و شواهد',
+  '10. تولید بدیل‌های قابل دفاع',
+  '11. انجام بازبینی خصمانه و جست‌وجوی ضدنمونه',
+  '12. تفکیک نتیجه قطعی از نتیجه احتمالی',
+  '13. ثبت زنجیره استدلال و نقاط عدم قطعیت',
+  '14. صدور نتیجه فقط در حدود داده و قواعد موجود'
+]);
+
+export const SHAYN_REASONING_QUALITY_GATES = Object.freeze([
+  'parse-before-infer',
+  'normalize-before-compare',
+  'explicit-negative-constraint-check',
+  'constraint-consistency-check',
+  'complete-case-analysis',
+  'independent-recheck',
+  'counterexample-search',
+  'alternative-hypothesis-search',
+  'uncertainty-calibration',
+  'source-quality-check',
+  'premise-conclusion-separation',
+  'correlation-causation-separation',
+  'base-rate-check',
+  'edge-case-check',
+  'adversarial-review',
+  'reproducible-reasoning-trace'
+]);
