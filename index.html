@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">201</div>
+        <div id="shaynBuildMarker">202</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -606,6 +606,7 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
           details:ks?.diagnosticDetails&&typeof ks.diagnosticDetails==='object'?ks.diagnosticDetails:{}
         };
         if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error'));
+        if(t&&!t.ok && ks?.diagnosticStage) add('🔬 علت دقیق موتور TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
         else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق');
         if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error));
         if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
