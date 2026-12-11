@@ -32,16 +32,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p voice-assets/asr/whisper-tiny voice-assets/tts/fa-haaniye-low voice-assets/vad
-          wget -q --show-progress -O /tmp/whisper.tar.bz2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2
-          tar -xjf /tmp/whisper.tar.bz2 -C voice-assets/asr/whisper-tiny --strip-components=1
-          rm /tmp/whisper.tar.bz2
+          mkdir -p voice-assets/asr/whisper-small voice-assets/asr/nemotron-560ms voice-assets/tts/persian-matcha-khadijah voice-assets/tts/supertonic-3 voice-assets/vad
+          wget -q --show-progress -O /tmp/whisper-small.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2
+          tar -xjf /tmp/whisper-small.tar.bz2 -C voice-assets/asr/whisper-small --strip-components=1
+          rm /tmp/whisper-small.tar.bz2
 
-          wget -q --show-progress -O /tmp/fa-haaniye.tar.bz2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fa-haaniye_low.tar.bz2
-          tar -xjf /tmp/fa-haaniye.tar.bz2 -C voice-assets/tts/fa-haaniye-low --strip-components=1
-          rm /tmp/fa-haaniye.tar.bz2
+          wget -q --show-progress -O /tmp/nemotron.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2
+          tar -xjf /tmp/nemotron.tar.bz2 -C voice-assets/asr/nemotron-560ms --strip-components=1
+          rm /tmp/nemotron.tar.bz2
+
+          wget -q --show-progress -O /tmp/persian-matcha.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-tts-fa_en-khadijah.tar.bz2
+          tar -xjf /tmp/persian-matcha.tar.bz2 -C voice-assets/tts/persian-matcha-khadijah --strip-components=1
+          rm /tmp/persian-matcha.tar.bz2
+
+          wget -q --show-progress -O /tmp/supertonic.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          tar -xjf /tmp/supertonic.tar.bz2 -C voice-assets/tts/supertonic-3 --strip-components=1
+          rm /tmp/supertonic.tar.bz2
 
           wget -q --show-progress -O voice-assets/vad/silero_vad.onnx \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
@@ -50,13 +60,17 @@ jobs:
           {
             "version": "2197",
             "runtime": "sherpa-onnx",
+            "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
+            "strategy": "local-adaptive-multilingual",
             "assets": {
               "stt": {
-                "whisperTinyMultilingual": "voice-assets/asr/whisper-tiny"
+                "primaryMultilingual": "voice-assets/asr/whisper-small",
+                "streamingMultilingual": "voice-assets/asr/nemotron-560ms"
               },
               "tts": {
-                "persianHaaniyeLow": "voice-assets/tts/fa-haaniye-low"
+                "persianEnglish": "voice-assets/tts/persian-matcha-khadijah",
+                "multilingual": "voice-assets/tts/supertonic-3"
               },
               "vad": {
                 "silero": "voice-assets/vad/silero_vad.onnx"
