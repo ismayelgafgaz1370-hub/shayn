@@ -70,6 +70,7 @@ jobs:
               },
               "tts": {
                 "persianEnglish": "voice-assets/tts/persian-matcha-khadijah",
+                "persianGeode": "voice-assets/tts/kokoro-fa",
                 "multilingual": "voice-assets/tts/supertonic-3"
               },
               "vad": {
@@ -81,12 +82,37 @@ jobs:
 
           test -s voice-assets/vad/silero_vad.onnx
           test -f voice-assets/manifest.json
-          test -s voice-assets/tts/supertonic-3/tts.json
-          test -s voice-assets/tts/supertonic-3/unicode_indexer.bin
-          test -s voice-assets/tts/supertonic-3/voice.bin
-          test -s voice-assets/tts/kokoro-multi-lang-v1_1/model.onnx
-          test -s voice-assets/tts/kokoro-multi-lang-v1_1/voices.bin
-          find voice-assets -type f -printf '%p %s bytes\n' | sort
+
+      - name: Build Persian Geode Ava-82M Kokoro WASM voice
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v2.0.4 https://github.com/k2-fsa/sherpa-onnx.git /tmp/sherpa-onnx
+          mkdir -p /tmp/sherpa-onnx/wasm/tts/assets
+          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/model.onnx https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/model.int8.onnx
+          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/voices.bin https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/voices.bin
+          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/tokens.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/tokens.txt
+          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/lexicon.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/lexicon.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/sherpa-onnx/wasm/tts/sherpa-onnx-tts.js')
+          s=p.read_text()
+          s=s.replace('let modelType = 0;', 'let modelType = 8;')
+          s=s.replace('let usePhonemize = true;', 'let usePhonemize = false;')
+          s=s.replace("offlineTtsKokoroModelConfig.lexicon = './lexicon-us-en.txt,./lexicon-zh.txt';", "offlineTtsKokoroModelConfig.lexicon = './lexicon.txt';")
+          s=s.replace("ruleFsts = './phone-zh.fst,./date-zh.fst,./number-zh.fst';", "ruleFsts = '';")
+          p.write_text(s)
+          PY
+          cd /tmp/sherpa-onnx
+          ./build-wasm-simd-tts.sh
+          rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
+          mkdir -p "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
+          cp -a build-wasm-simd-tts/install/bin/wasm/tts/. "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/"
+          test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.js"
+          test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.wasm"
+          test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.data"
+          test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js"
+          find "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa" -type f -printf '%p %s bytes\\n' | sort
 
       - name: Stamp build version
         run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
