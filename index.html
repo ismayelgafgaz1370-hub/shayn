@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="2252" />
+  <meta name="shayn-build" content="2253" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">2252</div>
+        <div id="shaynBuildMarker">2253</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -563,9 +563,9 @@ try {
 <script type="module" src="js/shaynCommerceCore.js?v=1"></script>
   <script type="module" src="js/shaynDeviceToolRegistry.js?v=2"></script>
   <script type="module" src="js/shaynCapabilityHardeningCore.js?v=1"></script>
-  <script type="module" src="js/shaynLocalVoiceAssets.js?v=2252"></script>
-  <script type="module" src="js/shaynVoiceEngineCore.js?v=2252"></script>
-  <script type="module" src="js/app.js?v=2252"></script>
+  <script type="module" src="js/shaynLocalVoiceAssets.js?v=2253"></script>
+  <script type="module" src="js/shaynVoiceEngineCore.js?v=2253"></script>
+  <script type="module" src="js/app.js?v=2253"></script>
   <script type="module" src="js/walletSecurity.js"></script>
 <script>
   try {
@@ -586,7 +586,18 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
       let st=null;try{st=engine.status();}catch(e){add('❌ مشکل پیدا شد: هسته صوتی خطا می‌دهد: '+(e.message||e));return;}
       add((st.core1Connected?'✅':'❌')+' هسته ۱: '+(st.core1Connected?'متصل':'قطع'));
       add((st.localTTSReady?'✅':'⚠️')+' TTS: '+(st.localTTSReady?'مدل واقعی موجود است':'مدل واقعی موجود نیست؛ صدای آزمایشی هسته استفاده می‌شود'));
-      try{const a=window.ShaynLocalVoiceAssets;const t=a?.tts; if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error')); else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق'); const kt=window.ShaynLocalVoiceRuntime?.getTTS?.(); const ks=kt?.status?.(); if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error)); if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));}catch(e){add('⚠️ جزئیات خطای TTS قابل خواندن نیست: '+String(e?.message||e));}
+      try{
+        let a=window.ShaynLocalVoiceAssets;
+        for(let i=0;i<30 && !a;i++){await new Promise(r=>setTimeout(r,500));a=window.ShaynLocalVoiceAssets;}
+        const t=a?.tts;
+        if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error'));
+        else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق');
+        const kt=window.ShaynLocalVoiceRuntime?.getTTS?.();
+        const ks=kt?.status?.();
+        if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error));
+        if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
+        if(!a) add('⚠️ وضعیت راه‌اندازی TTS هنوز از ماژول محلی دریافت نشده است.');
+      }catch(e){add('⚠️ جزئیات خطای TTS قابل خواندن نیست: '+String(e?.message||e));}
       const AC=window.AudioContext||window.webkitAudioContext;
       if(!AC){add('❌ مشکل پیدا شد: مرورگر Web Audio را پشتیبانی نمی‌کند.');return;}
       let ctx;try{ctx=new AC();add('🔊 مسیر صدا: '+ctx.state+' / '+ctx.sampleRate+'Hz');await ctx.resume();add('🔊 پس از فعال‌سازی: '+ctx.state);await ctx.close();}catch(e){add('❌ مشکل پیدا شد: AudioContext — '+(e.message||e));return;}
