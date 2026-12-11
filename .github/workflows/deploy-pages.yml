@@ -83,6 +83,12 @@ jobs:
           test -s voice-assets/vad/silero_vad.onnx
           test -f voice-assets/manifest.json
 
+      - name: Setup Emscripten for sherpa-onnx WASM
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
       - name: Build Persian Geode Ava-82M Kokoro WASM voice
         shell: bash
         run: |
