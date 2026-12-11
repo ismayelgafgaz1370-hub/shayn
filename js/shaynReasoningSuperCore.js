@@ -39,22 +39,88 @@ function evalClause(clause, assignment) {
   return false;
 }
 
-function solveSAT(clauses, variableCount) {
-  const n=Math.min(24,Math.max(0,Number(variableCount)||0));
-  const rows=allAssignments(n);
+function solveSAT(clauses, variableCount, options = {}) {
+  const n=Math.max(0,Number(variableCount)||0);
+  const formula=Array.isArray(clauses)?clauses:[];
+  const maxModels=Math.max(1,Number(options.maxModels)||10000);
+  const assignment=Array(n).fill(null);
+  let checked=0;
   const models=[];
-  for(const a of rows){
-    if((clauses||[]).every(c=>evalClause(c,a))) models.push(a);
-  }
-  return {satisfiable:models.length>0,modelCount:models.length,models,checked:rows.length,method:'complete-enumeration'};
+  const clauseState=(clause)=>{
+    let undecided=false;
+    for(const lit of clause||[]){
+      const raw=Number(lit); if(!Number.isInteger(raw)||raw===0) continue;
+      const i=Math.abs(raw)-1; const v=assignment[i];
+      if(v===null){undecided=true;continue;}
+      if((raw>0&&v)||(raw<0&&!v)) return 'sat';
+    }
+    return undecided?'open':'conflict';
+  };
+  const propagate=()=>{
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const clause of formula){
+        let open=null, count=0, sat=false;
+        for(const lit of clause||[]){
+          const raw=Number(lit); if(!raw) continue;
+          const i=Math.abs(raw)-1, v=assignment[i];
+          if(v===null){open={i,value:raw>0};count++;}
+          else if((raw>0&&v)||(raw<0&&!v)){sat=true;break;}
+        }
+        if(sat) continue;
+        if(count===0) return false;
+        if(count===1 && open && assignment[open.i]===null){
+          assignment[open.i]=open.value; changed=true;
+        }
+      }
+    }
+    return true;
+  };
+  const chooseVar=()=>{
+    const score=Array(n).fill(0);
+    for(const clause of formula) for(const lit of clause||[]){
+      const raw=Number(lit), i=Math.abs(raw)-1;
+      if(i>=0&&i<n&&assignment[i]===null) score[i]++;
+    }
+    let best=-1,bestScore=-1;
+    for(let i=0;i<n;i++) if(assignment[i]===null&&score[i]>bestScore){best=i;bestScore=score[i];}
+    return best;
+  };
+  const dfs=()=>{
+    if(models.length>=maxModels) return;
+    const snapshot=assignment.slice();
+    checked++;
+    if(!propagate()){ for(let i=0;i<n;i++) assignment[i]=snapshot[i]; return; }
+    const v=chooseVar();
+    if(v<0){
+      if(formula.every(c=>clauseState(c)==='sat')) models.push(assignment.slice());
+      for(let i=0;i<n;i++) assignment[i]=snapshot[i];
+      return;
+    }
+    for(const value of [true,false]){
+      assignment[v]=value;
+      dfs();
+      assignment[v]=null;
+      if(models.length>=maxModels) break;
+    }
+    for(let i=0;i<n;i++) assignment[i]=snapshot[i];
+  };
+  dfs();
+  return {
+    satisfiable:models.length>0,
+    modelCount:models.length,
+    models,
+    checked,
+    truncated:models.length>=maxModels,
+    method:'DPLL-style-unit-propagation-backtracking'
+  };
 }
 
 function solveCSP({variables,domains,constraints,maxSolutions=10000}={}) {
   const names=Array.isArray(variables)?variables.map(String):Object.keys(domains||{});
-  const ds=domains||{};
-  const solutions=[];
-  const assignment={};
-  let checked=0;
+  const ds=Object.fromEntries(names.map(n=>[n,[...(Array.isArray(domains?.[n])?domains[n]:[])]]));
+  const solutions=[], assignment={}; let checked=0, pruned=0;
   const consistent = () => (constraints||[]).every(c=>{
     try {
       if(typeof c==='function') return c(assignment);
@@ -62,22 +128,31 @@ function solveCSP({variables,domains,constraints,maxSolutions=10000}={}) {
       return true;
     } catch(_) { return false; }
   });
-  const walk = index => {
-    if(solutions.length>=maxSolutions) return;
-    if(index===names.length){
-      checked++;
-      if(consistent()) solutions.push({...assignment});
-      return;
+  const chooseVar=()=>{
+    const unassigned=names.filter(n=>assignment[n]===undefined);
+    let best=null, bestCount=Infinity;
+    for(const n of unassigned){
+      const viable=ds[n].filter(v=>{assignment[n]=v;const ok=consistent();delete assignment[n];return ok;});
+      ds[n]=viable;
+      if(viable.length<bestCount){best=n;bestCount=viable.length;}
     }
-    const name=names[index];
-    for(const value of (Array.isArray(ds[name])?ds[name]:[])){
+    return best;
+  };
+  const walk=()=>{
+    if(solutions.length>=maxSolutions)return;
+    const name=chooseVar();
+    if(name===null){checked++;solutions.push({...assignment});return;}
+    if(ds[name].length===0){pruned++;return;}
+    const domain=[...ds[name]];
+    for(const value of domain){
       assignment[name]=value;
-      if(consistent()) walk(index+1);
+      if(consistent()) walk(); else pruned++;
       delete assignment[name];
+      if(solutions.length>=maxSolutions)break;
     }
   };
-  walk(0);
-  return {solutions,count:solutions.length,checked,truncated:solutions.length>=maxSolutions,method:'backtracking-constraint-propagation'};
+  walk();
+  return {solutions,count:solutions.length,checked,pruned,truncated:solutions.length>=maxSolutions,method:'MRV-forward-checking-backtracking'};
 }
 
 function graphAnalysis(edges, nodes=[]) {
