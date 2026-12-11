@@ -1136,19 +1136,23 @@ function escapeAssistantHtml(value) {
 }
 
 function formatAssistantText(message) {
-  const text = normalizeAssistantText(message);
+  let text = normalizeAssistantText(message);
+  // Protect TeX expressions from Markdown emphasis substitutions.
+  const mathParts = [];
+  text = text.replace(/\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)/g, match => {
+    const token = 'SHAYN_MATH_TOKEN_' + mathParts.length + '_END';
+    mathParts.push(match);
+    return token;
+  });
   const lines = text.split('\n');
   const out = [];
-  let list = false;
-  let orderedList = false;
-  let table = false;
-  let code = false;
+  let list = false, orderedList = false, table = false, code = false;
   const closeList=()=>{if(list){out.push(orderedList?'</ol>':'</ul>');list=false;orderedList=false;}};
   const closeTable=()=>{if(table){out.push('</tbody></table>');table=false;}};
   const closeCode=()=>{if(code){out.push('</code></pre>');code=false;}};
   for (const raw of lines) {
     const line=raw.trim();
-    if(/^\x60\x60\x60/.test(line)){closeList();closeTable();if(code){closeCode();}else{code=true;out.push('<pre class="msg__code"><code>');}continue;}
+    if(/^\x60\x60\x60/.test(line)){closeList();closeTable();if(code)closeCode();else{code=true;out.push('<pre class="msg__code"><code>');}continue;}
     if(code){out.push(escapeAssistantHtml(raw)+'\n');continue;}
     if(!line){closeList();closeTable();out.push('<div class="msg__spacer"></div>');continue;}
     if(/^\|.*\|$/.test(line)){
@@ -1160,25 +1164,25 @@ function formatAssistantText(message) {
       continue;
     }
     closeTable();
-    const ordered=line.match(/^\d+[.)]\s+(.*)$/);
-    const bullet=line.match(/^[-*•]\s+(.*)$/);
+    const ordered=line.match(/^\d+[.)]\s+(.*)$/), bullet=line.match(/^[-*•]\s+(.*)$/);
     if(ordered){if(!list||!orderedList){closeList();list=true;orderedList=true;out.push('<ol>');}out.push('<li>'+escapeAssistantHtml(ordered[1])+'</li>');continue;}
     if(bullet){if(!list||orderedList){closeList();list=true;orderedList=false;out.push('<ul>');}out.push('<li>'+escapeAssistantHtml(bullet[1])+'</li>');continue;}
     closeList();
-    const heading=line.match(/^#{1,6}\s+(.*)$/);
-    const quote=line.match(/^>\s?(.*)$/);
+    const heading=line.match(/^#{1,6}\s+(.*)$/), quote=line.match(/^>\s?(.*)$/);
     const safe=escapeAssistantHtml(heading?heading[1]:quote?quote[1]:line);
     if(heading) out.push('<h4>'+safe+'</h4>');
     else if(quote) out.push('<blockquote class="msg__quote">'+safe+'</blockquote>');
     else out.push('<div>'+safe+'</div>');
   }
   closeList();closeTable();closeCode();
-  return out.join('')
+  let rendered=out.join('')
     .replace(/\*\*(.+?)\*\*/gs,'<strong>$1</strong>')
     .replace(/__(.+?)__/gs,'<strong>$1</strong>')
     .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
     .replace(/_([^_\n]+)_/g,'<em>$1</em>')
     .replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>');
+  mathParts.forEach((part,index)=>{rendered=rendered.replace('SHAYN_MATH_TOKEN_'+index+'_END','<span class="msg__math">'+escapeAssistantHtml(part)+'</span>');});
+  return rendered;
 }
 function localSearchTranslationFallback(input) {
   let text = String(input ?? '');
