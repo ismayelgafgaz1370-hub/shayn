@@ -4,7 +4,18 @@ let worker=null,readyPromise=null,readyResolve=null,readyReject=null,lastError=n
 const READY_TIMEOUT_MS=180000;
 function diag(stage,details={}){diagnosticStage=stage;diagnosticDetails={...details};try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic-stage',{detail:{stage,...details}}));}catch(_){}}
 function fault(stage,error,details={}){const message=String(error?.message||error||'unknown');lastError=message;diag(stage,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',error:message,...details});return new Error(message);}
-function createWorker(){
+async function createWorker(){
+const runtimeUrls=[RUNTIME_DIR+"sherpa-onnx-wasm-main-tts.js",RUNTIME_DIR+"sherpa-onnx-tts.js"];
+const runtimeBlobs=[];
+for(const runtimeUrl of runtimeUrls){
+  diag('runtime_fetch_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker',url:runtimeUrl});
+  const response=await fetch(runtimeUrl,{cache:'no-store',mode:'cors'});
+  if(!response.ok) throw fault('runtime_fetch_failed','runtime_http_'+response.status,{url:runtimeUrl});
+  const code=await response.text();
+  if(!code.trim()) throw fault('runtime_empty','runtime_empty',{url:runtimeUrl});
+  runtimeBlobs.push(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
+  diag('runtime_fetched',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker',url:runtimeUrl,bytes:code.length});
+}
 const source=`
 self.onerror=function(message,source,lineno,colno,error){self.postMessage({type:"error",message:"Worker error: "+String(message||error||"unknown")+" @ "+String(source||"")+" :"+String(lineno||0)+":"+String(colno||0)});};
 let tts=null;
@@ -18,14 +29,14 @@ const cfg={offlineTtsModelConfig:{offlineTtsKokoroModelConfig:{model:"./model.in
 self.postMessage({type:"sherpa-onnx-tts-progress",status:"creating_tts"});tts=createOfflineTts(Module,cfg);self.postMessage({type:"sherpa-onnx-tts-ready",modelType:8,usePhonemize:false,numSpeakers:tts.numSpeakers,lang:"fa"});
 }catch(e){self.postMessage({type:"error",message:"TTS Initialization failed: "+(e?.message||String(e))});}}};
 self.postMessage({type:"sherpa-onnx-tts-progress",status:"worker_boot"});
-importScripts(RUNTIME_DIR+"sherpa-onnx-wasm-main-tts.js");
+importScripts("RUNTIME_BLOB_0");
 self.postMessage({type:"sherpa-onnx-tts-progress",status:"wasm_glue_loaded"});
-importScripts(RUNTIME_DIR+"sherpa-onnx-tts.js");
+importScripts("RUNTIME_BLOB_1");
 self.postMessage({type:"sherpa-onnx-tts-progress",status:"tts_api_loaded"});
 self.onmessage=function(e){const d=e.data||{};if(d.type==="generate"){if(!tts){self.postMessage({type:"error",message:"tts_not_ready"});return;}try{const audio=tts.generate({text:String(d.text||""),sid:Number.isFinite(d.sid)?d.sid:0,speed:Number.isFinite(d.speed)?d.speed:1});const samples=audio.samples;self.postMessage({type:"sherpa-onnx-tts-result",samples,sampleRate:audio.sampleRate||tts.sampleRate},[samples.buffer]);}catch(err){self.postMessage({type:"error",message:"Generation failed: "+String(err?.message||err)});}}};
 `;
 diag('worker_create_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker',runtime:RUNTIME_DIR});
-const blob=new Blob([source],{type:'application/javascript'});const url=URL.createObjectURL(blob);try{return new Worker(url);}catch(error){throw fault('worker_create_failed',error,{symbol:'createWorker'});}finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
+const sourceWithRuntime=source.replaceAll('RUNTIME_BLOB_0',runtimeBlobs[0]).replaceAll('RUNTIME_BLOB_1',runtimeBlobs[1]);const blob=new Blob([sourceWithRuntime],{type:'application/javascript'});const url=URL.createObjectURL(blob);try{return new Worker(url);}catch(error){throw fault('worker_create_failed',error,{symbol:'createWorker'});}finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 async function ensureWorker(){
 if(worker&&readyPromise)return readyPromise;
