@@ -2502,9 +2502,90 @@ export class ShaynCore {
           ? decision.intent
           : deterministicIntent);
 
-    // Local/offline neural chat is intentionally disabled for now.
-    // Memory remains active and stays available to the main Shayn Core path.
+    // Shayn Core brain synthesis: combine internal knowledge/memory with live independent web evidence.
+    // Cloud LLMs are not used on this path. The local Qwen brain is the final answer generator.
     if (intent === 'chat') {
+      try {
+        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=434');
+        const webCore = shaynIndependentSearchCore;
+        const knowledgeCore = shaynKnowledgeRetrievalCore;
+
+        const simple = /^(سلام|درود|ممنون|مرسی|خوبی|چطوری|چه خبر|اسم من|من کی هستم|تو کی هستی)\b/i.test(userText)
+          || /^(?:\d+\s*[+\-*/]\s*\d+|\d+(?:\.\d+)?\s*(?:به|درصد)\s*\d+)/i.test(userText);
+        const needsFresh = isLiveInformationQuestion(userText);
+        const needsWeb = !simple && (needsFresh || userText.length >= 24 || /\?|؟|چرا|چگونه|چطور|چیست|کدام|مقایسه|توضیح|بررسی|علمی|آخرین|جدیدترین|امروز|فعلی/i.test(userText));
+
+        let internalKnowledge = '';
+        try {
+          const rr = knowledgeCore?.search ? await knowledgeCore.search(userText, { limit: 10 }) : null;
+          if (rr?.ok && Array.isArray(rr.results)) {
+            internalKnowledge = rr.results.slice(0, 10).map((r,i) =>
+              '[دانش داخلی '+(i+1)+'] '+[r.title,r.description,r.excerpt,r.content].filter(Boolean).join(' — ')
+            ).join('\n');
+          }
+        } catch (_) {}
+
+        let webEvidence = '';
+        let webDiagnostics = '';
+        if (needsWeb && webCore?.search) {
+          try {
+            const live = await webCore.search(userText, { max_results: needsFresh ? 40 : 24 });
+            if (live?.ok && Array.isArray(live.results)) {
+              webEvidence = live.results.slice(0, 12).map((r,i) =>
+                '[وب زنده '+(i+1)+'] '+[r.title,r.description,r.content].filter(Boolean).join(' — ') +
+                (r.publishedAt ? ' | تاریخ: '+r.publishedAt : '') +
+                (r.source ? ' | منبع: '+r.source : '')
+              ).join('\n');
+              webDiagnostics = JSON.stringify(live.diagnostics || []).slice(0, 5000);
+            }
+          } catch (error) {
+            webDiagnostics = 'web_error: '+String(error?.message || error);
+          }
+        }
+
+        const evidence = [
+          '=== دانش و حافظه داخلی شاین ===',
+          String(memoryContext || 'اطلاعات مرتبطی در حافظه داخلی پیدا نشد.'),
+          internalKnowledge || 'دانش داخلی مرتبطی پیدا نشد.',
+          '=== شواهد اینترنتی تازه ===',
+          webEvidence || 'برای این درخواست جستجوی زنده انجام نشد یا نتیجه قابل استفاده‌ای برنگشت.',
+          webDiagnostics ? '=== وضعیت جستجو ===\n'+webDiagnostics : ''
+        ].filter(Boolean).join('\n\n');
+
+        const system = [
+          'تو مغز اصلی شاین هستی و پاسخ نهایی را خودت تولید می‌کنی.',
+          'دانش داخلی شاین و شواهد اینترنتی را با هم ترکیب کن؛ هیچ‌کدام را به‌تنهایی حقیقت قطعی فرض نکن.',
+          'برای اطلاعات زمان‌دار، قیمت، خبر و وضعیت فعلی، شواهد تازه اینترنتی را بر دانش قدیمی مقدم کن.',
+          'برای مفاهیم پایدار، از دانش داخلی برای توضیح و از وب برای تکمیل، بررسی و رفع شکاف‌ها استفاده کن.',
+          'اگر منابع با هم تعارض دارند، تعارض را روشن کن و منبع/تاریخ را در وزن‌دهی در نظر بگیر.',
+          'نتیجه جستجو را عیناً کپی نکن؛ آن را تحلیل و با دانش داخلی ترکیب کن.',
+          'لینک خام، نام موتور جستجو و جزئیات فنی داخلی را در پاسخ عادی نمایش نده مگر کاربر بخواهد.',
+          'پاسخ را کامل و منظم بنویس: عنوان کوتاه در صورت نیاز، پاراگراف‌های روشن، فهرست شماره‌دار/بولت‌دار و جدول یا فرمول فقط وقتی لازم است.',
+          'اگر شواهد کافی نیست، صریح بگو چه چیزی قطعی است و چه چیزی نامطمئن است؛ حدس را به‌عنوان واقعیت بیان نکن.',
+          'زنجیره فکر خصوصی را نمایش نده.'
+        ].join('\n');
+
+        const response = await shaynLocalChatCore.generate([
+          { role:'system', content: system },
+          { role:'user', content: 'درخواست کاربر:\n'+userText+'\n\n'+evidence }
+        ], {
+          max_new_tokens: needsFresh || userText.length > 180 ? 1800 : 1200,
+          temperature: needsFresh ? 0.45 : 0.55,
+          top_p: 0.88
+        });
+
+        const finalText = String(response?.text || response?.output || '').trim();
+        if (finalText) {
+          await this.rememberConversation('assistant', finalText, {
+            type:'integrated_local_brain',
+            webUsed:!!webEvidence,
+            internalKnowledgeUsed:!!internalKnowledge
+          }).catch(()=>{});
+          return finalText;
+        }
+      } catch (brainError) {
+        console.warn('Integrated local Shayn brain unavailable:', brainError?.message || brainError);
+      }
       return null;
     }
 
