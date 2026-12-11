@@ -1998,7 +1998,7 @@ async function handleUserInput(userInput, options = {}) {
           inputType: options.sourceType || 'text'
         };
 
-    const core = await shaynCoreReady;
+    const core = shaynServices || await shaynCoreReady;
     if (!core?.execute) throw new Error('هسته شماره یک شاین بارگذاری نشد.');
 
     // The main core decides whether the request needs memory, live data, search, or another capability.
