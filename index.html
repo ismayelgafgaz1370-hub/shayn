@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="217" />
+  <meta name="shayn-build" content="218" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">217</g/div>
+        <div id="shaynBuildMarker">218</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -566,7 +566,7 @@ try {
   <script type="module">
     window.ShaynVoiceModuleStatus={assets:'loading',engine:'loading'};
     import('./js/shaynVoiceEngineCore.js?v=215-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
-    import('./js/shaynLocalVoiceAssets.js?v=210-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
+    import('./js/shaynLocalVoiceAssets.js?v=217-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
   </script>
   <script type="module" src="js/app.js?v=2255"></script>
   <script type="module" src="js/walletSecurity.js"></script>
@@ -644,6 +644,21 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
         if(out?.ok)add('✅ پخش TTS موفق بود. backend: '+(out.backend||'نامشخص'));
         else add('❌ مشکل پیدا شد در پخش TTS: '+(out?.error||'خطای نامشخص'));
       }catch(e){add('❌ مشکل پیدا شد در پخش TTS: '+(e.message||e));}
+      add('🛠️ آموزش رفع خطای پیدا‌شده:');
+      const reportError=String(window.ShaynVoiceDiagnostic?.error||'');
+      if(reportError.includes('importScripts')||reportError.includes('Failed to load')){
+        add('1) Runtime نباید مستقیم با importScripts از Hugging Face داخل Worker بارگذاری شود.');
+        add('2) فایل‌های Runtime باید ابتدا با fetch در صفحه گرفته و به Blob/URL محلی تبدیل شوند.');
+        add('3) Worker باید فقط importScripts را روی URLهای Blob محلی اجرا کند.');
+        add('4) سپس به‌ترتیب worker_boot → wasm_glue_loaded → tts_api_loaded → runtime_ready → tts_ready بررسی شود.');
+        add('5) اگر دوباره همین خطا تکرار شد، نسخه cache‌شده shaynKokoroWebTTS.js نباید استفاده شود و cache-bust باید تغییر کند.');
+        add('🧠 نتیجه یادگیری: خطای importScripts خارجی = مسیر Runtime داخل Worker را محلی/Blob کن، نه URL مستقیم.');
+      }else{
+        add('1) مرحله دقیق خطا را بررسی کن.');
+        add('2) فایل و تابع اعلام‌شده را اصلاح کن.');
+        add('3) همان مرحله را دوباره تست کن و فقط پس از عبور آن به مرحله بعد برو.');
+        add('🧠 نتیجه یادگیری: علت، محل کد و مرحله موفق/ناموفق این تست برای رفع بعدی ثبت می‌شود.');
+      }
       add('📌 اگر متن بالا می‌گوید AudioContext معلق است یا پخش ناموفق است، علت همان‌جاست.');
     };
     setTimeout(run,1200);
