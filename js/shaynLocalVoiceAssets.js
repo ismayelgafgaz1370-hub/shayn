@@ -2,7 +2,7 @@
 // The Pages build packages the Persian Geode/Ava-82M Kokoro model and the
 // sherpa-onnx WASM runtime. No runtime cloud TTS is used.
 import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.0';
-import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=2';
+import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=3';
 const result = await shaynLocalVoiceRuntime.loadAssetManifest();
 let ttsInit = null;
 const manifest = result?.manifest || {};
