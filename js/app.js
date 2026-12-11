@@ -997,6 +997,8 @@ function closeDiagnosticWindow(){const modal=$('#diagnosticModal');if(!modal)ret
 
 function bind(element, eventName, handler) {
   if (!element) return;
+  element.dataset.shaynBound = '1';
+  element.dataset.shaynBoundEvent = eventName;
   element.addEventListener(eventName, async (event) => {
     try {
       await handler(event);
@@ -4076,6 +4078,55 @@ window.shaynReceiveWakeCommand = (command) => {
   if (!text) return false;
   return sendMessage(text, { speakReply: true });
 };
+
+
+// تشخیص خودکار کنترل‌های شاین: نتیجه را مستقیماً داخل چت نمایش می‌دهد.
+function runShaynControlSelfDiagnostic() {
+  const controls = [
+    ['منوی سه‌خط', '#menuBtn'],
+    ['تنظیمات', '#settingsBtn'],
+    ['گفتگوی صوتی', '#voiceBtn'],
+    ['گفتگوی تصویری', '#cameraBtn'],
+    ['ارسال پیام', '#sendBtn']
+  ];
+  const lines = [];
+  let failed = false;
+  controls.forEach(([name, selector]) => {
+    const el = $(selector);
+    if (!el) { lines.push('❌ ' + name + ': دکمه در صفحه پیدا نشد.'); failed = true; return; }
+    if (el.dataset.shaynBound !== '1') { lines.push('❌ ' + name + ': دکمه وجود دارد اما رویداد کلیک به آن وصل نشده است.'); failed = true; return; }
+    lines.push('✅ ' + name + ': رویداد ' + (el.dataset.shaynBoundEvent || 'click') + ' وصل است.');
+  });
+  const hiddenBlocking = [...document.querySelectorAll('body *')].filter(el => {
+    if (!el.hidden) return false;
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && s.pointerEvents !== 'none';
+  });
+  if (hiddenBlocking.length) {
+    lines.push('❌ لایه مخفیِ مسدودکننده پیدا شد: ' + hiddenBlocking.slice(0,5).map(x => '#' + (x.id || x.className || x.tagName)).join('، '));
+    failed = true;
+  } else {
+    lines.push('✅ لایه مخفیِ مسدودکننده پیدا نشد.');
+  }
+  const scrim = $('#scrim');
+  if (scrim && !scrim.hidden && getComputedStyle(scrim).pointerEvents === 'auto') {
+    lines.push('⚠️ لایه تیره Scrim فعال است و می‌تواند کلیک‌ها را بگیرد.');
+    failed = true;
+  }
+  const report = [
+    '🔎 **عیب‌یابی خودکار شاین**',
+    failed ? 'نتیجه: یک مشکل در لایه کنترل‌ها پیدا شد.' : 'نتیجه: اتصال دکمه‌ها از داخل هسته شاین سالم است.',
+    ...lines,
+    'اگر دکمه‌ای با وجود این گزارش کار نمی‌کند، مشکل در مرحله دریافت کلیک توسط مرورگر/لایه نمایش است، نه در تابع همان دکمه.'
+  ].join('\n');
+  renderMessages(report, 'assistant');
+  return { failed, lines };
+}
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    if (new URLSearchParams(location.search).get('diagnose') === '1') runShaynControlSelfDiagnostic();
+  }, 300);
+});
 
 window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVoiceConversation(); });
 
