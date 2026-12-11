@@ -571,7 +571,7 @@ function translateFromCore(output, userInput = '', options = {}) {
     [/شما را/g, 'تو رو'],
     [/شما رو/g, 'تو رو']
   ];
-  if (style !== 'serious' && style !== 'polite') {
+  if (style !== 'serious') {
     for (const [pattern, replacement] of replacements) text = text.replace(pattern, replacement);
     text = text.replace(/^(?:سلام!\s*)?چه کمکی از دستم برمی‌آید[؟?]?$/u, 'بگو ببینم چی می‌خوای؟');
     text = text.replace(/^(?:سلام!\s*)?چطور می‌توانم کمکتان کنم[؟?]?$/u, 'بگو ببینم چی کار داری؟');
