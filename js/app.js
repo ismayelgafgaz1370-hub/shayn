@@ -279,23 +279,55 @@ localStorage.setItem('shayn.voice.livekitPriority', '3');
 let voiceReplyMode = false;
 
 function getSpeechRecognition() {
-  const engine = window.ShaynVoiceEngineCore;
-  if (!engine?.createRecognition) return null;
   if (voiceRecognition) return voiceRecognition;
-  voiceRecognition = engine.createRecognition({ lang:'fa-IR', continuous:true, interimResults:true, maxAlternatives:1 });
-  if (!voiceRecognition) return null;
-  voiceRecognition.onstart = () => { voiceActive=true; voiceBtnState(true); notify('موتور صوتی محلی شاین فعال شد؛ صحبت کن.'); };
+
+  // اول موتور مستقل شاین را امتحان کن.
+  const engine = window.ShaynVoiceEngineCore;
+  if (engine?.createRecognition) {
+    voiceRecognition = engine.createRecognition({ lang:'fa-IR', continuous:true, interimResults:true, maxAlternatives:1 });
+  }
+
+  // اگر مدل محلی هنوز نصب/آماده نیست، دکمه تماس نباید بی‌عمل بماند.
+  // از موتور گفتار خود مرورگر به‌عنوان fallback روی همان دستگاه استفاده می‌کنیم.
+  if (!voiceRecognition) {
+    const BrowserRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!BrowserRecognition) return null;
+    voiceRecognition = new BrowserRecognition();
+    voiceRecognition.lang = 'fa-IR';
+    voiceRecognition.continuous = true;
+    voiceRecognition.interimResults = true;
+    voiceRecognition.maxAlternatives = 1;
+  }
+
+  voiceRecognition.onstart = () => {
+    voiceActive=true;
+    voiceBtnState(true);
+    notify('تماس صوتی شاین فعال شد؛ صحبت کن.');
+  };
   voiceRecognition.onresult = async (event) => {
     let finalText='';
     const results=event.results||[];
-    for(let i=event.resultIndex||0;i<results.length;i++){ if(results[i]?.isFinal) finalText += results[i]?.[0]?.transcript||results[i]?.[0]?.text||''; }
+    for(let i=event.resultIndex||0;i<results.length;i++){
+      if(results[i]?.isFinal) finalText += results[i]?.[0]?.transcript||results[i]?.[0]?.text||'';
+    }
     if(voiceSpeaking||!finalText.trim()||sending)return;
     const pipeline=await voicePipelineReady;
     if(pipeline) await pipeline.runTurn({transcript:finalText.trim(),speak:true,processText:(text,options)=>sendMessage(text,{...(options||{}),sourceType:'audio'})});
     else await sendMessage(finalText.trim(),{speakReply:true,voicePipeline:true,sourceType:'audio'});
   };
-  voiceRecognition.onerror=(event)=>{ voiceActive=false; voiceBtnState(false); notify('موتور STT محلی شاین آماده نیست یا خطای محلی رخ داد: '+(event?.error||'unknown'),true); };
-  voiceRecognition.onend=()=>{ if(voiceActive&&!voiceSpeaking){try{voiceRecognition.start();}catch(_){}}else voiceBtnState(false); };
+  voiceRecognition.onerror=(event)=>{
+    if (event?.error === 'aborted' || event?.error === 'no-speech') return;
+    voiceActive=false;
+    voiceBtnState(false);
+    notify('خطای میکروفون/تشخیص گفتار: '+(event?.error||'unknown'),true);
+  };
+  voiceRecognition.onend=()=>{
+    if(voiceActive&&!voiceSpeaking){
+      try{voiceRecognition.start();}catch(_){}
+    } else {
+      voiceBtnState(false);
+    }
+  };
   return voiceRecognition;
 }
 
@@ -446,10 +478,28 @@ function splitTtsText(text, maxLength = 180) {
 
 async function speakWithIndependentTts(text) {
   const engine=window.ShaynVoiceEngineCore;
-  if(!engine?.speak) throw new Error('Shayn local TTS engine unavailable');
-  const result=await engine.speak(text,{lang:'fa-IR',rate:.92,pitch:1,volume:1});
-  if(!result?.ok) throw new Error(result?.message||result?.error||'local_tts_unavailable');
-  return true;
+  if(engine?.speak) {
+    const result=await engine.speak(text,{lang:'fa-IR',rate:.92,pitch:1,volume:1});
+    if(result?.ok) return true;
+  }
+  // اگر TTS محلی شاین هنوز نصب نشده، پاسخ صوتی را با موتور داخلی مرورگر پخش کن.
+  if('speechSynthesis' in window) {
+    await new Promise((resolve,reject)=>{
+      try {
+        window.speechSynthesis.cancel();
+        const utterance=new SpeechSynthesisUtterance(String(text||''));
+        utterance.lang='fa-IR';
+        utterance.rate=.92;
+        utterance.pitch=1;
+        utterance.volume=1;
+        utterance.onend=resolve;
+        utterance.onerror=reject;
+        window.speechSynthesis.speak(utterance);
+      } catch(error) { reject(error); }
+    });
+    return true;
+  }
+  throw new Error('voice_output_unavailable');
 }
 
 function speakShayn(text) {
