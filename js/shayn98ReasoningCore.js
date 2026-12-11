@@ -343,7 +343,7 @@ function scoreRubric(answer, request, meta={}){
 
 export const shayn98ReasoningCore = {
   id:'shayn-98-reasoning-core',
-  version:291,
+  version:292,
   analyze,
   plan(request,context=''){
     const a=analyze(request,context);
@@ -352,6 +352,8 @@ export const shayn98ReasoningCore = {
       analysis:{...a,humanContext:human},
       humanUnderstanding:human,
       humanGuidance:shaynHumanConceptualCore.buildGuidance(human),
+      emotionTaxonomy:shaynHumanConceptualCore.emotionTaxonomy,
+      responseEmotionControl:human.responseControl,
       evidencePlan:buildEvidencePlan(a),
       verificationPlan:buildVerificationPlan(a),
       directives:[
@@ -374,7 +376,7 @@ export const shayn98ReasoningCore = {
   benchmarkDimensions:[
     'factual_knowledge','grounding','multi_step_reasoning','causal_reasoning','counterexample',
     'math_verification','coding_diagnostics','decision_making','uncertainty','freshness',
-    'memory_retrieval','cross_domain_synthesis','constraint_satisfaction','formal_logic','proof_checking','adversarial_reasoning','self_consistency','edge_case_analysis','error_localization','multi_hypothesis_reasoning','conceptual_understanding','context_understanding','ambiguity_resolution','emotion_tone_detection','empathetic_response_control','intent_understanding','social_language','interdisciplinary_synthesis'
+    'memory_retrieval','cross_domain_synthesis','constraint_satisfaction','formal_logic','proof_checking','adversarial_reasoning','self_consistency','edge_case_analysis','error_localization','multi_hypothesis_reasoning','conceptual_understanding','context_understanding','ambiguity_resolution','emotion_tone_detection','human_emotion_taxonomy','emotion_intensity','emotion_mixture','empathetic_response_control','response_emotion_control','intent_understanding','social_language','interdisciplinary_synthesis'
   ],
   target:100,
   status(){
