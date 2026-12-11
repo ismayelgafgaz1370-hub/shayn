@@ -95,8 +95,8 @@ let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreReady = import('./shaynCoreServices.js?v=422')
   .then((module) => {
-    shaynServices = module;
-    return module.shaynCore || null;
+    shaynServices = module.shaynCore || null;
+    return shaynServices;
   })
   .catch((error) => {
     console.error('Shayn Core failed to load; keeping interface controls active:', error);
