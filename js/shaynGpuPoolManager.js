@@ -4,7 +4,7 @@
 // Weekly-reserve capacity is never consumed by the automatic image route.
 
 const STORAGE_KEY = 'shayn.gpu_pool.v6';
-const MAX_POOL_CONCURRENCY = 12;
+const MAX_POOL_CONCURRENCY = 24;
 const POOL_QUEUE_TIMEOUT_MS = 30_000;
 let activePoolJobs = 0;
 const poolWaiters = [];
@@ -15,7 +15,7 @@ const HEALTH_TTL_MS = 5 * 60_000;
 const QUARANTINE_MS = 10 * 60_000;
 const QUOTA_PAUSE_MS = 24 * 60 * 60_000;
 const MAX_FAILURES_BEFORE_QUARANTINE = 3;
-const MAX_ATTEMPTS = 12;
+const MAX_ATTEMPTS = 24;
 const MAX_DISCOVERY_RESULTS_PER_TERM = 50;
 const DEFAULT_SIZE = 1024;
 const DEFAULT_STEPS = 9;
@@ -399,7 +399,7 @@ function snapshot(){
   reviveExpiredStates();
   const ranked=rankWorkers(state.workers.slice());
   return {
-    version:7,localGpu:false,cloudOnly:true,
+    version:8,localGpu:false,cloudOnly:true,
     policy:{paidKeys:false,localGpu:false,weeklyReserveProtected:true,autoDiscovery:true,autoFailover:true,quotaAware:true,healthProbe:true,circuitBreaker:true,smartScheduler:true,concurrencyQueue:true,parallelFanout:true},
     providers:PROVIDERS.map(p=>({...p,registeredWorkers:state.workers.filter(w=>w.providerId===p.id).length})),
     workers:ranked.map(w=>({...w,eligible:workerReady(w),weeklyReserve:isWeeklyReserve(w)})),
@@ -410,6 +410,7 @@ function snapshot(){
       queuedPoolJobs:poolWaiters.length,
       maxPoolConcurrency:MAX_POOL_CONCURRENCY,
       parallelFanoutMax:MAX_ATTEMPTS,
+      parallelIsolation:true,failedWorkerDoesNotStopPool:true,
       workers:state.workers.length,
       onlineWorkers:state.workers.filter(w=>w.status==='online').length,
       usableWorkers:state.workers.filter(workerReady).length,
@@ -420,7 +421,7 @@ function snapshot(){
   };
 }
 const shaynGpuPoolManager={
-  version:7,
+  version:8,
   providers:()=>PROVIDERS.map(p=>({...p})),
   listWorkers:()=>state.workers.map(w=>({...w})),
   refreshWorkers,snapshot,generateImage,discoverPublicZeroGpuImageWorkers,rankWorkers,workerScore,
