@@ -47,6 +47,19 @@ function classifyText(text) {
   const value = normalizeText(text);
   if (!value) return { type: 'empty', intent: 'unknown', confidence: 1 };
 
+  // Identity/profile language is semantic input, not a literal-name extractor.
+  // Recognize questions, declarations and corrections before generic chat rules.
+  if (/^(?:اسم|نام)\s*(?:من|مو|مَن)\s*(?:چیه|چیست|کجاست|یادت هست|یادت مونده|یادت میاد)\s*[؟?]?$/i.test(value)) {
+    return { type: 'question', intent: 'identity_recall', confidence: 0.99 };
+  }
+  if (/(?:^|\s)(?:اسمم|نامم|اسم من|نام من)\s+(?:این(?:ه| است| هست)?\s+)?[\u0600-\u06FF]{2,24}\s*$/i.test(value) ||
+      /^(?:نه[،,]?\s*)?(?:اسمم|نامم)\s+(?:این(?:ه| است| هست)?\s+)?[\u0600-\u06FF]{2,24}\s*$/i.test(value)) {
+    return { type: 'statement', intent: 'identity_update', confidence: 0.99 };
+  }
+  if (/(?:منظورم|یعنی|نه[،,]?\s*(?:اسمم|نامم|اسم من|نام من))\s+/i.test(value)) {
+    return { type: 'correction', intent: 'semantic_correction', confidence: 0.96 };
+  }
+
   // Identity/name understanding must run before generic question/chat rules.
   // Examples: «اسم من چیه؟» is a memory recall question, while «نه اسمم آرشه»
   // is a correction that should save the user's name, not the whole sentence.
@@ -106,7 +119,7 @@ function classifyText(text) {
   if (/(?:لوکیشن|موقعیت|آدرس من)/i.test(value)) {
     return { type: 'command', intent: 'location', confidence: 0.99 };
   }
-  if (/(?:یادت|یادآوری|یادآور|یادت باشه|ذخیره کن|به خاطر بسپار)/i.test(value)) {
+  if (/(?:یادت|یادآوری|یادآور|یادت باشه|ذخیره کن|به خاطر بسپار|اسمم|نامم|اسم من|نام من)/i.test(value)) {
     return { type: 'command', intent: 'memory_or_reminder', confidence: 0.9 };
   }
   if (/(?:ایمیل|نامه|پیام|ارسال کن|بفرست).*(?:بنویس|ارسال|بفرست)/i.test(value)) {
@@ -138,6 +151,9 @@ function extractSubject(text) {
 
 function buildSemanticInstruction(originalText, classification, normalizedText) {
   const intentMap = {
+    identity_recall: 'پرسش درباره اطلاعات هویتی ذخیره‌شده کاربر',
+    identity_update: 'ثبت یا اصلاح اطلاعات هویتی کاربر',
+    semantic_correction: 'اصلاح معنایی پیام یا برداشت قبلی',
     image_generation: 'درخواست تولید تصویر',
     image_analysis: 'درخواست تحلیل تصویر',
     live_web_or_news: 'درخواست اطلاعات زنده/خبر و جستجوی وب',
@@ -164,7 +180,8 @@ function buildSemanticInstruction(originalText, classification, normalizedText) 
     'قانون اجرا: هسته اصلی باید اول نیت را در نظر بگیرد، سپس قابلیت/ابزار مناسب را انتخاب کند؛ متن اصلی کاربر نباید گم یا تحریف شود.',
     'اگر درخواست اجرایی است، فقط در صورت داشتن اطلاعات و مجوز لازم اجرا شود؛ اگر اطلاعاتی کم است همان مورد مشخص را درخواست کند.',
     'اگر درخواست اطلاعات زنده/خبر است، از مسیر زنده استفاده شود و پاسخ قدیمی یا حدسی داده نشود.',
-    'اگر درخواست تولید تصویر/رسانه است، موضوع اصلی درخواست حفظ شود و با چت معمولی اشتباه نشود.'
+    'اگر درخواست تولید تصویر/رسانه است، موضوع اصلی درخواست حفظ شود و با چت معمولی اشتباه نشود.',
+    'اطلاعات هویتی، نام‌ها، نسبت‌ها، اعداد، زمان‌ها، نفی، اصلاحات و ارجاع‌های کاربر باید به‌صورت معنایی استخراج شوند؛ یک کلمه از جمله نباید به‌تنهایی به‌عنوان پاسخ یا نام فرض شود.'
   ].join('\n');
 }
 
@@ -205,7 +222,7 @@ export class InterfaceInputCore {
     if (subject) entities.push({ type: 'subject', value: subject });
 
     return Object.freeze({
-      version: 3,
+      version: 4,
       source: 'interface_input_core',
       inputType: kind,
       messageType: classification.type,
