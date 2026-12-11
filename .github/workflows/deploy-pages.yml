@@ -28,11 +28,22 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Cache downloaded voice assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            voice-assets/asr/whisper-small
+            voice-assets/asr/nemotron-560ms
+            voice-assets/tts/persian-matcha-khadijah
+            voice-assets/tts/supertonic-3
+            voice-assets/vad
+            .cache/shayn-geode-ava
+          key: shayn-voice-assets-v2-sherpa-2.0.4-geode-ava-82m-int8
       - name: Download Shayn local voice assets
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p voice-assets/asr/whisper-small voice-assets/asr/nemotron-560ms voice-assets/tts/persian-matcha-khadijah voice-assets/tts/supertonic-3 voice-assets/vad
+          mkdir -p voice-assets/asr/whisper-small voice-assets/asr/nemotron-560ms voice-assets/tts/persian-matcha-khadijah voice-assets/tts/supertonic-3 voice-assets/vad .cache/shayn-geode-ava
           wget -q --show-progress -O /tmp/whisper-small.tar.bz2 \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2
           tar -xjf /tmp/whisper-small.tar.bz2 -C voice-assets/asr/whisper-small --strip-components=1
@@ -58,7 +69,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2222",
+            "version": "2223",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -94,11 +105,17 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v2.0.4 https://github.com/k2-fsa/sherpa-onnx.git /tmp/sherpa-onnx
-          mkdir -p /tmp/sherpa-onnx/wasm/tts/assets
-          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/model.onnx https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/model.int8.onnx
-          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/voices.bin https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/voices.bin
-          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/tokens.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/tokens.txt
-          wget -q --show-progress -O /tmp/sherpa-onnx/wasm/tts/assets/lexicon.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/lexicon.txt
+          mkdir -p /tmp/sherpa-onnx/wasm/tts/assets .cache/shayn-geode-ava
+          if [ ! -s .cache/shayn-geode-ava/model.onnx ] || [ ! -s .cache/shayn-geode-ava/voices.bin ] || [ ! -s .cache/shayn-geode-ava/tokens.txt ] || [ ! -s .cache/shayn-geode-ava/lexicon.txt ]; then
+            wget -q --show-progress -O .cache/shayn-geode-ava/model.onnx https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/model.int8.onnx
+            wget -q --show-progress -O .cache/shayn-geode-ava/voices.bin https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/voices.bin
+            wget -q --show-progress -O .cache/shayn-geode-ava/tokens.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/tokens.txt
+            wget -q --show-progress -O .cache/shayn-geode-ava/lexicon.txt https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/lexicon.txt
+          fi
+          cp .cache/shayn-geode-ava/model.onnx /tmp/sherpa-onnx/wasm/tts/assets/model.onnx
+          cp .cache/shayn-geode-ava/voices.bin /tmp/sherpa-onnx/wasm/tts/assets/voices.bin
+          cp .cache/shayn-geode-ava/tokens.txt /tmp/sherpa-onnx/wasm/tts/assets/tokens.txt
+          cp .cache/shayn-geode-ava/lexicon.txt /tmp/sherpa-onnx/wasm/tts/assets/lexicon.txt
           python3 - <<'PY'
           from pathlib import Path
           # Use the ONNX Runtime WASM archive built for the older sherpa-onnx
