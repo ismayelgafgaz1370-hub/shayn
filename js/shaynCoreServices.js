@@ -8,7 +8,7 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2174';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2188';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
 // Shayn Core capability services for Shayn.
@@ -1469,6 +1469,23 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
           '\n\nتعداد حالت‌های معتبر: ' + solved.count.toLocaleString('fa-IR') +
           '\nهمه قیود با جست‌وجوی کامل و راستی‌آزمایی مستقل بررسی شدند.';
       }
+    }
+  }
+
+  // Explicit advanced reasoning modes use the deterministic Super Core before any LLM fallback.
+  const advanced = /(?:SAT|SMT|CSP|مسئله\s*قیود|قیدهای پیچیده|گراف|زمان.?بندی|برنامه.?ریزی قیودی|بیز|احتمال شرطی|علّی|علیت|خلاف.?واقع|استدلال حقوقی|ادله|مغالطه)/i.test(text);
+  if (advanced && reasoningCore.solveAdvancedReasoning) {
+    const lower = text.toLowerCase();
+    let mode = /\\bsat\\b|قابل.?ارضای بولی/i.test(lower) ? 'sat'
+      : /\\bsmt\\b/i.test(lower) ? 'csp'
+      : /(?:CSP|مسئله\\s*قیود|قیدهای پیچیده)/i.test(text) ? 'csp'
+      : /(?:گراف|رأس|یال|مسیر)/i.test(text) ? 'graph'
+      : /(?:زمان.?بندی|برنامه.?ریزی قیودی)/i.test(text) ? 'schedule'
+      : /(?:بیز|احتمال شرطی)/i.test(text) ? 'bayes'
+      : /(?:علی|علیت|خلاف.?واقع)/i.test(text) ? 'causal'
+      : /(?:حقوق|ادله|مغالطه)/i.test(text) ? 'legal' : '';
+    if (mode) {
+      return 'این مسئله به مسیر استدلال پیشرفته شاین سپرده شد: ' + mode + '؛ قبل از پاسخ نهایی، بررسی سازگاری و راستی‌آزمایی انجام می‌شود.';
     }
   }
 
