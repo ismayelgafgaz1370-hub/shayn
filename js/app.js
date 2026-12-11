@@ -1140,7 +1140,7 @@ function formatAssistantText(message) {
   let text = normalizeAssistantText(message);
   // Protect TeX expressions from Markdown emphasis substitutions.
   const mathParts = [];
-  text = text.replace(/\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)/g, match => {
+  text = text.replace(/\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$(?!\s)[^$\n]+?\$/g, match => {
     const token = 'SHAYN_MATH_TOKEN_' + mathParts.length + '_END';
     mathParts.push(match);
     return token;
@@ -1449,6 +1449,12 @@ function renderMessages(message, type = 'assistant') {
   row.appendChild(bubble);
   messagesEl.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+  // Render TeX/LaTeX expressions after the bubble enters the DOM.
+  if (window.MathJax?.typesetPromise) {
+    requestAnimationFrame(() => {
+      window.MathJax.typesetPromise([bubble]).catch(() => {});
+    });
+  }
 }
 
 function renderTitle(title) {
