@@ -2,7 +2,7 @@
 import { getCapabilityRegistry } from './capabilityRegistry.js';
 import { taskManager } from './taskManager.js';
 import { shaynSpiderArchitecture } from './shaynSpiderArchitecture.js?v=4';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2173';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2180';
 // Agent Planner is intentionally disconnected from Shayn Core for now.
 const shaynCoreKernel = {
   init() {
