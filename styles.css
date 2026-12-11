@@ -2747,3 +2747,14 @@ svg {
 .shayn-news-digest__summary h4{font-size:.96em;font-weight:800;margin:0 0 4px}
 .shayn-news-digest__note{font-size:.72em;line-height:1.7;opacity:.68;margin:0}
 @media(max-width:420px){.shayn-news-digest__image{width:88px;height:76px;flex-basis:88px}.shayn-news-digest__content h4{font-size:.9em}}
+
+/* Shayn 2220: guarantee interactive controls stay above the chat content. */
+.topbar { z-index: 1000 !important; pointer-events: none; }
+.topbar #menuBtn, .topbar #powerBtn, .topbar #proxyBtn { pointer-events: auto !important; position: relative; z-index: 1002 !important; }
+.composer { z-index: 1000 !important; }
+.plus-menu { z-index: 1003 !important; }
+.plus-menu__item { pointer-events: auto !important; }
+.scrim { z-index: 1050 !important; }
+.sidebar { z-index: 1100 !important; }
+.settings-drawer { z-index: 1200 !important; }
+.settings-drawer__panel { z-index: 1201 !important; pointer-events: auto !important; }
