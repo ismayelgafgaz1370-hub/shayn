@@ -279,10 +279,17 @@ localStorage.setItem('shayn.voice.livekitPriority', '3');
 let voiceReplyMode = false;
 
 function getSpeechRecognition() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return null;
-  if (voiceRecognition) return voiceRecognition;
-  voiceRecognition = new Recognition();
+  const engine = window.ShaynVoiceEngineCore;
+  if (engine?.createRecognition) {
+    if (voiceRecognition) return voiceRecognition;
+    voiceRecognition = engine.createRecognition({ lang: 'fa-IR', continuous: true, interimResults: true, maxAlternatives: 1 });
+    if (!voiceRecognition) return null;
+  } else {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) return null;
+    if (voiceRecognition) return voiceRecognition;
+    voiceRecognition = new Recognition();
+  }
   voiceRecognition.lang = 'fa-IR';
   voiceRecognition.continuous = true;
   voiceRecognition.interimResults = true;
