@@ -1,7 +1,8 @@
-// Local memory is intentionally out of circuit. Core #1 may operate without it.
-const memoryManager = null;
-const shaynMemoryCores = null;
-const ltm = null;
+// Core #1 owns the local persistent memory circuit.
+import { memoryManager } from './memoryManager.js?v=279';
+import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.js?v=279';
+const shaynMemoryCores = shaynMemoryCore;
+const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=355';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
@@ -2214,16 +2215,13 @@ export class ShaynCore {
     // Maximum practical execution mode: use the full retry budget and allow learned
     // strategies to increase attempts (capped to keep the browser responsive).
     this.executionMode = 'maximum';
-    this.memory = null;
+    this.memory = memoryManager;
     this.learning = learningEngine;
-    this.memoryReady = false;
-    this.localMemoryEnabled = false;
+    this.memoryReady = memoryManager.ready;
+    this.localMemoryEnabled = true;
     this.responsePipeline = SHAYN_RESPONSE_PIPELINE;
     // Core #1 is the sole owner/consumer of the local reasoning core.
     this.localReasoningCore = shaynReasoningCore;
-    // Local memory remains disconnected from the runtime circuit.
-    this.memory = null;
-    this.memoryReady = false;
   }
 
   runLocalReasoning(userText = '') {
@@ -2272,21 +2270,72 @@ export class ShaynCore {
     return value;
   }
 
-  // Local memory is outside the runtime circuit. These APIs are inert by design.
-  async saveMemory() { return { success: false, disabled: true, reason: 'local_memory_disabled' }; }
-  async recallMemory() { return null; }
-  async searchMemory() { return { success: false, disabled: true, memories: [] }; }
-  async updateMemory() { return { success: false, disabled: true }; }
-  async deleteMemory() { return { success: false, disabled: true }; }
-  async listMemories() { return { success: false, disabled: true, memories: [] }; }
-  async clearMemories() { return { success: false, disabled: true }; }
-  async getMemoryContext() { return ''; }
-  async getShortTermContext() { return ''; }
-  async getLongTermContext() { return ''; }
-  async getUnifiedMemoryContext() { return ''; }
+  // Core #1 memory API: all reads/writes go through the persistent local memory manager.
+  async saveMemory(key, value, type = 'fact', source = 'shayn_core', importance = 1, metadata = {}) {
+    await this.memoryReady;
+    return memoryManager.saveMemory(key, value, type, source, importance, metadata);
+  }
+  async recallMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.readMemory(memoryId);
+  }
+  async searchMemory(query = '', type = null, key = null, limit = 100) {
+    await this.memoryReady;
+    return memoryManager.searchMemory(query, type, key, limit);
+  }
+  async updateMemory(memoryId, updates = {}) {
+    await this.memoryReady;
+    return memoryManager.updateMemory(memoryId, updates);
+  }
+  async deleteMemory(memoryId) {
+    await this.memoryReady;
+    return memoryManager.deleteMemory(memoryId);
+  }
+  async listMemories(type = null, limit = 500) {
+    await this.memoryReady;
+    return memoryManager.listMemories(type, limit);
+  }
+  async clearMemories(type = null) {
+    await this.memoryReady;
+    return memoryManager.clearMemories(type);
+  }
+  async getMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    return memoryManager.getContext(query, options);
+  }
+  async getShortTermContext(query = '', limit = 8) {
+    await this.memoryReady;
+    const messages = await memoryManager.getRecentConversationMessages(limit);
+    return messages.map(item => '- [' + item.role + '] ' + item.content).join('\n');
+  }
+  async getLongTermContext(query = '', options = {}) {
+    await this.memoryReady;
+    const base = await memoryManager.getContext(query, { ...options, maxItems: options.maxItems || 12 });
+    return base;
+  }
+  async getUnifiedMemoryContext(query = '', options = {}) {
+    await this.memoryReady;
+    const parts = [];
+    const base = await memoryManager.getContext(query, options);
+    if (base) parts.push(base);
+    try {
+      const learning = await shaynLearningCore.buildContext(query, options.learningLimit || 8);
+      if (learning) parts.push(learning);
+    } catch (_) {}
+    return [...new Set(parts.filter(Boolean))].join('\n');
+  }
 
-  async rememberConversation() {
-    return { success: false, disabled: true, reason: 'local_memory_disabled' };
+  async rememberConversation(role, content, metadata = {}) {
+    const text = String(content || '').trim();
+    if (!text) return { success: false, error: 'empty_memory' };
+    return this.saveMemory(
+      'conversation:' + String(role || 'user') + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8),
+      { role: String(role || 'user'), content: text.slice(0, 4000) },
+      'conversation',
+      metadata.source || 'shayn_core',
+      1,
+      metadata
+    );
   }
 
   async learnFromFeedback(feedback) {
@@ -2643,7 +2692,7 @@ export class ShaynCore {
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
     try {
-      const triCoreContext = await shaynMemoryCores.buildChatContext(userText, 30);
+      const triCoreContext = await shaynMemoryCore.buildContext(userText, 30);
       if (triCoreContext) memoryContext += '\n' + triCoreContext;
     } catch (memoryCoreError) {
       console.warn('Shayn three-memory-core context skipped:', memoryCoreError?.message || memoryCoreError);
