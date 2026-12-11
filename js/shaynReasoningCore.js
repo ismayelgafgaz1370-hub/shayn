@@ -23,7 +23,7 @@ export const SHAYN_REASONING_PRINCIPLES = Object.freeze([
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '1.0.0';
+    this.version = '1.1.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
   }
 
@@ -33,13 +33,39 @@ export class ShaynReasoningCore {
       name: 'هسته استدلال',
       version: this.version,
       principles: [...this.principles],
-      methods: ['propositional', 'chain', 'case-analysis', 'constraint-checking', 'consistency-checking', 'justification']
+      methods: ['propositional', 'chain', 'case-analysis', 'constraint-checking', 'consistency-checking', 'counting', 'clock-enumeration', 'justification']
     };
   }
 
   isReasoningTask(text) {
     const value = normalize(text);
-    return /(?:منطق|استدلال|معما|اگر|درستگو|راستگو|دروغگو|اثبات|تناقض|شرط|حالت.?ها|چند حالت|کدام گزینه|چرا|چگونه|نتیجه بگیر)/.test(value);
+    return /(?:منطق|استدلال|معما|اگر|درستگو|راستگو|دروغگو|اثبات|تناقض|شرط|حالت.?ها|چند حالت|کدام گزینه|چرا|چگونه|نتیجه بگیر|ساعت|زمان|hh:?mm|چهار رقم|رقم متفاوت|شمارش|چند بار)/.test(value);
+  }
+
+  isClockCountingTask(text) {
+    const value = normalize(text);
+    return /(?:ساعت دیجیتال|ساعت ۲۴|ساعت 24|hh:?mm|چهار رقم.*متفاوت|رقم.*متفاوت.*زمان|بازه.?ی ۲۴|بازه.?ی 24)/.test(value);
+  }
+
+  solveDistinctDigits24Hour() {
+    const validTimes = [];
+    for (let hour = 0; hour < 24; hour += 1) {
+      for (let minute = 0; minute < 60; minute += 1) {
+        const display = `${String(hour).padStart(2, '0')}${String(minute).padStart(2, '0')}`;
+        if (new Set(display).size === 4) validTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+      }
+    }
+    return {
+      count: validTimes.length,
+      method: 'enumerate-00:00-to-23:59',
+      condition: 'هر چهار رقم باید متفاوت باشند',
+      validTimes
+    };
+  }
+
+  solveCountingTask(text) {
+    if (this.isClockCountingTask(text)) return this.solveDistinctDigits24Hour();
+    return null;
   }
 
   truthAssignments(names, predicate) {
