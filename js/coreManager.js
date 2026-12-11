@@ -2,7 +2,7 @@
 // This layer selects the execution path without claiming an action was performed.
 
 import { chooseSpecializedCore, getSpecializedCoreStatus, shaynSpecializedCores } from './shaynSpecializedCores.js?v=258';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=4';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC').toLocaleLowerCase()
