@@ -331,7 +331,26 @@ function getSpeechRecognition() {
   return voiceRecognition;
 }
 
-function primeSpeechSynthesis() { return false; }
+function primeSpeechSynthesis() {
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    synth.resume?.();
+    const unlock = new SpeechSynthesisUtterance('.');
+    unlock.lang = 'fa-IR';
+    unlock.volume = 0;
+    unlock.rate = 10;
+    unlock.pitch = 0.1;
+    unlock.onend = () => { try { synth.resume?.(); } catch (_) {} };
+    unlock.onerror = () => {};
+    synth.speak(unlock);
+    shaynTtsUnlocked = true;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 function openVoiceCallOverlay(status = 'در حال اتصال...') {
   const overlay = $('#voiceCallOverlay');
@@ -432,6 +451,7 @@ let shaynTtsUnlocked = false;
 
 function unlockShaynAudio() {
   try {
+    primeSpeechSynthesis();
     if (!shaynTtsAudio) {
       shaynTtsAudio = new Audio();
       shaynTtsAudio.preload = 'auto';
@@ -492,6 +512,8 @@ async function speakWithIndependentTts(text) {
   // اگر مدل TTS محلی هنوز نصب نیست، صدای مرورگر را با آماده‌سازی صریح صداها اجرا کن.
   if('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
     const synth=window.speechSynthesis;
+    if (!shaynTtsUnlocked) primeSpeechSynthesis();
+    synth.resume?.();
     const waitForVoices=()=>new Promise(resolve=>{
       const voices=synth.getVoices?.()||[];
       if(voices.length) return resolve(voices);
