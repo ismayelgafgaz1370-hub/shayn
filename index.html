@@ -565,7 +565,7 @@ try {
   <script type="module" src="js/shaynCapabilityHardeningCore.js?v=1"></script>
   <script type="module">
     window.ShaynVoiceModuleStatus={assets:'loading',engine:'loading'};
-    import('./js/shaynVoiceEngineCore.js?v=214-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
+    import('./js/shaynVoiceEngineCore.js?v=215-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
     import('./js/shaynLocalVoiceAssets.js?v=210-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
   </script>
   <script type="module" src="js/app.js?v=2255"></script>
