@@ -5,8 +5,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
-import { interfaceInputCore } from './interfaceInputCore.js?v=280';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=435';
+import { interfaceInputCore } from './interfaceInputCore.js?v=281';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=436';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -2326,13 +2326,23 @@ export class ShaynCore {
     }
     if (colloquialUnderstanding?.translateToCore && rawUserText) {
       const translated = colloquialUnderstanding.translateToCore(rawUserText);
+      // The semantic layer is authoritative for meaning. The old code kept the
+      // InterfaceInputCore's raw normalized text first, which silently discarded
+      // the deeper canonical interpretation. Preserve the original text separately.
       inputEnvelope = {
         ...inputEnvelope,
-        normalizedText: inputEnvelope.normalizedText || translated.canonicalText || rawUserText,
+        originalText: rawUserText,
+        normalizedText: translated.canonicalText || inputEnvelope.normalizedText || rawUserText,
         canonicalText: translated.canonicalText || inputEnvelope.canonicalText || rawUserText,
-        semanticInstruction: inputEnvelope.semanticInstruction || translated.semanticInstruction || '',
-        colloquialIntent: inputEnvelope.colloquialIntent || translated.intent || 'unknown',
-        colloquialConfidence: inputEnvelope.colloquialConfidence ?? translated.confidence ?? 0
+        semanticInstruction: [inputEnvelope.semanticInstruction, translated.semanticInstruction].filter(Boolean).join('\n'),
+        colloquialIntent: translated.intent || inputEnvelope.colloquialIntent || 'unknown',
+        colloquialConfidence: translated.confidence ?? inputEnvelope.colloquialConfidence ?? 0,
+        semanticEntities: translated.entities || inputEnvelope.semanticEntities || [],
+        speechAct: translated.speechAct || inputEnvelope.speechAct || 'statement',
+        reference: translated.reference || inputEnvelope.reference || null,
+        intentCandidates: translated.intentCandidates || inputEnvelope.intentCandidates || [],
+        needsClarification: !!translated.needsClarification,
+        meaningEnvelope: translated.meaningEnvelope || inputEnvelope.meaningEnvelope || null
       };
     }
     const userText = String(inputEnvelope?.normalizedText || rawUserText).trim();
