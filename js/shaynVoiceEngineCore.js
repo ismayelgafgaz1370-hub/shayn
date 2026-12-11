@@ -6,12 +6,23 @@ let speaking=false,listening=false,mediaStream=null,recognition=null;
 const history=[]; const now=()=>new Date().toISOString();
 function push(event,data={}){const item={event,...data,at:now()};history.push(item);if(history.length>100)history.shift();try{window.dispatchEvent(new CustomEvent('shayn:voice-engine',{detail:item}));}catch(_){}return item;}
 async function playSamples(result){
- const samples=result?.samples||result?.audio?.samples; const sampleRate=Number(result?.sampleRate||result?.audio?.sampleRate||24000);
+ const samples=result?.samples||result?.audio?.samples;
+ const sampleRate=Number(result?.sampleRate||result?.audio?.sampleRate||24000);
  if(!samples||!sampleRate)return{ok:false,error:'tts_audio_missing'};
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('web_audio_unavailable');
- const ctx=new AC();const data=ctx.createBuffer(1,samples.length,sampleRate);data.copyToChannel(Float32Array.from(samples),0);
+ const ctx=new AC();
+ // Keep the model's real sample rate; never resample by assuming AudioContext's rate.
+ const data=ctx.createBuffer(1,samples.length,sampleRate);
+ data.copyToChannel(Float32Array.from(samples),0);
+ const durationSec=samples.length/sampleRate;
+ try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic',{detail:{
+   sampleRate,samples:samples.length,durationSec,audioContextRate:ctx.sampleRate
+ }}));}catch(_){}
  const src=ctx.createBufferSource();src.buffer=data;src.connect(ctx.destination);
- await new Promise((resolve,reject)=>{src.onended=resolve;try{src.start();}catch(e){reject(e);}});await ctx.close().catch(()=>{});return{ok:true};
+ await ctx.resume().catch(()=>{});
+ await new Promise((resolve,reject)=>{src.onended=resolve;try{src.start(0);}catch(e){reject(e);}});
+ await ctx.close().catch(()=>{});
+ return{ok:true,sampleRate,samples:samples.length,durationSec,audioContextRate:ctx.sampleRate};
 }
 export const shaynVoiceEngineCore={
  version:VERSION,
