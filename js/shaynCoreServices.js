@@ -2504,7 +2504,7 @@ export class ShaynCore {
 
     // Shayn Core brain synthesis: combine internal knowledge/memory with live independent web evidence.
     // Cloud LLMs are not used on this path. The local Qwen brain is the final answer generator.
-    const localOfflineChatEnabled = false; // temporary test switch: offline local chat disabled
+    const localOfflineChatEnabled = true; // local Shayn brain is enabled; web is the fallback when confidence/evidence is insufficient
     if (intent === 'chat' && localOfflineChatEnabled) {
       try {
         const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=434');
@@ -2598,6 +2598,46 @@ export class ShaynCore {
         });
 
         const finalText = String(response?.text || response?.output || '').trim();
+        const needsWebFallback =
+          !finalText ||
+          /(?:نمی(?:‌| )?دانم|اطلاعات کافی ندارم|اطلاعاتی در دسترس نیست|نمی(?:‌| )?توانم پاسخ|پاسخ قطعی ندارم|اطمینان ندارم|نیاز به جستجو|باید جستجو کنم)/i.test(finalText);
+
+        // If the local brain cannot answer confidently, perform an independent live search
+        // and give the evidence back to the same Shayn brain for a second, evidence-grounded pass.
+        if (needsWebFallback && webCore?.search) {
+          try {
+            const fallbackLive = await webCore.search(userText, { max_results: 40 });
+            const fallbackEvidence = fallbackLive?.ok && Array.isArray(fallbackLive.results)
+              ? fallbackLive.results.slice(0, 16).map((r,i) =>
+                  '[نتیجه وب '+(i+1)+'] '+[r.title,r.description,r.content].filter(Boolean).join(' — ') +
+                  (r.publishedAt ? ' | تاریخ: '+r.publishedAt : '') +
+                  (r.source ? ' | منبع: '+r.source : '')
+                ).join('\n')
+              : '';
+            if (fallbackEvidence) {
+              const retry = await shaynLocalChatCore.generate([
+                { role:'system', content: system + '\nاگر پاسخ قبلی کافی نبود، اکنون فقط بر اساس شواهد وب زیر پاسخ دقیق و کامل بده. نتیجه جستجو را کپی نکن؛ تحلیل و جمع‌بندی کن. اگر شواهد کافی نیست، دقیقاً بگو چه چیزی مشخص نیست.' },
+                { role:'user', content: 'درخواست کاربر:\n'+userText+'\n\n=== شواهد وب برای بررسی دوباره ===\n'+fallbackEvidence }
+              ], {
+                max_new_tokens: 1800,
+                temperature: 0.42,
+                top_p: 0.88
+              });
+              const retryText = String(retry?.text || retry?.output || '').trim();
+              if (retryText) {
+                await this.rememberConversation('assistant', retryText, {
+                  type:'integrated_local_brain_web_fallback',
+                  webUsed:true,
+                  internalKnowledgeUsed:!!internalKnowledge
+                }).catch(()=>{});
+                return retryText;
+              }
+            }
+          } catch (fallbackError) {
+            console.warn('Independent web fallback unavailable:', fallbackError?.message || fallbackError);
+          }
+        }
+
         if (finalText) {
           await this.rememberConversation('assistant', finalText, {
             type:'integrated_local_brain',
