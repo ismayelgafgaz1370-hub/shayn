@@ -4,7 +4,7 @@
 // Weekly-reserve capacity is never consumed by the automatic image route.
 
 const STORAGE_KEY = 'shayn.gpu_pool.v6';
-const MAX_POOL_CONCURRENCY = 2;
+const MAX_POOL_CONCURRENCY = 12;
 const POOL_QUEUE_TIMEOUT_MS = 30_000;
 let activePoolJobs = 0;
 const poolWaiters = [];
@@ -15,8 +15,8 @@ const HEALTH_TTL_MS = 5 * 60_000;
 const QUARANTINE_MS = 10 * 60_000;
 const QUOTA_PAUSE_MS = 24 * 60 * 60_000;
 const MAX_FAILURES_BEFORE_QUARANTINE = 3;
-const MAX_ATTEMPTS = 8;
-const MAX_DISCOVERY_RESULTS_PER_TERM = 20;
+const MAX_ATTEMPTS = 12;
+const MAX_DISCOVERY_RESULTS_PER_TERM = 50;
 const DEFAULT_SIZE = 1024;
 const DEFAULT_STEPS = 9;
 let lastDiscoveryAt = 0;
@@ -194,7 +194,7 @@ function endpointFromInfo(info){
 async function discoverPublicZeroGpuImageWorkers(force=false){
   if(!force && now()-lastDiscoveryAt<DISCOVERY_TTL_MS) return 0;
   lastDiscoveryAt=now();
-  const terms=['z-image','image-generation','stable-diffusion','flux'];
+  const terms=['z-image','image-generation','stable-diffusion','stable-diffusion-xl','sdxl','flux','text-to-image','diffusion','image-synthesis'];
   const found=[];
   for(const term of terms){
     try{
@@ -349,43 +349,58 @@ function recordSuccess(w,elapsed){
 async function generateImage(prompt,options={}){
   await acquirePoolSlot();
   try{
-  reviveExpiredStates();
-  await discoverPublicZeroGpuImageWorkers().catch(()=>0);
-  const workers=rankedImageWorkers();
-  if(!workers.length) throw new Error('gpu_pool_no_available_free_image_worker');
-  const attempts=Math.min(workers.length,MAX_ATTEMPTS);
-  let lastError=null;
-  for(let i=0;i<attempts;i++){
-    const w=workers[i]; const started=now(); w.lastUsed=now(); w.status='busy'; save();
-    const job={id:'img-'+now().toString(36),workerId:w.id,providerId:w.providerId,prompt:String(prompt||''),createdAt:now(),status:'running'};
-    state.jobs.push(job); save();
-    try{
-      const payload=buildPayload(w,prompt,options);
-      const submit=await request(w.base+'/gradio_api/call'+w.api,{method:'POST',body:JSON.stringify(payload)},20000);
-      const eventId=submit?.event_id;
-      if(!eventId) throw new Error('gpu_no_event_id');
-      const result=await waitForResult(w,eventId);
-      const imageUrl=imageUrlFromResult(w,result);
-      if(!imageUrl) throw new Error('gpu_result_has_no_image_url');
-      await loadImage(imageUrl,15000);
-      const elapsed=now()-started;
-      recordSuccess(w,elapsed);
-      job.status='completed'; job.completedAt=now(); job.imageUrl=imageUrl; job.elapsedMs=elapsed; job.result=result; save();
-      return {ok:true,imageUrl,worker:{id:w.id,name:w.name,providerId:w.providerId,score:w.score},elapsedMs:elapsed,result};
-    }catch(error){
-      lastError=error; recordFailure(w,error);
-      job.status='failed'; job.error=String(error?.message||error); job.errorKind=classifyError(error); job.completedAt=now(); save();
+    reviveExpiredStates();
+    await discoverPublicZeroGpuImageWorkers().catch(()=>0);
+    const workers=rankedImageWorkers();
+    if(!workers.length) throw new Error('gpu_pool_no_available_free_image_worker');
+
+    // Fan-out: use multiple independent free ZeroGPU workers concurrently.
+    // GPUs are not combined into one inference; the first valid image wins, so
+    // latency can drop when one worker is queued or slow.
+    const candidates=workers.slice(0,Math.min(workers.length,MAX_ATTEMPTS));
+    const runOne=async(w)=>{
+      const started=now();
+      w.lastUsed=now(); w.status='busy'; save();
+      const job={id:'img-'+now().toString(36)+'-'+w.id,workerId:w.id,providerId:w.providerId,prompt:String(prompt||''),createdAt:now(),status:'running'};
+      state.jobs.push(job); save();
+      try{
+        const payload=buildPayload(w,prompt,options);
+        const submit=await request(w.base+'/gradio_api/call'+w.api,{method:'POST',body:JSON.stringify(payload)},20000);
+        const eventId=submit?.event_id;
+        if(!eventId) throw new Error('gpu_no_event_id');
+        const result=await waitForResult(w,eventId);
+        const imageUrl=imageUrlFromResult(w,result);
+        if(!imageUrl) throw new Error('gpu_result_has_no_image_url');
+        await loadImage(imageUrl,15000);
+        const elapsed=now()-started;
+        recordSuccess(w,elapsed);
+        job.status='completed'; job.completedAt=now(); job.imageUrl=imageUrl; job.elapsedMs=elapsed; job.result=result; save();
+        return {ok:true,imageUrl,worker:{id:w.id,name:w.name,providerId:w.providerId,score:w.score},elapsedMs:elapsed,result};
+      }catch(error){
+        recordFailure(w,error);
+        job.status='failed'; job.error=String(error?.message||error); job.errorKind=classifyError(error); job.completedAt=now(); save();
+        throw error;
+      }
+    };
+
+    let lastError=null;
+    const pending=candidates.map((w)=>runOne(w).catch(error=>{ lastError=error; return null; }));
+    while(pending.length){
+      const winner=await Promise.race(pending.map((p,i)=>p.then(v=>({i,v}))));
+      if(winner.v?.ok){
+        return {...winner.v, poolFanout:candidates.length, parallel:true};
+      }
+      pending.splice(winner.i,1);
     }
-  }
-  throw lastError||new Error('gpu_image_generation_failed');
+    throw lastError||new Error('gpu_image_generation_failed');
   } finally { releasePoolSlot(); }
 }
 function snapshot(){
   reviveExpiredStates();
   const ranked=rankWorkers(state.workers.slice());
   return {
-    version:6,localGpu:false,cloudOnly:true,
-    policy:{paidKeys:false,localGpu:false,weeklyReserveProtected:true,autoDiscovery:true,autoFailover:true,quotaAware:true,healthProbe:true,circuitBreaker:true,smartScheduler:true,concurrencyQueue:true},
+    version:7,localGpu:false,cloudOnly:true,
+    policy:{paidKeys:false,localGpu:false,weeklyReserveProtected:true,autoDiscovery:true,autoFailover:true,quotaAware:true,healthProbe:true,circuitBreaker:true,smartScheduler:true,concurrencyQueue:true,parallelFanout:true},
     providers:PROVIDERS.map(p=>({...p,registeredWorkers:state.workers.filter(w=>w.providerId===p.id).length})),
     workers:ranked.map(w=>({...w,eligible:workerReady(w),weeklyReserve:isWeeklyReserve(w)})),
     jobs:state.jobs.slice(-30).map(j=>({...j})),
@@ -394,6 +409,7 @@ function snapshot(){
       activePoolJobs,
       queuedPoolJobs:poolWaiters.length,
       maxPoolConcurrency:MAX_POOL_CONCURRENCY,
+      parallelFanoutMax:MAX_ATTEMPTS,
       workers:state.workers.length,
       onlineWorkers:state.workers.filter(w=>w.status==='online').length,
       usableWorkers:state.workers.filter(workerReady).length,
@@ -404,7 +420,7 @@ function snapshot(){
   };
 }
 const shaynGpuPoolManager={
-  version:6,
+  version:7,
   providers:()=>PROVIDERS.map(p=>({...p})),
   listWorkers:()=>state.workers.map(w=>({...w})),
   refreshWorkers,snapshot,generateImage,discoverPublicZeroGpuImageWorkers,rankWorkers,workerScore,
