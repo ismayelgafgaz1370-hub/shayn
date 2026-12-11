@@ -2504,7 +2504,8 @@ export class ShaynCore {
 
     // Shayn Core brain synthesis: combine internal knowledge/memory with live independent web evidence.
     // Cloud LLMs are not used on this path. The local Qwen brain is the final answer generator.
-    if (intent === 'chat') {
+    const localOfflineChatEnabled = false; // temporary test switch: offline local chat disabled
+    if (intent === 'chat' && localOfflineChatEnabled) {
       try {
         const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=434');
         const webCore = shaynIndependentSearchCore;
