@@ -1112,6 +1112,7 @@ function normalizeAssistantText(message) {
     .replace(/\uFFFD/g, '')
     .replace(/[□■◆◇★☆▪▫◼◻◾]/g, '');
   text = text
+    .replace(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|کاربرهسته\s+مترجم)[\s\S]*$/i, '')
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/(?:^|\n)[ \t]*#{7,}\s*/g, '\n')
