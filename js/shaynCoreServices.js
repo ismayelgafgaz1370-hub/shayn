@@ -5,8 +5,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
-import { interfaceInputCore } from './interfaceInputCore.js?v=279';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=434';
+import { interfaceInputCore } from './interfaceInputCore.js?v=280';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=435';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
