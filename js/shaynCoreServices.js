@@ -63,8 +63,9 @@ export class SelfCheckEngine {
       grok: !!getKey('shayn.grok_api_key'),
       webSearch: !!(getKey('shayn.tavily_api_key') || getKey('shayn.web_search_api_key')),
       imageGeneration: !!getKey('shayn.replicate_api_key'),
-      speech: 'speechSynthesis' in window,
-      speechRecognition: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+      localVoiceSTT: !!window.ShaynVoiceEngineCore?.status?.().localSTTReady,
+      localVoiceTTS: !!window.ShaynVoiceEngineCore?.status?.().localTTSReady,
+      browserSpeechDisabled: true,
       vision: !!navigator.mediaDevices?.getUserMedia,
       geolocation: !!navigator.geolocation,
       androidBridge: typeof window.ShaynAndroid !== 'undefined',
@@ -93,7 +94,7 @@ export class SelfCheckEngine {
     const weights = {
       storage: 8, indexedDb: 8, fetch: 8, offlineCache: 8,
       groq: 7, openai: 7, grok: 7, webSearch: 8, imageGeneration: 6,
-      speech: 5, speechRecognition: 5, vision: 5, geolocation: 3, androidBridge: 5,
+      localVoiceSTT: 5, localVoiceTTS: 5, vision: 5, geolocation: 3, androidBridge: 5,
       deviceTools: 4, capabilityHardening: 4, share: 2, clipboard: 2, notifications: 2
     };
     const total = Object.values(weights).reduce((a,b) => a+b, 0);
