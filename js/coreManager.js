@@ -77,6 +77,7 @@ export class ShaynCoreManager {
     const explicitAgent = AGENT_PATTERN.test(value);
     const veryHard = value.length > 500 && /(?:همزمان|چند مرحله|چند کار|زنجیره|پیچیده|سخت|از صفر تا صد)/.test(value) && /(?:بعدش|سپس|و بعد|همزمان|مرحله)/.test(value);
     const complex = value.length > 180 || COMPLEX_PATTERN.test(value);
+    const reasoningTask = this.reasoning.isReasoningTask(value);
     if (reasoningTask && !explicitAgent) {
       return { primary: CORE_TYPES.LOCAL, useAgent: false, agentFallback: veryHard, complex, reasoning: true, cloudAvailable: Boolean(cloudAvailable), cloudCount: Number(cloudCount) || 0, reason: 'مسیر استدلال داخلی شاین فعال است: گزاره‌ها، زنجیره استنتاج، حالت‌های ممکن، قیود و سازگاری پیش از پاسخ بررسی می‌شوند.' };
     }
