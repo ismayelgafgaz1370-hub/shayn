@@ -610,6 +610,7 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
         if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error));
         if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
         add('🧩 کد معیوب: '+window.ShaynVoiceDiagnostic.file+' → '+window.ShaynVoiceDiagnostic.symbol+' | مرحله: '+window.ShaynVoiceDiagnostic.stage);
+  if(typeof window.saveDiagnosticReport==='function') window.saveDiagnosticReport({level:window.ShaynVoiceDiagnostic.ok?'info':'error',title:'عیب‌یابی TTS محلی',message:'کد معیوب: '+window.ShaynVoiceDiagnostic.file+' → '+window.ShaynVoiceDiagnostic.symbol+' | مرحله: '+window.ShaynVoiceDiagnostic.stage+' | خطا: '+window.ShaynVoiceDiagnostic.error,section:'TTS محلی',file:window.ShaynVoiceDiagnostic.file,functionName:window.ShaynVoiceDiagnostic.symbol,cause:window.ShaynVoiceDiagnostic.error,context:{stage:window.ShaynVoiceDiagnostic.stage,details:window.ShaynVoiceDiagnostic.details}});
         if(!a) add('⚠️ وضعیت راه‌اندازی TTS هنوز از ماژول محلی دریافت نشده است.');
       }catch(e){
         window.ShaynVoiceDiagnostic={ok:false,error:String(e?.message||e),file:'index.html',symbol:'voice diagnostic runner',stage:'diagnostic_read'};
