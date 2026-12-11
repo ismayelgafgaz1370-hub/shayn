@@ -72,7 +72,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2238",
+            "version": "2239",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -149,6 +149,44 @@ jobs:
           test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.data"
           test -s "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js"
           find "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa" -type f -printf '%p %s bytes\\n' | sort
+
+      - name: Prepare Shayn local voice manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > voice-assets/manifest.json <<'JSON'
+          {
+            "version": "2239",
+            "runtime": "sherpa-onnx",
+            "runtimeVersion": "2.0.4",
+            "networkAllowedAtRuntime": false,
+            "strategy": "local-adaptive-multilingual",
+            "assets": {
+              "stt": {
+                "primaryMultilingual": "voice-assets/asr/whisper-small",
+                "streamingMultilingual": "voice-assets/asr/nemotron-560ms"
+              },
+              "tts": {
+                "persianEnglish": "voice-assets/tts/persian-matcha-khadijah",
+                "persianGeode": "voice-assets/tts/kokoro-fa",
+                "multilingual": "voice-assets/tts/supertonic-3"
+              },
+              "vad": {
+                "silero": "voice-assets/vad/silero_vad.onnx"
+              }
+            }
+          }
+          JSON
+          test -s voice-assets/vad/silero_vad.onnx
+          test -s voice-assets/manifest.json
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.js
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.wasm
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.data
+          test -s voice-assets/tts/kokoro-fa/model.onnx
+          test -s voice-assets/tts/kokoro-fa/voices.bin
+          test -s voice-assets/tts/kokoro-fa/tokens.txt
+          test -s voice-assets/tts/kokoro-fa/lexicon.txt
 
       - name: Stamp build version
         run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
