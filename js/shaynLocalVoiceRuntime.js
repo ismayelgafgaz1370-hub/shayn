@@ -1,14 +1,18 @@
 // Shayn Local Voice Runtime — strict local-only architecture.
 // STT: Whisper/Parakeet through sherpa-onnx. TTS: Kokoro through sherpa-onnx.
 // No network, browser speech engine, API key, or cloud fallback.
-const VERSION='1.0.0';
-const BACKENDS=Object.freeze({stt:['sherpa-onnx/whisper','sherpa-onnx/parakeet'],tts:['sherpa-onnx/kokoro']});
+const VERSION='1.1.0';
+const ASSET_MANIFEST='voice-assets/manifest.json';
+const BACKENDS=Object.freeze({stt:['sherpa-onnx/whisper'],tts:['sherpa-onnx/vits-piper-fa-haaniye'],vad:['sherpa-onnx/silero-vad']});
+let assetManifest=null;
 let stt=null,tts=null;
 const usable=x=>!!x&&typeof x.process==='function';
 const meta=x=>x?{name:x.name||'local-model',version:x.version||'unknown',ready:usable(x)}:null;
 export const shaynLocalVoiceRuntime={
  version:VERSION,
- architecture:{runtime:'sherpa-onnx',stt:['Whisper','Parakeet'],tts:['Kokoro'],vad:'Silero VAD (adapter slot)',enhancement:'DeepFilterNet/GTCRN (adapter slot)',execution:'local-only'},
+ architecture:{runtime:'sherpa-onnx',stt:['Whisper multilingual'],tts:['Piper/VITS Persian Haaniye'],vad:'Silero VAD',enhancement:'DeepFilterNet/GTCRN (adapter slot)',execution:'local-only'},
+ assets(){return assetManifest;},
+ async loadAssetManifest(){try{const r=await fetch(ASSET_MANIFEST,{cache:'no-store'});if(!r.ok)throw new Error('voice_asset_manifest_unavailable');assetManifest=await r.json();return{ok:true,manifest:assetManifest};}catch(error){assetManifest=null;return{ok:false,error:String(error?.message||error)};}},
  status(){return{version:VERSION,localOnly:true,networkAllowed:false,stt:meta(stt),tts:meta(tts),supportedBackends:BACKENDS,ready:usable(stt)&&usable(tts)};},
  registerSTT(model){if(!usable(model))return{ok:false,error:'invalid_stt_backend'};stt=model;return{ok:true,backend:meta(model)};},
  registerTTS(model){if(!usable(model))return{ok:false,error:'invalid_tts_backend'};tts=model;return{ok:true,backend:meta(model)};},
