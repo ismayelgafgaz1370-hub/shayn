@@ -26,7 +26,18 @@ async function createWorker(){
   const blob=new Blob([source],{type:'application/javascript'});
   const url=URL.createObjectURL(blob);
   try{
-    return new Worker(url);
+    const w = new Worker(url);
+    fetch(MODEL_DIR + '/voices.bin',{cache:'force-cache'})
+      .then(async r=>{
+        if(!r.ok) throw new Error('kokoro_voice_http_'+r.status);
+        const bytes=await r.arrayBuffer();
+        w.postMessage({type:'shayn-set-voices',bytes},[bytes]);
+      })
+      .catch(error=>{
+        lastError=String(error?.message||error);
+        try{w.postMessage({type:'shayn-set-voices-error',error:lastError});}catch(_){}
+      });
+    return w;
   }finally{
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
