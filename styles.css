@@ -94,6 +94,8 @@ ul {
 }
 
 /* لایه پس‌زمینه (scrim) */
+.scrim[hidden] { display: none !important; pointer-events: none !important; }
+
 .scrim {
   position: fixed;
   inset: 0;
