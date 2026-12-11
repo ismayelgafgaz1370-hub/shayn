@@ -2,6 +2,7 @@
 // This layer selects the execution path without claiming an action was performed.
 
 import { chooseSpecializedCore, getSpecializedCoreStatus, shaynSpecializedCores } from './shaynSpecializedCores.js?v=258';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=1';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC').toLocaleLowerCase()
@@ -17,7 +18,8 @@ const AGENT_PATTERN = /(?:ایجنت|عامل|agent|از ایجنت استفاد
 
 export class ShaynCoreManager {
   constructor() {
-    this.version = '1.3.0';
+    this.version = '1.4.0';
+    this.reasoning = shaynReasoningCore;
     this.types = [
       { id: CORE_TYPES.CLOUD, name: 'هسته ابری', description: 'پردازش با مدل‌های آنلاین و سرویس‌های ابری.' },
       { id: CORE_TYPES.LOCAL, name: 'هسته محلی', description: 'پردازش روی دستگاه و بدون وابستگی مستقیم به ابر.' },
@@ -29,6 +31,8 @@ export class ShaynCoreManager {
   }
   list() { return this.types.map(item => ({ ...item })); }
   specializedCores() { return getSpecializedCoreStatus(); }
+  reasoningStatus() { return this.reasoning.status(); }
+  isReasoningTask(text) { return this.reasoning.isReasoningTask(text); }
   getSpecializedCore(id) { return shaynSpecializedCores[id] || null; }
   isValidCoreType(id) { return this.types.some(item => item.id === id); }
 
@@ -51,16 +55,19 @@ export class ShaynCoreManager {
     const providers = Array.isArray(configuredProviders) ? configuredProviders : [];
     const simple = /^(?:سلام|درود|صبح بخیر|شب بخیر|خوبی|چطوری|چه خبر|سلام عشقم|مرسی|ممنون)(?:[!！؟?.,، ]*)$/i.test(value);
     const needsWeb = WEB_PATTERN.test(value);
+    const needsReasoning = this.reasoning.isReasoningTask(value);
     const complex = value.length > 180 || COMPLEX_PATTERN.test(value);
+    const reasoningTask = this.reasoning.isReasoningTask(value);
     const selection = this.choose(value, { cloudAvailable, cloudCount });
     const steps = [];
+    if (needsReasoning) steps.push({ tier: 'reasoning-core', reason: 'هسته استدلال شاین قبل از پاسخ، منطق گزاره‌ای، زنجیره استدلال، بررسی حالت‌ها و قیود را اعمال می‌کند.' });
     if (selection.primary === CORE_TYPES.SPECIALIZED) steps.push({ tier: 'specialized-core', core: selection.core, reason: 'ابتدا هسته تخصصی خود شاین اجرا می‌شود.' });
     else steps.push({ tier: 'local-core', reason: 'هسته محلی شاین همیشه اولین مسیر اجرای درخواست عادی است.' });
     if (needsWeb) steps.push({ tier: 'local-web', reason: 'درخواست داده زنده است؛ ابتدا مسیر جستجوی داخلی شاین امتحان می‌شود.' });
     if (providers.length) steps.push({ tier: 'cloud-ranked', reason: 'فقط در صورت نیاز یا ناتوانی مسیر داخلی، موتورهای دارای کلید رتبه‌بندی می‌شوند.' });
     if (selection.agentFallback) steps.push({ tier: 'agent-fallback', reason: 'ایجنت فقط پس از ناتوانی هسته شاین و برای کار پیچیده فعال می‌شود.' });
     steps.push({ tier: 'local-fallback', reason: 'در صورت شکست مسیرهای بالاتر، پاسخ محلی امن باقی می‌ماند.' });
-    return { simple, complex, needsWeb, selected: selection, steps, configuredProviderCount: providers.length };
+    return { simple, complex, needsWeb, needsReasoning, selected: selection, steps, configuredProviderCount: providers.length };
   }
 
   choose(text, { cloudAvailable = false, cloudCount = 0 } = {}) {
@@ -70,6 +77,9 @@ export class ShaynCoreManager {
     const explicitAgent = AGENT_PATTERN.test(value);
     const veryHard = value.length > 500 && /(?:همزمان|چند مرحله|چند کار|زنجیره|پیچیده|سخت|از صفر تا صد)/.test(value) && /(?:بعدش|سپس|و بعد|همزمان|مرحله)/.test(value);
     const complex = value.length > 180 || COMPLEX_PATTERN.test(value);
+    if (reasoningTask && !explicitAgent) {
+      return { primary: CORE_TYPES.LOCAL, useAgent: false, agentFallback: veryHard, complex, reasoning: true, cloudAvailable: Boolean(cloudAvailable), cloudCount: Number(cloudCount) || 0, reason: 'مسیر استدلال داخلی شاین فعال است: گزاره‌ها، زنجیره استنتاج، حالت‌های ممکن، قیود و سازگاری پیش از پاسخ بررسی می‌شوند.' };
+    }
     if (explicitAgent) return { primary: CORE_TYPES.AGENT, useAgent: true, agentFallback: false, reason: 'کاربر صریحاً ایجنت را خواسته است.' };
     if (mediaRequest) {
       const core = shaynSpecializedCores[mediaCore] ? mediaCore : 'chat';
@@ -80,7 +90,7 @@ export class ShaynCoreManager {
 
   status() {
     const specialized = this.specializedCores();
-    return { version: this.version, cores: this.list(), specializedCores: specialized, count: this.types.length, specializedCount: specialized.length };
+    return { version: this.version, reasoning: this.reasoning.status(), cores: this.list(), specializedCores: specialized, count: this.types.length, specializedCount: specialized.length };
   }
 }
 
@@ -93,6 +103,8 @@ if (typeof window !== 'undefined') {
     executionPlan: (text, options) => shaynCoreManager.executionPlan(text, options),
     status: () => shaynCoreManager.status(),
     specializedCores: () => shaynCoreManager.specializedCores(),
+    reasoningStatus: () => shaynCoreManager.reasoningStatus(),
+    isReasoningTask: (text) => shaynCoreManager.isReasoningTask(text),
     getSpecializedCore: (id) => shaynCoreManager.getSpecializedCore(id),
     isValidCoreType: (id) => shaynCoreManager.isValidCoreType(id)
   };
