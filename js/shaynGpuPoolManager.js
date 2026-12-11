@@ -1,9 +1,13 @@
-// Shayn Cloud GPU Pool Manager v5
+// Shayn Cloud GPU Pool Manager v6
 // Cloud-only. Free/public capacity only. No local GPU, paid API key, quota bypass, or ToS bypass.
 // Scheduler priorities: quota safety -> availability -> queue -> measured speed -> success rate.
 // Weekly-reserve capacity is never consumed by the automatic image route.
 
-const STORAGE_KEY = 'shayn.gpu_pool.v5';
+const STORAGE_KEY = 'shayn.gpu_pool.v6';
+const MAX_POOL_CONCURRENCY = 2;
+const POOL_QUEUE_TIMEOUT_MS = 30_000;
+let activePoolJobs = 0;
+const poolWaiters = [];
 const JOB_TIMEOUT_MS = 15 * 60_000;
 const COOLDOWN_MS = 15_000;
 const DISCOVERY_TTL_MS = 30 * 60_000;
@@ -86,10 +90,23 @@ function isQuotaPaused(w){
   }
   return Boolean(w.quotaExhausted);
 }
+async function acquirePoolSlot(){
+  if(activePoolJobs < MAX_POOL_CONCURRENCY){ activePoolJobs++; return; }
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{ const i=poolWaiters.indexOf(waiter); if(i>=0) poolWaiters.splice(i,1); reject(new Error('gpu_pool_queue_timeout')); },POOL_QUEUE_TIMEOUT_MS);
+    const waiter=()=>{ clearTimeout(timer); activePoolJobs++; resolve(); };
+    poolWaiters.push(waiter);
+  });
+}
+function releasePoolSlot(){
+  activePoolJobs=Math.max(0,activePoolJobs-1);
+  const next=poolWaiters.shift();
+  if(next) next();
+}
 function workerReady(w){
   if(!w || isWeeklyReserve(w) || isQuotaPaused(w)) return false;
-  return w.status!=='offline' && w.status!=='busy' && now()-Number(w.lastUsed||0)>=COOLDOWN_MS &&
-    now()>=Number(w.quarantinedUntil||0);
+  return w.status!=='offline' && w.status!=='busy' && w.status!=='cooldown' && now()-Number(w.lastUsed||0)>=COOLDOWN_MS &&
+    now()>=Number(w.quarantinedUntil||0) && now()>=Number(w.cooldownUntil||0);
 }
 function workerScore(w){
   const total=Number(w.totalJobs||0);
@@ -102,7 +119,9 @@ function workerScore(w){
   const health=w.status==='online'?100:w.status==='busy'?75:50;
   const quota=Number.isFinite(Number(w.quotaRemainingSec))?Math.min(100,Number(w.quotaRemainingSec)/3):70;
   const benchmark=Number.isFinite(Number(w.benchmarkMs))&&Number(w.benchmarkMs)>0?Math.max(0,100-Math.min(Number(w.benchmarkMs)/100,100)):50;
-  return Math.round((quota*.20)+(successRate*100*.30)+(latencyScore*.15)+(queueScore*.10)+(health*.10)+(benchmark*.15)-failPenalty);
+  const capacityPenalty=Number(w.capacityFailures||0)*8;
+  const cooldownPenalty=Number(w.cooldownUntil||0)>now()?20:0;
+  return Math.round((quota*.20)+(successRate*100*.30)+(latencyScore*.15)+(queueScore*.10)+(health*.10)+(benchmark*.15)-failPenalty-capacityPenalty-cooldownPenalty);
 }
 function rankWorkers(workers){
   return workers.map(w=>{w.score=workerScore(w);return w;}).sort((a,b)=>
@@ -126,6 +145,7 @@ function pauseForQuota(w,reason='quota'){
 function reviveExpiredStates(){
   for(const w of state.workers){
     if(w.quarantinedUntil && now()>=Number(w.quarantinedUntil)) w.quarantinedUntil=0;
+    if(w.cooldownUntil && now()>=Number(w.cooldownUntil)){ w.cooldownUntil=0; if(w.status==='cooldown') w.status='unknown'; }
     if(w.quotaExhausted && ((w.quotaResetAt&&now()>=new Date(w.quotaResetAt).getTime())||(!w.quotaResetAt&&now()>=Number(w.quotaRecheckAt||0)))){
       w.quotaExhausted=false; w.pausedReason=''; w.quotaRecheckAt=0; w.quotaResetAt=null; w.status='unknown';
     }
@@ -145,7 +165,7 @@ async function request(url,options={},timeout=8000){
 async function fetchJson(url,timeout=9000){
   return request(url,{method:'GET',headers:{Accept:'application/json'}},timeout);
 }
-async function healthCheck(w){
+async function healthCheck(w, options={}){
   reviveExpiredStates();
   if(isWeeklyReserve(w)||isQuotaPaused(w)) return false;
   const started=now();
@@ -153,10 +173,13 @@ async function healthCheck(w){
     const info=await fetchJson(w.base+'/gradio_api/info',9000);
     const raw=JSON.stringify(info||{}).toLowerCase();
     if(!raw.includes('gradio')) throw new Error('not_gradio_api');
-    w.status='online'; w.latencyMs=now()-started; w.lastHealthAt=now(); w.lastError=''; w.score=workerScore(w);
+    const endpoint=endpointFromInfo(info);
+    if(!endpoint) throw new Error('image_endpoint_unavailable');
+    w.healthProbe={ok:true,endpoint:String(endpoint.api_name||endpoint.name||''),at:now()};
+    w.status='online'; w.latencyMs=now()-started; w.lastHealthAt=now(); w.lastError=''; w.capacityFailures=0; w.cooldownUntil=0; w.score=workerScore(w);
     return true;
   }catch(e){
-    w.status='offline'; w.latencyMs=now()-started; w.lastHealthAt=now(); w.lastError=String(e?.message||e); w.score=workerScore(w);
+    w.status='offline'; w.latencyMs=now()-started; w.lastHealthAt=now(); w.healthProbe={ok:false,at:now()}; w.lastError=String(e?.message||e); w.score=workerScore(w);
     return false;
   }
 }
@@ -313,6 +336,7 @@ function recordFailure(w,error){
   w.failures=Number(w.failures||0)+1; w.totalJobs=Number(w.totalJobs||0)+1;
   w.lastError=String(error?.message||error); w.lastErrorKind=kind;
   if(kind==='quota') pauseForQuota(w,'quota_exhausted');
+  else if(kind==='capacity'){ w.capacityFailures=Number(w.capacityFailures||0)+1; w.cooldownUntil=now()+Math.min(120000,15000*Math.max(1,w.capacityFailures)); w.status='cooldown'; }
   else if(w.failures>=MAX_FAILURES_BEFORE_QUARANTINE){w.quarantinedUntil=now()+QUARANTINE_MS;w.status='quarantined';}
   else w.status='offline';
   w.score=workerScore(w); save();
@@ -323,6 +347,8 @@ function recordSuccess(w,elapsed){
   w.queueMs=0; w.lastError=''; w.lastErrorKind=''; w.score=workerScore(w); save();
 }
 async function generateImage(prompt,options={}){
+  await acquirePoolSlot();
+  try{
   reviveExpiredStates();
   await discoverPublicZeroGpuImageWorkers().catch(()=>0);
   const workers=rankedImageWorkers();
@@ -352,18 +378,22 @@ async function generateImage(prompt,options={}){
     }
   }
   throw lastError||new Error('gpu_image_generation_failed');
+  } finally { releasePoolSlot(); }
 }
 function snapshot(){
   reviveExpiredStates();
   const ranked=rankWorkers(state.workers.slice());
   return {
-    version:5,localGpu:false,cloudOnly:true,
-    policy:{paidKeys:false,localGpu:false,weeklyReserveProtected:true,autoDiscovery:true,autoFailover:true,quotaAware:true},
+    version:6,localGpu:false,cloudOnly:true,
+    policy:{paidKeys:false,localGpu:false,weeklyReserveProtected:true,autoDiscovery:true,autoFailover:true,quotaAware:true,healthProbe:true,circuitBreaker:true,smartScheduler:true,concurrencyQueue:true},
     providers:PROVIDERS.map(p=>({...p,registeredWorkers:state.workers.filter(w=>w.providerId===p.id).length})),
     workers:ranked.map(w=>({...w,eligible:workerReady(w),weeklyReserve:isWeeklyReserve(w)})),
     jobs:state.jobs.slice(-30).map(j=>({...j})),
     totals:{
       topWorkers:ranked.filter(w=>workerReady(w)).slice(0,5).map(w=>({id:w.id,name:w.name,score:w.score,status:w.status,latencyMs:w.latencyMs,failures:w.failures,quotaRemainingSec:w.quotaRemainingSec})),
+      activePoolJobs,
+      queuedPoolJobs:poolWaiters.length,
+      maxPoolConcurrency:MAX_POOL_CONCURRENCY,
       workers:state.workers.length,
       onlineWorkers:state.workers.filter(w=>w.status==='online').length,
       usableWorkers:state.workers.filter(workerReady).length,
@@ -374,7 +404,7 @@ function snapshot(){
   };
 }
 const shaynGpuPoolManager={
-  version:5,
+  version:6,
   providers:()=>PROVIDERS.map(p=>({...p})),
   listWorkers:()=>state.workers.map(w=>({...w})),
   refreshWorkers,snapshot,generateImage,discoverPublicZeroGpuImageWorkers,rankWorkers,workerScore,
