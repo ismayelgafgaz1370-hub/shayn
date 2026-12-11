@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2218",
+            "version": "2219",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -113,7 +113,7 @@ jobs:
           # visibility does not expose the declaration reliably. Force-include the
           # C standard header for every translation unit in this local WASM build.
           cd /tmp/sherpa-onnx
-          export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h"
+          export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h -include stdint.h"
           ./build-wasm-simd-tts.sh
           rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
           mkdir -p "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
