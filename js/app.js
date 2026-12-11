@@ -500,6 +500,19 @@ async function speakWithIndependentTts(text) {
   const value=String(text||'').replace(/\s+/g,' ').trim();
   if(!value) return false;
 
+  // در نسخه اندرویدی شاین، از موتور native Android TTS استفاده کن؛ این مسیر مستقل از Web Speech است.
+  const nativeTts=window.ShaynAndroid;
+  if(nativeTts?.speakText && nativeTts?.isTtsAvailable) {
+    try {
+      if(nativeTts.isTtsAvailable()) {
+        const gender=localStorage.getItem('shayn.voice_gender') || 'female';
+        if(nativeTts.speakText(value,gender)) return true;
+      }
+    } catch(error) {
+      console.warn('Shayn native Android TTS unavailable:',error);
+    }
+  }
+
   // اولویت مطلق با TTS مستقل هسته یک شاین.
   const engine=window.ShaynVoiceEngineCore;
   if(engine?.speak) {
