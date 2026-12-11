@@ -7,14 +7,72 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import java.util.Locale
+import android.os.Handler
+import android.os.Looper
 
 class ShaynNativeBridge(private val context: Context) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var ttsReady = false
+    private var tts: TextToSpeech? = null
+
+    init {
+        mainHandler.post {
+            tts = TextToSpeech(context.applicationContext) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                if (ttsReady) {
+                    try { tts?.language = Locale("fa", "IR") } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+
     private val prefs = context.getSharedPreferences("shayn_device_control", Context.MODE_PRIVATE)
 
     private fun enabled(): Boolean = prefs.getBoolean("enabled", false)
 
     @JavascriptInterface
     fun isDeviceControlEnabled(): Boolean = enabled()
+    @JavascriptInterface
+    fun isTtsAvailable(): Boolean = ttsReady
+
+    @JavascriptInterface
+    fun speakText(text: String, gender: String = "female"): Boolean {
+        val value = text.trim()
+        if (value.isEmpty()) return false
+        mainHandler.post {
+            try {
+                val engine = tts ?: return@post
+                if (!ttsReady) return@post
+                engine.language = Locale("fa", "IR")
+                val voices = engine.voices ?: emptySet<Voice>()
+                val preferred = voices.firstOrNull { v ->
+                    val n = v.name.lowercase(Locale.ROOT)
+                    val fa = v.locale.language.equals("fa", true) || v.locale.language.equals("per", true)
+                    val genderMatch = if (gender.equals("male", true))
+                        n.contains("male") || n.contains("man") || n.contains("m1") || n.contains("m2")
+                    else
+                        n.contains("female") || n.contains("woman") || n.contains("f1") || n.contains("f2")
+                    fa && genderMatch
+                } ?: voices.firstOrNull { v ->
+                    v.locale.language.equals("fa", true) || v.locale.language.equals("per", true)
+                }
+                if (preferred != null) engine.voice = preferred
+                engine.stop()
+                engine.speak(value, TextToSpeech.QUEUE_FLUSH, null, "shayn-tts")
+            } catch (_: Exception) {}
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking(): Boolean {
+        mainHandler.post { try { tts?.stop() } catch (_: Exception) {} }
+        return true
+    }
+
 
     @JavascriptInterface
     fun setDeviceControlEnabled(value: Boolean): Boolean {
@@ -139,6 +197,14 @@ class ShaynNativeBridge(private val context: Context) {
         val pm = context.packageManager
         return pm.getInstalledApplications(0).joinToString(prefix = "[", postfix = "]") { app ->
             "{\"package\":\"" + app.packageName + "\",\"label\":\"" + pm.getApplicationLabel(app) + "\"}"
+        }
+    }
+
+    fun shutdownTts() {
+        mainHandler.post {
+            try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
+            tts = null
+            ttsReady = false
         }
     }
 }
