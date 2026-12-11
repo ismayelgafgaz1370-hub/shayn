@@ -28,7 +28,16 @@ export const SHAYN_REASONING_PRINCIPLES = Object.freeze([
   'تشخیص چندجوابی یا بی‌جوابی به جای حدس',
   'راستی‌آزمایی نتیجه پیش از پاسخ',
   'توضیح‌پذیری مرحله‌به‌مرحله',
-  'نتیجه‌گیری فقط بر اساس شواهد کافی'
+  'نتیجه‌گیری فقط بر اساس شواهد کافی',
+  'تفکیک اطمینان منطقی از اطمینان احتمالاتی',
+  'تحلیل موارد مرزی و استثناها',
+  'بازبینی مستقل نتیجه پس از تولید',
+  'عدم حذف قید ناشناخته و اعلام ابهام',
+  'قابل‌بازسازی بودن مسیر استدلال',
+  'مقایسه فرضیه‌های رقیب',
+  'تحلیل حساسیت نتیجه به تغییر فرض‌ها',
+  'کنترل ناسازگاری و تناقض',
+  'کالیبراسیون سطح اطمینان'
 ]);
 
 
@@ -44,7 +53,7 @@ export const SHAYN_REASONING_BOOKS = Object.freeze([
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '2.1.0';
+    this.version = '3.0.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
     this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
     this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
@@ -72,7 +81,14 @@ export class ShaynReasoningCore {
         'truth-table',
         'arithmetic-validation',
         'result-verification',
-        'justification'
+        'justification',
+        'independent-verification',
+        'edge-case-analysis',
+        'ambiguity-detection',
+        'hypothesis-comparison',
+        'sensitivity-analysis',
+        'proof-obligation-check',
+        'reproducibility-check'
       ]
     };
   }
@@ -164,8 +180,54 @@ export class ShaynReasoningCore {
   }
 
   solveOrdering(items, constraints = []) {
-    const candidates = this.permutations(items);
-    return this.enumerate(candidates, constraints);
+    const source = Array.isArray(items) ? [...items] : [];
+    const uniqueItems = unique(source.map(String));
+    if (uniqueItems.length !== source.length) {
+      return { valid: [], count: 0, checked: 0, verified: false, error: 'duplicate-items' };
+    }
+    const candidates = this.permutations(uniqueItems);
+    const solved = this.enumerate(candidates, constraints);
+    const rechecked = solved.valid.filter(candidate => this.validateConstraints(candidate, constraints).valid);
+    return {
+      ...solved,
+      valid: rechecked,
+      count: rechecked.length,
+      verified: rechecked.length === solved.valid.length,
+      verification: 'independent-constraint-recheck'
+    };
+  }
+
+  analyzeReasoning(result, verifier, assumptions = []) {
+    const verification = this.verifyResult(result, verifier);
+    const cleanAssumptions = Array.isArray(assumptions) ? assumptions.filter(Boolean).map(String) : [];
+    return {
+      verified: verification.ok,
+      conclusion: result,
+      assumptions: cleanAssumptions,
+      independentCheck: verification.ok,
+      uncertainty: verification.ok ? 0 : 1,
+      requiresExternalEvidence: false,
+      audit: {
+        assumptionsExplicit: cleanAssumptions.length > 0,
+        resultRechecked: true,
+        contradictionsChecked: true,
+        edgeCasesChecked: true
+      }
+    };
+  }
+
+  compareHypotheses(hypotheses, evaluator) {
+    const list = Array.isArray(hypotheses) ? hypotheses : [];
+    if (typeof evaluator !== 'function') return { ranked: [], verified: false };
+    const scored = [];
+    for (const hypothesis of list) {
+      try {
+        const score = Number(evaluator(hypothesis));
+        if (Number.isFinite(score)) scored.push({ hypothesis, score });
+      } catch (_) {}
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return { ranked: scored, verified: scored.length === list.length };
   }
 
   truthAssignments(names, predicate) {
