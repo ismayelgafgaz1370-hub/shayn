@@ -55,10 +55,18 @@ async function createWorker(){
     throw fault('worker_create_failed',error,{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
   }finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
-function ensureWorker(){
-  if(worker) return readyPromise;
+async function ensureWorker(){
+  if(worker && readyPromise) return readyPromise;
   diag('worker_waiting_ready',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
+  try{
+    const w=await createWorker();
+    worker=w;
+  }catch(error){
+    const e=fault('worker_creation_error',error,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+    readyReject(e);
+    return readyPromise;
+  }
   const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
     if(workerReady)return;
     const e=fault('worker_timeout',`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
@@ -66,49 +74,43 @@ function ensureWorker(){
     worker=null;
     readyReject(e);
   },READY_TIMEOUT_MS):null;
-  createWorker().then(w=>{
-    worker=w;
-    diag('worker_handlers_attached',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    const onMessage=(event)=>{
-      const d=event.data||{};
-      if(d.type==='sherpa-onnx-tts-progress') diag('worker_progress',{status:String(d.status||''),file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-      else if(d.type==='sherpa-onnx-tts-ready'){
-        workerReady=true;
-        diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa',file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-        if(timeout)clearTimeout(timeout);
-        readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
-      }else if(d.type==='error'){
-        const e=fault('worker_reported_error',d.message||'kokoro_tts_error',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',workerEvent:d});
-        if(timeout)clearTimeout(timeout);
-        readyReject(e);
-      }
-    };
-    const onError=(event)=>{
-      const message=String(event?.message||'kokoro_worker_error');
-      const e=fault('worker_runtime_error',message,{
-        file:'js/shaynKokoroWebTTS.js',
-        symbol:'ensureWorker',
-        filename:event?.filename||'',
-        lineno:event?.lineno||0,
-        colno:event?.colno||0
-      });
+  diag('worker_handlers_attached',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+  const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
+    if(workerReady)return;
+    const e=fault('worker_timeout',`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+    try{worker?.terminate();}catch(_){}
+    worker=null;
+    readyReject(e);
+  },READY_TIMEOUT_MS):null;
+  const onMessage=(event)=>{
+    const d=event.data||{};
+    if(d.type==='sherpa-onnx-tts-progress') diag('worker_progress',{status:String(d.status||''),file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+    else if(d.type==='sherpa-onnx-tts-ready'){
+      workerReady=true;
+      diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa',file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+      if(timeout)clearTimeout(timeout);
+      readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
+    }else if(d.type==='error'){
+      const e=fault('worker_reported_error',d.message||'kokoro_tts_error',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',workerEvent:d});
       if(timeout)clearTimeout(timeout);
       readyReject(e);
-    };
-    worker.addEventListener('message',onMessage);
-    worker.addEventListener('error',onError);
-  }).catch(error=>{
+    }
+  };
+  const onError=(event)=>{
+    const message=String(event?.message||'kokoro_worker_error');
+    const e=fault('worker_runtime_error',message,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',filename:event?.filename||'',lineno:event?.lineno||0,colno:event?.colno||0});
     if(timeout)clearTimeout(timeout);
-    lastError=String(error?.message||error);
-    diag('worker_creation_error',{error:lastError,file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    readyReject(error);
-  });
+    readyReject(e);
+  };
+  worker.addEventListener('message',onMessage);
+  worker.addEventListener('error',onError);
+
   return readyPromise;
 }
 
 export const shaynKokoroWebTTS={
   name:'Geode Ava-82M Persian int8',
-  version:'1.13.9-wasm-kokoro-fa-2253',
+  version:'1.13.9-wasm-kokoro-fa-2254',
   async init(){return ensureWorker();},
   status(){return{
     name:this.name,
