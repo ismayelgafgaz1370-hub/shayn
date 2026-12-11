@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="207" />
+  <meta name="shayn-build" content="208" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -563,9 +563,9 @@ try {
 <script type="module" src="js/shaynCommerceCore.js?v=1"></script>
   <script type="module" src="js/shaynDeviceToolRegistry.js?v=2"></script>
   <script type="module" src="js/shaynCapabilityHardeningCore.js?v=1"></script>
-  <script type="module" src="js/shaynLocalVoiceAssets.js?v=2258"></script>
-  <script type="module" src="js/shaynVoiceEngineCore.js?v=2256"></script>
-  <script type="module" src="js/app.js?v=2254"></script>
+  <script type="module" src="js/shaynLocalVoiceAssets.js?v=2259"></script>
+  <script type="module" src="js/shaynVoiceEngineCore.js?v=2257"></script>
+  <script type="module" src="js/app.js?v=2255"></script>
   <script type="module" src="js/walletSecurity.js"></script>
 <script>
   try {
@@ -582,7 +582,19 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
       const add=(s)=>{if(!box)return;const d=document.createElement('div');d.className='msg msg--assistant';d.innerHTML='<div class="msg__bubble" dir="auto" style="white-space:pre-wrap">'+s.replace(/</g,'&lt;')+'</div>';box.appendChild(d);box.scrollTop=box.scrollHeight;};
       add('🔎 شاین: عیب‌یابی صوتی را شروع کردم...');
       let engine=window.ShaynVoiceEngineCore;
-      if(!engine){add('❌ مشکل پیدا شد: هسته صوتی ۱ هنوز بارگذاری نشده است.');return;}
+      if(!engine){
+        let moduleError=window.ShaynVoiceModuleError||null;
+        if(!moduleError){
+          await new Promise(r=>setTimeout(r,1500));
+          engine=window.ShaynVoiceEngineCore;
+        }
+        if(!engine){
+          add('❌ هسته صوتی ۱ بارگذاری نشد.');
+          if(moduleError) add('🧩 خطای واقعی ماژول: '+moduleError.file+' | '+moduleError.error);
+          else add('🧩 خطای واقعی ماژول هنوز ثبت نشده است؛ نسخه/کش یا خطای import بررسی شود.');
+          return;
+        }
+      }
       let st=null;try{st=engine.status();}catch(e){add('❌ مشکل پیدا شد: هسته صوتی خطا می‌دهد: '+(e.message||e));return;}
       add((st.core1Connected?'✅':'❌')+' هسته ۱: '+(st.core1Connected?'متصل':'قطع'));
       add((st.localTTSReady?'✅':'⚠️')+' TTS: '+(st.localTTSReady?'مدل واقعی موجود است':'مدل واقعی موجود نیست؛ صدای آزمایشی هسته استفاده می‌شود'));
