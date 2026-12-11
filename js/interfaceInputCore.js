@@ -39,6 +39,51 @@ const PERSIAN_LANGUAGE_RULES = [
   'اصل امانت: متن اصلی کاربر حفظ شود و normalizedText فقط نمایش استانداردشده برای فهم هسته باشد.'
 ];
 
+const INPUT_UNDERSTANDING_RULES = [
+  'معنای جمله بر ظاهر واژه‌ها مقدم است؛ محاوره، زبان شکسته و زبان رسمی به معنای واقعی تفسیر شوند.',
+  'بافت برای فهم «این»، «اون»، «همونو»، «قبلی»، «همین» و ضمیرها در نظر گرفته شود.',
+  'پرسش، درخواست، دستور، پیشنهاد، اعتراض، اصلاح، تأیید، رد و بیان نظر تفکیک شوند.',
+  'نیت، موضوع، هدف، عمل مورد انتظار، خروجی مورد انتظار و محدودیت‌ها جداگانه تشخیص داده شوند.',
+  'لحن و سبک تشخیص داده شوند، اما هیچ سبک یا لحنی به کاربر تحمیل نشود.',
+  'استعاره، تشبیه، کنایه، طعنه، طنز، مجاز، اغراق، ضرب‌المثل، شعر و زبان نمادین با بافت تفسیر شوند.',
+  'ساختار انشا و نگارش از نظر موضوع، مخاطب، هدف، انسجام، پیوستگی و ترتیب ایده‌ها فهم شود.',
+  'درخواست ویرایش، بازنویسی، خلاصه‌سازی، گسترش یا تغییر لحن به‌عنوان نوع درخواست تشخیص داده شود؛ بدون تولید متن در این لایه.',
+  'اصلاح بعدی کاربر بر برداشت قبلی اولویت دارد.',
+  'شرط‌ها و محدودیت‌هایی مانند «فقط»، «حتماً»، «نباید»، «بدون»، «قبل از»، «بعد از»، «اگر» و «مگر» حفظ شوند.',
+  'نام، عدد، تاریخ، واحد، فرمول، کد، اصطلاح تخصصی و نقل‌قول در فهم ورودی تغییر معنایی پیدا نکنند.',
+  'اطلاعاتی که در ورودی وجود ندارد حدس زده نشود.'
+];
+
+function analyzeInputUnderstanding(originalText, classification, semanticAnalysis, context = {}) {
+  const text = String(originalText || '');
+  const previous = Array.isArray(context.previousMessages)
+    ? context.previousMessages.map(x => String(x?.content ?? x ?? '')).join('\n')
+    : String(context.previousText || '');
+  const questionType = /(?:چرا|چطور|چگونه|چه زمانی|کجا|کی|کدام|چند|چه کسی|چیست|چیه)\b/i.test(text) || /[؟?]\s*$/.test(text)
+    ? 'question' : 'non_question';
+  const speechAct =
+    /(?:لطفاً|لطفا|بده|بیار|بساز|درست کن|انجام بده|چک کن|بررسی کن)\b/i.test(text) ? 'request_or_command' :
+    /(?:منظورم|یعنی|نه[،,]?)/i.test(text) ? 'correction_or_update' :
+    questionType === 'question' ? 'question' : 'statement';
+  const constraints = [];
+  for (const [label, pattern] of [
+    ['فقط', /\bفقط\b/i], ['حتماً', /\b(?:حتماً|حتما)\b/i], ['نباید', /\bنباید\b/i],
+    ['بدون', /\bبدون\b/i], ['قبل از', /\bقبل\s+از\b/i], ['بعد از', /\bبعد\s+از\b/i],
+    ['اگر', /\bاگر\b/i], ['مگر', /\bمگر\b/i], ['تا وقتی', /\bتا\s+وقتی\b/i]
+  ]) if (pattern.test(text)) constraints.push(label);
+  const register =
+    /(?:محترم|خواهشمندم)/i.test(text) ? 'رسمی' :
+    /(?:داداش|رفیق|عشقم|بابا|خب|آره|اره|چیکار|میخوام|می‌خوام)/i.test(text) ? 'محاوره‌ای' :
+    /(?:اثبات|همیلتونی|انتگرال|الگوریتم|معادله|فیزیک|ریاضی)/i.test(text) ? 'علمی/فنی' : 'خنثی';
+  return {
+    questionType, speechAct, register,
+    writingIntent: /(?:بازنویسی|ویرایش|اصلاح نگارشی|غلط‌گیری|غلط گیری|خلاصه|گسترش|ساده‌تر|رسمی‌تر|محاوره‌ای‌تر)/i.test(text) ? 'writing_task' : 'none',
+    hasContext: !!previous, contextPreview: previous.slice(-1200),
+    semanticIntent: semanticAnalysis?.intent || classification.intent, constraints,
+    rules: INPUT_UNDERSTANDING_RULES
+  };
+}
+
 const colloquialMap = [
   { intent:'image_generation', patterns:[/عکس(?:ش)?\s*(?:رو|و)?\s*(?:بده|بیار|میخوام|می‌خوام)/i, /یه\s+(?:عکس|تصویر)\s+/i, /عکس\s+(?:از|یه|یک)\s+/i] },
   { intent:'live_web_or_news', patterns:[/چه\s+خبر/i, /خبر(?:ها)?\s+چیه/i, /چی\s+خبره/i, /آخر(?:ین|ش)\s+خبر/i, /ببین\s+چه\s+خبره/i, /یه\s+سر(?:ی)?\s+بزن\s+(?:به\s+)?(?:نت|اینترنت|وب)/i, /تو\s+نت\s+(?:بگرد|ببین|پیدا\s+کن)/i, /یه\s+نگاهی\s+به\s+(?:نت|اینترنت|وب)/i] },
@@ -258,6 +303,7 @@ export class InterfaceInputCore {
       ? colloquialUnderstanding.understand(originalText)
       : null;
     const languageUnderstanding = buildLanguageUnderstanding(originalText, semanticAnalysis);
+    const inputUnderstanding = analyzeInputUnderstanding(originalText, classification, semanticAnalysis, input.context || {});
 
     // When the lightweight classifier is generic but the full language layer is
     // confident, let the semantic layer provide the stronger intent signal.
@@ -306,7 +352,7 @@ export class InterfaceInputCore {
     if (subject) entities.push({ type: 'subject', value: subject });
 
     return Object.freeze({
-      version: 6,
+      version: 7,
       source: 'interface_input_core',
       inputType: kind,
       messageType: classification.type,
