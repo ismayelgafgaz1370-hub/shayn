@@ -171,14 +171,14 @@ export class LLMRouter {
       const geminiContents = input.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
       return requestJson(provider.url + '?key=' + encodeURIComponent(apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents: geminiContents, generationConfig: { maxOutputTokens: 1800 } })
+        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents: geminiContents, generationConfig: { maxOutputTokens: 3600 } })
       });
     }
 
     if (provider.id === 'anthropic') {
       return requestJson(provider.url, {
         method: 'POST', headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, system, messages: input.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') })), max_tokens: 1800 })
+        body: JSON.stringify({ model, system, messages: input.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') })), max_tokens: 3600 })
       });
     }
     if (provider.id === 'openai') {
@@ -188,7 +188,7 @@ export class LLMRouter {
           model,
           instructions: system,
           input: input.map(m => ({ role: m.role, content: m.content })),
-          max_output_tokens: 2200
+          max_output_tokens: 4000
         })
       });
     }
@@ -199,7 +199,7 @@ export class LLMRouter {
         model,
         messages,
         temperature: provider.id === 'groq' ? 0.65 : 0.7,
-        max_completion_tokens: 1800,
+        max_completion_tokens: 3600,
         ...(provider.id === 'groq' ? {
           reasoning_effort: shouldUseDeepReasoning(input.at(-1)?.content || '', messages.map(m => String(m.content || '')).join('\n')) ? 'high' : 'medium',
           reasoning_format: 'hidden'
@@ -313,7 +313,7 @@ export class LLMRouter {
       try {
         const deep = shouldUseDeepReasoning(userMessage, messages.map(m => String(m.content || '')).join('\n'));
         const requestMessages = deep
-          ? [...messages, { role: 'system', content: 'درخواست پیچیده است. پاسخ را دقیق، مرحله‌ای و بدون نمایش تحلیل داخلی ارائه کن. اگر داده‌ای نداری، حدس را واقعیت جلوه نده.' }]
+          ? [...messages, { role: 'system', content: 'درخواست پیچیده است. پاسخ را کامل، منظم و مرحله‌ای ارائه کن؛ از عنوان‌های کوتاه، پاراگراف‌های جدا، فهرست شماره‌دار یا بولت‌دار و در صورت نیاز جدول استفاده کن. هر فرمول یا کد را در قالب مناسب بنویس. تحلیل داخلی را نمایش نده. اگر داده‌ای نداری، حدس را واقعیت جلوه نده. پاسخ را بی‌دلیل کوتاه نکن و قبل از پایان استدلال آن را قطع نکن.' }]
           : messages;
         const data = await this.call(provider, requestMessages);
         let text = extractText(provider.id, data);
