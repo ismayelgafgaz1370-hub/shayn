@@ -29,6 +29,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Cache downloaded voice assets
+        id: voice-cache
         uses: actions/cache@v4
         with:
           path: |
@@ -38,6 +39,7 @@ jobs:
             voice-assets/tts/supertonic-3
             voice-assets/vad
             .cache/shayn-geode-ava
+            voice-assets/tts/kokoro-fa
           key: shayn-voice-assets-v2-sherpa-2.0.4-geode-ava-82m-int8
       - name: Download Shayn local voice assets
         shell: bash
@@ -95,12 +97,14 @@ jobs:
           test -f voice-assets/manifest.json
 
       - name: Setup Emscripten for sherpa-onnx WASM
+        if: steps.voice-cache.outputs.cache-hit != 'true'
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: 4.0.23
           actions-cache-folder: emsdk-cache
 
       - name: Build Persian Geode Ava-82M Kokoro WASM voice
+        if: steps.voice-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
