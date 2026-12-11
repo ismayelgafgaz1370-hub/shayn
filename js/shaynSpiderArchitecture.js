@@ -49,54 +49,63 @@ const SYSTEMS = Object.freeze({
   }
 });
 
+const MAIN_LAYOUT_RINGS = Object.freeze({
+  core: ['shayn-core'],
+  cognitive: ['reasoning-98','knowledge-98','memory','learning','planning','verification'],
+  intelligence: ['knowledge-retrieval','ai-ecosystem','global-knowledge','archive-memory'],
+  capabilities: ['web','news','vision','image-generation','files','documents','voice','translation','coding','tools'],
+  external: ['live-data','cloud-models','approved-agents','services']
+});
+
+const MAIN_LAYOUT_NODES = Object.freeze([
+ {id:'shayn-main-core',label:'هسته اصلی شاین',ring:'core',kind:'core',role:'مرکز تصمیم‌گیری و هماهنگی'},
+ {id:'reasoning-98',label:'استدلال ۹۸',ring:'cognitive',kind:'cognitive',role:'تحلیل، مقایسه، علیت، مثال نقض و راستی‌آزمایی'},
+ {id:'knowledge-98',label:'دانش ۹۸',ring:'cognitive',kind:'cognitive',role:'اعتبار، تازگی، پوشش و provenance'},
+ {id:'memory',label:'حافظه',ring:'cognitive',kind:'memory',role:'حافظه گفتگو و دانش'},
+ {id:'learning',label:'یادگیری',ring:'cognitive',kind:'learning',role:'اصلاح و یادگیری از بازخورد'},
+ {id:'planning',label:'برنامه‌ریزی',ring:'cognitive',kind:'cognitive',role:'شکستن هدف به زیرمسئله'},
+ {id:'verification',label:'کنترل کیفیت',ring:'cognitive',kind:'cognitive',role:'بررسی پاسخ پیش از تحویل'},
+ {id:'knowledge-retrieval',label:'بازیابی دانش',ring:'intelligence',kind:'retrieval',role:'بازیابی و rerank'},
+ {id:'ai-ecosystem',label:'دانش مدل‌های AI',ring:'intelligence',kind:'knowledge',role:'مستندات و مدل‌کارت‌های عمومی'},
+ {id:'global-knowledge',label:'دانش جهانی',ring:'intelligence',kind:'knowledge',role:'منابع عمومی معتبر'},
+ {id:'archive-memory',label:'حافظه آرشیوی',ring:'intelligence',kind:'memory',role:'حافظه حجیم و شاردشده'},
+ {id:'web',label:'وب',ring:'capabilities',kind:'tool',role:'جستجوی اینترنت'},
+ {id:'news',label:'اخبار',ring:'capabilities',kind:'tool',role:'اطلاعات زمان‌مند'},
+ {id:'vision',label:'بینایی',ring:'capabilities',kind:'modality',role:'درک تصویر'},
+ {id:'image-generation',label:'تولید تصویر',ring:'capabilities',kind:'modality',role:'تولید تصویر'},
+ {id:'files',label:'فایل',ring:'capabilities',kind:'tool',role:'تحلیل فایل'},
+ {id:'documents',label:'اسناد',ring:'capabilities',kind:'tool',role:'PDF/Word/Excel/PowerPoint'},
+ {id:'voice',label:'صوت',ring:'capabilities',kind:'modality',role:'STT/TTS/تماس'},
+ {id:'translation',label:'ترجمه',ring:'capabilities',kind:'capability',role:'ترجمه چندزبانه'},
+ {id:'coding',label:'کدنویسی',ring:'capabilities',kind:'capability',role:'تحلیل و تولید کد'},
+ {id:'tools',label:'ابزارها',ring:'capabilities',kind:'tool',role:'اجرای عملیات واقعی'},
+ {id:'live-data',label:'داده زنده',ring:'external',kind:'external',role:'منابع جاری'},
+ {id:'cloud-models',label:'مدل‌های ابری',ring:'external',kind:'external',role:'مسیر کمکی مدل‌ها'},
+ {id:'approved-agents',label:'Agentهای مجاز',ring:'external',kind:'external',role:'ایزوله و تحت کنترل هسته'},
+ {id:'services',label:'سرویس‌ها',ring:'external',kind:'external',role:'API و خدمات خارجی'}
+]);
+
+const MAIN_LAYOUT_LINKS = Object.freeze([
+ ['shayn-main-core','reasoning-98'],['shayn-main-core','knowledge-98'],['shayn-main-core','memory'],['shayn-main-core','learning'],
+ ['shayn-main-core','planning'],['shayn-main-core','verification'],
+ ['reasoning-98','knowledge-retrieval'],['reasoning-98','verification'],['knowledge-98','knowledge-retrieval'],
+ ['knowledge-98','global-knowledge'],['memory','archive-memory'],['learning','memory'],
+ ['knowledge-retrieval','global-knowledge'],['knowledge-retrieval','ai-ecosystem'],
+ ['archive-memory','global-knowledge'],['archive-memory','ai-ecosystem'],
+ ['shayn-main-core','web'],['shayn-main-core','news'],['shayn-main-core','vision'],['shayn-main-core','image-generation'],
+ ['shayn-main-core','files'],['shayn-main-core','documents'],['shayn-main-core','voice'],['shayn-main-core','translation'],
+ ['shayn-main-core','coding'],['shayn-main-core','tools'],
+ ['web','live-data'],['news','live-data'],['tools','services'],['tools','cloud-models'],
+ ['shayn-main-core','cloud-models'],['shayn-main-core','approved-agents']
+]);
+
 const MAIN_SPIDER = Object.freeze({
   center: 'shayn-main-core',
-  spokes: [
-    { id: 'understanding', label: 'درک و نیت', role: 'تحلیل معنایی، حل ارجاع و ابهام و تبدیل درخواست به هدف اجرایی.' },
-    { id: 'reasoning', label: 'استدلال', role: 'تحلیل، مقایسه، علیت، مثال نقض و استنتاج.' },
-    { id: 'planning', label: 'برنامه‌ریزی و هماهنگی', role: 'شکستن هدف، ترتیب مراحل و انتخاب مسیر اجرای قابلیت‌ها.' },
-    { id: 'memory', label: 'حافظه', role: 'حافظه کوتاه‌مدت، بلندمدت، آرشیوی و بازیابی زمینه.' },
-    { id: 'learning', label: 'یادگیری', role: 'یادگیری از بازخورد و اصلاح رفتار و مسیر پاسخ.' },
-    { id: 'knowledge', label: 'دانش و بازیابی', role: 'دانش عمومی، بازیابی چندمنبعی، provenance، تازگی و ترکیب دانش.' },
-    { id: 'verification', label: 'راستی‌آزمایی و کنترل کیفیت', role: 'کنترل شواهد، تناقض، عدم‌قطعیت و کیفیت پاسخ پیش از تحویل.' },
-    { id: 'search-bridge', label: 'درگاه جست‌وجوی مستقل', role: 'ارسال درخواست جست‌وجو به هسته مستقل و دریافت نتیجه برای استفاده در استدلال.' },
-    { id: 'vision', label: 'بینایی', role: 'درک و تحلیل تصویر و رسانه تصویری.' },
-    { id: 'image-generation', label: 'ساخت تصویر', role: 'تولید تصویر بر اساس درخواست ساختاریافته.' },
-    { id: 'files-documents', label: 'فایل و اسناد', role: 'خواندن، تحلیل و استخراج از فایل‌ها و اسناد.' },
-    { id: 'voice', label: 'صوت و گفتار', role: 'دریافت و تولید گفتار و مدیریت مکالمه صوتی.' },
-    { id: 'translation', label: 'ترجمه', role: 'ترجمه بین زبان‌ها در سطح قابلیت؛ جدا از درگاه فهم کاربر.' },
-    { id: 'coding', label: 'کدنویسی', role: 'تحلیل، تولید و اصلاح کد.' },
-    { id: 'tools-actions', label: 'ابزار و اجرای عملیات', role: 'اجرای عملیات واقعی از مسیر ابزارهای مجاز.' },
-    { id: 'operations-control', label: 'کنترل و ایمنی', role: 'مجوزها، تأیید کاربر، صف منابع، پایش فعالیت، محدودیت و توقف اضطراری.' }
-  ],
-  edges: [
-    ['shayn-main-core','understanding'],
-    ['shayn-main-core','reasoning'],
-    ['shayn-main-core','planning'],
-    ['shayn-main-core','memory'],
-    ['shayn-main-core','learning'],
-    ['shayn-main-core','knowledge'],
-    ['shayn-main-core','verification'],
-    ['shayn-main-core','search-bridge'],
-    ['shayn-main-core','vision'],
-    ['shayn-main-core','image-generation'],
-    ['shayn-main-core','files-documents'],
-    ['shayn-main-core','voice'],
-    ['shayn-main-core','translation'],
-    ['shayn-main-core','coding'],
-    ['shayn-main-core','tools-actions'],
-    ['shayn-main-core','operations-control'],
-    ['understanding','reasoning'],
-    ['understanding','planning'],
-    ['memory','reasoning'],
-    ['memory','knowledge'],
-    ['learning','memory'],
-    ['knowledge','reasoning'],
-    ['knowledge','verification'],
-    ['reasoning','verification'],
-    ['planning','tools-actions'],
-    ['operations-control','tools-actions']
-  ]
+  rings: MAIN_LAYOUT_RINGS,
+  nodes: MAIN_LAYOUT_NODES,
+  links: MAIN_LAYOUT_LINKS,
+  spokes: MAIN_LAYOUT_NODES.filter(n => n.id !== 'shayn-main-core'),
+  edges: MAIN_LAYOUT_LINKS
 });
 
 const SEARCH_SPIDER = Object.freeze({
