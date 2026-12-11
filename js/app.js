@@ -4092,6 +4092,24 @@ async function runShaynVoiceSelfDiagnostic({showInChat=true} = {}) {
   }
 
   if (status) {
+    // کد معیوب زنده را برای پنل «عیب‌یابی» ثبت کن؛ منبع اصلی جزئیات خود موتور Kokoro است.
+    try {
+      const tts = window.ShaynKokoroWebTTS?.status?.();
+      const location = tts?.codeLocation || {};
+      const diagnostic = {
+        file: location.file || 'js/shaynKokoroWebTTS.js',
+        symbol: location.symbol || 'ensureWorker',
+        stage: location.stage || tts?.diagnosticStage || 'init',
+        error: String(tts?.error || tts?.diagnosticDetails?.error || 'local_tts_not_ready'),
+        details: tts?.diagnosticDetails || {}
+      };
+      window.ShaynVoiceDiagnostic = diagnostic;
+    } catch (e) {
+      window.ShaynVoiceDiagnostic = {
+        file:'js/shaynKokoroWebTTS.js', symbol:'ensureWorker', stage:'diagnostic_read',
+        error:String(e?.message || e), details:{}
+      };
+    }
     add('TTS محلی', !!status.localTTSReady, status.localTTSReady ? 'آماده است' : 'مدل/موتور TTS محلی آماده نیست');
     add('STT محلی', !!status.localSTTReady, status.localSTTReady ? 'آماده است' : 'مدل STT محلی آماده نیست');
     add('اتصال به هسته محلی', !!status.core1Connected, status.core1Connected ? 'فعال' : 'قطع');
