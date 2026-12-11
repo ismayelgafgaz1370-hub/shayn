@@ -1,104 +1,28 @@
-// Shayn Voice Engine Core — strict local-only mode.
-// No browser SpeechRecognition/SpeechSynthesis, no cloud API, no external voice provider.
-// A real offline STT/TTS model must be registered locally before the engine will process audio.
-
-const VERSION = '2.0.0';
-let speaking=false, listening=false;
-let localSTTModel=null, localTTSModel=null;
-const history=[];
-
-function now(){return new Date().toISOString();}
-function push(event,data={}){const item={event,...data,at:now()};history.push(item);if(history.length>50)history.shift();try{window.dispatchEvent(new CustomEvent('shayn:voice-engine',{detail:item}));}catch(_){}return item;}
-
-function validModel(model){return !!model && typeof model==='object' && typeof model.process==='function';}
-
-export const shaynVoiceEngineCore = {
-  version: VERSION,
-
-  status(){
-    return {
-      version: VERSION,
-      independentCore:true,
-      strictLocalOnly:true,
-      cloudRequired:false,
-      browserSpeechUsed:false,
-      externalEngineUsed:false,
-      localSTTReady:validModel(localSTTModel),
-      localTTSReady:validModel(localTTSModel),
-      active:speaking||listening,
-      speaking,listening,
-      message:(validModel(localSTTModel)||validModel(localTTSModel))
-        ? 'موتور فقط از مدل‌های محلی ثبت‌شده استفاده می‌کند.'
-        : 'مدل آفلاین STT/TTS هنوز داخل شاین نصب نشده است.'
-    };
-  },
-
-  capabilities(){return this.status();},
-
-  registerLocalModel(type,model){
-    if(!['stt','tts'].includes(type)) return {ok:false,error:'invalid_model_type'};
-    if(!validModel(model)) return {ok:false,error:'invalid_local_model'};
-    if(type==='stt') localSTTModel=model; else localTTSModel=model;
-    push('model_registered',{type});
-    return {ok:true,type};
-  },
-
-  removeLocalModel(type){
-    if(type==='stt') localSTTModel=null;
-    if(type==='tts') localTTSModel=null;
-    push('model_removed',{type});
-    return true;
-  },
-
-  async speak(text,options={}){
-    const value=String(text||'').trim();
-    if(!value) return {ok:false,error:'empty_text'};
-    if(!validModel(localTTSModel)){
-      push('tts_unavailable',{reason:'no_local_model'});
-      return {ok:false,error:'local_tts_model_missing',backend:'none',
-        message:'هیچ موتور خارجی یا موتور مرورگر استفاده نمی‌شود؛ مدل TTS آفلاین محلی شاین نصب نشده است.'};
-    }
-    speaking=true;push('tts_start',{backend:'shayn-local-model'});
-    try{
-      const result=await localTTSModel.process({text:value,options});
-      speaking=false;push('tts_end',{backend:'shayn-local-model',ok:true});
-      return {ok:true,backend:'shayn-local-model',result};
-    }catch(error){
-      speaking=false;push('tts_error',{error:String(error?.message||error)});
-      return {ok:false,error:String(error?.message||error),backend:'shayn-local-model'};
-    }
-  },
-
-  stopSpeaking(){speaking=false;push('tts_stop');return true;},
-
-  createRecognition(){
-    if(!validModel(localSTTModel)) return null;
-    return {
-      start:()=>this.startListening(),
-      stop:()=>this.stopListening()
-    };
-  },
-
-  async startListening(options={}){
-    if(!validModel(localSTTModel)){
-      push('stt_unavailable',{reason:'no_local_model'});
-      return {ok:false,error:'local_stt_model_missing',backend:'none',
-        message:'هیچ موتور خارجی یا SpeechRecognition مرورگر استفاده نمی‌شود؛ مدل STT آفلاین محلی شاین نصب نشده است.'};
-    }
-    listening=true;push('stt_start',{backend:'shayn-local-model'});
-    try{
-      const result=await localSTTModel.process({options});
-      listening=false;push('stt_end',{backend:'shayn-local-model',ok:true});
-      return {ok:true,backend:'shayn-local-model',result};
-    }catch(error){
-      listening=false;push('stt_error',{error:String(error?.message||error)});
-      return {ok:false,error:String(error?.message||error),backend:'shayn-local-model'};
-    }
-  },
-
-  stopListening(){listening=false;push('stt_stop');return true;},
-  getRecognition(){return this.createRecognition();},
-  getHistory(){return history.slice();}
+// Shayn Voice Engine Core — strict local-only voice.
+// No SpeechRecognition, SpeechSynthesis, Google TTS, LiveKit, cloud API, or external fallback.
+import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1';
+const VERSION='3.0.0';
+let speaking=false,listening=false,mediaStream=null,recognition=null;
+const history=[]; const now=()=>new Date().toISOString();
+function push(event,data={}){const item={event,...data,at:now()};history.push(item);if(history.length>100)history.shift();try{window.dispatchEvent(new CustomEvent('shayn:voice-engine',{detail:item}));}catch(_){}return item;}
+async function playSamples(result){
+ const samples=result?.samples||result?.audio?.samples; const sampleRate=Number(result?.sampleRate||result?.audio?.sampleRate||24000);
+ if(!samples||!sampleRate)return{ok:false,error:'tts_audio_missing'};
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('web_audio_unavailable');
+ const ctx=new AC();const data=ctx.createBuffer(1,samples.length,sampleRate);data.copyToChannel(Float32Array.from(samples),0);
+ const src=ctx.createBufferSource();src.buffer=data;src.connect(ctx.destination);
+ await new Promise((resolve,reject)=>{src.onended=resolve;try{src.start();}catch(e){reject(e);}});await ctx.close().catch(()=>{});return{ok:true};
+}
+export const shaynVoiceEngineCore={
+ version:VERSION,
+ status(){const s=shaynLocalVoiceRuntime.status();return{version:VERSION,independentCore:true,strictLocalOnly:true,browserSpeechUsed:false,externalEngineUsed:false,networkAllowed:false,localSTTReady:!!s.stt?.ready,localTTSReady:!!s.tts?.ready,architecture:s.architecture||shaynLocalVoiceRuntime.architecture,active:speaking||listening,speaking,listening,runtime:s};},
+ capabilities(){return this.status();},
+ registerLocalModel(type,model){return type==='stt'?shaynLocalVoiceRuntime.registerSTT(model):type==='tts'?shaynLocalVoiceRuntime.registerTTS(model):{ok:false,error:'invalid_model_type'};},
+ async speak(text,options={}){const value=String(text||'').trim();if(!value)return{ok:false,error:'empty_text'};if(!this.status().localTTSReady)return{ok:false,error:'local_tts_model_missing',message:'مدل Kokoro محلی شاین نصب نشده است.'};speaking=true;push('tts_start',{backend:'sherpa-onnx/kokoro'});try{const result=await shaynLocalVoiceRuntime.synthesize(value,options);if(!result?.ok&&!(result?.samples||result?.audio))throw new Error(result?.error||'tts_failed');const played=await playSamples(result);speaking=false;push('tts_end',{backend:'sherpa-onnx/kokoro',ok:played.ok});return{ok:played.ok,backend:'sherpa-onnx/kokoro',result};}catch(e){speaking=false;push('tts_error',{error:String(e?.message||e)});return{ok:false,error:String(e?.message||e)};}},
+ stopSpeaking(){speaking=false;push('tts_stop');return true;},
+ createRecognition(options={}){if(!this.status().localSTTReady)return null;if(recognition)return recognition;const self=this;recognition={lang:options.lang||'fa-IR',continuous:options.continuous!==false,interimResults:true,maxAlternatives:1,onstart:null,onresult:null,onerror:null,onend:null,async start(){if(listening)return;listening=true;this.onstart?.();try{const r=await self.startListening(options);if(r?.ok&&r.transcript)this.onresult?.({resultIndex:0,results:[{0:{transcript:r.transcript},isFinal:true}]});if(!r?.ok)this.onerror?.({error:r?.error||'stt_failed'});}catch(e){this.onerror?.({error:String(e?.message||e)});}finally{listening=false;this.onend?.();}},stop(){self.stopListening();this.onend?.();}};return recognition;},
+ async startListening(options={}){if(!this.status().localSTTReady)return{ok:false,error:'local_stt_model_missing',message:'مدل Whisper/Parakeet محلی شاین نصب نشده است.'};try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('microphone_api_unavailable');mediaStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});listening=true;push('stt_start',{backend:'sherpa-onnx/whisper-or-parakeet'});const result=await shaynLocalVoiceRuntime.transcribe(mediaStream,options);listening=false;mediaStream.getTracks().forEach(t=>t.stop());mediaStream=null;push('stt_end',{backend:'sherpa-onnx',ok:!!result?.ok});return result?.ok?{...result,backend:'sherpa-onnx'}:{ok:false,error:result?.error||'stt_failed'};}catch(e){listening=false;mediaStream?.getTracks?.().forEach(t=>t.stop());mediaStream=null;push('stt_error',{error:String(e?.message||e)});return{ok:false,error:String(e?.message||e)};}},
+ stopListening(){mediaStream?.getTracks?.().forEach(t=>t.stop());mediaStream=null;listening=false;push('stt_stop');return true;},
+ getRecognition(){return recognition;},getHistory(){return history.slice();},runtime(){return shaynLocalVoiceRuntime}
 };
-
-if(typeof window!=='undefined') window.ShaynVoiceEngineCore=shaynVoiceEngineCore;
+if(typeof window!=='undefined')window.ShaynVoiceEngineCore=shaynVoiceEngineCore;
