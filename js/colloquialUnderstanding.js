@@ -48,7 +48,10 @@ const INTENTS = [
   ['comparison', /(?:مقایسه کن|بهتره|ارزون تر|ارزان تر|ارزون‌تر|ارزان‌تر|ارزش داره|فرقشون|فرق اینا|بهترین|کمترین|بیشترین)/i],
   ['live_data', /(?:الان|امروز|فعلی|لحظه.?ای|همین الان|قیمت|نرخ|خبرهای|آخرین خبر)/i],
   ['capability_question', /(?:چه کار|چیکار|چه چیزهایی|بلدی|توانایی|می توانی|میتونی|قابلیت)/i],
-  ['explanation', /(?:چرا|چطور|چگونه|یعنی|توضیح بده|معنی|منظور)/i]
+  ['explanation', /(?:چرا|چطور|چگونه|یعنی|توضیح بده|معنی|منظور)/i],
+  ['identity_update', /^(?:نه[،,]?\s*)?(?:اسمم|نامم|اسم من|نام من)\s+(?:این(?:ه| است| هست)?\s+)?[\u0600-\u06FF]{2,24}\s*$/i],
+  ['identity_recall', /^(?:اسمم|نامم|اسم من|نام من)\s+(?:چیه|چیست|کجاست|یادت هست|یادت مونده|یادت میاد)\s*[؟?]?$/i],
+  ['semantic_correction', /(?:نه[،,]?\s*(?:منظورم|اسمم|نامم|این)|منظورم اینه|اشتباه شد|این نیست|این رو نگفتم)/i]
 ];
 
 const ENTITY_PATTERNS = [
@@ -240,6 +243,8 @@ function extractKeywords(text) {
 
 function detectIntent(text, contextText='') {
   const canonical = normalizeBasic(text);
+  if (/^(?:نه[،,]?\s*)?(?:اسمم|نامم|اسم من|نام من)\s+(?:این(?:ه| است| هست)?\s+)?[\u0600-\u06FF]{2,24}\s*$/i.test(canonical)) return { intent:'identity_update', confidence:0.99, candidates:['identity_update','memory_save','statement'] };
+  if (/^(?:اسمم|نامم|اسم من|نام من)\s+(?:چیه|چیست|کجاست|یادت هست|یادت مونده|یادت میاد)\s*[؟?]?$/i.test(canonical)) return { intent:'identity_recall', confidence:0.99, candidates:['identity_recall','memory_recall','question'] };
   if (PRICE_SHORTHAND.test(canonical)) return { intent:'live_data', confidence:0.98, candidates:['live_data','question'] };
   const candidates = INTENTS.filter(([,p])=>p.test(canonical)).map(([name])=>name);
   if (candidates.length) {
@@ -434,6 +439,8 @@ function understand(input, options={}) {
   const phraseTypes=features.phraseTypes, subjects=features.subjects, relations=features.relations;
   const semanticSummary=[
     'نیت: '+intentInfo.intent,
+    intentInfo.intent==='identity_update'?'قانون هویت: نام/اطلاعات هویتی را از کل عبارت استخراج و به‌عنوان یک مقدار واحد در حافظه ثبت یا اصلاح کن.':'',
+    intentInfo.intent==='identity_recall'?'قانون هویت: پاسخ باید از حافظه کاربر بازیابی شود؛ هیچ واژه‌ای از خود سؤال را به‌عنوان نام فرض نکن.':'',
     'کنش گفتاری: '+speechAct,
     features.questionType!=='none'?'نوع سؤال: '+features.questionType:'',
     entities.length?'موجودیت‌ها: '+entities.map(e=>e.type+'='+e.value).join('، '):'',
@@ -494,7 +501,11 @@ function translateToCore(input, options = {}) {
   return {
     ...result,
     translatedText: canonical,
-    semanticInstruction
+    semanticInstruction,
+    meaningEnvelope: preserveMeaningEnvelope(input, canonical),
+    semanticEntities: result.entities || [],
+    speechAct: result.speechAct || 'statement',
+    needsClarification: !!result.needsClarification
   };
 }
 
