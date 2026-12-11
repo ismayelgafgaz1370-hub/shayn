@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تست استدلال قیود شاین</title>
+<style>
+body{margin:0;background:#0b0d12;color:#f2f2f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{height:100vh;display:flex;flex-direction:column}
+.head{padding:10px 12px;border-bottom:1px solid #252a33;background:#11141a}
+.title{font-weight:700}.marker{display:inline-grid;place-items:center;margin-inline-start:8px;width:30px;height:30px;border-radius:50%;background:#10a37f;color:#fff;font-weight:800}
+.q{padding:10px 12px;line-height:1.9;font-size:14px;background:#151922;border-bottom:1px solid #252a33}
+.frame{flex:1;min-height:0;border:0;width:100%;background:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><span class="title">تست استدلال قیود شاین</span><span class="marker" aria-label="نسخه تست">440</span></div>
+  <div class="q">سؤال تست به‌صورت خودکار برای شاین ارسال می‌شود. معیار قبولی: پیدا کردن <b>همه</b> جواب‌های معتبر، نه فقط یک جواب.</div>
+  <iframe id="shayn" class="frame" src="index.html?test=constraints-440" title="شاین"></iframe>
+</div>
+<script>
+const question="شش نفر علی، بهرام، ندا، سارا، مریم و رضا در یک ردیف شش‌نفره می‌نشینند. همه افراد متفاوت‌اند و هر نفر دقیقاً یک صندلی دارد. قیود:\n۱) علی بلافاصله قبل از سارا نشسته است.\n۲) ندا بلافاصله قبل از مریم نشسته است.\n۳) بهرام در سمت راست مریم قرار دارد.\n۴) علی در سمت چپ بهرام قرار دارد.\n۵) رضا در یکی از دو انتهای ردیف نیست.\n۶) رضا کنار سارا نمی‌نشیند.\n\nسؤال: تمام ترتیب‌های معتبر را از چپ به راست پیدا کن و تعداد دقیق آن‌ها را اعلام کن. فقط یک جواب پیدا نکن؛ همهٔ جایگشت‌های معتبر را بررسی و در پایان نتیجه را مستقل راستی‌آزمایی کن. اگر چند جواب وجود دارد، همهٔ آن‌ها را کامل بنویس.";
+const frame=document.getElementById('shayn');
+frame.addEventListener('load',()=>{
+  try{
+    const doc=frame.contentDocument;
+    const input=doc.getElementById('input');
+    const send=doc.getElementById('sendBtn');
+    if(!input) return;
+    input.value=question;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    setTimeout(()=>{ if(send && !send.disabled) send.click(); },900);
+  }catch(e){}
+});
+</script>
+</body>
+</html>
