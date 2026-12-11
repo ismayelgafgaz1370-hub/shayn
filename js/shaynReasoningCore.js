@@ -115,7 +115,7 @@ function distanceConstraint(a, b, distance) {
 
 export class ShaynReasoningCore {
   constructor() {
-    this.version = '4.0.0';
+    this.version = '4.1.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
     this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
     this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
@@ -231,15 +231,20 @@ export class ShaynReasoningCore {
       if(new RegExp(`\\b${a}\\s+(?:در\\s+)?(?:سمت\\s+)?راست\\s+(?:از\\s+)?${b}\\b`).test(q)) add(relationConstraint('right',a,b));
       if(new RegExp(`\\b${a}\\s+قبل\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('before',a,b));
       if(new RegExp(`\\b${a}\\s+بعد\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('after',a,b));
-      if(new RegExp(`\\b${a}\\s+(?:در\\s+)?کنار\\s+${b}\\b`).test(q)) add(relationConstraint('adjacent',a,b));
+      // Check negative adjacency before positive adjacency: «A کنار B نیست» must never become «A کنار B».
       if(new RegExp(`\\b${a}\\s+(?:در\\s+)?کنار\\s+${b}\\s+(?:نیست|نیستند|ننشسته|ننشسته اند|ننشسته‌اند)\\b`).test(q)) add(relationConstraint('not-adjacent',a,b));
+      else if(new RegExp(`\\b${a}\\s+(?:در\\s+)?کنار\\s+${b}\\b`).test(q)) add(relationConstraint('adjacent',a,b));
       if(new RegExp(`\\b${a}\\s+بلافاصله\\s+قبل\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('immediately-before',a,b));
       if(new RegExp(`\\b${a}\\s+بلافاصله\\s+بعد\\s+از\\s+${b}\\b`).test(q)) add(relationConstraint('immediately-after',a,b));
     }
 
-    // Negative adjacency often places "نیست" after the pair.
+    // Negative adjacency fallback: cover «A ... کنار B ... نیست» without creating a positive adjacency constraint.
     for(const a of names) for(const b of names) if(a!==b){
-      if(new RegExp(`${a}\\s+(?:در\\s+)?کنار\\s+${b}[^،؛.]{0,20}(?:نیست|ننشسته|ننشسته‌اند|ننشسته اند)`).test(q)) add(relationConstraint('not-adjacent',a,b));
+      const negative = new RegExp(`${a}\\s+(?:در\\s+)?کنار\\s+${b}[^،؛.]{0,20}(?:نیست|ننشسته|ننشسته‌اند|ننشسته اند)`).test(q);
+      if(negative) {
+        constraints.splice(constraints.findIndex(x=>x.id===`adjacent:${a}:${b}`), 1);
+        add(relationConstraint('not-adjacent',a,b));
+      }
     }
 
     // Exact positions and forbidden positions.
@@ -254,6 +259,11 @@ export class ShaynReasoningCore {
         if(new RegExp(`${a}[^،؛.]{0,18}${word}[^،؛.]{0,10}(?:نشده|نیست|نباشد|نمی)`).test(q)) {
           add({id:`not-position:${a}:${pos}`,label:`${a} در جایگاه ${pos+1} نباشد`,check:o=>o[pos]!==a});
         }
+      }
+      // Explicit endpoint negations, including «در هیچ‌کدام از دو انتها نیست».
+      if(new RegExp(`${a}[^،؛.]{0,25}(?:هیچ(?:کدام|کدام)|هیچ یک)[^،؛.]{0,10}(?:دو)?[^،؛.]{0,10}(?:انتها|سر)[^،؛.]{0,15}(?:نیست|نباشد|نمی)`).test(q)) {
+        add({id:`not-first:${a}`,label:`${a} اول نباشد`,check:o=>o[0]!==a});
+        add({id:`not-last:${a}`,label:`${a} آخر نباشد`,check:o=>o[o.length-1]!==a});
       }
       if(new RegExp(`${a}[^،؛.]{0,15}(?:اول|نخست)[^،؛.]{0,10}(?:نباشد|نشود|نشده|نیست|نمی)`).test(q)) add({id:`not-first:${a}`,check:o=>o[0]!==a});
       if(new RegExp(`${a}[^،؛.]{0,15}(?:آخر|اخر)[^،؛.]{0,10}(?:نباشد|نیست|نمی)`).test(q)) add({id:`not-last:${a}`,check:o=>o[o.length-1]!==a});
