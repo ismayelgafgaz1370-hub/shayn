@@ -3,7 +3,7 @@
 // constraint extraction, contradiction detection, independent verification,
 // ambiguity reporting, and bounded search. No memory dependency and no agents.
 
-import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=3';
+import { SHAYN_REASONING_SCIENCE_ATLAS, SHAYN_REASONING_BOOK_ATLAS, SHAYN_REASONING_METHOD_ATLAS } from './shaynReasoningKnowledgeAtlas.js?v=4';
 
 const normalize = (value) => String(value ?? '')
   .normalize('NFKC')
