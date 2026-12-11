@@ -1098,7 +1098,7 @@ function normalizeAssistantText(message) {
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/(?:^|\n)\s*#{1,6}\s*/g, '\n')
+    .replace(/(?:^|\n)[ \t]*#{7,}\s*/g, '\n')
     .replace(/\bآواتار\s+شاین\b/gi, '')
     .replace(/\b(?:فارسی|English|Türkçe)\b\s*/gi, '')
     .replace(/\b(?:استاندارد|بزرگ|کوچک)\b\s*/gi, '')
@@ -1124,11 +1124,16 @@ function formatAssistantText(message) {
   const lines = text.split('\n');
   const out = [];
   let list = false;
+  let orderedList = false;
   let table = false;
-  const closeList=()=>{if(list){out.push('</ul>');list=false;}};
+  let code = false;
+  const closeList=()=>{if(list){out.push(orderedList?'</ol>':'</ul>');list=false;orderedList=false;}};
   const closeTable=()=>{if(table){out.push('</tbody></table>');table=false;}};
+  const closeCode=()=>{if(code){out.push('</code></pre>');code=false;}};
   for (const raw of lines) {
     const line=raw.trim();
+    if(/^\x60\x60\x60/.test(line)){closeList();closeTable();if(code){closeCode();}else{code=true;out.push('<pre class="msg__code"><code>');}continue;}
+    if(code){out.push(escapeAssistantHtml(raw)+'\n');continue;}
     if(!line){closeList();closeTable();out.push('<div class="msg__spacer"></div>');continue;}
     if(/^\|.*\|$/.test(line)){
       closeList();
@@ -1139,14 +1144,19 @@ function formatAssistantText(message) {
       continue;
     }
     closeTable();
+    const ordered=line.match(/^\d+[.)]\s+(.*)$/);
     const bullet=line.match(/^[-*•]\s+(.*)$/);
-    if(bullet){if(!list){list=true;out.push('<ul>');}out.push('<li>'+escapeAssistantHtml(bullet[1])+'</li>');continue;}
+    if(ordered){if(!list||!orderedList){closeList();list=true;orderedList=true;out.push('<ol>');}out.push('<li>'+escapeAssistantHtml(ordered[1])+'</li>');continue;}
+    if(bullet){if(!list||orderedList){closeList();list=true;orderedList=false;out.push('<ul>');}out.push('<li>'+escapeAssistantHtml(bullet[1])+'</li>');continue;}
     closeList();
     const heading=line.match(/^#{1,6}\s+(.*)$/);
-    const safe=escapeAssistantHtml(heading?heading[1]:line);
-    out.push(heading?'<h4>'+safe+'</h4>':'<div>'+safe+'</div>');
+    const quote=line.match(/^>\s?(.*)$/);
+    const safe=escapeAssistantHtml(heading?heading[1]:quote?quote[1]:line);
+    if(heading) out.push('<h4>'+safe+'</h4>');
+    else if(quote) out.push('<blockquote class="msg__quote">'+safe+'</blockquote>');
+    else out.push('<div>'+safe+'</div>');
   }
-  closeList();closeTable();
+  closeList();closeTable();closeCode();
   return out.join('')
     .replace(/\*\*(.+?)\*\*/gs,'<strong>$1</strong>')
     .replace(/__(.+?)__/gs,'<strong>$1</strong>')
