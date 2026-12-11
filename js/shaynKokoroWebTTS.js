@@ -2,6 +2,7 @@
 // GitHub Pages hosts the WASM runtime and model. The worker is created
 // from a same-origin Blob so browsers do not reject a cross-origin Worker.
 const MODEL_DIR="https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/";
+const RUNTIME_DIR="https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/raw/main/wasm-kokoro/";
 const WORKER_SOURCE_URL='embedded-sherpa-onnx-kokoro-fa-worker';
 let worker=null;
 let readyPromise=null;
@@ -103,7 +104,7 @@ async function ensureWorker(){
 
 export const shaynKokoroWebTTS={
   name:'Geode Ava-82M Persian int8',
-  version:'1.13.12-wasm-kokoro-fa-213',
+  version:'1.13.13-wasm-kokoro-fa-214',
   async init(){return ensureWorker();},
   status(){return{
     name:this.name,
