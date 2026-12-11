@@ -1916,6 +1916,7 @@ async function handleUserInput(userInput, options = {}) {
     const identityReply = await shaynHandleIdentityCorrection(originalUserInput, identityCore);
     if (identityReply) {
       renderMessages(identityReply, 'agent');
+      if (options.speakReply && voiceActive) speakShayn(identityReply);
       await identityCore.rememberConversation?.('assistant', identityReply, { identityCorrection: true });
       renderTitle('گفتگوی جدید');
       renderAll();
@@ -1993,6 +1994,7 @@ async function handleUserInput(userInput, options = {}) {
       ? normalizeAssistantText(await translateSearchReply(outputText))
       : outputText;
     renderMessages(reply, 'agent');
+    if (options.speakReply && voiceActive) speakShayn(reply);
     if (core?.rememberConversation) {
       await core.rememberConversation('user', originalUserInput).catch(() => {});
       await core.rememberConversation('assistant', reply).catch(() => {});
