@@ -30,10 +30,37 @@ export const SHAYN_REASONING_PRINCIPLES = Object.freeze([
   'نتیجه‌گیری فقط بر اساس شواهد کافی'
 ]);
 
+
+export const SHAYN_REASONING_SCIENCES = Object.freeze([
+  { id: 'formal-logic', name: 'منطق صوری', topics: ['منطق گزاره‌ها', 'منطق محمول‌ها', 'استنتاج', 'اعتبار برهان'] },
+  { id: 'mathematical-reasoning', name: 'استدلال ریاضی', topics: ['اثبات مستقیم', 'برهان خلف', 'استقرا', 'ترکیبیات', 'نظریه مجموعه‌ها'] },
+  { id: 'probabilistic-reasoning', name: 'استدلال احتمالاتی', topics: ['احتمال شرطی', 'قضیه بیز', 'استدلال تحت عدم قطعیت', 'انتظار و واریانس'] },
+  { id: 'scientific-method', name: 'روش‌شناسی علم', topics: ['فرضیه', 'پیش‌بینی', 'آزمون‌پذیری', 'ابطال‌پذیری', 'تکرارپذیری', 'استنباط از شواهد'] },
+  { id: 'causal-reasoning', name: 'استدلال علّی', topics: ['همبستگی و علیت', 'مداخله', 'متغیر مخدوش‌گر', 'counterfactual'] },
+  { id: 'epistemology', name: 'معرفت‌شناسی', topics: ['شاهد', 'توجیه', 'باور', 'عدم قطعیت', 'تمایز دانش از ادعا'] },
+  { id: 'argumentation', name: 'نظریه استدلال و مغالطات', topics: ['ساختار استدلال', 'مقدمات و نتیجه', 'اعتبار و صحت', 'مغالطات صوری و غیرصوری'] },
+  { id: 'decision-theory', name: 'نظریه تصمیم', topics: ['مطلوبیت', 'ریسک', 'انتخاب تحت عدم قطعیت', 'تحلیل هزینه-فایده'] },
+  { id: 'computer-science', name: 'علوم کامپیوتر و منطق محاسباتی', topics: ['الگوریتم', 'پیچیدگی', 'جست‌وجوی فضای حالت', 'SAT', 'قواعد و سیستم‌های نمادین'] }
+]);
+
+export const SHAYN_REASONING_BOOKS = Object.freeze([
+  { title: 'Organon', author: 'Aristotle', field: 'منطق', contribution: 'منطق قیاسی و ساختار برهان' },
+  { title: 'Elements', author: 'Euclid', field: 'ریاضیات', contribution: 'تعریف، اصل موضوع و اثبات هندسی' },
+  { title: 'The Laws of Thought', author: 'George Boole', field: 'منطق ریاضی', contribution: 'جبر بولی و صورت‌بندی جبری منطق' },
+  { title: 'Begriffsschrift', author: 'Gottlob Frege', field: 'منطق صوری', contribution: 'صورت‌بندی دقیق‌تر منطق گزاره‌ای و محمولی' },
+  { title: 'Principia Mathematica', author: 'Alfred North Whitehead & Bertrand Russell', field: 'منطق و مبانی ریاضیات', contribution: 'صورت‌بندی صوری مبانی ریاضیات' },
+  { title: 'On Formally Undecidable Propositions...', author: 'Kurt Gödel', field: 'منطق و مبانی', contribution: 'حدود اثبات‌پذیری در دستگاه‌های صوری' },
+  { title: 'The Logic of Scientific Discovery', author: 'Karl Popper', field: 'فلسفه علم', contribution: 'فرضیه، آزمون و ابطال‌پذیری' },
+  { title: 'Probability Theory: The Logic of Science', author: 'E. T. Jaynes', field: 'استدلال احتمالاتی', contribution: 'نگاه احتمالاتی به استنتاج و عدم قطعیت' },
+  { title: 'Causality', author: 'Judea Pearl', field: 'استدلال علّی', contribution: 'مدل‌های علّی، مداخله و counterfactual' }
+]);
+
 export class ShaynReasoningCore {
   constructor() {
     this.version = '2.0.0';
     this.principles = [...SHAYN_REASONING_PRINCIPLES];
+    this.sciences = SHAYN_REASONING_SCIENCES.map(item => ({ ...item, topics: [...item.topics] }));
+    this.books = SHAYN_REASONING_BOOKS.map(item => ({ ...item }));
   }
 
   status() {
@@ -42,6 +69,8 @@ export class ShaynReasoningCore {
       name: 'هسته استدلال',
       version: this.version,
       strength: 100,
+      sciences: this.sciences.map(item => ({ ...item, topics: [...item.topics] })),
+      books: this.books.map(item => ({ ...item })),
       principles: [...this.principles],
       methods: [
         'propositional',
@@ -58,6 +87,13 @@ export class ShaynReasoningCore {
         'result-verification',
         'justification'
       ]
+    };
+  }
+
+  knowledgeMap() {
+    return {
+      sciences: this.sciences.map(item => ({ ...item, topics: [...item.topics] })),
+      books: this.books.map(item => ({ ...item }))
     };
   }
 
