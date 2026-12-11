@@ -2207,7 +2207,9 @@ export class ShaynCore {
   async getMemoryContext() { return ''; }
   async getShortTermContext() { return ''; }
   async getLongTermContext() { return ''; }
-  async getUnifiedMemoryContext() { return ''; }\n\n  async rememberConversation(role, content, metadata = {}) {
+  async getUnifiedMemoryContext() { return ''; }
+
+  async rememberConversation(role, content, metadata = {}) {
     const text = String(content || '').trim();
     // Conversation persistence is disabled while local memory is out of circuit.
     if (!text) return { success: false, disabled: true, error: 'empty_conversation_turn' };
