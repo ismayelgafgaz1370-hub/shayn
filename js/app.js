@@ -70,7 +70,7 @@ const localChatCoreReady = import('./shaynLocalChatCore.js?v=285')
 let shaynProxyPool = null;
 // Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=279').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const voicePipelineReady = import('./voicePipeline.js?v=280').then(m => m.shaynVoicePipeline || null).catch(() => null);
 const llmRouterReady = import('./llmRouter.js?v=279')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
@@ -356,6 +356,31 @@ function setVoiceCallMute(muted) {
     if (mute) { mute.setAttribute('aria-pressed', 'false'); mute.textContent = '🎙️'; }
     try { if (recognition && voiceActive) recognition.start(); } catch (_) {}
     updateVoiceCallOverlay(true, 'گوش می‌دم...');
+  }
+}
+
+async function toggleVoiceConversation() {
+  unlockShaynAudio();
+  if (voiceActive) {
+    await stopVoiceConversation();
+    return;
+  }
+  const recognition = getSpeechRecognition();
+  if (!recognition) {
+    notify('موتور تشخیص گفتار محلی شاین آماده نیست.', true);
+    return;
+  }
+  voiceActive = true;
+  voiceReplyMode = true;
+  openVoiceCallOverlay('در حال فعال‌سازی میکروفون...');
+  try {
+    await recognition.start();
+    updateVoiceCallOverlay(true, 'گوش می‌دم...');
+  } catch (error) {
+    voiceActive = false;
+    voiceReplyMode = false;
+    voiceBtnState(false);
+    notify('شروع تماس صوتی ناموفق بود: ' + (error?.message || error), true);
   }
 }
 
