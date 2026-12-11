@@ -4098,20 +4098,29 @@ async function runShaynVoiceSelfDiagnostic({showInChat=true} = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
   add('AudioContext', !!AC, AC ? 'مرورگر پشتیبانی می‌کند' : 'مرورگر Web Audio را پشتیبانی نمی‌کند');
 
-  const manifestUrl = new URL('./voice-assets/manifest.json', window.location.href).href;
-  try {
-    const response = await fetch(manifestUrl, {cache:'no-store'});
-    add('فهرست فایل‌های صوتی', response.ok, response.ok ? 'در دسترس است' : 'HTTP ' + response.status + ' — manifest.json پیدا نشد');
-  } catch (e) {
-    add('فهرست فایل‌های صوتی', false, 'دسترسی ناموفق: ' + String(e?.message || e));
-  }
-
-  const workerUrl = new URL('./voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js', window.location.href).href;
-  try {
-    const response = await fetch(workerUrl, {method:'GET', cache:'no-store'});
-    add('موتور TTS محلی', response.ok, response.ok ? 'فایل worker در دسترس است' : 'HTTP ' + response.status + ' — فایل worker پیدا نشد');
-  } catch (e) {
-    add('موتور TTS محلی', false, 'دسترسی ناموفق: ' + String(e?.message || e));
+  const manifestUrl = 'https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/manifest.json';
+  const workerUrl = 'https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/tts/kokoro-fa/sherpa-onnx-tts.worker.js';
+  const probe = async (label,url) => {
+    try {
+      const response = await fetch(url, {method:'GET', cache:'no-store'});
+      const type = response.headers.get('content-type') || 'نامشخص';
+      const size = response.headers.get('content-length') || 'نامشخص';
+      const detail = response.ok
+        ? 'HTTP ' + response.status + ' | نوع: ' + type + ' | حجم: ' + size + ' | آدرس نهایی: ' + response.url
+        : 'HTTP ' + response.status + ' | نوع: ' + type + ' | آدرس: ' + url;
+      add(label, response.ok, detail);
+      return response.ok;
+    } catch (e) {
+      add(label, false, 'خطای شبکه/CORS: ' + String(e?.message || e) + ' | آدرس: ' + url);
+      return false;
+    }
+  };
+  await probe('فهرست فایل‌های صوتی', manifestUrl);
+  await probe('موتور TTS محلی', workerUrl);
+  if (status?.tts) {
+    add('وضعیت Worker TTS', !!status.tts.ready, status.tts.ready
+      ? 'Worker آماده؛ مدل: ' + (status.tts.model || 'نامشخص')
+      : 'Worker آماده نیست؛ خطای ثبت‌شده: ' + (status.tts.error || 'بدون جزئیات'));
   }
 
   let diagnosis = 'مسئله مشخصی در بررسی اولیه پیدا نشد.';
