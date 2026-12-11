@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="2242" />
+  <meta name="shayn-build" content="2243" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">2242</g/g/div>
+        <div id="shaynBuildMarker">2243</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -590,14 +590,31 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
         let a=window.ShaynLocalVoiceAssets;
         for(let i=0;i<30 && !a;i++){await new Promise(r=>setTimeout(r,500));a=window.ShaynLocalVoiceAssets;}
         const t=a?.tts;
-        if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error'));
-        else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق');
         const kt=window.ShaynLocalVoiceRuntime?.getTTS?.() || window.ShaynKokoroWebTTS;
         const ks=kt?.status?.();
+        const codeLocation=ks?.codeLocation||{
+          file:'js/shaynKokoroWebTTS.js',
+          symbol:ks?.diagnosticStage==='worker_fetch_start'||ks?.diagnosticStage==='worker_fetch_failed'?'createWorker':'ensureWorker',
+          stage:ks?.diagnosticStage||'unknown'
+        };
+        window.ShaynVoiceDiagnostic={
+          ok:!!t?.ok && !!st?.localTTSReady,
+          error:String(ks?.error||t?.error||'local_tts_not_ready'),
+          file:String(codeLocation.file||'js/shaynKokoroWebTTS.js'),
+          symbol:String(codeLocation.symbol||'ensureWorker'),
+          stage:String(codeLocation.stage||ks?.diagnosticStage||'unknown'),
+          details:ks?.diagnosticDetails&&typeof ks.diagnosticDetails==='object'?ks.diagnosticDetails:{}
+        };
+        if(t&&!t.ok) add('❌ خطای راه‌اندازی TTS محلی: '+String(t.error||'unknown_tts_init_error'));
+        else if(t?.ok) add('✅ راه‌اندازی TTS محلی: موفق');
         if(ks?.error) add('❌ خطای موتور TTS: '+String(ks.error));
         if(ks?.diagnosticStage) add('🔬 مرحله دقیق TTS: '+String(ks.diagnosticStage)+(ks.diagnosticDetails&&Object.keys(ks.diagnosticDetails).length?' | '+JSON.stringify(ks.diagnosticDetails):''));
+        add('🧩 کد معیوب: '+window.ShaynVoiceDiagnostic.file+' → '+window.ShaynVoiceDiagnostic.symbol+' | مرحله: '+window.ShaynVoiceDiagnostic.stage);
         if(!a) add('⚠️ وضعیت راه‌اندازی TTS هنوز از ماژول محلی دریافت نشده است.');
-      }catch(e){add('⚠️ جزئیات خطای TTS قابل خواندن نیست: '+String(e?.message||e));}
+      }catch(e){
+        window.ShaynVoiceDiagnostic={ok:false,error:String(e?.message||e),file:'index.html',symbol:'voice diagnostic runner',stage:'diagnostic_read'};
+        add('⚠️ جزئیات خطای TTS قابل خواندن نیست: '+String(e?.message||e));
+      }
       const AC=window.AudioContext||window.webkitAudioContext;
       if(!AC){add('❌ مشکل پیدا شد: مرورگر Web Audio را پشتیبانی نمی‌کند.');return;}
       let ctx;try{ctx=new AC();add('🔊 مسیر صدا: '+ctx.state+' / '+ctx.sampleRate+'Hz');await ctx.resume();add('🔊 پس از فعال‌سازی: '+ctx.state);await ctx.close();}catch(e){add('❌ مشکل پیدا شد: AudioContext — '+(e.message||e));return;}
