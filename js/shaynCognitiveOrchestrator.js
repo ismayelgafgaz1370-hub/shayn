@@ -1,4 +1,4 @@
-// Shayn Cognitive Orchestrator v286
+// Shayn Cognitive Orchestrator v301 — reasoning target 100/100
 // Coordinates intent analysis, retrieval, evidence planning, verification and quality gates.
 // Private chain-of-thought is never exposed.
 
@@ -77,7 +77,7 @@ function qualityGate(answer,userText,meta={}){
  return {pass:issues.length===0 && frontier.pass,score:Math.min(Math.max(0,100-issues.length*15),frontier.score),issues:[...issues,...frontier.issues]};
 }
 export const shaynCognitiveOrchestrator={
- version:300,
+ version:301,
  frontier:shaynFrontierCapabilityLayer,
  analyzeRequest,
  qualityGate,
@@ -121,6 +121,6 @@ export const shaynCognitiveOrchestrator={
    {id:'synthesis-01',domain:'synthesis',prompt:'دو حوزه متفاوت را با شواهد مشترک ترکیب کن بدون ساختن اطلاعات.'}
   ];
  },
- status(){return {version:300,reasoningTarget:98,benchmarkSuiteSize:this.benchmarkSuite().length,knowledgeCoverageTarget:100,verification:'multi-source'};}
+ status(){return {version:300,reasoningTarget:100,benchmarkSuiteSize:this.benchmarkSuite().length,knowledgeCoverageTarget:100,verification:'multi-source'};}
 };
 if(typeof window!=='undefined')window.shaynCognitiveOrchestrator=shaynCognitiveOrchestrator;
