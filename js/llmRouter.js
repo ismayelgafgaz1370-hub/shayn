@@ -278,37 +278,6 @@ export class LLMRouter {
     if (preferred) ordered.sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0));
     const errors = [];
 
-    // Multi-model knowledge consultation: for genuinely complex requests, consult up to
-    // two different configured providers before the final synthesis. This does not copy
-    // proprietary training data; it uses the user's own configured APIs at runtime.
-    if (plan?.complex && ordered.length > 1 && !options?.disableEnsemble) {
-      const primary = ordered[0];
-      const experts = ordered.filter(p => p.id !== primary.id).slice(0, 2);
-      const expertNotes = [];
-      for (const expert of experts) {
-        try {
-          const expertPrompt = [
-            { role: 'system', content: 'به‌عنوان یک متخصص کمکی شاین، فقط نکات کلیدی و قابل‌بررسی درخواست زیر را کوتاه و دقیق استخراج کن. حدس را واقعیت جلوه نده و اگر مطمئن نیستی صریح بگو.' },
-            { role: 'user', content: userMessage }
-          ];
-          const expertData = await this.call(expert, expertPrompt);
-          const expertText = extractText(expert.id, expertData).trim();
-          if (expertText) expertNotes.push('نظر موتور '+expert.label+':\n'+expertText.slice(0, 5000));
-        } catch (error) {
-          errors.push(safeErrorDetails(expert, error));
-        }
-      }
-      if (expertNotes.length) {
-        messages = [
-          ...messages,
-          {
-            role: 'system',
-            content: 'برای افزایش پوشش دانش، دو مشورت مستقل از موتورهای دیگر دریافت شده است. آن‌ها را منبع قطعی فرض نکن؛ تعارض‌ها را بررسی کن و فقط مطالب قابل‌دفاع را در پاسخ نهایی ترکیب کن.\n\n'+expertNotes.join('\n\n')
-          }
-        ];
-      }
-    }
-
     for (const provider of ordered) {
       try {
         const deep = shouldUseDeepReasoning(userMessage, messages.map(m => String(m.content || '')).join('\n'));

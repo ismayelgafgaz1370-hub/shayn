@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
+  <meta name="shayn-build 299" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=289" />
+  <link rel="stylesheet" href="styles.css?v=286" />
   <script>
     // Force stale browser/service-worker caches to stop masking a newer Shayn build.
     (async()=>{try{
@@ -87,8 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker" aria-label="نشانگر تست شاین" title="نشانگر تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:42px;height:42px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)">۲۱۱۳</div>
-        <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
+        <div id="shaynBuildMarker" aria-label="نسخه تست شاین" title="نسخه تست شاین" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;min-width:42px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#00bfae;color:#fff;font-size:14px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.18)">۲۹۶</div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
           <input type="url" id="proxyQuickInput" class="input" placeholder="https://your-worker.example.workers.dev" autocomplete="off"/>
@@ -120,7 +120,7 @@
 
       <div class="composer">
         <div class="composer__inner">
-          <textarea id="input" class="composer__input" dir="auto" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea>
+          <textarea id="input" class="composer__input" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea>
           <button type="button" class="plus-btn" id="plusBtn" aria-label="افزودن" aria-expanded="false" title="افزودن">+</button>
           <div class="plus-menu" id="plusMenu" hidden role="menu" aria-label="گزینه‌های ارسال و مکالمه">
             <button type="button" class="plus-menu__item" id="sendImageBtn" role="menuitem">
@@ -419,42 +419,26 @@
           </div>
         </section>
 <section class="drawer-section">
-          <div class="drawer-section__head"><div><strong>معماری تارعنکبوتی شاین</strong><small>همان ترتیب لایه‌ای: هسته شماره یک در مرکز، هسته مترجم در مسیر کاربر و بقیه هسته‌ها در حلقه‌های منظم پیرامون مرکز.</small></div><span class="drawer-badge">Core Fabric</span></div>
-          <div id="shaynSpiderMap" style="position:relative;min-height:520px;border:1px solid rgba(127,127,127,.22);border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(0,191,174,.13),transparent 30%),rgba(127,127,127,.06);">
-            <svg viewBox="0 0 760 620" width="100%" role="img" aria-label="نمودار تارعنکبوتی مرتب‌شده بر اساس حلقه‌های معماری شاین">
-              <g fill="none" stroke="currentColor" opacity=".18" stroke-width="2">
-                <circle cx="380" cy="320" r="82"/><circle cx="380" cy="320" r="160"/><circle cx="380" cy="320" r="245"/><circle cx="380" cy="320" r="315"/>
+          <div class="drawer-section__head"><div><strong>معماری تارعنکبوتی شاین</strong><small>هسته اصلی در مرکز؛ حافظه، دانش، استدلال، قابلیت‌ها و مسیرهای خارجی به آن متصل‌اند.</small></div><span class="drawer-badge">Core Fabric</span></div>
+          <div id="shaynSpiderMap" style="position:relative;min-height:360px;border:1px solid rgba(127,127,127,.22);border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(0,191,174,.13),transparent 30%),rgba(127,127,127,.06);">
+            <svg viewBox="0 0 760 520" width="100%" role="img" aria-label="نمودار تارعنکبوتی معماری شاین">
+              <g fill="none" stroke="currentColor" opacity=".22" stroke-width="2">
+                <ellipse cx="380" cy="260" rx="120" ry="78"/><ellipse cx="380" cy="260" rx="220" ry="145"/><ellipse cx="380" cy="260" rx="330" ry="220"/>
+                <path d="M380 260L380 40M380 260L570 100M380 260L710 260M380 260L570 420M380 260L380 480M380 260L190 420M380 260L50 260M380 260L190 100"/>
               </g>
-              <g fill="none" stroke="currentColor" opacity=".18" stroke-width="1.5">
-                <path d="M380 320L380 5M380 320L695 320M380 320L380 635M380 320L65 320"/>
-                <path d="M380 320L603 97M380 320L603 543M380 320L157 543M380 320L157 97"/>
-              </g>
-              <g font-family="sans-serif" text-anchor="middle">
-                <line x1="380" y1="126" x2="380" y2="62" stroke="currentColor" opacity=".35" stroke-width="2"/>
-                <circle cx="380" cy="40" r="28" fill="rgba(127,127,127,.18)"/><text x="380" y="45" font-size="12">کاربر</text>
-                <circle cx="380" cy="96" r="38" fill="rgba(0,191,174,.35)" stroke="currentColor" stroke-width="2"/><text x="380" y="91" font-size="12" font-weight="800">هسته مترجم</text><text x="380" y="107" font-size="10">تنها درگاه کاربر</text>
-                <circle cx="380" cy="320" r="66" fill="rgba(0,191,174,.92)" stroke="currentColor" stroke-width="2"/><text x="380" y="314" fill="white" font-size="15" font-weight="800">🧠 هسته شماره یک</text><text x="380" y="335" fill="white" font-size="11">مرکز تصمیم و هماهنگی</text>
-                <g font-size="11">
-                  <g><circle cx="380" cy="160" r="30" fill="rgba(127,127,127,.18)"/><text x="380" y="157">استدلال ۹۸</text><text x="380" y="172">دانش ۹۸</text></g>
-                  <g><circle cx="517" cy="239" r="30" fill="rgba(127,127,127,.18)"/><text x="517" y="236">حافظه</text><text x="517" y="251">یادگیری</text></g>
-                  <g><circle cx="517" cy="401" r="30" fill="rgba(127,127,127,.18)"/><text x="517" y="398">برنامه‌ریزی</text><text x="517" y="413">کنترل کیفیت</text></g>
-                  <g><circle cx="380" cy="480" r="30" fill="rgba(127,127,127,.18)"/><text x="380" y="477">بازیابی دانش</text><text x="380" y="492">دانش AI</text></g>
-                  <g><circle cx="243" cy="401" r="30" fill="rgba(127,127,127,.18)"/><text x="243" y="398">دانش جهانی</text><text x="243" y="413">حافظه آرشیوی</text></g>
-                  <g><circle cx="243" cy="239" r="30" fill="rgba(127,127,127,.18)"/><text x="243" y="236">وب / اخبار</text><text x="243" y="251">داده زنده</text></g>
+              <g fill="currentColor" font-family="sans-serif" font-size="16" text-anchor="middle">
+                <circle cx="380" cy="260" r="72" fill="rgba(0,191,174,.92)" stroke="currentColor" stroke-width="2"/>
+                <text x="380" y="252" fill="white" font-weight="800">🧠 شاین Core</text><text x="380" y="276" fill="white" font-size="13">مرکز تصمیم و هماهنگی</text>
+                <g font-size="14">
+                  <circle cx="380" cy="115" r="42" fill="rgba(127,127,127,.18)"/><text x="380" y="112">استدلال ۹۸</text><text x="380" y="131">راستی‌آزمایی</text>
+                  <circle cx="560" cy="165" r="42" fill="rgba(127,127,127,.18)"/><text x="560" y="162">دانش ۹۸</text><text x="560" y="181">بازیابی</text>
+                  <circle cx="560" cy="355" r="42" fill="rgba(127,127,127,.18)"/><text x="560" y="352">حافظه</text><text x="560" y="371">آرشیو</text>
+                  <circle cx="380" cy="410" r="42" fill="rgba(127,127,127,.18)"/><text x="380" y="407">یادگیری</text><text x="380" y="426">اصلاح</text>
+                  <circle cx="200" cy="355" r="42" fill="rgba(127,127,127,.18)"/><text x="200" y="352">ابزارها</text><text x="200" y="371">فایل / کد</text>
+                  <circle cx="200" cy="165" r="42" fill="rgba(127,127,127,.18)"/><text x="200" y="162">وب / خبر</text><text x="200" y="181">داده زنده</text>
+                  <circle cx="680" cy="260" r="42" fill="rgba(127,127,127,.18)"/><text x="680" y="257">مدل‌ها</text><text x="680" y="276">AI / Cloud</text>
+                  <circle cx="80" cy="260" r="42" fill="rgba(127,127,127,.18)"/><text x="80" y="257">تصویر / صوت</text><text x="80" y="276">چندوجهی</text>
                 </g>
-                <g font-size="10">
-                  <g><circle cx="380" cy="75" r="24" fill="rgba(127,127,127,.12)"/><text x="380" y="79">بینایی</text></g>
-                  <g><circle cx="553" cy="131" r="24" fill="rgba(127,127,127,.12)"/><text x="553" y="135">تصویر</text></g>
-                  <g><circle cx="650" cy="238" r="24" fill="rgba(127,127,127,.12)"/><text x="650" y="242">فایل</text></g>
-                  <g><circle cx="650" cy="402" r="24" fill="rgba(127,127,127,.12)"/><text x="650" y="406">اسناد</text></g>
-                  <g><circle cx="553" cy="509" r="24" fill="rgba(127,127,127,.12)"/><text x="553" y="513">صوت</text></g>
-                  <g><circle cx="380" cy="565" r="24" fill="rgba(127,127,127,.12)"/><text x="380" y="569">ترجمه</text></g>
-                  <g><circle cx="207" cy="509" r="24" fill="rgba(127,127,127,.12)"/><text x="207" y="513">کدنویسی</text></g>
-                  <g><circle cx="110" cy="402" r="24" fill="rgba(127,127,127,.12)"/><text x="110" y="406">ابزارها</text></g>
-                  <g><circle cx="110" cy="238" r="24" fill="rgba(127,127,127,.12)"/><text x="110" y="242">مدل ابری</text></g>
-                  <g><circle cx="207" cy="131" r="24" fill="rgba(127,127,127,.12)"/><text x="207" y="135">Agent</text></g>
-                </g>
-                <g font-size="9" opacity=".9"><text x="380" y="18">هسته مترجم ← هسته شماره یک ← هسته‌های تخصصی</text><text x="380" y="608">حلقه‌ها از مرکز به بیرون: شناختی ← هوشمندی ← قابلیت‌ها ← خارجی</text></g>
               </g>
             </svg>
           </div>
@@ -537,13 +521,13 @@ try {
   }
 } catch (_) {}
 </script>
-<script src="js/secrets.js"></script>
-  <script src="js/recoveryManager.js"></script>
-  <script src="js/codeRepository.js"></script>
-<script src="js/selfModifier.js"></script>
-  <script type="module" src="js/hybridBridge.js"></script>
-  <script src="js/shaynAvatar.js"></script>
-  <script type="module" src="js/app.js"></script>
-  <script type="module" src="js/walletSecurity.js"></script>
+<script src="js/secrets.js?v=299"></script>
+  <script src="js/recoveryManager.js?v=299"></script>
+  <script src="js/codeRepository.js?v=299"></script>
+<script src="js/selfModifier.js?v=299"></script>
+  <script type="module" src="js/hybridBridge.js?v=299"></script>
+  <script src="js/shaynAvatar.js?v=299"></script>
+  <script type="module" src="js/app.js?v=299"></script>
+  <script type="module" src="js/walletSecurity.js?v=299"></script>
 </body>
 </html>

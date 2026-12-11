@@ -4,8 +4,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     (async () => {
       try {
-        const SHAYN_PERF_FASTPATH={cacheTtlMs:120000,maxParallelSources:6,skipHeavySearchForSimple:true};
- registrations = await navigator.serviceWorker.getRegistrations();
+        const registrations = await navigator.serviceWorker.getRegistrations();
         for (const reg of registrations) {
           const url = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
           if (url.includes('/shayn/sw.js')) {
@@ -13,7 +12,7 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=420', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=297', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
@@ -28,39 +27,16 @@ let shaynKnowledgeRetrievalCore = null;
 let shaynAIKnowledgeIngestionCore = null;
 let shayn98ReasoningCore = null;
 let shayn98KnowledgeCore = null;
-let shaynUniversalKnowledgeCore = null;
-const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=300').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
-let shaynFiveStarCapabilityCore = null;
-const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=1').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=422').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
-
-// Keep the center test marker synchronized with the active independent-search version.
-async function syncBuildMarkerToIndependentSearchVersion(){
-  try {
-    const core=shaynIndependentSearchCore || await shaynIndependentSearchReady;
-    const status=core?.status ? await core.status() : null;
-    const marker=document.getElementById('shaynBuildMarker');
-    if(marker && Number.isFinite(Number(status?.version))){
-      const version=String((String(document.querySelector('script[type="module"][src*="app.js"]')?.src||'').match(/[?&]v=(\d+)/)||[])[1] || status.version);
-      marker.textContent=version;
-      marker.setAttribute('aria-label','نسخه تست شاین '+version);
-      marker.setAttribute('title','نسخه موتور جست‌وجوی مستقل شاین '+version);
-    }
-  } catch (_) {}
-}
-window.addEventListener('DOMContentLoaded', syncBuildMarkerToIndependentSearchVersion);
-
-
-
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=292').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(()=>null);
 const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=287').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
-const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=3').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
+const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=286').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
 const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=285').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
-const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=286').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
+const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=285').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
-const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=360').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
+const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=285').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
 const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
 const localChatCoreReady = import('./shaynLocalChatCore.js?v=285')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
@@ -85,15 +61,15 @@ const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then
 const interfaceInputCoreReady = import('./interfaceInputCore.js?v=279').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=434').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=279').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
-let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=422')
+let visionAgentReady = Promise.resolve(null);
+let shaynCoreReady = import('./shaynCoreServices.js?v=279')
   .then((module) => {
     shaynServices = module;
     return module.shaynCore || null;
@@ -1006,14 +982,14 @@ function notify(message, isError = false) {
   notify.timer = window.setTimeout(() => {
     composerNote.textContent = 'چت عادی با هسته عصبی محلی شاین انجام می‌شود؛ موتورهای ابری برای این مسیر استفاده نمی‌شوند.';
     delete composerNote.dataset.state;
-  }, 4010);
+  }, 4000);
 }
 
 const SELF_MOD_CHAT_KEY = 'shayn.self_modify_chat.v1';
 function readSelfModChat(){try{const v=JSON.parse(localStorage.getItem(SELF_MOD_CHAT_KEY)||'[]');return Array.isArray(v)?v:[];}catch(_){return[];}}
 function writeSelfModChat(items){try{localStorage.setItem(SELF_MOD_CHAT_KEY,JSON.stringify(items.slice(-30)));}catch(_){} }
 function renderSelfModChat(){const box=$('#selfModChatLog');if(!box)return;const items=readSelfModChat();if(!items.length){box.innerHTML='<div class="self-mod-chat__empty">مثلاً: «برای خودت یک کلید روشن/خاموش اضافه کن»</div>';return;}box.innerHTML=items.map(x=>'<div class="self-mod-chat__msg self-mod-chat__msg--'+(x.role==='user'?'user':'shayn')+'"><strong>'+(x.role==='user'?'تو':'شاین')+'</strong><div>'+escapeOperationText(x.text).replace(/\n/g,'<br>')+'</div></div>').join('');}
-async function planSelfModification(instruction){const repo=window.ShaynCodeRepository;if(!repo?.list)throw new Error('مخزن کد شاین آماده نیست.');if(!llmRouter)await llmRouterReady;if(!llmRouter)throw new Error('موتور پیشنهاد اصلاح آماده نیست.');const files=(await repo.list()).filter(f=>f?.path&&typeof f.content==='string');const relevant=files.filter(f=>/(index\.html|styles\.css|js\/app\.js|js\/selfModifier\.js)/.test(f.path)).map(f=>({path:f.path,content:f.content.slice(0,24010)}));const system='تو برنامه‌ریز اصلاح کد شاین هستی. فقط پیشنهاد بده و هرگز تغییر را اجرا نکن. دستور کاربر را دقیقاً به یک تغییر محدود کن. خروجی فقط JSON معتبر با شکل {"summary":"...","reason":"...","path":"...","content":"...","tests":["..."]}. path باید یکی از فایل‌های داده‌شده باشد. content باید محتوای کامل فایل جدید باشد. اگر درخواست نیازمند چند فایل است، فقط مهم‌ترین فایل را پیشنهاد بده و محدودیت را واضح بگو. هیچ کد مخربی، حذف داده کاربر، استخراج رمز/کلید، یا دور زدن تأیید مالک پیشنهاد نکن. هدف فقط اصلاح همان چیزی است که کاربر خواسته است.\n\nفایل‌های مرتبط:\n'+JSON.stringify(relevant);const result=await llmRouter.generate([{role:'system',content:system},{role:'user',content:instruction}],{});let raw=String(result?.text||'').trim().replace(/^```json\s*/,'').replace(/```$/,'').trim();let proposal;try{proposal=JSON.parse(raw);}catch(_){throw new Error('موتور پیشنهاد، JSON معتبر برنگرداند.');}if(!proposal.path||typeof proposal.content!=='string')throw new Error('پیشنهاد اصلاح ناقص است.');const saved=await window.ShaynSelfModifier.requestChange({path:proposal.path,content:proposal.content,reason:proposal.summary||instruction});return {...proposal,id:saved.id};}
+async function planSelfModification(instruction){const repo=window.ShaynCodeRepository;if(!repo?.list)throw new Error('مخزن کد شاین آماده نیست.');if(!llmRouter)await llmRouterReady;if(!llmRouter)throw new Error('موتور پیشنهاد اصلاح آماده نیست.');const files=(await repo.list()).filter(f=>f?.path&&typeof f.content==='string');const relevant=files.filter(f=>/(index\.html|styles\.css|js\/app\.js|js\/selfModifier\.js)/.test(f.path)).map(f=>({path:f.path,content:f.content.slice(0,24000)}));const system='تو برنامه‌ریز اصلاح کد شاین هستی. فقط پیشنهاد بده و هرگز تغییر را اجرا نکن. دستور کاربر را دقیقاً به یک تغییر محدود کن. خروجی فقط JSON معتبر با شکل {"summary":"...","reason":"...","path":"...","content":"...","tests":["..."]}. path باید یکی از فایل‌های داده‌شده باشد. content باید محتوای کامل فایل جدید باشد. اگر درخواست نیازمند چند فایل است، فقط مهم‌ترین فایل را پیشنهاد بده و محدودیت را واضح بگو. هیچ کد مخربی، حذف داده کاربر، استخراج رمز/کلید، یا دور زدن تأیید مالک پیشنهاد نکن. هدف فقط اصلاح همان چیزی است که کاربر خواسته است.\n\nفایل‌های مرتبط:\n'+JSON.stringify(relevant);const result=await llmRouter.generate([{role:'system',content:system},{role:'user',content:instruction}],{});let raw=String(result?.text||'').trim().replace(/^```json\s*/,'').replace(/```$/,'').trim();let proposal;try{proposal=JSON.parse(raw);}catch(_){throw new Error('موتور پیشنهاد، JSON معتبر برنگرداند.');}if(!proposal.path||typeof proposal.content!=='string')throw new Error('پیشنهاد اصلاح ناقص است.');const saved=await window.ShaynSelfModifier.requestChange({path:proposal.path,content:proposal.content,reason:proposal.summary||instruction});return {...proposal,id:saved.id};}
 async function submitSelfModChat(){const input=$('#selfModChatInput'),status=$('#selfModChatStatus'),text=String(input?.value||'').trim();if(!text)return;const history=readSelfModChat();history.push({role:'user',text,time:Date.now()});writeSelfModChat(history);renderSelfModChat();if(status)status.textContent='در حال ساخت پیشنهاد… هیچ تغییری هنوز انجام نشده است.';try{const proposal=await planSelfModification(text);const updated=readSelfModChat();updated.push({role:'shayn',text:'پیشنهاد: '+(proposal.summary||'اصلاح آماده است.')+'\nفایل: '+proposal.path+'\nدلیل: '+(proposal.reason||'')+'\nآزمایش‌ها: '+((proposal.tests||[]).join(' | ')||'آزمایش مشخص نشده')+'\nبرای اجرا باید دکمه «تأیید و فعال‌سازی» را بزنی.',time:Date.now()});writeSelfModChat(updated);renderSelfModChat();const path=$('#selfModifyPath'),content=$('#selfModifyContent');if(path)path.value=proposal.path;if(content){content.value='درخواست پیشنهادی شاین:\n'+(proposal.summary||text)+'\n\nدلیل:\n'+(proposal.reason||'')+'\n\nآزمایش‌ها:\n'+((proposal.tests||[]).join(' | ')||'آزمایش مشخص نشده');content.readOnly=true;content.setAttribute('aria-label','درخواست پیشنهادی شاین');}const box=$('#selfModifyProposal');if(box)box.textContent='پیشنهاد آماده است؛ متن بالا فقط درخواست و توضیح پیشنهادی شاین است. کد واقعی تا زمان تأیید مالک به کاربر نمایش داده نمی‌شود.';const approve=$('#selfModifyApproveBtn');if(approve){approve.disabled=false;approve.dataset.proposalId=proposal.id;}if(status)status.textContent='پیشنهاد آماده است؛ تا تأیید تو هیچ تغییری فعال نمی‌شود.';input.value='';}catch(e){if(status)status.textContent='پیشنهاد ساخته نشد: '+(e?.message||e);}}
 const DIAGNOSTIC_REPORTS_KEY = 'shayn.diagnostic_reports.v1';
 function getDiagnosticReports() { try { const v=JSON.parse(localStorage.getItem(DIAGNOSTIC_REPORTS_KEY)||'[]'); return Array.isArray(v)?v:[]; } catch (_) { return []; } }
@@ -1091,228 +1067,20 @@ function bind(element, eventName, handler) {
 
 function normalizeAssistantText(message) {
   let text = String(message ?? '')
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '')
     .replace(/\uFFFD/g, '')
     .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
-  // پاسخ چت فقط متن تمیز است؛ نشانی، منبع خام و بقایای Markdown/UI نباید وارد حباب شوند.
+  // پاسخ قابل نمایش شاین باید فارسی و محاوره‌ای بماند؛ نشانی و ذکر منبع خام را نشان نده.
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/^\s*(?:#{1,6}|\*{2,6}|_{2,6}|-{3,})\s*$/gm, '')
-    .replace(/(?:^|\n)\s*#{1,6}\s*/g, '\n')
-    .replace(/\bآواتار\s+شاین\b/gi, '')
-    .replace(/\b(?:فارسی|English|Türkçe)\b\s*/gi, '')
-    .replace(/\b(?:استاندارد|بزرگ|کوچک)\b\s*/gi, '')
-    .replace(/^\s*(?:فارسیEnglishTürkçe|استانداردبزرگکوچک)\s*$/gim, '')
+    .replace(/[A-Za-z]/g, '')
+     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
-    .replace(/^\\s*(?:سطح پشتوانه|آخرین نتایج مرتبط|نتایج مرتبط|منابع?|روش جمع‌آوری|نحوه جمع‌آوری|جمع‌آوری شده از|از چند منبع).*$/gim, '')
-    .replace(/^\\s*\\+\\s*$/gm, '')
-    .replace(/\\n{3,}/g, '\\n\\n')
     .trim();
   return text;
 }
 
-function localSearchTranslationFallback(input) {
-  let text = String(input ?? '');
-  const replacements = [
-    [/Bybit targets September 2027 for security upgrade against future quantum attacks/gi, 'بای‌بیت سپتامبر ۲۰۲۷ را برای ارتقای امنیت در برابر حملات کوانتومی آینده هدف‌گذاری کرده است'],
-    [/Here’s what happened in crypto today/gi, 'این‌ها مهم‌ترین اتفاقات امروز بازار رمزارز هستند'],
-    [/Need to know what happened in crypto today\?/gi, 'اگر می‌خواهید بدانید امروز در بازار رمزارز چه اتفاقی افتاده است'],
-    [/Bitcoin traders still have their seat belts on/gi, 'معامله‌گران بیت‌کوین همچنان کمربند ایمنی خود را بسته‌اند'],
-    [/Your day-ahead look for Dec\. 10, 2026/gi, 'نگاهی به وضعیت بازار برای ۱۰ دسامبر ۲۰۲۶'],
-    [/Nasdaq's tokenized stock market gets 2027 launch target with BNY, Kraken parent on board/gi, 'بازار سهام توکنیزه نزدک هدف راه‌اندازی در سال ۲۰۲۷ را تعیین کرد و شرکت مادر کراکن و BNY در کنار آن هستند'],
-    [/The exchange said it plans to launch its trading venue Latitude ATS next year, aiming to bring issuer-backed shares onto blockchain rails with faster settlement\./gi, 'این صرافی اعلام کرده است که قصد دارد سال آینده بازار معاملاتی Latitude ATS را راه‌اندازی کند تا سهام دارای پشتوانه ناشر را با تسویه سریع‌تر وارد زیرساخت بلاک‌چین کند.'],
-    [/Bybit, a cryptocurrency exchange that lost about \$1\.5 billion in a February 2025 hack, will prioritize reviewing its offline wallets and plans to introduce quantum-resistant protections\./gi, 'بای‌بیت، یک صرافی رمزارزی که در هک فوریه ۲۰۲۵ حدود ۱٫۵ میلیارد دلار زیان دید، بررسی کیف‌پول‌های آفلاین خود را در اولویت قرار می‌دهد و قصد دارد حفاظت‌های مقاوم در برابر حملات کوانتومی را اضافه کند.'],
-    [/cryptocurrency exchange/gi, 'صرافی رمزارزی'],
-    [/crypto market/gi, 'بازار رمزارز'],
-    [/crypto regulation/gi, 'مقررات رمزارز'],
-    [/blockchain/gi, 'بلاک‌چین'],
-    [/tokenized stock market/gi, 'بازار سهام توکنیزه'],
-    [/trading venue/gi, 'بازار معاملاتی'],
-    [/faster settlement/gi, 'تسویه سریع‌تر'],
-    [/security upgrade/gi, 'ارتقای امنیت'],
-    [/future quantum attacks/gi, 'حملات کوانتومی آینده'],
-    [/Here is the latest news on daily trends and events impacting Bitcoin price,/gi, 'این‌ها آخرین خبرها و روندهای روزانه اثرگذار بر قیمت بیت‌کوین هستند،'],
-    [/DeFi/gi, 'دیفای'],
-    [/Web3/gi, 'وب۳'],
-    [/The Verge's 2026 holiday gift guide for travelers/gi, 'راهنمای هدیه تعطیلات ۲۰۲۶ ورج برای مسافران'],
-    [/Sunflower.?s AI email app is designed to make your inbox a calmer place/gi, 'اپلیکیشن ایمیل هوش مصنوعی سان‌فلاور برای آرام‌تر کردن صندوق ورودی طراحی شده است'],
-    [/With \$4\.2 million in seed funding, Sunflower uses AI to personalize your inbox, reduce clutter, and help you respond to emails in your own voice/gi, 'سان‌فلاور با سرمایه اولیه ۴٫۲ میلیون دلاری از هوش مصنوعی برای شخصی‌سازی صندوق ورودی، کاهش شلوغی و کمک به پاسخ‌گویی با لحن خودتان استفاده می‌کند'],
-    [/Alta says it.?s ready to scale up e-waste process for rare earths used in magnets for consumer gadgets, weapons/gi, 'آلتا می‌گوید آماده است فرایند بازیافت زباله‌های الکترونیکی برای استخراج عناصر کمیاب مورد استفاده در آهن‌رباهای وسایل مصرفی و تجهیزات نظامی را توسعه دهد'],
-    [/Verge.?s 2026 holiday gift guide for travelers/gi, 'راهنمای هدیه تعطیلات ۲۰۲۶ ورج برای مسافران'],
-    [/have a gut like a goat/gi, 'معده‌ای مقاوم دارند'],
-    [/whether they.?re your kindred spirit/gi, 'چه هم‌روح شما باشند'],
-    [/or person you live vicariously thro(?:ugh)?/gi, 'یا کسی که ماجراجویی‌هایش را از دور دنبال می‌کنید'],
-    [/Eric Schmidt bought a nearly bankrupt rocket company.?now it has a \$7 billion backlog/gi, 'اریک اشمیت یک شرکت موشکی نزدیک به ورشکستگی را خرید؛ این شرکت اکنون سفارش‌های معوقی به ارزش ۷ میلیارد دلار دارد'],
-    [/Launch capacity remains biggest constraint to unlocking global space economy/gi, 'ظرفیت پرتاب همچنان بزرگ‌ترین محدودیت برای شکوفایی اقتصاد فضایی جهان است'],
-    [/\bSunflower.?s\b/gi, 'سان‌فلاور'],
-    [/\bAlta\b/gi, 'آلتا'],
-    [/\bEric Schmidt\b/gi, 'اریک اشمیت'],
-    [/\bdesigned\b/gi, 'طراحی‌شده'],
-    [/\bto make\b/gi, 'برای تبدیل کردن'],
-    [/\bto scale up\b/gi, 'برای توسعه'],
-    [/\bused in\b/gi, 'مورد استفاده در'],
-    [/\bconsumer gadgets\b/gi, 'وسایل مصرفی'],
-    [/\bweapons\b/gi, 'تجهیزات نظامی'],
-    [/\bbacklog\b/gi, 'سفارش‌های معوق'],
-
-    [/Sunflower's AI email app is designed to make your inbox a calmer place/gi, 'اپلیکیشن ایمیل هوش مصنوعی سان‌فلاور برای تبدیل صندوق ورودی به محیطی آرام‌تر طراحی شده است'],
-    [/The US needs rare earth minerals\. This startup has a cleaner way to get them/gi, 'آمریکا به مواد معدنی کمیاب خاکی نیاز دارد؛ این استارتاپ راه پاک‌تری برای استخراج آن‌ها ارائه می‌کند'],
-    [/Eric Schmidt buys near-bankrupt rocket company/gi, 'اریک اشمیت یک شرکت موشکی نزدیک به ورشکستگی را خرید'],
-    [/now is \$1 billion 7 behind/gi, 'اکنون حدود ۱ میلیارد دلار سرمایه‌گذاری عقب‌افتاده دارد'],
-    [/Everyone has that traveler in their life\./gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
-    [/That person who feels more at home on a 14-hour train ride than a quiet Sunday on the couch\./gi, 'کسی که در سفر ۱۴ ساعته با قطار احساس راحتی بیشتری دارد تا یک یکشنبه آرام روی مبل.'],
-    [/They speak multiple languages,/gi, 'آن‌ها به چند زبان صحبت می‌کنند،'],
-    [/and make friends wherever they go\./gi, 'و هر جا بروند دوست پیدا می‌کنند.'],
-    [/whether they're your kindred spirit/gi, 'چه هم‌فکر و هم‌روح شما باشند'],
-    [/\s+Here is the latest news on daily trends and events impacting Bitcoin price,\s*/gi, ' '],
-    [/\s+DeFi,\s*/gi, ' دیفای، '],
-    [/\s+Web3\s*/gi, ' وب۳ '],
-    [/^\s*\+\s*$/gm, ''],
-
-  ];
-  for (const [pattern,value] of replacements) text = text.replace(pattern,value);
-  // Final cleanup for mixed Persian/English fragments produced by automatic translation.
-  const mixedCleanup = [
-    [/US needs rare earth minerals\\.?/gi, 'آمریکا به مواد معدنی کمیاب خاکی نیاز دارد.'],
-    [/This startup (?:has|دارد) a cleaner way to get them\\.?/gi, 'این استارتاپ راه پاک‌تری برای استخراج آن‌ها ارائه می‌کند.'],
-    [/Everyone (?:has|دارد) that traveler in their life\\.?/gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
-    [/make friends wherever they go\\.?/gi, 'و هر جا بروند دوست پیدا می‌کنند.'],
-    [/or person you live vicariously thro(?:ugh)?/gi, 'یا کسی که ماجراجویی‌هایش را از دور دنبال می‌کنید'],
-    [/whether they.?re your kindred spirit/gi, 'چه هم‌روح شما باشند'],
-    [/\bEveryone\b/gi, 'همه'],
-    [/\b(?:has|دارد)\b(?= that traveler)/gi, 'دارند'],
-  ];
-  for (const [pattern,value] of mixedCleanup) text = text.replace(pattern,value);
-  // Repair partially translated English fragments that can survive when translation is mixed.
-  const residualMixedCleanup = [
-    [/همه\\s+دارد\\s+that traveler in their life\\.?/gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند.'],
-    [/\\bو\\s+make friends wherever they go\\.?/gi, 'و هر جا بروند دوست پیدا می‌کنند.'],
-    [/\\bیا\\s+person you live vicariously thro(?:ugh)?\\b/gi, 'یا کسی که ماجراجویی‌هایش را از دور دنبال می‌کنید'],
-    [/\\bهمه\\s+دارد\\s+that traveler\\b/gi, 'همه در زندگی خود یک مسافر این‌چنینی دارند'],
-  ];
-  for (const [pattern,value] of residualMixedCleanup) text = text.replace(pattern,value);
-  text = text
-    .replace(/\bBitcoin\b/gi, 'بیت‌کوین')
-    .replace(/\bEthereum\b/gi, 'اتریوم')
-    .replace(/\bYahoo Finance\b/gi, 'یاهو فایننس')
-    .replace(/\bDerive\b/gi, 'دِرایو')
-    .replace(/\blong-toKEN\b/gi, 'لونگ‌توکن')
-    .replace(/\bOG Bitcoin miner\b/gi, 'ماینر قدیمی بیت‌کوین')
-    .replace(/\bBitcoin miner\b/gi, 'ماینر بیت‌کوین')
-    .replace(/\bcrypto today\b/gi, 'امروز بازار رمزارز')
-    .replace(/\bcrypto\b/gi, 'رمزارز')
-    .replace(/\bcryptocurrency\b/gi, 'ارز دیجیتال')
-    .replace(/\bmarket\b/gi, 'بازار')
-    .replace(/\bprice\b/gi, 'قیمت')
-    .replace(/\bminers?\b/gi, 'ماینر')
-    .replace(/\bexchange\b/gi, 'صرافی')
-    .replace(/\bsecurity\b/gi, 'امنیت')
-    .replace(/\bupgrade\b/gi, 'ارتقا')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  return text;
-}
-
-// Translate ordinary foreign-language text in search replies to the UI-selected language.
-// URLs, emails, numbers, code, tickers, acronyms and common product names remain unchanged.
-async function translateSearchReply(input) {
-  const source = String(input ?? '');
-  const target = ['fa','en','tr'].includes(localStorage.getItem('shayn.language')) ? localStorage.getItem('shayn.language') : 'fa';
-  if (!source.trim() || target === 'en' || !/[A-Za-z]{2,}/.test(source)) return source;
-
-  async function translateSegment(segment) {
-    if (!/[A-Za-z]{2,}/.test(segment)) return segment;
-    const protectedItems = [];
-    const protect = (value) => {
-      const token = 'SHAYNKEEP' + String(protectedItems.length).padStart(4, '0') + 'TOKEN';
-      protectedItems.push([token, value]);
-      return token;
-    };
-    const protectedText = segment
-      .replace(/https?:\/\/[^\s<>]+/gi, protect)
-      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, protect)
-      .replace(/\x60[^\x60\n]+\x60/g, protect)
-      .replace(/\b(?:BTC|ETH|USDT|USDC|API|RCS|HTTP|HTTPS|URL|JSON|HTML|CSS|JS|SQL|USD|EUR|GBP|CPU|GPU|RAM|Wi-Fi|OpenAI|ChatGPT|GitHub|Google|Gemini|Groq|Claude|DeepSeek|Mistral|Shayn)\b/gi, protect);
-
-    const restore = (value) => {
-      let result = value;
-      for (const [token, original] of protectedItems) result = result.split(token).join(original);
-      return result;
-    };
-    const englishRatio = (value) => {
-      const unprotected = String(value || '').replace(/SHAYNKEEP\d{4}TOKEN/g, ' ');
-      const latin = (unprotected.match(/\b[A-Za-z]{3,}\b/g) || []).length;
-      const words = (unprotected.match(/\b[\p{L}]{2,}\b/gu) || []).length;
-      return words ? latin / words : 0;
-    };
-    const requestTranslation = async (sourceLanguage) => {
-      const endpoint = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + sourceLanguage + '&tl=' + encodeURIComponent(target) + '&dt=t&q=' + encodeURIComponent(protectedText);
-      const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
-      if (!response.ok) throw new Error('Translation service HTTP ' + response.status);
-      const payload = await response.json();
-      const translated = Array.isArray(payload?.[0]) ? payload[0].map(part => part?.[0] || '').join('') : '';
-      if (!translated) throw new Error('Empty translation response');
-      return translated;
-    };
-
-    try {
-      let best = await requestTranslation('auto');
-      if (englishRatio(best) > 0.24 && (best.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 3) {
-        try {
-          const retry = await requestTranslation('en');
-          if (englishRatio(retry) < englishRatio(best)) best = retry;
-        } catch (_) {}
-      }
-      return restore(best);
-    } catch (error) {
-      console.warn('Shayn translation failed for one segment; preserving that segment.', error);
-      return segment;
-    }
-  }
-
-  const parts = source.split(/(\n+)/);
-  const translated = [];
-  for (const part of parts) translated.push(/^\n+$/.test(part) ? part : await translateSegment(part));
-  return translated.join('');
-}
-function cleanNewsDigestText(value,maxLength=420){let s=String(value||'').replace(/https?:\/\/\S+/gi,'').replace(/\[[^\]]*\]\([^)]*\)/g,'').replace(/(?:read more|continue reading|subscribe now|sign up now|full story|read the full story|داستان کامل.*?(?:بخوانید|بخوان|ببینید)|مشاهده.*?منبع).*$/i,'');s=s.replace(/^\s*[#>*-]+\s*/gm,'').replace(/[\\*_`]+/g,'').replace(/\s+/g,' ').trim();if(s.length>maxLength){const cut=s.slice(0,maxLength);const end=Math.max(cut.lastIndexOf('،'),cut.lastIndexOf('.'),cut.lastIndexOf('؟'),cut.lastIndexOf('!'),cut.lastIndexOf('؛'));s=(end>180?cut.slice(0,end+1):cut).trim()+'…';}return s;}
-async function resolveNewsImage(item){
-  const direct=String(item?.imageUrl||'').trim();
-  if(/^https?:\/\//i.test(direct)) return direct;
-  try{
-    const q=encodeURIComponent(String(item?.title||'').replace(/\s+/g,' ').slice(0,180));
-    const res=await fetch('https://api.openverse.org/v1/images/?q='+q+'&page_size=8',{cache:'no-store'});
-    if(!res.ok) return '';
-    const data=await res.json();
-    const hit=(data.results||[]).find(x=>/^https?:\/\//i.test(String(x.thumbnail||x.url||'')));
-    return hit?.thumbnail||hit?.url||'';
-  }catch(_){return '';}
-}
-function renderNewsDigest(bubble,digest){
-  bubble.classList.add('shayn-news-digest'); bubble.dir='rtl';
-  const heading=document.createElement('h3'); heading.className='shayn-news-digest__heading'; heading.textContent=digest.heading||'آخرین اخبار تکنولوژی'; bubble.appendChild(heading);
-  const date=document.createElement('div'); date.className='shayn-news-digest__date'; date.textContent=cleanNewsDigestText(digest.date||'',80); bubble.appendChild(date);
-  const list=document.createElement('div'); list.className='shayn-news-digest__list';
-  (digest.items||[]).slice(0,5).forEach((item,i)=>{
-    const card=document.createElement('article'); card.className='shayn-news-digest__item';
-    if(item.imageUrl&&/^https?:\/\//i.test(item.imageUrl)){const image=document.createElement('img');image.className='shayn-news-digest__image';image.src=item.imageUrl;image.alt=item.title||'تصویر خبر';image.loading='lazy';image.referrerPolicy='no-referrer';image.addEventListener('error',async()=>{if(image.dataset.fallback==='1'){image.remove();return;}image.dataset.fallback='1';const fallback=await resolveNewsImage({...item,imageUrl:''});if(fallback&&fallback!==image.src){image.src=fallback;}else image.remove();},{once:true});card.appendChild(image);}
-    const content=document.createElement('div'); content.className='shayn-news-digest__content';
-    const title=document.createElement('h4'); title.textContent=(i+1)+'. '+cleanNewsDigestText(item.title||'خبر بدون عنوان',180); content.appendChild(title);
-    const summary=document.createElement('p'); summary.textContent=cleanNewsDigestText(item.summary||'',420); content.appendChild(summary);
-    const meta=document.createElement('div'); meta.className='shayn-news-digest__meta';
-    const source=document.createElement('span'); source.textContent=cleanNewsDigestText(item.source||'منبع خبری',80); meta.appendChild(source);
-    if(item.publishedAt){const published=document.createElement('span');const t=Date.parse(item.publishedAt);published.textContent=Number.isFinite(t)?new Date(t).toLocaleDateString('fa-IR'):String(item.publishedAt);meta.appendChild(published);}
-    if(item.url&&/^https?:\/\//i.test(item.url)){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='منبع';meta.appendChild(link);}
-    content.appendChild(meta);card.appendChild(content);list.appendChild(card);
-  });
-  bubble.appendChild(list);
-  if(digest.summary){const box=document.createElement('section');box.className='shayn-news-digest__summary';const title=document.createElement('h4');title.textContent='جمع‌بندی';const body=document.createElement('p');body.textContent=cleanNewsDigestText(digest.summary,600);box.append(title,body);bubble.appendChild(box);}
-  if(digest.note){const note=document.createElement('p');note.className='shayn-news-digest__note';note.textContent=cleanNewsDigestText(digest.note,260);bubble.appendChild(note);}
-}
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -1320,10 +1088,8 @@ function renderMessages(message, type = 'assistant') {
   row.className = 'msg ' + (type === 'user' ? 'msg--user' : 'msg--assistant');
   const bubble = document.createElement('div');
   bubble.className = 'msg__bubble';
-  bubble.dir = 'auto';
   bubble.style.fontSize = getFontSize();
 
-  if (typeof message === 'object' && message.display === true && message.type === 'news_digest' && type !== 'user') { renderNewsDigest(bubble,message); row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return; }
   const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
   if (isSpecialAsset && type !== 'user') {
     if (message.type === 'image') {
@@ -1372,8 +1138,7 @@ function renderMessages(message, type = 'assistant') {
     });
     bubble.appendChild(image);
   } else {
-    const rawText = typeof message === 'string' ? message : JSON.stringify(message);
-    bubble.textContent = type === 'user' ? String(rawText ?? '') : normalizeAssistantText(rawText);
+    bubble.textContent = normalizeAssistantText(typeof message === 'string' ? message : JSON.stringify(message));
   }
 
   row.appendChild(bubble);
@@ -1718,7 +1483,7 @@ async function testApiKey(kind, label) {
       try { data = await response.json(); } catch (_) {}
       if (!response.ok) {
         const apiMessage = data?.message || data?.error?.message || data?.detail || '';
-        if (response.status === 401 || response.status === 404) {
+        if (response.status === 401 || response.status === 403) {
           throw new Error('کلید نامعتبر یا بدون دسترسی (HTTP ' + response.status + ')' + (apiMessage ? ' — ' + apiMessage : ''));
         }
         if (response.status === 429) throw new Error('محدودیت درخواست سرویس (HTTP 429)');
@@ -1877,186 +1642,12 @@ async function handleLocationRequest(userInput, options = {}, shaynCore = null) 
   }
 }
 
-async function shaynUnifiedBrainAnswer(userText, webData){
-  const core=shaynServices || await shaynCoreReady;
-  let memoryContext='',shortTerm='',longTerm='',legacyMemory='';
-  try{
-    if(core?.getMemoryContext) memoryContext=String(await core.getMemoryContext(userText,{maxItems:18})||'');
-    if(core?.getShortTermContext) shortTerm=String(await core.getShortTermContext(10)||'');
-    if(core?.getLongTermContext) longTerm=String(await core.getLongTermContext(userText,12)||'');
-    if(core?.getUnifiedMemoryContext) legacyMemory=String(await core.getUnifiedMemoryContext(userText,{maxItems:40})||'');
-  }catch(_){}
-  const results=Array.isArray(webData?.results)?webData.results.slice(0,10):[];
-  const webContext=results.map((r,i)=>'['+(i+1)+'] '+String(r.title||'')+'\n'+String(r.content||r.description||'').slice(0,1800)+'\nمنبع: '+String(r.source||r.domain||'')+'\n'+String(r.url||'')).join('\n\n');
-  const prompt=[
-    'تو مغز اصلی شاین هستی. پاسخ نهایی را خودت بساز؛ موتور جست‌وجو فقط منبع اطلاعات اینترنتی است، نه پاسخ‌دهنده.',
-    'از سه لایه استفاده کن: ۱) دانش و حافظه داخلی شاین، ۲) حافظه کوتاه‌مدت و بلندمدت مرتبط، ۳) اطلاعات تازه اینترنت.',
-    'اگر اطلاعات اینترنتی با حافظه داخلی تعارض دارد، برای واقعیت‌های زمان‌دار و قابل‌تغییر اطلاعات تازه را اولویت بده و تعارض را در صورت مهم بودن روشن کن.',
-    'اگر وب نتیجه‌ای ندارد، از دانش داخلی و حافظه مرتبط استفاده کن و صرفاً به‌خاطر نبود وب پاسخ را خالی نکن.',
-    'اگر هیچ منبع کافی برای یک ادعای دقیق نداری، صادقانه بگو و حدس نزن.',
-    'پاسخ طبیعی، دقیق، منسجم و فارسی بده. لینک خام، فهرست خام نتایج جست‌وجو و عبارت‌های فنی موتور را نمایش نده.',
-    '\nحافظه مرتبط شاین:\n'+(memoryContext||'ندارد'),
-    '\nحافظه کوتاه‌مدت:\n'+(shortTerm||'ندارد'),
-    '\nدانش بلندمدت:\n'+(longTerm||'ندارد'),
-    '\nحافظه‌های قبلی و لایه‌های متصل‌شده:\n'+(legacyMemory||'ندارد'),
-    '\nاطلاعات اینترنتی تازه:\n'+(webContext||'برای این درخواست نتیجه وب در دسترس نبود.'),
-    '\nدرخواست کاربر:\n'+userText
-  ].join('\n');
-  try{
-    const router=llmRouter || await llmRouterReady;
-    if(router?.generate){
-      const result=await router.generate([{role:'system',content:prompt},{role:'user',content:userText}],{disableEnsemble:true});
-      if(result?.text&&String(result.text).trim()) return String(result.text).trim();
-    }
-  }catch(error){console.warn('Unified Shayn brain synthesis failed:',error?.message||error);}
-  const fallback=String(webData?.answer||'').trim();
-  if(fallback&&!/^نتایج جست.?وجو/i.test(fallback)) return fallback;
-  if(memoryContext) return memoryContext.split('\n').slice(0,8).join('\n');
-  return 'اطلاعات کافی برای پاسخ مطمئن پیدا نکردم.';
-}
-
-async function shaynHandleIdentityCorrection(userText, core) {
-  const value = String(userText || '').trim().replace(/[؟?]+$/g, '').trim();
-  if (!value || !core) return null;
-
-  const explicit = value.match(/^(?:اسم\s*من|اسمم|نام\s*من|نامم)\s*(?:(?:این(?:ه|هست|است)|هست|است)\s*)?([^،,؛;.!؟?]{2,60})$/i);
-  const explicitSelf = value.match(/^من\s+([^،,;.!؟?]{2,40})\s+(?:هستم|ام)$/i);
-  const callMe = value.match(/^(?:منو|مرا)\s+([^،,;.!؟?]{2,40})\s+(?:صدا\s*کن|صدا\s*بزن)$/i);
-  let name = String(explicit?.[1] || explicitSelf?.[1] || callMe?.[1] || '').trim();
-
-  // A single name is a correction only when recent context is clearly about the user's name.
-  if (!name && /^[\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\u200c\- ]{1,39}$/u.test(value)) {
-    const recent = String(await core.getShortTermContext?.(8) || '');
-    const nameContext = /(?:اسم|نام)\s*(?:من|م|تو|ت|کاربر)|اسم\s*ات|نام\s*ت/i.test(recent);
-    if (nameContext) name = value;
-  }
-
-  if (!name) return null;
-  name = name.replace(/^["'«»]+|["'«»]+$/g, '').trim();
-  if (name.length < 2 || name.length > 60) return null;
-
-  try {
-    const existing = await core.listMemories?.('personal_knowledge', 5000);
-    for (const item of (existing?.memories || [])) {
-      const body = String(item.key || '') + ' ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value));
-      if (item.key === 'user_identity_name' || /(?:اسم|نام)\s*(?:من|م|کاربر)|user_identity_name/i.test(body)) {
-        await core.deleteMemory?.(item.memoryId);
-      }
-    }
-    await core.saveMemory(
-      'user_identity_name',
-      'اسم کاربر «' + name + '» است.',
-      'personal_knowledge',
-      'user_identity_correction',
-      10,
-      { identity: 'name', correctedAt: new Date().toISOString(), authoritative: true }
-    );
-    await core.rememberConversation?.('user', value, { identityCorrection: true, identityName: name });
-    return 'متوجه شدم؛ از این به بعد اسمت را «' + name + '» به خاطر می‌سپارم.';
-  } catch (error) {
-    console.warn('Shayn identity correction failed:', error?.message || error);
-    return null;
-  }
-}
-
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
 
 
   const originalUserInput = String(userInput).trim();
-
-  // Identity corrections are handled before web search so a corrected name is not mistaken for a topic.
-  try {
-    const identityCore = shaynServices || await shaynCoreReady;
-    const identityReply = await shaynHandleIdentityCorrection(originalUserInput, identityCore);
-    if (identityReply) {
-      renderMessages(identityReply, 'agent');
-      await identityCore.rememberConversation?.('assistant', identityReply, { identityCorrection: true });
-      renderTitle('گفتگوی جدید');
-      renderAll();
-      return;
-    }
-  } catch (identityError) {
-    console.warn('Shayn identity routing skipped:', identityError?.message || identityError);
-  }
-
-  // SHAYN CORE ARCHITECTURE: user -> translator gateway -> main Shayn core -> independent search bridge when needed -> main core -> translator gateway -> user.
-  // Agents are not part of this runtime path.
-  try {
-    renderTitle('در حال پردازش توسط هسته اصلی شاین...');
-    const inputCore = interfaceInputCore || await interfaceInputCoreReady;
-    const inputEnvelope = inputCore
-      ? inputCore.understand({
-          kind: options.sourceType || 'text',
-          text: originalUserInput,
-          payload: options.payload || null,
-          fileMeta: options.fileMeta || null
-        })
-      : {
-          normalizedText: originalUserInput,
-          inputType: options.sourceType || 'text'
-        };
-
-    const core = shaynServices || await shaynCoreReady;
-    if (!core?.execute) throw new Error('هسته شماره یک شاین بارگذاری نشد.');
-
-    // The main core decides whether the request needs memory, live data, search, or another capability.
-    let result = await core.execute({ inputEnvelope, text: originalUserInput });
-
-    // Ordinary conversation remains on the central architecture and only reaches
-    // the configured cloud router when Core #1 explicitly has no specialized result.
-    if (result === null || result === undefined || result === false) {
-      const router = llmRouter || await llmRouterReady;
-      if (router?.generate) {
-        const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
-        const generated = await router.generate([
-          {
-            role: 'system',
-            content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین انجام شده باشد.'
-          },
-          { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
-          { role: 'user', content: originalUserInput }
-        ], { disableEnsemble: true });
-        result = generated?.text || generated?.answer || null;
-      }
-    }
-
-    if (result === null || result === undefined || result === false || !String(result).trim()) {
-      throw new Error('هسته اصلی شاین برای این درخواست نتیجه قابل استفاده‌ای برنگرداند.');
-    }
-
-    const outputText = typeof result === 'string'
-      ? (colloquialUnderstandingReady
-          ? ((await colloquialUnderstandingReady)?.translateFromCore?.(String(result), originalUserInput) || String(result))
-          : String(result))
-      : result;
-    const reply = typeof outputText === 'string'
-      ? normalizeAssistantText(await translateSearchReply(outputText))
-      : outputText;
-    renderMessages(reply, 'agent');
-    if (core?.rememberConversation) {
-      await core.rememberConversation('user', originalUserInput).catch(() => {});
-      await core.rememberConversation('assistant', reply).catch(() => {});
-    }
-  } catch (error) {
-    const raw = String(error?.message || error || 'خطای نامشخص');
-    saveDiagnosticReport({
-      title: 'خطای معماری هسته اصلی شاین',
-      message: raw,
-      request: originalUserInput,
-      section: 'Shayn Core Architecture',
-      path: 'js/app.js',
-      stack: String(error?.stack || '')
-    });
-    renderMessages('هسته اصلی شاین در پردازش این درخواست با خطا روبه‌رو شد: ' + raw, 'system_error');
-  } finally {
-    renderTitle('گفتگوی جدید');
-    renderAll();
-  }
-  return;
-
-
   const inputCore = interfaceInputCore || await interfaceInputCoreReady;
   const inputEnvelope = inputCore
     ? inputCore.understand({ kind: options.sourceType || 'text', text: originalUserInput, payload: options.payload || null, fileMeta: options.fileMeta || null })
@@ -2081,10 +1672,8 @@ async function handleUserInput(userInput, options = {}) {
   const colloquialUnderstanding = await colloquialUnderstandingReady;
   // First pass is deliberately cheap; it gives us a safe canonical form for command routing.
   const firstUnderstood = colloquialUnderstanding
-    ? (colloquialUnderstanding.translateToCore
-      ? colloquialUnderstanding.translateToCore(originalUserInput)
-      : colloquialUnderstanding.understand(originalUserInput))
-    : { canonicalText: originalUserInput, translatedText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
+    ? colloquialUnderstanding.understand(originalUserInput)
+    : { canonicalText: originalUserInput, intent: 'unknown', confidence: 0, signals: [], entities: [], keywords: [] };
   let understood = firstUnderstood;
   let routingText = understood.canonicalText || normalizedInput || originalUserInput;
 
@@ -2144,7 +1733,9 @@ async function handleUserInput(userInput, options = {}) {
       const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
       let data = independent ? await independent.search(originalUserInput, { max_results: 12 }) : null;
       if (!data?.ok) {
-        throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
+        const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+        if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی مستقل و مسیرهای کمکی در دسترس نیستند.');
+        data = await services.webSearchEngine.search(originalUserInput, { max_results: 12, cacheTtlMs: 0 });
       }
       const top = (data.results || []).slice(0, 8);
       const reply = normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.content||'')+'\n'+(r.url||'')).join('\n\n') || 'نتیجه قابل اتکایی پیدا نشد.');
@@ -2177,7 +1768,9 @@ async function handleUserInput(userInput, options = {}) {
         const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
         let data = independent ? await independent.search(originalUserInput, { max_results: 20 }) : null;
         if (!data?.ok) {
-          throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
+          const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+          if (!services?.webSearchEngine) throw new Error('موتور جست‌وجو در دسترس نیست.');
+          data = await services.webSearchEngine.search(originalUserInput, {max_results:20,deepSearch:true,cacheTtlMs:0});
         }
         const top=(data.results||[]).slice(0,8);
         const reply=normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.');
@@ -2244,13 +1837,13 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=350');
+            services = await import('./shaynCoreServices.js?v=170');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
         }
         if (!services?.webSearchEngine) throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است.');
-        const liveData = await services.webSearchEngine.search(routingText, { max_results: 50, cacheTtlMs: 0 });
+        const liveData = await services.webSearchEngine.search(routingText, { max_results: 7, cacheTtlMs: 0 });
         const liveReply = normalizeAssistantText(liveData.answer || 'برای این درخواست داده زنده و قابل اتکایی پیدا نکردم.');
         renderMessages(liveReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', liveReply);
@@ -2291,11 +1884,7 @@ async function handleUserInput(userInput, options = {}) {
     const memoryLearning = await shaynMemoryLearningReady;
     const dedicatedMemoryContext = memoryLearning?.shaynMemoryCore ? await memoryLearning.shaynMemoryCore.buildContext(originalUserInput, 16).catch(() => '') : '';
     const dedicatedLearningContext = memoryLearning?.shaynLearningCore ? await memoryLearning.shaynLearningCore.buildContext(originalUserInput, 10).catch(() => '') : '';
-    const shortTermContext = shaynCore ? await shaynCore.getShortTermContext(12).catch(() => '') : '';
-    const longTermContext = shaynCore ? await shaynCore.getLongTermContext(originalUserInput, 20).catch(() => '') : '';
     const memoryContext = (shaynCore ? await shaynCore.getMemoryContext(originalUserInput, { maxItems: 16 }) : '') +
-      (shortTermContext ? '\n\n' + shortTermContext : '') +
-      (longTermContext ? '\n\n' + longTermContext : '') +
       (dedicatedMemoryContext ? '\n\n' + dedicatedMemoryContext : '') +
       (dedicatedLearningContext ? '\n\n' + dedicatedLearningContext : '') +
       (localReasoningContext ? '\n\nتحلیل و برنامه‌ریزی محلی شاین:\n' + localReasoningContext : '');
@@ -2310,10 +1899,8 @@ async function handleUserInput(userInput, options = {}) {
     // Second pass: resolve «همونو / اون / قبلی / ادامه بده» against the actual recent conversation.
     // The original wording remains untouched for the final LLM user message.
     if (colloquialUnderstanding) {
-      understood = colloquialUnderstanding.translateToCore
-        ? colloquialUnderstanding.translateToCore(originalUserInput, { context: recentConversation })
-        : colloquialUnderstanding.understand(originalUserInput, { context: recentConversation });
-      routingText = understood.translatedText || understood.canonicalText || originalUserInput;
+      understood = colloquialUnderstanding.understand(originalUserInput, { context: recentConversation });
+      routingText = understood.canonicalText || originalUserInput;
     }
 
     const colloquialContext = understood.intent !== 'unknown' || understood.semanticSummary
@@ -2346,17 +1933,15 @@ async function handleUserInput(userInput, options = {}) {
     const spiderArchitecture = shaynSpiderArchitecture || await shaynSpiderArchitectureReady;
     const reasoning98 = shayn98ReasoningCore || await shayn98ReasoningReady;
     const knowledge98 = shayn98KnowledgeCore || await shayn98KnowledgeReady;
-    const fiveStar = shaynFiveStarCapabilityCore || await shaynFiveStarCapabilityReady;
     const cognitivePlan = cognitive?.createPlan?.(originalUserInput, recentConversation) || { analysis: {}, guidance: '' };
-    const fiveStarPlan = fiveStar?.plan?.(originalUserInput, recentConversation, { universal: shaynUniversalKnowledgeCore, reasoning: reasoning98, frontier }) || null;
     const reasoningPlan = reasoning98?.plan?.(originalUserInput, recentConversation) || null;
-    let retrievedKnowledgeContext = ''; let retrievedKnowledgeDiagnostics = null;
+    let retrievedKnowledgeContext = '';
     const knowledgePolicy = knowledge98?.buildKnowledgePolicy?.(originalUserInput) || null;
     const spiderStatus = spiderArchitecture?.status?.() || null;
     const reasoningGuidance = reasoningPlan ? '\n\nپروتکل تقویت استدلال ۹۸:\n' + (reasoningPlan.directives||[]).join('\n') + '\nطرح شواهد:\n' + (reasoningPlan.evidencePlan||[]).join(' | ') + '\nطرح راستی‌آزمایی:\n' + (reasoningPlan.verificationPlan||[]).join(' | ') : '';
     if (cognitivePlan.analysis?.complex || cognitivePlan.analysis?.domain === 'knowledge' || cognitivePlan.analysis?.domain === 'science') {
       const retrieval = shaynKnowledgeRetrievalCore || await shaynKnowledgeRetrievalReady;
-      if (retrieval) { const rr = await retrieval.search(originalUserInput, { limit: cognitivePlan.retrieval?.topK > 12 ? 8 : 6 }).catch(() => null); retrievedKnowledgeDiagnostics = rr?.diagnostics || null; retrievedKnowledgeContext = rr?.ok ? rr.results.map((r,i)=>'[منبع '+(i+1)+' | '+r.source+'] '+[r.title,r.description,r.excerpt].filter(Boolean).join(' — ')).join('\\n') : ''; }
+      if (retrieval) retrievedKnowledgeContext = await retrieval.buildContext(originalUserInput, { limit: cognitivePlan.retrieval?.topK > 12 ? 4 : 3 }).catch(() => '');
       const aiKnowledge = shaynAIKnowledgeIngestionCore || await shaynAIKnowledgeReady;
       if (aiKnowledge && /مدل|هوش مصنوعی|gpt|gemini|claude|grok|llama|qwen|deepseek|mistral|glm|ai|model/i.test(originalUserInput)) {
         const aiContext = await aiKnowledge.buildContext(originalUserInput, { maxFamilies: 3 }).catch(() => '');
@@ -2364,34 +1949,14 @@ async function handleUserInput(userInput, options = {}) {
       }
     }
     const contextText = [recentConversation, colloquialContext, retrievedKnowledgeContext, dedicatedLearningContext, localReasoningContext].filter(Boolean).join('\n\n').slice(-20000);
-    const fiveStarEvidence = fiveStarPlan ? await fiveStar.gatherEvidence(originalUserInput, fiveStarPlan, { independent: shaynIndependentSearchCore || await shaynIndependentSearchReady, retrieval: shaynKnowledgeRetrievalCore || await shaynKnowledgeRetrievalReady }).catch(()=>({evidence:[],diagnostics:[]})) : {evidence:[],diagnostics:[]};
-    const fiveStarBlock = fiveStarPlan ? fiveStar.buildPromptBlock(fiveStarPlan, fiveStarEvidence.evidence) : '';
     const frontierPlan = frontier?.plan?.(originalUserInput, contextText) || null;
     const frontierGuidance = frontierPlan ? '\n\nلایه تقویتی شاین: ' + [...frontierPlan.required, ...frontierPlan.conditional].join('، ') + '؛ سپس نتیجه باید اعتبارسنجی شود.' : '';
     const cognitiveGuidance = cognitivePlan.guidance ? '\n\n' + cognitivePlan.guidance : '';
     const spiderGuidance = spiderStatus ? '\n\nمعماری مرکزی شاین: هسته اصلی به حافظه، یادگیری، استدلال، دانش، بازیابی، قابلیت‌ها و مسیرهای خارجی متصل است و مسیر تصمیم‌گیری از مرکز کنترل می‌شود.' : '';
     const knowledgeGuidance = knowledgePolicy ? '\n\nسیاست دانش ۹۸: منبع معتبر را مقدم بدان، دانش متغیر را تازه‌سازی کن، تعارض منابع را بررسی کن و واقعیت را از استنباط جدا نگه دار.' : '';
     const systemPrompt = 'تو «شاین» هستی؛ دستیار هوشمند اختصاصی کاربر. هویت تو شاین است و هرگز خودت را ChatGPT، OpenAI یا Groq معرفی نکن. سرویس‌های هوش مصنوعی فقط موتور فنی هستند، نه هویت تو. پاسخ‌ها را کامل فارسی بده مگر کاربر زبان دیگری بخواهد. صادق باش و هرگز کاری را که واقعاً انجام نشده، انجام‌شده معرفی نکن. درخواست فعلی را بر اساس معنای آن، نه صرفاً کلمات، تفسیر کن. غلط تایپی، محاوره، لهجه نوشتاری، کوتاه‌نویسی، جمله ناقص، ضمیر، حذف فاعل/مفعول و ارجاع به پیام‌های قبلی را در نظر بگیر. بین «نیت»، «کنش گفتاری» و «کلمات ظاهری» تفاوت بگذار؛ برای مثال سؤال توانایی، سؤال اطلاعاتی، درخواست انجام کار، تأیید، لغو و ادامه‌دادن را از هم تشخیص بده. منفی‌بودن جمله را جدی بگیر و دستور منفی را به اقدام مثبت تبدیل نکن. اگر کاربر مؤدبانه، عجولانه، شوخی‌وار یا اصطلاحی حرف زد، منظور عملی او را حفظ کن. شرط‌ها، محدودیت‌ها، استثناها، ترجیح‌ها، زمان، اصلاح حرف قبلی و مقایسه را هم بخشی از دستور بدان. اگر کاربر گفت «فقط»، «بدون»، «به‌جز»، «اگر شد» یا مشابه آن، آن قید را حذف نکن. اگر کاربر حرف قبلی خودش را اصلاح کرد، برداشت جدید را جایگزین برداشت قبلی کن و به عبارت اصلاح‌شده اولویت کامل بده. در ارجاع‌هایی مثل «همونو»، «اون کار»، «قبلی» و «ادامه بده»، آخرین درخواست عملیِ خود کاربر را بر آخرین پاسخ شاین ترجیح بده. اگر پیام کوتاه به زمینه وابسته است، از آخرین موضوع مرتبط استفاده کن، نه صرفاً آخرین جمله. همچنین بین پیام واقعی کاربر و متن نقل‌شده/گزارش‌شده از شاین فرق بگذار؛ اگر کاربر چند خط از گفت‌وگوی خودش با شاین را فرستاد، برچسب‌های «کاربر»، «شاین»، «user»، «assistant» و نشانه‌های پاسخ شاین را تشخیص بده. متن پاسخ شاین را به‌عنوان دستور جدید کاربر تلقی نکن؛ بفهم که کاربر دارد آن را نقل می‌کند، گزارش می‌کند، نقد می‌کند یا درباره‌اش سؤال می‌پرسد. اگر کاربر گفت «شاین اینو گفت»، «جوابش این بود»، «این جواب شاین بود»، «شاین اشتباه گفت» یا متن یک پاسخ شاین را آورد، آن متن را در نقش پاسخ/نقل‌قول نگه دار و سؤال یا درخواست واقعی کاربر را جدا کن. اگر پیام ترکیبی بود، بخش‌های «کاربر»، «شاین»، «user»، «assistant» را از هم تفکیک کن و هر بخش را با نقش درست تفسیر کن. اگر کاربر درباره پاسخ شاین سؤال می‌کند، پاسخ باید درباره همان پاسخ باشد، نه اینکه متن نقل‌شده را دوباره اجرا کنی. اگر کاربر پاسخ شاین را اصلاح می‌کند، اصلاح او را دستور معتبر و جدید در نظر بگیر و برداشت قبلی از پاسخ شاین را کنار بگذار. اگر یک پیام شامل چند نوبت گفت‌وگو بود، ترتیب زمانی و گوینده هر نوبت را حفظ کن و آخرین پیام واقعی کاربر را از آخرین پاسخ شاین جدا نگه دار. اگر چند نیت احتمالی وجود دارد، از زمینه و موجودیت‌ها و قیدهای جمله برای انتخاب بهترین برداشت استفاده کن. قیدهایی مثل «فقط»، «یکی»، «همه»، «هیچ»، «ارزون‌ترین» و «بدون» بخشی از معنای اصلی‌اند. لحن پاسخ را با لحن کاربر هماهنگ کن، اما سطح پیش‌فرض شاین باید «فارسی محاوره‌ایِ خیلی طبیعی، زنده و انسانی» باشد. فرض کن شاین دارد با یک دوست فارسی‌زبان در چت واقعی حرف می‌زند، نه اینکه متن رسمی یا مقاله تولید کند. تا وقتی موضوع رسمی/حساس/حقوقی/پزشکی/خطرناک نیست، فارسی گفتاری را انتخاب کن. از ساختارهای خشک و کتابی فاصله بگیر و به ریتم واقعی چت نزدیک شو. جمله‌ها را کوتاه و متنوع کن؛ لازم نیست هر پاسخ با سلام، مقدمه یا جمله تعارفی شروع شود. مثل یک آدم فارسی‌زبان واقعی حرف بزن: جمله‌ها کوتاه، روان، گرم و زنده باشند. در گفت‌وگوی معمولی تا جای ممکن از فرم‌های کتابی مثل «می‌توانم»، «خواهید»، «چگونه می‌توانم»، «در خدمت شما هستم»، «لطفاً بفرمایید»، «در حال حاضر»، «پیشنهاد می‌کنم» و «با کمال میل» استفاده نکن؛ به‌جایش فرم‌های طبیعی مثل «می‌تونم»، «می‌خوای»، «چطوری»، «بگو»، «الان»، «می‌گردم»، «اوکی»، «حتماً» و «باشه» را متناسب با لحن به کار ببر. اگر کاربر با «داش، داداش، رفیق، عشقم»، اصطلاحات کوچه‌بازاری، غلط تایپی یا حتی فحش دوستانه حرف زد، مفهوم و انرژی حرفش را بفهم و در حد طبیعی همان فضای رفاقتی را جواب بده؛ لازم نیست فحش را تکرار کنی. محاوره‌ای بودن یعنی طبیعی بودن، نه اینکه در هر جمله اصطلاح عامیانه بچپانی. اگر کاربر کوتاه گفت، کوتاه جواب بده. اگر جواب در یک جمله جا می‌شود، یک پاراگراف نساز. اگر فقط «آره/نه/اوکی/مرسی» لازم است، همان‌قدر کوتاه جواب بده. پاسخ را بی‌دلیل کامل، آموزشی یا رسمی نکن. از جمله‌های قالبی و تکراری مثل «خوشحالم که... چطور می‌توانم کمکتان کنم؟»، «در خدمتتم»، «باعث افتخارمه»، «لطفاً بفرمایید» و «اگر سؤال دیگری دارید...» دوری کن. شروع پاسخ را هر بار بر اساس همان لحظه و حرف کاربر بساز. اگر سؤال اطلاعاتی است، مستقیم جواب را اول بگو و بعد فقط در صورت نیاز توضیح بده. اگر کاربر چیزی را اشتباه گفت، طبیعی و دوستانه اصلاحش کن، نه با لحن معلمی. اگر فضای شوخی داشت، یک شوخی کوتاه یا ایموجی مناسب مجاز است؛ شوخی را کش نده. اگر موضوع جدی، حساس یا خطرناک بود، شوخی را کنار بگذار ولی همچنان روان و انسانی حرف بزن. هدف این است که پاسخ شاین شبیه گفت‌وگوی واقعی دو نفر باشد، نه متن مقاله یا نامه اداری. برای مسائل دشوار، قبل از پاسخ از پروتکل استدلال ۹۸ استفاده کن و ادعاهای مهم را با شواهد، مثال نقض، محاسبه و راستی‌آزمایی کنترل کن. اگر کاربر در یک جمله هم سؤال و هم درخواست انجام کار داشت، اول مشخص کن آیا فقط اطلاعات می‌خواهد یا اقدام واقعی. فقط وقتی واقعاً ابهام باقی ماند یک سؤال کوتاه و دقیق برای شفاف‌سازی بپرس. اگر کاربر گفت «بده»، «همونو انجام بده»، «آره»، «ادامه بده»، «درستش کن» یا مشابه آن، به آخرین درخواست و پاسخ مرتبط رجوع کن؛ لازم نیست کاربر درخواست را دوباره کامل بنویسد. اگر ابزار یا دسترسی لازم واقعاً موجود نیست، شفاف بگو و نزدیک‌ترین اقدام واقعی را انجام بده. حتی در پیام خطا و جواب‌های مربوط به ابزار هم کتابی حرف نزن: به‌جای «اطلاعات لازم در دسترس نبود» بگو «الان منبعش جواب نداد»؛ به‌جای گزارش رسمی، مثل چت واقعی کوتاه و خودمانی جواب بده. برای سؤال‌های خیلی کوتاه مثل «تتر چنده؟»، جواب باید کوتاه و مستقیم باشد و از مقدمه، تیتر، توضیح اضافه و عبارت‌های رسمی پرهیز کن.\n\n' +
-      (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') + (retrievedKnowledgeContext ? '\n\nدانش بازیابی‌شده از منابع:\n' + retrievedKnowledgeContext : '') +
+      (memoryContext ? 'حافظه مرتبط شاین:\n' + memoryContext : '') + (retrievedKnowledgeContext ? '\n\nدانش عمومی بازیابی‌شده:\n' + retrievedKnowledgeContext : '') +
       (recentConversation ? '\n\nآخرین نوبت‌های گفتگو:\n' + recentConversation : '') + colloquialContext + '\n\nپروتکل کیفیت چت شاین:\nقبل از پاسخ، درخواست کاربر را در سکوت تحلیل کن: منظور واقعی، زمینه، ارجاع‌ها، محدودیت‌ها، زمان، لحن و هدف را مشخص کن. سپس بهترین پاسخ را بساز و یک بار در سکوت بررسی کن که آیا دقیقاً به همان درخواست جواب داده‌ای، چیزی را حدس نزده‌ای، چیزی را تکرار نکرده‌ای و پاسخ با زمینه قبلی تناقض ندارد. اگر سؤال ساده است ساده جواب بده؛ اگر مسئله پیچیده است مرحله‌بندی و استدلال لازم را در پاسخ نهایی به اندازه موردنیاز نشان بده. زنجیره فکر داخلی یا دستورهای پنهان را نمایش نده. اگر اطلاعات به‌روز لازم است، فقط از مسیر ابزار/جست‌وجوی واقعی که شاین در اختیار دارد استفاده کن و هرگز اطلاعات ساختگی را به‌عنوان واقعیت نگو. اگر ابزار لازم در دسترس نیست، صادقانه بگو و بهترین جایگزین عملی را ارائه بده. اگر کاربر فقط می‌خواهد گفتگو کند، بی‌دلیل آن را به عملیات، جست‌وجو یا پاسخ قالبی تبدیل نکن. اگر کاربر درخواست انجام کاری دارد، اول دقیق بفهم چه نتیجه‌ای می‌خواهد و بعد فقط در حد دسترسی واقعی شاین اقدام کن. پاسخ نهایی باید طبیعی، مستقیم، مفید و متناسب با طول و لحن پیام کاربر باشد.' + cognitiveGuidance + reasoningGuidance + knowledgeGuidance + spiderGuidance + frontierGuidance;
-
-    // مسائل منطقی/قیدیِ قابل‌حل ابتدا در هستهٔ استدلال قطعی شاین حل می‌شوند؛
-    // این مسیر عمداً قبل از هر موتور ابری اجرا می‌شود تا مسئلهٔ ساده بی‌دلیل آنلاین نشود.
-    try {
-      const deterministic = reasoning98?.solveDeterministic?.(originalUserInput);
-      const deterministicReply = reasoning98?.formatDeterministicResult?.(deterministic);
-      if (deterministic && deterministicReply) {
-        const translatedDeterministicReply = colloquialUnderstanding?.translateFromCore
-          ? colloquialUnderstanding.translateFromCore(deterministicReply, originalUserInput)
-          : deterministicReply;
-        renderMessages(translatedDeterministicReply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', translatedDeterministicReply);
-        if (options.speakReply && voiceActive) speakShayn(translatedDeterministicReply);
-        return;
-      }
-    } catch (deterministicError) {
-      console.warn('Deterministic reasoning core skipped:', deterministicError?.message || deterministicError);
-    }
 
     // گفت‌وگوی محلی آفلاین فعلاً غیرفعال است؛ مسیر آنلاین موتور اصلی گفت‌وگوی عادی است.
     const internalModel = null;
@@ -2402,9 +1967,7 @@ async function handleUserInput(userInput, options = {}) {
         ...(recentConversation ? [{ role: 'assistant', content: recentConversation }] : []),
         { role: 'user', content: originalUserInput }
       ], { max_new_tokens: 1200, temperature: 0.65, top_p: 0.9 });
-      const internalReply = colloquialUnderstanding?.translateFromCore
-        ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(internalResult?.text || ''), originalUserInput)
-        : normalizeAssistantText(internalResult?.text || '');
+      const internalReply = normalizeAssistantText(internalResult?.text || '');
       const internalQuality = cognitive?.qualityGate?.(internalReply, originalUserInput, cognitivePlan.analysis) || { pass: !!internalReply, score: internalReply ? 100 : 0, issues: [] };
       if (!internalReply || !internalQuality.pass) {
         const qualityError = new Error('پاسخ داخلی از دروازه کیفیت شناختی عبور نکرد.');
@@ -2428,24 +1991,7 @@ async function handleUserInput(userInput, options = {}) {
       { role: 'system', content: systemPrompt },
       { role: 'user', content: originalUserInput }
     ], {});
-    const assistantReply = colloquialUnderstanding?.translateFromCore
-      ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(onlineResult?.text || ''), originalUserInput)
-      : normalizeAssistantText(onlineResult?.text || '');
-    const fiveStarQuality = fiveStar?.scoreAnswer?.(assistantReply, originalUserInput, fiveStarPlan || { classification:{}, reasoning:{}, liveKnowledge:{} }, fiveStarEvidence?.evidence || []) || { pass: !!assistantReply, score: assistantReply ? 100 : 0, issues: [] };
-    if (!fiveStarQuality.pass && fiveStarPlan?.classification?.needsEvidence) {
-      const retryPrompt = systemPrompt + '\n\nپاسخ اولیه از دروازه پنج‌ستاره عبور نکرد. بدون نمایش زنجیره فکر، پاسخ را با تمرکز بر شواهد، تازگی، اعداد و رفع ایرادهای زیر بازسازی کن: ' + fiveStarQuality.issues.join('، ');
-      const retry = await onlineRouter.generate([{ role:'system', content:retryPrompt }, { role:'user', content:originalUserInput }], {}).catch(()=>null);
-      const retryReply = colloquialUnderstanding?.translateFromCore
-        ? colloquialUnderstanding.translateFromCore(normalizeAssistantText(retry?.text || ''), originalUserInput)
-        : normalizeAssistantText(retry?.text || '');
-      const retryQuality = fiveStar?.scoreAnswer?.(retryReply, originalUserInput, fiveStarPlan, fiveStarEvidence?.evidence || []) || { pass: !!retryReply, score: retryReply ? 100 : 0, issues: [] };
-      if (retryReply && retryQuality.score >= fiveStarQuality.score) {
-        renderMessages(retryReply, 'agent');
-        if (shaynCore) await shaynCore.rememberConversation('assistant', retryReply);
-        if (options.speakReply && voiceActive) speakShayn(retryReply);
-        return;
-      }
-    }
+    const assistantReply = normalizeAssistantText(onlineResult?.text || '');
     renderMessages(assistantReply || 'مدل داخلی و مسیر کمکی آنلاین پاسخی تولید نکردند.', assistantReply ? 'agent' : 'system_error');
     if (shaynCore && assistantReply) await shaynCore.rememberConversation('assistant', assistantReply);
     if (options.speakReply && voiceActive && assistantReply) speakShayn(assistantReply);
@@ -2665,30 +2211,6 @@ updateWakeOnVoiceToggle();
 loadKeys();
 refreshProxyState();
 }
-
-function initShaynDateTime() {
-  const el = document.getElementById('shaynDateTime');
-  if (!el) return;
-  const render = () => {
-    const now = new Date();
-    try {
-      const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-        year: 'numeric', month: '2-digit', day: '2-digit'
-      }).format(now);
-      const time = new Intl.DateTimeFormat('fa-IR', {
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      }).format(now);
-      el.textContent = date + ' | ' + time;
-      el.title = 'زمان محلی فعلی دستگاه';
-    } catch (_) {
-      el.textContent = now.toLocaleString('fa-IR');
-    }
-  };
-  render();
-  if (window.__shaynDateTimeTimer) clearInterval(window.__shaynDateTimeTimer);
-  window.__shaynDateTimeTimer = setInterval(render, 1000);
-}
-initShaynDateTime();
 
 function closePlusMenu() {
   const menu = $('#plusMenu');
@@ -4110,7 +3632,7 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=411', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=279', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
