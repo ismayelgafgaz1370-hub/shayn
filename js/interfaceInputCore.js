@@ -324,6 +324,21 @@ function buildSemanticInstruction(originalText, classification, normalizedText) 
 export class InterfaceInputCore {
   normalize(value) { return normalizeText(value); }
 
+  // خروجی هسته ۱ نیز از همین رابط عبور می‌کند تا رابط کاربر ↔ هسته ۱ یکپارچه بماند.
+  // این متد فقط پاسخ را برای لایه کاربر آماده می‌کند و هسته آفلاین را وارد مسیر نمی‌کند.
+  prepareOutput(output, userInput = '', options = {}) {
+    const text = String(output ?? '').trim();
+    if (!text) return '';
+    try {
+      const translated = colloquialUnderstanding?.translateFromCore
+        ? colloquialUnderstanding.translateFromCore(text, userInput, options)
+        : text;
+      return String(translated || text).trim();
+    } catch (_) {
+      return text;
+    }
+  }
+
   // Reasoning bridge: the interface exposes the complete reasoning capability to Core #1.
   // ShaynReasoningCore remains the single execution owner; this layer does not duplicate its logic.
   getReasoningCore() { return shaynReasoningCore; }
