@@ -18,24 +18,19 @@ function diag(stage,details={}){
 }
 
 async function createWorker(){
-  diag('voice_fetch_start',{url:MODEL_DIR+'/voices.bin'});
-  const voiceResponse=await fetch(MODEL_DIR+'/voices.bin',{cache:'force-cache'});
-  if(!voiceResponse.ok){diag('voice_fetch_failed',{httpStatus:voiceResponse.status});throw new Error('kokoro_voice_http_'+voiceResponse.status);}
-  const voiceBuffer=await voiceResponse.arrayBuffer();
-  if(!voiceBuffer.byteLength){diag('voice_empty');throw new Error('kokoro_voice_empty');} diag('voice_loaded',{bytes:voiceBuffer.byteLength});
   diag('worker_fetch_start',{url:WORKER_SOURCE_URL});
   const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
   if(!response.ok){diag('worker_fetch_failed',{httpStatus:response.status});throw new Error('kokoro_worker_http_'+response.status);}
-  let source=await response.text(); diag('worker_source_loaded',{bytes:source.length});
+  let source=await response.text();
+  diag('worker_source_loaded',{bytes:source.length});
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
-  const voiceUrl=MODEL_DIR+'/voices.bin';
-  const voiceLiteral=JSON.stringify(voiceUrl);
   const baseLiteral=JSON.stringify(base);
+  const voiceLiteral=JSON.stringify(MODEL_DIR+'/voices.bin');
   source=source
     .replace(/onRuntimeInitialized: function \(\) \{/,
       'onRuntimeInitialized: async function () {')
-    .replace(/console\.log\("Initializing tts \.\.\.\.?"\);\s*try \{/,
-      'console.log("Initializing tts ......");\n    try {\n      const vr = await fetch('+voiceLiteral+',{cache:"force-cache"});\n      if (!vr.ok) throw new Error("kokoro_voice_http_"+vr.status);\n      const vb = new Uint8Array(await vr.arrayBuffer());\n      if (!vb.length) throw new Error("kokoro_voice_empty");\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin", vb);')
+    .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
+      'console.log("Initializing tts ......");\n    try {\n      const vr=await fetch('+voiceLiteral+',{cache:"force-cache"});\n      if(!vr.ok) throw new Error("kokoro_voice_http_"+vr.status);\n      const vb=new Uint8Array(await vr.arrayBuffer());\n      if(!vb.length) throw new Error("kokoro_voice_empty");\n      if(!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin",vb);')
     .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,
       'importScripts('+baseLiteral+'+"sherpa-onnx-wasm-main-tts.js")')
     .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,
@@ -47,11 +42,8 @@ async function createWorker(){
   try{
     diag('worker_create_start');
     const w=new Worker(url);
-    w.postMessage({type:'shayn-load-voice',bytes:voiceBuffer},[voiceBuffer]); diag('voice_sent_to_worker',{bytes:voiceBuffer.byteLength});
     return w;
-  }finally{
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
-  }
+  }finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 function ensureWorker(){
   if(worker) return readyPromise;
