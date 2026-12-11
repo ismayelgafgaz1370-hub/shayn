@@ -1,7 +1,7 @@
 // Real Persian Kokoro/Ava-82M TTS adapter for Shayn Core 1.
 // GitHub Pages hosts the WASM runtime and model. The worker is created
 // from a same-origin Blob so browsers do not reject a cross-origin Worker.
-const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn-image-lab/tts/kokoro-fa';
+const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn/voice-assets/tts/kokoro-fa';
 const WORKER_SOURCE_URL=MODEL_DIR+'/sherpa-onnx-tts.worker.js';
 let worker=null;
 let readyPromise=null;
