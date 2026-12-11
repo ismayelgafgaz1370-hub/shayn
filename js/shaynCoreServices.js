@@ -12,6 +12,7 @@ import { shaynReasoningCore } from './shaynReasoningCore.js?v=2188';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
 import { shaynDeviceToolRegistry } from './shaynDeviceToolRegistry.js?v=1';
+import { shaynCapabilityHardeningCore } from './shaynCapabilityHardeningCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -62,7 +63,12 @@ export class SelfCheckEngine {
       speechRecognition: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
       vision: !!navigator.mediaDevices?.getUserMedia,
       geolocation: !!navigator.geolocation,
-      androidBridge: typeof window.ShaynAndroid !== 'undefined'
+      androidBridge: typeof window.ShaynAndroid !== 'undefined',
+      deviceTools: !!window.ShaynDeviceTools,
+      capabilityHardening: !!window.ShaynCapabilityHardeningCore,
+      share: !!navigator.share,
+      clipboard: !!navigator.clipboard,
+      notifications: 'Notification' in window
     };
 
     const cloud = { checked: false, ok: false, results: [] };
@@ -83,7 +89,8 @@ export class SelfCheckEngine {
     const weights = {
       storage: 8, indexedDb: 8, fetch: 8, offlineCache: 8,
       groq: 7, openai: 7, grok: 7, webSearch: 8, imageGeneration: 6,
-      speech: 5, speechRecognition: 5, vision: 5, geolocation: 3, androidBridge: 5
+      speech: 5, speechRecognition: 5, vision: 5, geolocation: 3, androidBridge: 5,
+      deviceTools: 4, capabilityHardening: 4, share: 2, clipboard: 2, notifications: 2
     };
     const total = Object.values(weights).reduce((a,b) => a+b, 0);
     const earned = Object.entries(weights).reduce((sum, [name, weight]) => sum + (checks[name] ? weight : 0), 0);
@@ -103,6 +110,7 @@ export class SelfCheckEngine {
   }
 }
 export const keylessDeviceTools = shaynDeviceToolRegistry;
+export const capabilityHardeningCore = shaynCapabilityHardeningCore;
 
 export const selfCheckEngine = new SelfCheckEngine();
 
