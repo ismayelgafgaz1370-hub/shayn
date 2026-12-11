@@ -30,10 +30,10 @@ async function createWorker(){
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
   source=source
     .replace('let tts = null;',
-      'let tts = null;\\nlet shaynVoiceBytes = null;\\nself.addEventListener("message", function(event) {\\n  const d = event.data || {};\\n  if (d.type === "shayn-load-voice") shaynVoiceBytes = new Uint8Array(d.bytes || []);\\n});')
+      'let tts = null;\nlet shaynVoiceBytes = null;\nself.addEventListener("message", function(event) {\n  const d = event.data || {};\n  if (d.type === "shayn-load-voice") shaynVoiceBytes = new Uint8Array(d.bytes || []);\n});')
     .replace(/onRuntimeInitialized: function \(\) \{/,'onRuntimeInitialized: async function () {')
     .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
-      'console.log("Initializing tts ......");\\n    try {\\n      if (!shaynVoiceBytes || !shaynVoiceBytes.length) throw new Error("kokoro_voice_not_loaded");\\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\\n      self.Module.FS.writeFile("/voices.bin", shaynVoiceBytes);')
+      'console.log("Initializing tts ......");\n    try {\n      if (!shaynVoiceBytes || !shaynVoiceBytes.length) throw new Error("kokoro_voice_not_loaded");\n      if (!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin", shaynVoiceBytes);')
     .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-wasm-main-tts.js")')
     .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,'importScripts("'+base+'sherpa-onnx-tts.js")')
     .replace(/return scriptDirectory \+ path;/,'return "'+base+'"+path;');
