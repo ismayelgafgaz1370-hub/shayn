@@ -15,18 +15,14 @@ let ttsInit = null;
 // the source of truth: if the worker/model assets are reachable, initialize
 // Kokoro and register it. This fixes the false "model not available" state
 // caused by an incomplete/older manifest.
-if (result?.ok) {
-  try {
-    ttsInit = await shaynKokoroWebTTS.init();
-    const registered = shaynLocalVoiceRuntime.registerTTS(shaynKokoroWebTTS);
-    if (!registered?.ok) {
-      ttsInit = {ok:false,error:registered?.error||'tts_register_failed'};
-    }
-  } catch (error) {
-    ttsInit = {ok:false,error:String(error?.message||error)};
+try {
+  ttsInit = await shaynKokoroWebTTS.init();
+  const registered = shaynLocalVoiceRuntime.registerTTS(shaynKokoroWebTTS);
+  if (!registered?.ok) {
+    ttsInit = {ok:false,error:registered?.error||'tts_register_failed'};
   }
-} else {
-  ttsInit = {ok:false,error:result?.error||'voice_asset_manifest_unavailable'};
+} catch (error) {
+  ttsInit = {ok:false,error:String(error?.message||error)};
 }
 
 if (typeof window !== 'undefined') {
