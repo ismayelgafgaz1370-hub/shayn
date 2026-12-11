@@ -2768,6 +2768,20 @@ function extractDeclaredUserName(text) {
 
     // Memory retrieval is centralized in Shayn Core and shared with classification and task agents.
     let memoryContext = await this.getMemoryContext(userText, { maxItems: 20 });
+
+    // Short-term memory is a first-class context channel, not merely a stored record.
+    // Always inject the most recent conversation turns into Core 1 so immediate context
+    // survives routing/classification and reaches the local answer brain even when the
+    // current query has no lexical match with the previous turn.
+    try {
+      const shortTermContext = await this.getShortTermContext(userText, 12);
+      if (shortTermContext) {
+        memoryContext = '=== حافظه کوتاه‌مدت گفتگو ===\n' + shortTermContext + '\n\n' + memoryContext;
+      }
+    } catch (shortTermError) {
+      console.warn('Shayn short-term context retrieval skipped:', shortTermError?.message || shortTermError);
+    }
+
     try {
       const triCoreContext = await shaynMemoryCore.buildContext(userText, 30);
       if (triCoreContext) memoryContext += '\n' + triCoreContext;
