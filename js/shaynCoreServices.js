@@ -812,14 +812,38 @@ function sanitizeShaynText(value) {
   return text;
 }
 
-function sanitizeGeneratedShaynText(value) {
-  let text = String(value ?? '').replace(/\r/g, '').trim();
-  // Never allow internal UI labels/architecture text to become part of the visible answer.
-  const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک)/i);
-  if (marker >= 0) text = text.slice(0, marker).trim();
+function repairShaynMath(value) {
+  let text = String(value ?? '');
+  text = text.replace(/\\&#91;/g, '\\[').replace(/\\&#93;/g, '\\]')
+    .replace(/G\s*\*T/g, 'G_T').replace(/Prov\s*\*T/g, 'Prov_T')
+    .replace(/Phi\s*\*([0-9]+)/g, 'Phi_$1').replace(/V\s*\*i/g, 'V_i')
+    .replace(/\\sum\s*\*i/g, '\\sum_i').replace(/r\s*\*s/g, 'r_s')
+    .replace(/T\s*\*\{?\\!H\}?/g, 'T_H').replace(/S\s*\*\{([^}]+)\}/g, 'S_{$1}')
+    .replace(/\\Psi\\rangle\{([^}]+)\}/g, '\\Psi_{$1}');
   return text;
 }
 
+function isIncompleteShaynOutput(value) {
+  const text = String(value ?? '').trim();
+  if (!text || text.length < 20) return true;
+  if (/(?:\\|\*|_|=|\+|-|\/|\(|\[|\{|:|;|,|\||\$|`)$/.test(text)) return true;
+  if (/(?:\*\*|__|#{1,6}\s*$|\|\s*$)/.test(text)) return true;
+  const openSquare = (text.match(/\\\[/g)||[]).length, closeSquare = (text.match(/\\\]/g)||[]).length;
+  if (openSquare !== closeSquare) return true;
+  const dollars = (text.match(/(?<!\\)\$/g)||[]).length;
+  if (dollars % 2) return true;
+  const openBrace = (text.match(/\{/g)||[]).length, closeBrace = (text.match(/\}/g)||[]).length;
+  if (openBrace !== closeBrace) return true;
+  if (/(?:و|که|اگر|اما|بنابراین|در نتیجه|زیرا|برای|از|به|با|در|این|آن|می|است|هست|شود|باشد|پس|همچنین)\s*$/.test(text)) return true;
+  return false;
+}
+
+function sanitizeGeneratedShaynText(value) {
+  let text = repairShaynMath(String(value ?? '').replace(/\r/g, '').trim());
+  const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|فارسی\s*English\s*Türkçe|استاندارد\s*بزرگ\s*کوچک)/i);
+  if (marker >= 0) text = text.slice(0, marker).trim();
+  return text.replace(/(?:\n\s*){3,}/g, '\n\n').trim();
+}
 function fallbackSearchSummary(query, results, fallback = '') {
   const usable = (results || []).map(row => {
     let body = String(row?.content || '').replace(/\s+/g, ' ').trim();
@@ -2623,32 +2647,31 @@ export class ShaynCore {
         });
 
         let finalText = sanitizeGeneratedShaynText(response?.text || response?.output || '');
-        
-        // Writer → editor → final output: the same Shayn brain writes the answer first,
-        // then receives that exact draft back as input and polishes it before anything
-        // reaches the user. This keeps content generation and presentation in one path.
-        if (finalText) {
+
+        // Never expose an answer that stopped inside a formula, list, table, or sentence.
+        if (finalText && isIncompleteShaynOutput(finalText)) {
           try {
-            const polished = await shaynLocalChatCore.generate([
-              {
-                role: 'system',
-                content: system + '\n\nتو اکنون ویراستار نهایی همان پاسخ هستی. متن پیش‌نویس را از نظر جمله‌بندی، چیدمان، فاصله‌گذاری، تیترها، ترتیب استدلال، خوانایی فارسی، کامل بودن فرمول‌ها و پایان طبیعی بازنویسی کن. معنی، داده‌ها، نتیجه و سطح علمی را تغییر نده. متن را خلاصه نکن مگر برای حذف تکرار. اگر پاسخ علمی یا ریاضی است، هیچ مرحله‌ای را حذف نکن. هیچ متن داخلی شاین، نام هسته‌ها، اطلاعات رابط کاربری، گزارش فرایند یا عبارت ماشینی را وارد نکن. خروجی را مستقیماً به کاربر بده؛ بدون مقدمه درباره ویرایش.\n\nقواعد قطعی قالب: پاسخ اصلی را زود ارائه کن؛ تیترهای کوتاه و طبیعی؛ پاراگراف‌های کوتاه؛ فهرست فقط وقتی لازم است؛ فرمول‌ها در خط یا بلوک جدا؛ بین بخش‌ها فاصله؛ پایان کامل و طبیعی. هیچ جمله، فرمول، جدول، کد یا فهرستی را نیمه‌کاره رها نکن.'
-              },
-              {
-                role: 'user',
-                content: 'درخواست اصلی کاربر:\n' + userText + '\n\nپیش‌نویس پاسخ شاین که باید همان را ویرایش و کامل کنی:\n' + finalText
-              }
-            ], { max_new_tokens: 1800, temperature: 0.28, top_p: 0.86 });
-            const edited = sanitizeGeneratedShaynText(polished?.text || polished?.output || '');
-            if (edited && edited.length >= Math.max(40, Math.floor(finalText.length * 0.45))) finalText = edited;
-            // The editor is untrusted output too: sanitize again after editing so UI/DOM
-            // fragments can never re-enter the visible answer through the polishing pass.
-            finalText = sanitizeGeneratedShaynText(finalText);
-          } catch (editorError) {
-            console.warn('Shayn final writing editor skipped:', editorError?.message || editorError);
-          }
+            const repaired = await shaynLocalChatCore.generate([
+              { role:'system', content: system + '\nاین پاسخ ناتمام یا خراب است. کل پاسخ را از ابتدا کامل و یکپارچه بازنویسی کن. هیچ بخش مهمی را حذف نکن. فرمول‌ها را استاندارد بنویس و از * برای زیرنویس/توان استفاده نکن. هیچ متن رابط کاربری یا معماری داخلی شاین را وارد نکن.' },
+              { role:'user', content:'درخواست کاربر:\n'+userText+'\n\nپاسخ ناقص:\n'+finalText }
+            ], { max_new_tokens:1800, temperature:0.22, top_p:0.82 });
+            const candidate = sanitizeGeneratedShaynText(repaired?.text || repaired?.output || '');
+            if (candidate && !isIncompleteShaynOutput(candidate) && candidate.length >= Math.max(80, Math.floor(finalText.length * 0.65))) finalText = candidate;
+          } catch (repairError) { console.warn('Shayn completion repair skipped:', repairError?.message || repairError); }
         }
 
+        // A single conservative editor pass is allowed only after completion validation.
+        if (finalText && !isIncompleteShaynOutput(finalText)) {
+          try {
+            const polished = await shaynLocalChatCore.generate([
+              { role:'system', content: system + '\nتو فقط ویراستار نهایی هستی. معنی، استدلال، داده‌ها و سطح علمی را حفظ کن. متن را خوش‌خوان و مرتب کن؛ فرمول‌ها را خراب نکن؛ * را جای زیرنویس یا توان نگذار؛ هیچ UI یا متن داخلی شاین اضافه نکن؛ خروجی را کامل تمام کن.' },
+              { role:'user', content:'درخواست اصلی:\n'+userText+'\n\nپاسخ کامل برای ویرایش:\n'+finalText }
+            ], { max_new_tokens:1800, temperature:0.18, top_p:0.80 });
+            const edited = sanitizeGeneratedShaynText(polished?.text || polished?.output || '');
+            if (edited && !isIncompleteShaynOutput(edited) && edited.length >= Math.max(80, Math.floor(finalText.length * 0.72))) finalText = edited;
+          } catch (editorError) { console.warn('Shayn final editor skipped:', editorError?.message || editorError); }
+        }
+        finalText = sanitizeGeneratedShaynText(finalText);
         const needsWebFallback =
           !finalText ||
           /(?:نمی(?:‌| )?دانم|اطلاعات کافی ندارم|اطلاعاتی در دسترس نیست|نمی(?:‌| )?توانم پاسخ|پاسخ قطعی ندارم|اطمینان ندارم|نیاز به جستجو|باید جستجو کنم)/i.test(finalText);
