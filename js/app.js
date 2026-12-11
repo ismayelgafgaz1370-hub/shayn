@@ -934,6 +934,7 @@ function saveDiagnosticReport(report={}) {
   try { localStorage.setItem(DIAGNOSTIC_REPORTS_KEY,JSON.stringify([item,...getDiagnosticReports()].slice(0,100))); } catch (_) {}
   window.dispatchEvent(new CustomEvent('shayn:diagnostic-added',{detail:item})); return item;
 }
+window.saveDiagnosticReport=saveDiagnosticReport;
 function clearDiagnosticReports(){try{localStorage.removeItem(DIAGNOSTIC_REPORTS_KEY);}catch(_){} renderDiagnosticReports();}
 function renderDiagnosticReports(){
   const body=$('#diagnosticModalBody'), count=$('#diagnosticCount'); if(!body)return;
