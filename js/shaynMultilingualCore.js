@@ -26,7 +26,7 @@ export class ShaynMultilingualCore {
     return best;
   }
   direction(languageOrText=''){ const x=String(languageOrText); const row=LANGS.find(r=>r[0]===x) || LANGS.find(r=>r[1]===x) || this.detect(x); return row?.direction || 'ltr'; }
-  normalizeLocale(locale=''){ const code=String(locale||'').toLowerCase().split(/[-_]/)[0]; return LANGS.some(x=>x[0]===code)?code:'fa'; }
+  normalizeLocale(locale=''){ const raw=String(locale||'').trim().toLowerCase(); const aliases={فارسی:'fa',farsi:'fa',persian:'fa',انگلیسی:'en',english:'en',انگلیسی:'en',عربی:'ar',arabic:'ar',ترکی:'tr',ترکیه‌ای:'tr',turkish:'tr',آلمانی:'de',german:'de',فرانسوی:'fr',french:'fr',اسپانیایی:'es',spanish:'es',ایتالیایی:'it',italian:'it',پرتغالی:'pt',portuguese:'pt',روسی:'ru',russian:'ru',چینی:'zh',chinese:'zh',ژاپنی:'ja',japanese:'ja',کره‌ای:'ko',korean:'ko',هندی:'hi',hindi:'hi',اردو:'ur',urdu:'ur',هلندی:'nl',dutch:'nl'}; const code=aliases[raw]||raw.split(/[-_]/)[0]; return LANGS.some(x=>x[0]===code)?code:'fa'; }
   buildTranslationRequest(text,from='auto',to='fa',options={}){
     const detected=from==='auto'?this.detect(text):{code:this.normalizeLocale(from)}; const target=this.normalizeLocale(to);
     return {text:String(text),source:detected.code,target,sourceDirection:this.direction(detected.code),targetDirection:this.direction(target),preserveFormatting:options.preserveFormatting!==false,preserveTone:options.preserveTone!==false};
