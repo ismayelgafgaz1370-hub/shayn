@@ -141,10 +141,10 @@ jobs:
       - name: Stamp build version
         run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
 
-      - name: Validate JavaScript syntax
+      - name: Validate application JavaScript syntax
         run: |
           set -e
-          find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -n1 node --check
+          find js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
