@@ -5,6 +5,7 @@
 // لایهٔ فهم زبان، دستور زبان و دستور نوشتار در همین مرز ورودی اعمال می‌شود.
 
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=436';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2180';
 
 const normalizeText = (value) => String(value ?? '')
   .normalize('NFKC')
@@ -293,6 +294,23 @@ function buildSemanticInstruction(originalText, classification, normalizedText) 
 export class InterfaceInputCore {
   normalize(value) { return normalizeText(value); }
 
+  // Reasoning bridge: the interface exposes the complete reasoning capability to Core #1.
+  // ShaynReasoningCore remains the single execution owner; this layer does not duplicate its logic.
+  getReasoningCore() { return shaynReasoningCore; }
+  reasoningStatus() { return shaynReasoningCore.status(); }
+  reasoningKnowledgeMap() { return shaynReasoningCore.knowledgeMap(); }
+  isReasoningTask(text) { return shaynReasoningCore.isReasoningTask(text); }
+  analyzeReasoning(text, options = {}) {
+    const value = normalizeText(text);
+    return {
+      isReasoningTask: shaynReasoningCore.isReasoningTask(value),
+      isClockCountingTask: shaynReasoningCore.isClockCountingTask(value),
+      ordering: shaynReasoningCore.solveOrderingText(value, options),
+      counting: shaynReasoningCore.solveCountingTask(value),
+      status: shaynReasoningCore.status()
+    };
+  }
+
   understand(input = {}) {
     const kind = input.kind || (input.file ? 'file' : 'text');
     const originalText = normalizeText(input.text || input.prompt || '');
@@ -346,6 +364,14 @@ export class InterfaceInputCore {
       if (!/(?:تحلیل|بررسی|توضیح)/i.test(normalizedText)) normalizedText += ' تحلیل و توصیف کن.';
     }
 
+    const reasoningTask = shaynReasoningCore.isReasoningTask(originalText);
+    const reasoningAnalysis = reasoningTask ? {
+      detected: true,
+      status: shaynReasoningCore.status(),
+      knowledgeMap: shaynReasoningCore.knowledgeMap(),
+      task: shaynReasoningCore.solveOrderingText(originalText) || shaynReasoningCore.solveCountingTask(originalText) || null
+    } : { detected: false };
+
     const semanticInstruction = buildSemanticInstruction(originalText, classification, normalizedText) +
       '\nسبک گفتار: ' + languageFeatures.requestStyle +
       '\nویژگی‌های محاوره‌ای: ' + JSON.stringify(languageFeatures.colloquialMarkers) +
@@ -379,6 +405,8 @@ export class InterfaceInputCore {
       normalizedText,
       semanticInstruction,
       entities,
+      reasoning: reasoningAnalysis,
+      isReasoningTask: reasoningTask,
       isCommand: classification.type === 'command',
       isLiveRequest: ['live_web_or_news', 'live_data'].includes(classification.intent),
       isMediaRequest: /^(?:image|audio|video|file|chart)_/i.test(classification.intent),
