@@ -16,7 +16,7 @@ function synthesizeWithShaynCoreVoice(text,options={}){
  const clean=String(text||'').replace(/\\s+/g,' ').trim(); if(!clean)return{ok:false,error:'empty_text'};
  const voice=options.voice||selectedVoice, gender=voice?.gender||selectedVoice.gender;
  const frequency=Number(options.baseFrequency||(gender==='male'?190:255));
- const durationSec=Math.max(0.35,Math.min(8,Number(options.durationSec||1.8)/rate));
+ const durationSec=Math.max(4,Math.min(8,Number(options.durationSec||5)/rate));
  const n=Math.floor(sampleRate*durationSec), samples=new Float32Array(n);
  for(let i=0;i<n;i++){const t=i/sampleRate;const attack=Math.min(1,t/.025), release=Math.min(1,(durationSec-t)/.12);const env=Math.max(0,Math.min(1,attack,release));samples[i]=Math.sin(2*Math.PI*frequency*t)*.22*env;}
  return{ok:true,samples,sampleRate,backend:'shayn-core-continuous-tone-v1',model:'Shayn Core Continuous Tone v1',durationSec};
