@@ -1,7 +1,7 @@
 // Shayn Voice Engine Core — strict local-only voice.
 // No SpeechRecognition, SpeechSynthesis, Google TTS, LiveKit, cloud API, or external fallback.
-import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1';
-const VERSION='3.0.0';
+import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=2';
+const VERSION='3.1.0';
 let speaking=false,listening=false,mediaStream=null,recognition=null;
 const history=[]; const now=()=>new Date().toISOString();
 function push(event,data={}){const item={event,...data,at:now()};history.push(item);if(history.length>100)history.shift();try{window.dispatchEvent(new CustomEvent('shayn:voice-engine',{detail:item}));}catch(_){}return item;}
@@ -15,7 +15,7 @@ async function playSamples(result){
 }
 export const shaynVoiceEngineCore={
  version:VERSION,
- status(){const s=shaynLocalVoiceRuntime.status();return{version:VERSION,independentCore:true,strictLocalOnly:true,browserSpeechUsed:false,externalEngineUsed:false,networkAllowed:false,localSTTReady:!!s.stt?.ready,localTTSReady:!!s.tts?.ready,architecture:s.architecture||shaynLocalVoiceRuntime.architecture,active:speaking||listening,speaking,listening,runtime:s};},
+ status(){const s=shaynLocalVoiceRuntime.status();return{version:VERSION,independentCore:true,strictLocalOnly:true,browserSpeechUsed:false,externalEngineUsed:false,networkAllowed:false,localSTTReady:!!s.stt?.ready,localTTSReady:!!s.tts?.ready,core1Connected:true,architecture:s.architecture||shaynLocalVoiceRuntime.architecture,active:speaking||listening,speaking,listening,runtime:s};},
  capabilities(){return this.status();},
  registerLocalModel(type,model){return type==='stt'?shaynLocalVoiceRuntime.registerSTT(model):type==='tts'?shaynLocalVoiceRuntime.registerTTS(model):{ok:false,error:'invalid_model_type'};},
  async speak(text,options={}){const value=String(text||'').trim();if(!value)return{ok:false,error:'empty_text'};if(!this.status().localTTSReady)return{ok:false,error:'local_tts_model_missing',message:'مدل Kokoro محلی شاین نصب نشده است.'};speaking=true;push('tts_start',{backend:'sherpa-onnx/kokoro'});try{const result=await shaynLocalVoiceRuntime.synthesize(value,options);if(!result?.ok&&!(result?.samples||result?.audio))throw new Error(result?.error||'tts_failed');const played=await playSamples(result);speaking=false;push('tts_end',{backend:'sherpa-onnx/kokoro',ok:played.ok});return{ok:played.ok,backend:'sherpa-onnx/kokoro',result};}catch(e){speaking=false;push('tts_error',{error:String(e?.message||e)});return{ok:false,error:String(e?.message||e)};}},
