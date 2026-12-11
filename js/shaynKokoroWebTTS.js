@@ -1,8 +1,8 @@
 // Real Persian Kokoro/Ava-82M TTS adapter for Shayn Core 1.
 // GitHub Pages hosts the WASM runtime and model. The worker is created
 // from a same-origin Blob so browsers do not reject a cross-origin Worker.
-const MODEL_DIR='https://ismayelgafgaz1370-hub.github.io/shayn/voice-assets/tts/kokoro-fa';
-const WORKER_SOURCE_URL=MODEL_DIR+'/sherpa-onnx-tts.worker.js';
+const MODEL_DIR="https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/";
+const WORKER_SOURCE_URL='embedded-sherpa-onnx-kokoro-fa-worker';
 let worker=null;
 let readyPromise=null;
 let readyResolve=null;
@@ -30,39 +30,13 @@ function fault(stage,error,details={}){
   return new Error(message);
 }
 async function createWorker(){
-  diag('worker_fetch_start',{url:WORKER_SOURCE_URL,file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),15000);
-  let response;
-  try{
-    response=await fetch(WORKER_SOURCE_URL,{cache:'no-store',mode:'cors',signal:controller.signal});
-  }catch(error){
-    const message=error?.name==='AbortError'?'kokoro_worker_fetch_timeout_15000ms':String(error?.message||error);
-    throw fault('worker_fetch_failed',message,{url:WORKER_SOURCE_URL});
-  }finally{if(timeout)clearTimeout(timeout);}
-  if(!response.ok)throw fault('worker_fetch_failed','kokoro_worker_http_'+response.status,{url:WORKER_SOURCE_URL,httpStatus:response.status});
-  let source;
-  try{source=await response.text();}catch(error){throw fault('worker_source_read_failed',error,{url:WORKER_SOURCE_URL});}
-  diag('worker_source_loaded',{bytes:source.length,file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
-  const baseLiteral=JSON.stringify(base);
-  try{
-    source=source
-      .replace(/onRuntimeInitialized: function \(\) \{/,
-        'onRuntimeInitialized: async function () {')
-      .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,
-        'importScripts('+baseLiteral+'+"sherpa-onnx-wasm-main-tts.js")')
-      .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,
-        'importScripts('+baseLiteral+'+"sherpa-onnx-tts.js")')
-      .replace(/return scriptDirectory \+ path;/,
-        'return '+baseLiteral+'+path;');
-  }catch(error){throw fault('worker_source_patch_failed',error,{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});}
+  diag('worker_source_loaded',{source:'embedded',runtime:"https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/",model:"https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/",file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
+  const source="\nlet tts=null;\nconst RUNTIME_DIR=\"https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/\";\nconst MODEL_DIR=\"https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/\";\nconst MODEL_FILES=[\n  [\"model.int8.onnx\",MODEL_DIR+\"model.int8.onnx\"],\n  [\"voices.bin\",MODEL_DIR+\"voices.bin\"],\n  [\"tokens.txt\",MODEL_DIR+\"tokens.txt\"],\n  [\"lexicon.txt\",MODEL_DIR+\"lexicon.txt\"]\n];\nself.Module={\n  locateFile:function(path,scriptDirectory=\"\"){return RUNTIME_DIR+path;},\n  setStatus:function(status){self.postMessage({type:\"sherpa-onnx-tts-progress\",status:String(status||\"\")});},\n  onRuntimeInitialized:async function(){\n    try{\n      self.postMessage({type:\"sherpa-onnx-tts-progress\",status:\"runtime_ready\"});\n      for(const [name,url] of MODEL_FILES){\n        const res=await fetch(url,{cache:\"force-cache\",mode:\"cors\"});\n        if(!res.ok) throw new Error(\"asset_http_\"+res.status+\"_\"+name);\n        const bytes=new Uint8Array(await res.arrayBuffer());\n        if(!bytes.length) throw new Error(\"asset_empty_\"+name);\n        if(self.Module.FS_analyzePath && self.Module.FS_analyzePath(\"/\"+name).exists){\n          try{self.Module.FS_unlink(\"/\"+name);}catch(_){}\n        }\n        self.Module.FS_createDataFile(\"/\",name,bytes,true,true,true);\n        self.postMessage({type:\"sherpa-onnx-tts-progress\",status:\"asset_ready:\"+name+\":\"+bytes.byteLength});\n      }\n      const cfg={\n        offlineTtsModelConfig:{\n          offlineTtsKokoroModelConfig:{\n            model:\"./model.int8.onnx\",\n            voices:\"./voices.bin\",\n            tokens:\"./tokens.txt\",\n            dataDir:\"\",\n            lengthScale:1.0,\n            lexicon:\"./lexicon.txt\",\n            lang:\"fa\"\n          },\n          numThreads:1,\n          debug:1,\n          provider:\"cpu\"\n        },\n        ruleFsts:\"\",\n        ruleFars:\"\",\n        maxNumSentences:1\n      };\n      tts=createOfflineTts(self.Module,cfg);\n      self.postMessage({\n        type:\"sherpa-onnx-tts-ready\",\n        modelType:8,\n        usePhonemize:false,\n        numSpeakers:tts.numSpeakers,\n        lang:\"fa\"\n      });\n    }catch(e){\n      self.postMessage({type:\"error\",message:\"TTS Initialization failed: \"+(e?.message||String(e))});\n    }\n  }\n};\nimportScripts(RUNTIME_DIR+\"sherpa-onnx-wasm-main-tts.js\");\nimportScripts(RUNTIME_DIR+\"sherpa-onnx-tts.js\");\nfunction getErrorMessage(err){\n  if(err instanceof Error){return err.stack?err.message+\"\\n\"+err.stack:err.message;}\n  return String(err);\n}\nself.onmessage=async(e)=>{\n  const d=e.data||{};\n  if(d.type===\"generate\"){\n    if(!tts)return;\n    try{\n      const audio=tts.generate({text:String(d.text||\"\"),sid:Number.isFinite(d.sid)?d.sid:0,speed:Number.isFinite(d.speed)?d.speed:1});\n      const samples=audio.samples;\n      self.postMessage({type:\"sherpa-onnx-tts-result\",samples,sampleRate:audio.sampleRate||tts.sampleRate},[samples.buffer]);\n    }catch(err){\n      self.postMessage({type:\"error\",message:\"Generation failed: \"+getErrorMessage(err)});\n    }\n  }\n};\n";
   const blob=new Blob([source],{type:'application/javascript'});
   const url=URL.createObjectURL(blob);
   try{
     diag('worker_create_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-    const w=new Worker(url);
-    return w;
+    return new Worker(url);
   }catch(error){
     throw fault('worker_create_failed',error,{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
   }finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -120,7 +94,7 @@ function ensureWorker(){
 
 export const shaynKokoroWebTTS={
   name:'Geode Ava-82M Persian int8',
-  version:'2.0.4',
+  version:'1.13.8-wasm-kokoro-fa',
   async init(){return ensureWorker();},
   status(){return{
     name:this.name,
