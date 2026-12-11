@@ -7,10 +7,40 @@
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=436';
 import { shaynReasoningCore } from './shaynReasoningCore.js?v=2180';
 
-const normalizeText = (value) => String(value ?? '')
-  .normalize('NFKC')
-  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\u200d/g, '')
-  .replace(/\s+/g, ' ').trim();
+// مرز نرمال‌سازی محاوره‌ای: متن اصلی دست‌نخورده می‌ماند و فقط نسخهٔ فهم هسته استاندارد می‌شود.
+const normalizeText = (value) => {
+  let text = String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[\u200d\u200c]/g, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ').trim();
+
+  // محاورهٔ رایج فارسی → شکل استانداردِ قابل فهم برای Core 1، بدون تغییر معنی یا لحن.
+  const colloquialPairs = [
+    [/\bمی\s*خوام\b/gi, 'می‌خواهم'], [/\bمی\s*خای\b/gi, 'می‌خواهی'], [/\bمی\s*خوای\b/gi, 'می‌خواهی'],
+    [/\bمی\s*خواد\b/gi, 'می‌خواهد'], [/\bمی\s*خوایم\b/gi, 'می‌خواهیم'], [/\bمی\s*خوان\b/gi, 'می‌خواهند'],
+    [/\bنمی\s*خوام\b/gi, 'نمی‌خواهم'], [/\bنمی\s*خوای\b/gi, 'نمی‌خواهی'], [/\bنمی\s*خواد\b/gi, 'نمی‌خواهد'],
+    [/\bمی\s*تونم\b/gi, 'می‌توانم'], [/\bمی\s*تونی\b/gi, 'می‌توانی'], [/\bمی\s*تونه\b/gi, 'می‌تواند'],
+    [/\bمی\s*تونیم\b/gi, 'می‌توانیم'], [/\bنمیشه\b/gi, 'نمی‌شود'], [/\bمیشه\b/gi, 'می‌شود'],
+    [/\bمی\s*شه\b/gi, 'می‌شود'], [/\bچیکار\b/gi, 'چه کار'], [/\bچطوری\b/gi, 'چگونه'],
+    [/\bمی\s*خای\b/gi, 'می‌خواهی'], [/\bمی\s*خایم\b/gi, 'می‌خواهیم'],
+    [/\bمی\s*دونم\b/gi, 'می‌دانم'], [/\bنمی\s*دونم\b/gi, 'نمی‌دانم'],
+    [/\bمی\s*دونی\b/gi, 'می‌دانی'], [/\bنمی\s*دونی\b/gi, 'نمی‌دانی'],
+    [/\bمی\s*دونه\b/gi, 'می‌داند'], [/\bمی\s*خونه\b/gi, 'می‌خواند'],
+    [/\bمی\s+می(?:‌|\\s)+/gi, 'می‌'],
+    [/\bنمی\s+نمی(?:‌|\\s)+/gi, 'نمی‌']
+  ];
+  for (const [pattern, replacement] of colloquialPairs) text = text.replace(pattern, replacement);
+
+  // نیم‌فاصلهٔ استاندارد برای پیشوندهای فعلی؛ فقط وقتی «می/نمی» واقعاً بخشی از فعل است.
+  text = text
+    .replace(/\\b(می|نمی)\\s+([آ-ی]{2,})/gi, '$1‌$2')
+    .replace(/\\s+([،؛؟!,.])/g, '$1')
+    .replace(/([،؛؟!,.])(?=[آ-یA-Za-z])/g, '$1 ')
+    .replace(/\\s+/g, ' ').trim();
+  return text;
+};
 
 const hasAny = (text, pattern) => pattern.test(text);
 
@@ -381,7 +411,7 @@ export class InterfaceInputCore {
     if (subject) entities.push({ type: 'subject', value: subject });
 
     return Object.freeze({
-      version: 7,
+      version: 8,
       source: 'interface_input_core',
       inputType: kind,
       messageType: classification.type,
