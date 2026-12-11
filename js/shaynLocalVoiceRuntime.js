@@ -14,14 +14,12 @@ const meta=x=>x?{name:x.name||'local-model',version:x.version||'unknown',ready:u
 function synthesizeWithShaynCoreVoice(text,options={}){
  const sampleRate=Number(options.sampleRate||24000), rate=Math.max(.5,Math.min(1.8,Number(options.rate||.92)));
  const clean=String(text||'').replace(/\\s+/g,' ').trim(); if(!clean)return{ok:false,error:'empty_text'};
- const chars=Array.from(clean); const samples=[]; const base=Number(options.baseFrequency||170); const voice=options.voice||selectedVoice;
- const gender=voice?.gender||selectedVoice.gender; const f0=gender==='male'?base:base*1.35;
- const isPause=ch=>/[\\s،؛,:.!؟?]/.test(ch), isVowel=ch=>/[اَُِآاوُیيئه]/u.test(ch);
- const charFreq=ch=>f0+((ch.codePointAt(0)||0)%19)*9+(isVowel(ch)?70:0);
- const pushTone=(freq,dur,amp)=>{const n=Math.max(1,Math.floor(sampleRate*dur/rate));for(let i=0;i<n;i++){const t=i/sampleRate,env=Math.min(1,i/Math.max(1,n*.07))*Math.min(1,(n-i)/Math.max(1,n*.14));const vibr=.018*Math.sin(2*Math.PI*5*t);const s=Math.sin(2*Math.PI*freq*(1+vibr)*t)*.62+Math.sin(2*Math.PI*(freq*2.01)*t)*.23+Math.sin(2*Math.PI*(freq*.5)*t)*.15;samples.push(s*amp*env);}};
- const pushChime=(freq)=>{pushTone(freq,.065,.16);pushTone(freq*1.5,.045,.11);};
- for(const ch of chars){if(isPause(ch)){const n=Math.floor(sampleRate*(ch===' '?0.045:0.095)/rate);for(let i=0;i<n;i++)samples.push(0);continue;}const f=charFreq(ch);pushChime(f);pushTone(f*(isVowel(ch)?1.08:.94),isVowel(ch)?.085:.055,isVowel(ch)?.20:.13);}
- return{ok:true,samples:Float32Array.from(samples),sampleRate,backend:'shayn-core-native-synth-v2',model:'Shayn Core Native Voice Synth v2',durationSec:samples.length/sampleRate};
+ const voice=options.voice||selectedVoice, gender=voice?.gender||selectedVoice.gender;
+ const frequency=Number(options.baseFrequency||(gender==='male'?190:255));
+ const durationSec=Math.max(0.35,Math.min(8,Number(options.durationSec||1.8)/rate));
+ const n=Math.floor(sampleRate*durationSec), samples=new Float32Array(n);
+ for(let i=0;i<n;i++){const t=i/sampleRate;const attack=Math.min(1,t/.025), release=Math.min(1,(durationSec-t)/.12);const env=Math.max(0,Math.min(1,attack,release));samples[i]=Math.sin(2*Math.PI*frequency*t)*.22*env;}
+ return{ok:true,samples,sampleRate,backend:'shayn-core-continuous-tone-v1',model:'Shayn Core Continuous Tone v1',durationSec};
 }
 export const shaynLocalVoiceRuntime={
  version:VERSION,
