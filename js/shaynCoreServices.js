@@ -798,6 +798,28 @@ async function enrichSearchResultPages(results, limit = 6) {
   return (results || []).map(row => byUrl.get(String(row.url || '').toLowerCase()) || row);
 }
 
+function sanitizeShaynText(value) {
+  let text = String(value ?? '').replace(/\r/g, '').trim();
+  // Remove leaked Shayn UI blocks that can enter prompts when a page's visible DOM
+  // is copied back into the conversation. Keep the actual user question intact.
+  const uiStart = /(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک)/i;
+  const marker = text.search(uiStart);
+  if (marker >= 0) text = text.slice(0, marker).trim();
+  text = text
+    .replace(/(?:\*{2,}|_{2,})\s*(?:آواتار\s+شاین|هسته\s+مترجم|تنها\s+درگاه\s+کاربر)[\s\S]*$/i, '')
+    .replace(/(?:آواتار\s+شاین|هسته\s+مترجم|هسته\s+شماره\s+یک|مدل\s+ابری|Agent)\s*←[\s\S]*$/i, '')
+    .trim();
+  return text;
+}
+
+function sanitizeGeneratedShaynText(value) {
+  let text = String(value ?? '').replace(/\r/g, '').trim();
+  // Never allow internal UI labels/architecture text to become part of the visible answer.
+  const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک)/i);
+  if (marker >= 0) text = text.slice(0, marker).trim();
+  return text;
+}
+
 function fallbackSearchSummary(query, results, fallback = '') {
   const usable = (results || []).map(row => {
     let body = String(row?.content || '').replace(/\s+/g, ' ').trim();
@@ -2313,7 +2335,7 @@ export class ShaynCore {
     // the main Shayn brain makes any routing/decision. The independent search
     // core is reached only from the main brain's search bridge.
     let inputEnvelope = requestData?.inputEnvelope || null;
-    const rawUserText = String(requestData?.text || requestData?.message || requestData?.input || requestData || '').trim();
+    const rawUserText = sanitizeShaynText(requestData?.text || requestData?.message || requestData?.input || requestData || '');
     if (!inputEnvelope) {
       inputEnvelope = interfaceInputCore?.understand
         ? interfaceInputCore.understand({
@@ -2345,7 +2367,7 @@ export class ShaynCore {
         meaningEnvelope: translated.meaningEnvelope || inputEnvelope.meaningEnvelope || null
       };
     }
-    const userText = String(inputEnvelope?.normalizedText || rawUserText).trim();
+    const userText = sanitizeShaynText(inputEnvelope?.normalizedText || rawUserText);
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
@@ -2393,7 +2415,7 @@ export class ShaynCore {
             }
           ], { max_new_tokens: 520, temperature: 0.45 });
 
-          const finalText = String(response?.text || response?.output || '').trim();
+          const finalText = sanitizeGeneratedShaynText(response?.text || response?.output || '');
           if (finalText) {
             await this.rememberConversation('assistant', finalText, {
               type: 'vision_main_brain',
@@ -2626,7 +2648,7 @@ export class ShaynCore {
                 temperature: 0.42,
                 top_p: 0.88
               });
-              const retryText = String(retry?.text || retry?.output || '').trim();
+              const retryText = sanitizeGeneratedShaynText(retry?.text || retry?.output || '');
               if (retryText) {
                 await this.rememberConversation('assistant', retryText, {
                   type:'integrated_local_brain_web_fallback',
