@@ -40,7 +40,7 @@ jobs:
             voice-assets/vad
             .cache/shayn-geode-ava
             voice-assets/tts/kokoro-fa
-          key: shayn-voice-assets-v2-sherpa-2.0.4-geode-ava-82m-int8
+          key: shayn-voice-assets-v3-sherpa-2.0.4-geode-ava-82m-int8-force-rebuild
       - name: Download Shayn local voice assets
         shell: bash
         run: |
@@ -71,7 +71,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2235",
+            "version": "2236",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -95,6 +95,13 @@ jobs:
 
           test -s voice-assets/vad/silero_vad.onnx
           test -f voice-assets/manifest.json
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.js
+          test -s voice-assets/tts/kokoro-fa/sherpa-onnx-wasm-main-tts.wasm
+          test -s voice-assets/tts/kokoro-fa/model.onnx
+          test -s voice-assets/tts/kokoro-fa/voices.bin
+          test -s voice-assets/tts/kokoro-fa/tokens.txt
+          test -s voice-assets/tts/kokoro-fa/lexicon.txt
 
       - name: Setup Emscripten for sherpa-onnx WASM
         if: steps.voice-cache.outputs.cache-hit != 'true'
