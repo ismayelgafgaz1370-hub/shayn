@@ -8,6 +8,8 @@ let readyPromise=null;
 let readyResolve=null;
 let readyReject=null;
 let lastError=null;
+let workerReady=false;
+const READY_TIMEOUT_MS=45000;
 
 async function createWorker(){
   const response=await fetch(WORKER_SOURCE_URL,{cache:'no-store'});
@@ -30,22 +32,34 @@ async function createWorker(){
 function ensureWorker(){
   if(worker) return readyPromise;
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
+  const timeout=setTimeout(()=>{
+    if(workerReady)return;
+    lastError='kokoro_tts_ready_timeout_45000ms';
+    try{worker?.terminate();}catch(_){}
+    worker=null;
+    readyReject(new Error(lastError));
+  },READY_TIMEOUT_MS);
   createWorker().then(w=>{
     worker=w;
     worker.onmessage=(event)=>{
       const d=event.data||{};
       if(d.type==='sherpa-onnx-tts-ready'){
+        workerReady=true;
+        clearTimeout(timeout);
         readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
       }else if(d.type==='error'){
+        clearTimeout(timeout);
         lastError=String(d.message||'kokoro_tts_error');
         readyReject(new Error(lastError));
       }
     };
     worker.onerror=(event)=>{
+      clearTimeout(timeout);
       lastError=String(event?.message||'kokoro_worker_error');
       readyReject(new Error(lastError));
     };
   }).catch(error=>{
+    clearTimeout(timeout);
     lastError=String(error?.message||error);
     readyReject(error);
   });
@@ -59,7 +73,7 @@ export const shaynKokoroWebTTS={
   status(){return{
     name:this.name,
     version:this.version,
-    ready:!!worker && !lastError,
+    ready:workerReady && !!worker && !lastError,
     model:'Ava-82M Persian',
     precision:'int8',
     localOnly:true,
@@ -103,6 +117,6 @@ export const shaynKokoroWebTTS={
   },
   dispose(){
     try{worker?.terminate();}catch(_){}
-    worker=null;readyPromise=null;lastError=null;
+    worker=null;readyPromise=null;lastError=null;workerReady=false;
   }
 };
