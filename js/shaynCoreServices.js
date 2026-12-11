@@ -1959,6 +1959,46 @@ async function waitForExecutionEnabled(kind) {
   }
 }
 
+const SHAYN_RESPONSE_PIPELINE = Object.freeze([
+  'فهم ورودی: متن اصلی، منظور، نیت، نوع گفتار، ارجاع‌ها، شرط‌ها و محدودیت‌ها را پیش از پاسخ استخراج کن.',
+  'معماری پاسخ: ابتدا مسئله و خروجی مورد انتظار را مشخص کن؛ سپس پاسخ را به ترتیب منطقیِ نتیجه، توضیح، شواهد/مثال و جمع‌بندی بچین.',
+  'لایه نگارشی: زبان، دستور، املا، نیم‌فاصله، نشانه‌گذاری، بندبندی و قالب متناسب با نوع پاسخ را رعایت کن.',
+  'ویرایش نهایی: پاسخ را از نظر صحت معنا، کامل بودن، انسجام، خوانایی، فرمول‌ها، جدول‌ها، نمودارها و قالب‌بندی بازبینی کن.',
+  'حفظ سبک کاربر: رسمی یا محاوره‌ای بودن، زبان انتخابی، میزان جزئیات و ترجیح قالبی کاربر را تا جایی که با وضوح و دقت سازگار است حفظ کن؛ سبک را تقلید اغراق‌آمیز نکن.'
+]);
+
+function buildShaynResponsePlan(inputEnvelope = {}, rawText = '') {
+  const understanding = inputEnvelope.inputUnderstanding || {};
+  const language = inputEnvelope.languageUnderstanding || {};
+  const originalText = String(inputEnvelope.originalText || rawText || '');
+  const style = {
+    register: understanding.register || language.writing?.register || 'natural',
+    language: inputEnvelope.language || 'fa',
+    requestedFormat: inputEnvelope.requestedFormat || 'auto',
+    detailLevel: inputEnvelope.detailLevel || 'match_request',
+    preserveUserTone: true
+  };
+  const intent = inputEnvelope.intent || understanding.semanticIntent || 'information_or_conversation';
+  const constraints = Array.isArray(understanding.constraints) ? understanding.constraints : [];
+  return {
+    version: 1,
+    originalText,
+    normalizedText: String(inputEnvelope.normalizedText || rawText || ''),
+    intent,
+    speechAct: understanding.speechAct || inputEnvelope.speechAct || 'unknown',
+    constraints,
+    style,
+    stages: ['input_understanding', 'response_architecture', 'writing', 'final_edit', 'user_style_preservation'],
+    rules: SHAYN_RESPONSE_PIPELINE,
+    systemRules: [
+      'برنامه پاسخ این درخواست: ' + JSON.stringify({intent, speechAct: understanding.speechAct || inputEnvelope.speechAct || 'unknown', constraints, style}),
+      ...SHAYN_RESPONSE_PIPELINE,
+      'سبک کاربر را از ورودی و ترجیحات صریح موجود تشخیص بده؛ لحن را بی‌دلیل رسمی یا محاوره‌ای نکن و میزان جزئیات را با درخواست هماهنگ نگه دار.',
+      'درخواست «فقط» یا هر محدودیت صریح را دقیق اجرا کن؛ ویرایش نگارشی نباید معنا، داده، موضع یا دامنه درخواست را تغییر دهد.'
+    ]
+  };
+}
+
 export class ShaynMultiBrain {
   constructor() {
     this.brains = {
@@ -1968,6 +2008,21 @@ export class ShaynMultiBrain {
       researcher: { name: 'مغز تحقیق', role: 'جست‌وجو، جمع‌آوری و مقایسه اطلاعات' },
       memory: { name: 'مغز حافظه', role: 'بازیابی و استفاده از حافظه مرتبط' },
       verifier: { name: 'مغز ناظر', role: 'بررسی نتیجه واقعی عملیات' }
+    };
+  }
+
+  understandInput(inputEnvelope = {}, rawText = '') {
+    return buildShaynResponsePlan(inputEnvelope, rawText);
+  }
+
+  architectResponse(inputEnvelope = {}, rawText = '') {
+    const plan = this.understandInput(inputEnvelope, rawText);
+    return {
+      ...plan,
+      responseShape: plan.intent === 'chart_generation' ? ['هدف نمودار', 'داده و واحدها', 'نمودار یا نمایش ساختاریافته', 'توضیح روند'] :
+        plan.intent === 'file_analysis' ? ['خلاصه مستقیم', 'یافته‌های اصلی', 'جزئیات و شواهد', 'محدودیت‌ها'] :
+        plan.intent === 'action_request' ? ['عمل موردنظر', 'پیش‌نیاز و مجوز', 'نتیجه اجرا', 'وضعیت/گام بعدی'] :
+        ['پاسخ مستقیم', 'توضیح منظم', 'شواهد یا مثال در صورت نیاز', 'جمع‌بندی در صورت نیاز']
     };
   }
 
@@ -2043,6 +2098,22 @@ export class ShaynCore {
     this.memory = memoryManager;
     this.learning = learningEngine;
     this.memoryReady = memoryManager.ready;
+    this.responsePipeline = SHAYN_RESPONSE_PIPELINE;
+  }
+
+  prepareResponseArchitecture(inputEnvelope = {}, rawText = '') {
+    return shaynMultiBrain.architectResponse(inputEnvelope, rawText);
+  }
+
+  applyFinalWritingReview(text, responsePlan = {}, originalRequest = '') {
+    const value = sanitizeGeneratedShaynText(text);
+    if (!value) return '';
+    // The final deterministic pass is deliberately conservative: preserve meaning,
+    // user constraints, names, numbers, code and formulas; only sanitize the surface.
+    if (responsePlan?.originalText && originalRequest && responsePlan.originalText !== originalRequest) {
+      return value;
+    }
+    return value;
   }
 
   async saveMemory(key, value, type = 'fact', source = 'user', importance = 1, metadata = {}) {
@@ -2395,6 +2466,12 @@ export class ShaynCore {
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
+    // Core #1 consumes the middle brain's shared input-understanding and response
+    // architecture plan, then carries it through writing and final review.
+    const responsePlan = this.prepareResponseArchitecture(inputEnvelope, rawUserText);
+    inputEnvelope = { ...inputEnvelope, responsePlan };
+
+
     // Interface Input Core is the only layer allowed to prepare raw user inputs
     // before this central execution core. The central core receives the structured
     // envelope and is responsible for the actual capability/agent decision.
@@ -2604,6 +2681,8 @@ export class ShaynCore {
 
         const system = [
           'تو مغز اصلی شاین هستی و پاسخ نهایی را خودت تولید می‌کنی.',
+          ...responsePlan.systemRules,
+          'ساختار پیشنهادی پاسخ برای این درخواست: ' + responsePlan.responseShape.join(' ← '),
           'سبک نوشتار باید دقیقاً شبیه یک دستیار حرفه‌ای و طبیعی مثل ChatGPT باشد: مستقیم، روشن، انسانی، دقیق و بدون عبارت‌های ماشینی.',
           'پاسخ را با مقدمه کوتاه شروع کن و بعد، فقط در صورت نیاز، از تیترهای کوتاه، پاراگراف‌های جدا، فهرست شماره‌دار یا بولت‌دار و جدول استفاده کن.',
           'از تکرار سؤال کاربر، تعارف اضافه، جمله‌های کلیشه‌ای، گزارش فرایند داخلی، برچسب نقش، و توضیح درباره اینکه «مدل» چگونه فکر می‌کند خودداری کن.',
@@ -2696,14 +2775,14 @@ export class ShaynCore {
         if (finalText && !isIncompleteShaynOutput(finalText)) {
           try {
             const polished = await shaynLocalChatCore.generate([
-              { role:'system', content: system + '\nتو فقط ویراستار نهایی هستی. معنی، استدلال، داده‌ها و سطح علمی را حفظ کن. متن را خوش‌خوان و مرتب کن؛ فرمول‌ها را خراب نکن؛ * را جای زیرنویس یا توان نگذار؛ هیچ UI یا متن داخلی شاین اضافه نکن؛ خروجی را کامل تمام کن.' },
+              { role:'system', content: system + '\nتو فقط ویراستار نهایی هستی. معنی، استدلال، داده‌ها، محدودیت‌های کاربر و سبک مناسب او را حفظ کن. متن را خوش‌خوان و مرتب کن؛ فرمول‌ها را خراب نکن؛ * را جای زیرنویس یا توان نگذار؛ هیچ UI یا متن داخلی شاین اضافه نکن؛ خروجی را کامل تمام کن. قالب و لحن را فقط در حد بهبود خوانایی اصلاح کن.' },
               { role:'user', content:'درخواست اصلی:\n'+userText+'\n\nپاسخ کامل برای ویرایش:\n'+finalText }
             ], { max_new_tokens:1800, temperature:0.18, top_p:0.80 });
             const edited = sanitizeGeneratedShaynText(polished?.text || polished?.output || '');
             if (edited && !isIncompleteShaynOutput(edited) && edited.length >= Math.max(80, Math.floor(finalText.length * 0.72))) finalText = edited;
           } catch (editorError) { console.warn('Shayn final editor skipped:', editorError?.message || editorError); }
         }
-        finalText = sanitizeGeneratedShaynText(finalText);
+        finalText = this.applyFinalWritingReview(finalText, responsePlan, rawUserText);
         const needsWebFallback =
           !finalText ||
           /(?:نمی(?:‌| )?دانم|اطلاعات کافی ندارم|اطلاعاتی در دسترس نیست|نمی(?:‌| )?توانم پاسخ|پاسخ قطعی ندارم|اطمینان ندارم|نیاز به جستجو|باید جستجو کنم)/i.test(finalText);
