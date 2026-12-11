@@ -14,6 +14,8 @@ import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
 import { shaynDeviceToolRegistry } from './shaynDeviceToolRegistry.js?v=2';
 import { shaynAndroidBridge } from './shaynAndroidBridge.js?v=1';
 import { shaynCapabilityHardeningCore } from './shaynCapabilityHardeningCore.js?v=1';
+import { shaynMultilingualCore } from './shaynMultilingualCore.js?v=1';
+import { shaynCommerceCore } from './shaynCommerceCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -113,6 +115,8 @@ export class SelfCheckEngine {
 export const keylessDeviceTools = shaynDeviceToolRegistry;
 export const capabilityHardeningCore = shaynCapabilityHardeningCore;
 export const androidBridge = shaynAndroidBridge;
+export const multilingualCore = shaynMultilingualCore;
+export const commerceCore = shaynCommerceCore;
 
 export const selfCheckEngine = new SelfCheckEngine();
 
@@ -1693,6 +1697,23 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       utterance.lang = 'fa-IR';
       speechSynthesis.speak(utterance);
       return 'پخش صدا شروع شد.';
+    case 'translation': {
+      const targetMatch=String(userText).match(/(?:به|به زبان|ترجمه(?:‌| )کن به)\\s+([a-zA-Zآ-ی]+)$/i);
+      const target=targetMatch?.[1]||'fa';
+      const source=String(userText).match(/^(?:ترجمه کن|ترجمه)\\s+/i)?'auto':'auto';
+      const text=String(userText).replace(/^(?:ترجمه کن|ترجمه)(?:\\s+به\\s+[a-zA-Zآ-ی]+)?\\s*/i,'').trim();
+      const result=await shaynMultilingualCore.translate(text,source,target);
+      if(result.translated) return result.translated;
+      return 'زبان مبدأ: '+result.source+' | زبان مقصد: '+result.target+'\\n'+(result.message||'موتور ترجمه در دسترس نیست.');
+    }
+    case 'commerce': {
+      const isBooking=/(?:رزرو|بلیت|بلیط|هتل|رستوران|تاکسی|سفر)/i.test(userText);
+      const isPurchase=/(?:بخر|خرید|پرداخت|سفارش)/i.test(userText);
+      const type=isPurchase?'purchase':isBooking?'reservation':'commerce';
+      const prepared=shaynCommerceCore.prepare(type,{request:userText});
+      const approval=await shaynCommerceCore.requestApproval(type,prepared);
+      return {status:'awaiting_confirmation',operation:type,approvalId:approval.id,message:'درخواست آماده شد. هیچ خرید، رزرو یا پرداختی انجام نشده است؛ تأیید صریح کاربر برای اقدام واقعی لازم است.'};
+    }
     case 'image_generation':
       if (!IMAGE_GENERATION_USER_ROUTE_ENABLED) {
         throw new Error('مسیر تولید تصویر فعلاً از مسیر کاربر شاین جداست؛ موتور تولید تصویر در حالت ساخت و آزمایش مستقل قرار دارد.');
@@ -1719,6 +1740,8 @@ export class ShaynToolExecutor {
       ['communication', { name: '✉️ Communication', execute: (text, context) => executeCoreIntent('communication', text, context) }],
       ['file_management', { name: '📁 Files', execute: (text, context) => executeCoreIntent('file_management', text, context) }],
       ['vision', { name: '👁️ Vision', execute: (text, context) => executeCoreIntent('vision', text, context) }],
+      ['translation', { name: '🌍 Translation', execute: (text, context) => executeCoreIntent('translation', text, context) }],
+      ['commerce', { name: '🛍️ Commerce', execute: (text, context) => executeCoreIntent('commerce', text, context) }],
       ['exchange_directory', { name: '📊 Exchange Directory', execute: (text, context) => executeCoreIntent('exchange_directory', text, context) }]
     ]);
   }
