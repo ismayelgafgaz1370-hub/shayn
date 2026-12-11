@@ -32,11 +32,13 @@ export const SHAYN_REASONING_PRINCIPLES = Object.freeze([
 
 export const SHAYN_REASONING_SCIENCES = Object.freeze([
   ...SHAYN_REASONING_SCIENCE_ATLAS,
+  ...shaynReasoningSuperCore.scienceAtlas.map(([id,name,topics]) => ({id, name, topics})),
   { id: 'formal-reasoning', name: 'هسته یکپارچه استدلال', topics: SHAYN_REASONING_METHOD_ATLAS }
 ]);
 
 export const SHAYN_REASONING_BOOKS = Object.freeze([
   ...SHAYN_REASONING_BOOK_ATLAS,
+  ...shaynReasoningSuperCore.bookAtlas.map(([title, contribution]) => ({title, author:'مرجع‌نامهٔ استدلال شاین', field:'دانش استدلال', contribution})),
   { title: 'Reasoning Knowledge Atlas', author: 'Shayn', field: 'دانش استدلال', contribution: 'نقشه موضوعی علوم و روش‌های استدلال؛ متن کامل آثار دارای حق نشر ذخیره نمی‌شود.' }
 ]);
 
