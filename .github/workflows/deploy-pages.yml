@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2220",
+            "version": "2221",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -114,6 +114,11 @@ jobs:
           # C standard header for every translation unit in this local WASM build.
           cd /tmp/sherpa-onnx
           export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h -include stdint.h"
+          # Force Emscripten libc++ into the final WASM link so ONNX Runtime's
+          # static archive can resolve std::align.
+          LIBCXX_ARCHIVE="$(em++ --print-file-name=libc++-noexcept.a)"
+          test -s "$LIBCXX_ARCHIVE"
+          export LDFLAGS="${LDFLAGS:-} -Wl,--whole-archive,$LIBCXX_ARCHIVE -Wl,--no-whole-archive"
           ./build-wasm-simd-tts.sh
           rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
           mkdir -p "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
