@@ -2641,6 +2641,9 @@ export class ShaynCore {
             ], { max_new_tokens: 1800, temperature: 0.28, top_p: 0.86 });
             const edited = sanitizeGeneratedShaynText(polished?.text || polished?.output || '');
             if (edited && edited.length >= Math.max(40, Math.floor(finalText.length * 0.45))) finalText = edited;
+            // The editor is untrusted output too: sanitize again after editing so UI/DOM
+            // fragments can never re-enter the visible answer through the polishing pass.
+            finalText = sanitizeGeneratedShaynText(finalText);
           } catch (editorError) {
             console.warn('Shayn final writing editor skipped:', editorError?.message || editorError);
           }
@@ -2681,6 +2684,7 @@ export class ShaynCore {
                   const candidate = sanitizeGeneratedShaynText(editedRetry?.text || editedRetry?.output || '');
                   if (candidate && candidate.length >= Math.max(40, Math.floor(retryText.length * 0.45))) retryText = candidate;
                 } catch (_) {}
+                retryText = sanitizeGeneratedShaynText(retryText);
 
                 await this.rememberConversation('assistant', retryText, {
                   type:'integrated_local_brain_web_fallback',
