@@ -118,18 +118,6 @@ jobs:
           cp .cache/shayn-geode-ava/lexicon.txt /tmp/sherpa-onnx/wasm/tts/assets/lexicon.txt
           python3 - <<'PY'
           from pathlib import Path
-          # Use the ONNX Runtime WASM archive built for the older sherpa-onnx
-          # Emscripten toolchain family. The 1.28.2 prebuilt archive is ABI-
-          # incompatible with the emsdk libc++ used here (undefined std::__2::align).
-          cmake_p=Path('/tmp/sherpa-onnx/cmake/onnxruntime-wasm-simd.cmake')
-          cmake_s=cmake_p.read_text()
-          cmake_s=cmake_s.replace('v1.28.2/onnxruntime-wasm-static_lib-simd-1.28.2.zip','v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip')
-          cmake_s=cmake_s.replace('v1.28.2/onnxruntime-wasm-static_lib-simd-1.28.2.zip','v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip')
-          cmake_s=cmake_s.replace('SHA256=','SHA256=')
-          import re
-          cmake_s=re.sub(r'v1\.28\.2/onnxruntime-wasm-static_lib-simd-1\.28\.2\.zip', 'v1.17.0/onnxruntime-wasm-static_lib-simd-1.17.0.zip', cmake_s)
-          cmake_s=re.sub(r'SHA256=[0-9a-f]{64}', 'SHA256=0ee6120d2ade093eff731af792fd137ac2db580eb2dc5b8bf39e0897b0d7afd9', cmake_s, count=1)
-          cmake_p.write_text(cmake_s)
           p=Path('/tmp/sherpa-onnx/wasm/tts/sherpa-onnx-tts.js')
           s=p.read_text()
           s=s.replace('let modelType = 0;', 'let modelType = 8;')
@@ -138,50 +126,8 @@ jobs:
           s=s.replace("ruleFsts = './phone-zh.fst,./date-zh.fst,./number-zh.fst';", "ruleFsts = '';")
           p.write_text(s)
           PY
-          # Kaldifst's text-utils.h calls strtoll(), but Emscripten's C++ header
-          # visibility does not expose the declaration reliably. Force-include the
-          # C standard header for every translation unit in this local WASM build.
           cd /tmp/sherpa-onnx
           export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h -include stdint.h"
-          # ONNX Runtime 1.28.2 is prebuilt with a libc++ std::align reference.
-          # Provide the exact ABI symbol from the same Emscripten toolchain as a
-          # small local shim. This keeps the current sherpa-onnx/WASM architecture
-          # and avoids changing the model or runtime path.
-          cat > wasm/tts/shayn-std-align-shim.cc <<'CPP'
-          #include <cstddef>
-          #include <cstdint>
-          extern "C" void* shayn_std_align(
-              std::size_t alignment,
-              std::size_t size,
-              void*& ptr,
-              std::size_t& space) noexcept
-              __asm__("_ZNSt3__25alignEmmRPvRm");
-          extern "C" void* shayn_std_align(
-              std::size_t alignment,
-              std::size_t size,
-              void*& ptr,
-              std::size_t& space) noexcept {
-            if (alignment == 0 || (alignment & (alignment - 1)) != 0) return nullptr;
-            const std::uintptr_t p = reinterpret_cast<std::uintptr_t>(ptr);
-            const std::uintptr_t aligned = (p + alignment - 1) & ~(alignment - 1);
-            if (aligned < p) return nullptr;
-            const std::size_t adjustment = static_cast<std::size_t>(aligned - p);
-            if (adjustment > space || size > (space - adjustment)) return nullptr;
-            ptr = reinterpret_cast<void*>(aligned);
-            space -= adjustment;
-            return ptr;
-          }
-          CPP
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('wasm/tts/CMakeLists.txt')
-          s=p.read_text()
-          old='add_executable(sherpa-onnx-wasm-main-tts sherpa-onnx-wasm-main-tts.cc)'
-          new='add_executable(sherpa-onnx-wasm-main-tts sherpa-onnx-wasm-main-tts.cc shayn-std-align-shim.cc)'
-          if old not in s:
-              raise SystemExit('TTS CMake target insertion point not found')
-          p.write_text(s.replace(old,new,1))
-          PY
           ./build-wasm-simd-tts.sh
           rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
           mkdir -p "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
