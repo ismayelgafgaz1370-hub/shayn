@@ -1436,12 +1436,14 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
   const text = String(userText || '').trim();
   if (!reasoningCore?.isReasoningTask?.(text)) return null;
 
+  // Deterministic arithmetic stays fully local.
   const arithmetic = text.match(/(?:حساب کن|محاسبه کن|حاصل)\s*[:：]?\s*([0-9۰-۹+\-*/%().×÷\s]+)/i);
   if (arithmetic) {
     const result = reasoningCore.calculate(arithmetic[1]);
     if (result?.ok) return 'نتیجه: ' + result.value;
   }
 
+  // Deterministic clock/counting problems stay fully local.
   if (reasoningCore.isClockCountingTask?.(text)) {
     const result = reasoningCore.solveCountingTask(text);
     if (result?.verified) {
@@ -1450,45 +1452,26 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
     }
   }
 
-  const namesMatch = text.match(/(?:پنج|۵)\s*(?:نفر|شخص)\s*(?:به نام‌های|به نام|با نام‌های|با نام)\s*([^\.\n]+?)(?=\.|\n|\s*در\s+یک\s+صف)/i);
-  const names = namesMatch
-    ? namesMatch[1].split(/\s*(?:،|,|و)\s*/).map(x => x.trim()).filter(Boolean)
-    : [];
-  if (names.length >= 3 && names.length <= 8 && /صف|ترتیب|جایگاه/i.test(text)) {
-    const constraints = [];
-    const before = [...text.matchAll(/([\p{L}]+)\s+قبل\s+از\s+([\p{L}]+)/gu)];
-    before.forEach(m => {
-      if (names.includes(m[1]) && names.includes(m[2])) {
-        constraints.push(order => order.indexOf(m[1]) < order.indexOf(m[2]));
+  // Ordering/constraint problems must go directly to the deterministic constraint
+  // engine. Do not require a special sentence template such as «پنج نفر به نام‌های...».
+  // This is the Core #1 -> Reasoning Core path and must run before any LLM fallback.
+  if (/(صف|ردیف|ترتیب|جایگاه|نشسته|نشسته‌اند|کنار|مجاور|قبل|بعد|بین|فاصله|انتها|وسط|سمت\s+(?:چپ|راست)|بلافاصله)/i.test(text)) {
+    const solved = reasoningCore.solveConstraintProblem?.(text);
+    if (solved?.type === 'ordering' && solved.items?.length >= 3 && solved.constraints?.length) {
+      if (solved.status === 'no-solution' || solved.count === 0) {
+        return 'هیچ ترتیب معتبری وجود ندارد. همه قیود مسئله با جست‌وجوی کامل بررسی و نتیجه به‌صورت مستقل راستی‌آزمایی شد.';
       }
-    });
-    const endpoints = [...text.matchAll(/([\p{L}]+)\s+(?:(?:در\s+یکی\s+از)|(?:در\s+هیچ(?:‌|\s)*(?:کدام|یک)\s+از)|(?:در\s+هیچ(?:‌|\s)*(?:کدام|یک)\s+یک\s+از))\s+دو\s+انتهای\s+صف\s+نیست/gu)];
-    endpoints.forEach(m => {
-      if (names.includes(m[1])) constraints.push(order => order[0] !== m[1] && order[order.length - 1] !== m[1]);
-    });
-    const between = text.match(/([\p{L}]+)\s+دقیقاً\s+بین\s+([\p{L}]+)\s+و\s+([\p{L}]+)/u);
-    if (between && names.includes(between[1]) && names.includes(between[2]) && names.includes(between[3])) {
-      const [, middle, left, right] = between;
-      constraints.push(order => {
-        const a = order.indexOf(left), b = order.indexOf(middle), d = order.indexOf(right);
-        return a >= 0 && b >= 0 && d >= 0 && Math.abs(a - b) === Math.abs(b - d);
-      });
-    }
-    // هر قید صریح باید واقعاً parse شود؛ اگر قید انتهای صف شناخته نشد، حدس نمی‌زنیم.
-    const hasEndpointRule = /(?:در\s+یکی\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+یک\s+از\s+دو)\s+انتهای\s+صف\s+نیست/.test(text);
-    const parsedEndpointNames = endpoints.map(m => m[1]).filter(name => names.includes(name));
-    if (hasEndpointRule && parsedEndpointNames.length === 0) return null;
-    const solved = reasoningCore.solveOrdering(names, constraints);
-    if (solved?.valid?.length) {
-      return 'ترتیب‌های ممکن از چپ به راست:\n' +
-        solved.valid.map((order, i) => (i + 1) + '. ' + order.join(' – ')).join('\n') +
-        '\n\nتعداد حالت‌های معتبر: ' + solved.count.toLocaleString('fa-IR') +
-        '\nهمه قیود با جست‌وجوی کامل و راستی‌آزمایی بررسی شدند.';
+      if (solved.status === 'unique' || solved.status === 'multiple') {
+        return 'ترتیب‌های ممکن از چپ به راست:\n' +
+          solved.solutions.map((order, i) => (i + 1) + '. ' + order.join(' – ')).join('\n') +
+          '\n\nتعداد حالت‌های معتبر: ' + solved.count.toLocaleString('fa-IR') +
+          '\nهمه قیود با جست‌وجوی کامل و راستی‌آزمایی مستقل بررسی شدند.';
+      }
     }
   }
+
   return null;
 }
-
 function getPersonalMemoryContext(memoryContext = '') {
   return String(memoryContext).split('\n')
     .filter(line => line.includes('[personal_knowledge]') || line.includes('[learning_correction]'))
