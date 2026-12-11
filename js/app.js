@@ -937,9 +937,12 @@ function saveDiagnosticReport(report={}) {
 function clearDiagnosticReports(){try{localStorage.removeItem(DIAGNOSTIC_REPORTS_KEY);}catch(_){} renderDiagnosticReports();}
 function renderDiagnosticReports(){
   const body=$('#diagnosticModalBody'), count=$('#diagnosticCount'); if(!body)return;
-  const reports=getDiagnosticReports(); if(count)count.textContent=reports.length+' گزارش';
-  if(!reports.length){body.innerHTML='<div class="diagnostic-empty">هنوز گزارش عیب‌یابی ثبت نشده است.</div>';return;}
-  body.innerHTML=reports.map(r=>{
+  const reports=getDiagnosticReports();
+  const voice=window.ShaynVoiceDiagnostic;
+  if(count)count.textContent=reports.length+' گزارش';
+  const liveVoice=voice?'<section class="diagnostic-code-fault" style="margin-bottom:12px;padding:12px;border:1px solid rgba(255,80,80,.35);border-radius:12px;"><strong>🧩 کد معیوب صوت</strong><div style="margin-top:7px;">فایل: <code>'+escapeOperationText(voice.file)+'</code></div><div>تابع/نماد: <code>'+escapeOperationText(voice.symbol)+'</code></div><div>مرحله: '+escapeOperationText(voice.stage)+'</div><div>خطا: '+escapeOperationText(voice.error)+'</div>'+(voice.details&&Object.keys(voice.details).length?'<details style="margin-top:7px;"><summary>جزئیات فنی</summary><pre style="white-space:pre-wrap">'+escapeOperationText(JSON.stringify(voice.details,null,2))+'</pre></details>':'')+'</section>':'';
+  if(!reports.length){body.innerHTML=liveVoice+'<div class="diagnostic-empty">هنوز گزارش عیب‌یابی ثبت نشده است.</div>';return;}
+  body.innerHTML=liveVoice+reports.map(r=>{
     const meta=[];
     if(r.provider)meta.push('سرویس: '+r.provider);
     if(r.status)meta.push('کد HTTP: '+r.status);
