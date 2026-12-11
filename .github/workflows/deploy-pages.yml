@@ -81,6 +81,11 @@ jobs:
 
           test -s voice-assets/vad/silero_vad.onnx
           test -f voice-assets/manifest.json
+          test -s voice-assets/tts/supertonic-3/tts.json
+          test -s voice-assets/tts/supertonic-3/unicode_indexer.bin
+          test -s voice-assets/tts/supertonic-3/voice.bin
+          test -s voice-assets/tts/kokoro-multi-lang-v1_1/model.onnx
+          test -s voice-assets/tts/kokoro-multi-lang-v1_1/voices.bin
           find voice-assets -type f -printf '%p %s bytes\n' | sort
 
       - name: Stamp build version
