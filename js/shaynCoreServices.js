@@ -2495,7 +2495,7 @@ export class ShaynCore {
       ...inputEnvelope,
       originalText: rawUserText,
       instructionContract,
-      semanticInstruction: [semanticInstruction, 'قرارداد وفاداری سراسری: ' + JSON.stringify(instructionContract)].filter(Boolean).join('\\n')
+      semanticInstruction: [semanticInstruction, 'قرارداد وفاداری سراسری: ' + JSON.stringify(instructionContract)].filter(Boolean).join('\n')
     };
 
     // Core #1 consumes the middle brain's shared input-understanding and response
