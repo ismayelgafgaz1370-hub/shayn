@@ -2482,7 +2482,7 @@ export class ShaynCore {
     if (inputEnvelope?.intent === 'image_generation' && inputEnvelope?.inputType === 'text') {
       // Core #1 owns routing. The image core is a specialized execution capability
       // called by Core #1, so image generation never becomes a parallel front door.
-      const module = await import('./shaynSpecializedCores.js?v=262');
+      const module = await import('./shaynSpecializedCores.js?v=263');
       const core = module?.shaynSpecializedCores?.image;
       if (!core?.generate) throw new Error('هسته تصویر شاین آماده نیست.');
       const memoryContext = await this.getUnifiedMemoryContext(userText, { maxItems: 12 }).catch(() => '');
