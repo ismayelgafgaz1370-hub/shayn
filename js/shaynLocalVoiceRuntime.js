@@ -1,13 +1,13 @@
 // Shayn Local Voice Runtime — strict local-only architecture.
 // STT: Whisper/Parakeet through sherpa-onnx. TTS: Kokoro through sherpa-onnx.
 // No network, browser speech engine, API key, or cloud fallback.
-const VERSION='1.3.0';
+const VERSION='1.4.0';
 const ASSET_MANIFEST='voice-assets/manifest.json';
-const BACKENDS=Object.freeze({stt:['sherpa-onnx/whisper'],tts:['sherpa-onnx/vits-piper-fa-haaniye'],vad:['sherpa-onnx/silero-vad']});
+const BACKENDS=Object.freeze({stt:['sherpa-onnx/whisper'],tts:['sherpa-onnx/kokoro-geode-ava-fa-int8'],vad:['sherpa-onnx/silero-vad']});
 let assetManifest=null;
 let stt=null,tts=null;
-let selectedVoice={gender:'female',name:'af_bella',sid:2};
-const VOICES=Object.freeze({female:[{name:'af_bella',sid:2},{name:'af_nicole',sid:6},{name:'bf_emma',sid:21},{name:'bf_isabella',sid:22}],male:[{name:'am_adam',sid:11},{name:'am_michael',sid:16},{name:'bm_george',sid:26},{name:'bm_lewis',sid:27}]});
+let selectedVoice={gender:'female',name:'ava',sid:0};
+const VOICES=Object.freeze({female:[{name:'ava',sid:0}],male:[]});
 const usable=x=>!!x&&typeof x.process==='function';
 const meta=x=>x?{name:x.name||'local-model',version:x.version||'unknown',ready:usable(x)}:null;
 
@@ -23,7 +23,7 @@ function synthesizeWithShaynCoreVoice(text,options={}){
 }
 export const shaynLocalVoiceRuntime={
  version:VERSION,
- architecture:{runtime:'sherpa-onnx',stt:['Whisper multilingual'],tts:['Piper/VITS Persian Haaniye'],vad:'Silero VAD',enhancement:'DeepFilterNet/GTCRN (adapter slot)',execution:'local-only'},
+ architecture:{runtime:'sherpa-onnx 2.0.4 WASM',stt:['Whisper multilingual'],tts:['Kokoro / Geode Ava-82M Persian int8'],vad:'Silero VAD',enhancement:'DeepFilterNet/GTCRN (adapter slot)',execution:'local-only'},
  assets(){return assetManifest;},
  async loadAssetManifest(){try{const r=await fetch(ASSET_MANIFEST,{cache:'no-store'});if(!r.ok)throw new Error('voice_asset_manifest_unavailable');assetManifest=await r.json();return{ok:true,manifest:assetManifest};}catch(error){assetManifest=null;return{ok:false,error:String(error?.message||error)};}},
  status(){return{version:VERSION,localOnly:true,networkAllowed:false,stt:meta(stt),tts:meta(tts),supportedBackends:BACKENDS,ready:usable(stt)&&usable(tts)};},
