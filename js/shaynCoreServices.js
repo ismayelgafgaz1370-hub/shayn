@@ -8,7 +8,8 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2173';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2174';
+import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1700,6 +1701,9 @@ export class ShaynToolExecutor {
   }
 
   async execute(intent, userText, memoryContext = '') {
+    const humanUnderstanding = shaynHumanConceptualCore.analyze(userText, memoryContext);
+    const humanGuidance = shaynHumanConceptualCore.buildGuidance(humanUnderstanding);
+    memoryContext = [memoryContext, 'فهم مفهومی/زمینه‌ای/لحن: ' + JSON.stringify(humanUnderstanding), humanGuidance.join(' | ')].filter(Boolean).join('\\n');
     const tool = this.getTool(intent);
     if (!tool) return executeCoreIntent(intent, userText, memoryContext);
     const startedAt = Date.now();
