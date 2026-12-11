@@ -11,7 +11,7 @@ let lastError=null;
 let workerReady=false;
 let diagnosticStage='idle';
 let diagnosticDetails={};
-const READY_TIMEOUT_MS=180000;
+const READY_TIMEOUT_MS=0; // 0 = no timeout: diagnostics follow the worker until success or an explicit error
 function diag(stage,details={}){
   diagnosticStage=stage; diagnosticDetails={...details};
   try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic-stage',{detail:{stage,...details}}));}catch(_){}
@@ -28,7 +28,7 @@ async function createWorker(){
     const message=error?.name==='AbortError'?'kokoro_worker_fetch_timeout_15000ms':String(error?.message||error);
     diag('worker_fetch_failed',{error:message,url:WORKER_SOURCE_URL});
     throw new Error(message);
-  }finally{clearTimeout(timeout);}
+  }finally{if(timeout)clearTimeout(timeout);}
   if(!response.ok){diag('worker_fetch_failed',{httpStatus:response.status});throw new Error('kokoro_worker_http_'+response.status);}
   let source=await response.text();
   diag('worker_source_loaded',{bytes:source.length});
@@ -55,13 +55,14 @@ function ensureWorker(){
   if(worker) return readyPromise;
   diag('worker_waiting_ready');
   readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
-  const timeout=setTimeout(()=>{
+  const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
     if(workerReady)return;
-    lastError='kokoro_tts_ready_timeout_180000ms';
+    lastError=`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`;
     try{worker?.terminate();}catch(_){}
     worker=null;
+    diag('worker_timeout',{error:lastError});
     readyReject(new Error(lastError));
-  },READY_TIMEOUT_MS);
+  },READY_TIMEOUT_MS):null;
   createWorker().then(w=>{
     worker=w;
     diag('worker_handlers_attached');
