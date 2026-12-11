@@ -2230,6 +2230,33 @@ export class ShaynCore {
     return solveLocalReasoningTask(this.localReasoningCore, userText);
   }
 
+  // Core #1 is the single front door for Shayn voice.
+  // Voice execution is delegated to the strict local voice engine; no browser/cloud
+  // speech engine is allowed to bypass Core #1.
+  getVoiceStatus() {
+    return shaynVoiceEngineCore.status();
+  }
+
+  createVoiceRecognition(options = {}) {
+    return shaynVoiceEngineCore.createRecognition(options);
+  }
+
+  async speakWithCoreVoice(text, options = {}) {
+    return shaynVoiceEngineCore.speak(text, options);
+  }
+
+  stopCoreVoice() {
+    return shaynVoiceEngineCore.stopSpeaking();
+  }
+
+  async startCoreVoiceListening(options = {}) {
+    return shaynVoiceEngineCore.startListening(options);
+  }
+
+  stopCoreVoiceListening() {
+    return shaynVoiceEngineCore.stopListening();
+  }
+
   prepareResponseArchitecture(inputEnvelope = {}, rawText = '') {
     return shaynMultiBrain.architectResponse(inputEnvelope, rawText);
   }
@@ -3154,3 +3181,4 @@ export class ShaynCore {
 }
 
 export const shaynCore = new ShaynCore();
+if (typeof window !== 'undefined') window.ShaynCore1 = shaynCore;
