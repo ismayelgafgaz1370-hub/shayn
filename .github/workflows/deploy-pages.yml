@@ -72,7 +72,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2241",
+            "version": "2242",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -156,7 +156,7 @@ jobs:
           set -euo pipefail
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2241",
+            "version": "2242",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
