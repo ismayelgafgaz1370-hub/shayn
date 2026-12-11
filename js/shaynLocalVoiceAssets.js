@@ -3,6 +3,9 @@
 // sherpa-onnx WASM runtime. No runtime cloud TTS is used.
 import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.0';
 import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=6';
+if (typeof window !== 'undefined') {
+  window.ShaynLocalVoiceAssets = Object.freeze({ok:false, tts:{ok:false,error:'tts_initializing'}, pending:true});
+}
 const result = await shaynLocalVoiceRuntime.loadAssetManifest();
 let ttsInit = null;
 const manifest = result?.manifest || {};
@@ -23,6 +26,6 @@ if (result?.ok && hasPersianTTS) {
   ttsInit = {ok:false,error:'persian_tts_assets_not_declared_in_manifest'};
 }
 if (typeof window !== 'undefined') {
-  window.ShaynLocalVoiceAssets = Object.freeze({...result, tts:ttsInit});
+  window.ShaynLocalVoiceAssets = Object.freeze({...result, tts:ttsInit, pending:false});
 }
 export default Object.freeze({...result, tts:ttsInit});
