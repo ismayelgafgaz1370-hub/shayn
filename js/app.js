@@ -4076,49 +4076,70 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', async () => 
 })();
 
 
-/* SHAYN_VOICE_SELF_DIAGNOSTIC_2213 */
-async function runShaynVoiceSelfDiagnostic() {
+/* SHAYN_VOICE_SELF_DIAGNOSTIC_2224 */
+async function runShaynVoiceSelfDiagnostic({showInChat=true} = {}) {
   const report = [];
   const add = (label, ok, detail) => report.push((ok ? '✅ ' : '❌ ') + label + ': ' + detail);
   const engine = window.ShaynVoiceEngineCore;
   add('هسته ۱', !!engine, engine ? 'متصل است' : 'در صفحه بارگذاری نشده');
+
   let status = null;
-  try { status = engine?.status?.(); } catch (e) { add('وضعیت هسته', false, String(e?.message || e)); }
-  if (status) {
-    add('TTS محلی', !!status.localTTSReady, status.localTTSReady ? 'مدل واقعی موجود است' : 'مدل واقعی نصب نیست؛ حالت تست هسته فعال است');
-    add('STT محلی', !!status.localSTTReady, status.localSTTReady ? 'مدل موجود است' : 'مدل STT محلی موجود نیست');
-    add('اتصال به هسته محلی', !!status.core1Connected, status.core1Connected ? 'فعال' : 'قطع');
+  try { status = engine?.status?.(); } catch (e) {
+    add('وضعیت هسته', false, String(e?.message || e));
   }
+
+  if (status) {
+    add('TTS محلی', !!status.localTTSReady, status.localTTSReady ? 'آماده است' : 'مدل/موتور TTS محلی آماده نیست');
+    add('STT محلی', !!status.localSTTReady, status.localSTTReady ? 'آماده است' : 'مدل STT محلی آماده نیست');
+    add('اتصال به هسته محلی', !!status.core1Connected, status.core1Connected ? 'فعال' : 'قطع');
+    add('شبکه برای هسته صوتی', status.networkAllowed === false, status.networkAllowed === false ? 'مسدود است؛ مسیر صوتی باید محلی باشد' : 'مجاز است');
+  }
+
   const AC = window.AudioContext || window.webkitAudioContext;
   add('AudioContext', !!AC, AC ? 'مرورگر پشتیبانی می‌کند' : 'مرورگر Web Audio را پشتیبانی نمی‌کند');
-  if (AC) {
-    try {
-      const ctx = new AC();
-      add('AudioContext state', ctx.state === 'running', 'وضعیت: ' + ctx.state);
-      add('نرخ خروجی', true, String(ctx.sampleRate) + 'Hz');
-      await ctx.resume().catch(()=>{});
-      add('بازکردن مسیر صدا', ctx.state === 'running', 'وضعیت پس از resume: ' + ctx.state);
-      await ctx.close().catch(()=>{});
-    } catch (e) { add('AudioContext اجرا', false, String(e?.message || e)); }
+
+  const manifestUrl = new URL('./voice-assets/manifest.json', window.location.href).href;
+  try {
+    const response = await fetch(manifestUrl, {cache:'no-store'});
+    add('فهرست فایل‌های صوتی', response.ok, response.ok ? 'در دسترس است' : 'HTTP ' + response.status + ' — manifest.json پیدا نشد');
+  } catch (e) {
+    add('فهرست فایل‌های صوتی', false, 'دسترسی ناموفق: ' + String(e?.message || e));
   }
-  let ttsResult = null;
-  if (engine?.speak) {
-    try {
-      ttsResult = await engine.speak('تست صدای شاین', { rate: 1 });
-      add('تولید و پخش TTS', !!ttsResult?.ok, ttsResult?.ok ? ('موفق؛ backend=' + (ttsResult.backend || 'unknown')) : (ttsResult?.error || 'نامشخص'));
-      if (ttsResult?.result) {
-        const d = ttsResult.result;
-        if (d.sampleRate) add('نرخ نمونه صوتی', true, String(d.sampleRate) + 'Hz');
-        if (d.durationSec) add('مدت نمونه صوتی', true, Number(d.durationSec).toFixed(2) + ' ثانیه');
-      }
-    } catch (e) { add('تولید/پخش TTS', false, String(e?.message || e)); }
-  } else add('TTS هسته', false, 'تابع speak در دسترس نیست');
-  let diagnosis = 'مشکل مشخص نشد؛ مسیر صوتی اصلی قابل اجراست.';
+
+  const workerUrl = new URL('./voice-assets/tts/kokoro-fa/sherpa-onnx-tts.worker.js', window.location.href).href;
+  try {
+    const response = await fetch(workerUrl, {method:'GET', cache:'no-store'});
+    add('موتور TTS محلی', response.ok, response.ok ? 'فایل worker در دسترس است' : 'HTTP ' + response.status + ' — فایل worker پیدا نشد');
+  } catch (e) {
+    add('موتور TTS محلی', false, 'دسترسی ناموفق: ' + String(e?.message || e));
+  }
+
+  let diagnosis = 'مسئله مشخصی در بررسی اولیه پیدا نشد.';
   const failed = report.filter(x => x.startsWith('❌'));
-  if (failed.length) diagnosis = 'علت احتمالی/قطعی: ' + failed[0].replace(/^❌\s*/, '');
-  else if (status && !status.localTTSReady) diagnosis = 'علت فعلی: مدل واقعی TTS محلی نصب نشده و هسته در حالت صدای آزمایشی است.';
-  const message = '🔎 عیب‌یابی صوتی خودکار شاین\\n\\n' + report.join('\\n') + '\\n\\n📌 نتیجه: ' + diagnosis;
-  try { renderMessages(message, 'assistant'); } catch (_) { console.log(message); }
-  return { report, diagnosis, ttsResult };
+  if (failed.length) {
+    diagnosis = failed[0].replace(/^❌\s*/, '');
+  } else if (status && !status.localTTSReady) {
+    diagnosis = 'TTS محلی هنوز آماده نیست؛ بنابراین پاسخ صوتی تولید نمی‌شود.';
+  } else if (status && !status.localSTTReady) {
+    diagnosis = 'STT محلی هنوز آماده نیست؛ بنابراین شاین صدای شما را دریافت نمی‌کند.';
+  }
+
+  const message = '🔎 عیب‌یابی خودکار صوت شاین\n\n' +
+    report.join('\n') +
+    '\n\n📌 مشکل فعلی: ' + diagnosis;
+
+  if (showInChat) {
+    try { renderMessages(message, 'assistant'); } catch (_) { console.log(message); }
+  }
+  return { report, diagnosis };
 }
 window.runShaynVoiceSelfDiagnostic = runShaynVoiceSelfDiagnostic;
+
+// اجرای خودکار عیب‌یابی هنگام باز شدن شاین؛ بدون پخش صدا و بدون درخواست میکروفون.
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    runShaynVoiceSelfDiagnostic({showInChat:true}).catch(error => {
+      try { renderMessages('❌ عیب‌یابی صوتی شاین اجرا نشد: ' + String(error?.message || error), 'assistant'); } catch (_) {}
+    });
+  }, 900);
+});
