@@ -546,5 +546,12 @@ try {
   <script src="js/shaynAvatar.js"></script>
   <script type="module" src="js/app.js?v=2123"></script>
   <script type="module" src="js/walletSecurity.js"></script>
+<script>
+  try {
+    const p = new URLSearchParams(location.search);
+    const v = p.get('test') || document.querySelector('meta[name="shayn-build"]')?.content;
+    if (v) { const m = document.getElementById('shaynBuildMarker'); if (m) m.textContent = v; }
+  } catch (_) {}
+</script>
 </body>
 </html>
