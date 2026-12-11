@@ -663,9 +663,11 @@ function applyNaturalPersianStyle(text='', options={}) {
   const register=options.register || classifyRegister(options.source || '');
   if (register==='محاوره‌ای' || options.colloquial) {
     for (const [formal,natural] of Object.entries(PERSIAN_LANGUAGE_PACK.colloquial.commonForms)) {
-      out=out.replace(new RegExp(formal.replace(/[.*+?^{}()|[\]\\]/g,'\\
+      out=out.replace(new RegExp(formal.replace(/[.*+?^${}()|[\]\\]/g, '\\formal.replace(/[.*+?^{}()|[\]\\]/g,'\\
 
-export const colloquialUnderstanding='),'g'),natural);
+export const colloquialUnderstanding='');
+
+export const colloquialUnderstanding=),'g'),natural);
     }
   }
   out=out
