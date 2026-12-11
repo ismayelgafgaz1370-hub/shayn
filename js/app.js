@@ -94,7 +94,7 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 431, retry = false) => {
+const loadShaynCore = async (version = 432, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
@@ -2053,7 +2053,7 @@ async function handleUserInput(userInput, options = {}) {
         const generated = await router.generate([
           {
             role: 'system',
-            content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین انجام شده باشد.'
+            content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین انجام شده باشد. وفاداری سراسری به دستور کاربر الزامی است: هدف و متن اصلی را حفظ کن؛ همه شرط‌ها، ترتیب، تعداد، سوژه و قالب صریح را رعایت کن؛ چیزی را خودسرانه جایگزین یا حذف نکن؛ فقط کار واقعاً انجام‌شده را موفق اعلام کن؛ محدودیت‌های واقعی و بخش‌های انجام‌نشده را شفاف بگو؛ در ابهامِ مانع اجرا سؤال کوتاه بپرس.'
           },
           { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
           { role: 'user', content: originalUserInput }
