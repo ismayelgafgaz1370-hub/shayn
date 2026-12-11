@@ -11,7 +11,8 @@ import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
 import { shaynReasoningCore } from './shaynReasoningCore.js?v=2190';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
-import { shaynDeviceToolRegistry } from './shaynDeviceToolRegistry.js?v=1';
+import { shaynDeviceToolRegistry } from './shaynDeviceToolRegistry.js?v=2';
+import { shaynAndroidBridge } from './shaynAndroidBridge.js?v=1';
 import { shaynCapabilityHardeningCore } from './shaynCapabilityHardeningCore.js?v=1';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
@@ -111,6 +112,7 @@ export class SelfCheckEngine {
 }
 export const keylessDeviceTools = shaynDeviceToolRegistry;
 export const capabilityHardeningCore = shaynCapabilityHardeningCore;
+export const androidBridge = shaynAndroidBridge;
 
 export const selfCheckEngine = new SelfCheckEngine();
 
