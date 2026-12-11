@@ -2520,6 +2520,13 @@ export class ShaynCore {
     // core is reached only from the main brain's search bridge.
     let inputEnvelope = requestData?.inputEnvelope || null;
     const rawUserText = sanitizeShaynText(requestData?.text || requestData?.message || requestData?.input || requestData || '');
+    // Short-term memory: every normal user turn enters Core 1's persistent local conversation store before routing.
+    // This is required so the next turn can retrieve the immediately preceding context.
+    if (rawUserText) {
+      await this.rememberConversation('user', rawUserText, { source: 'shayn_core', type: 'short_term' }).catch(error => {
+        console.warn('Shayn short-term memory save skipped:', error?.message || error);
+      });
+    }
     if (!inputEnvelope) {
       inputEnvelope = interfaceInputCore?.understand
         ? interfaceInputCore.understand({
