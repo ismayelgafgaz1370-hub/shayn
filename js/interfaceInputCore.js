@@ -2,10 +2,13 @@
 // لایه‌ی واسط بین «چت کاربر» و «Shayn Core».
 // فقط می‌فهمد، دسته‌بندی می‌کند و درخواست را شفاف می‌نویسد؛
 // خودش پاسخ نمی‌دهد و هیچ ابزار/سرویسی را اجرا نمی‌کند.
+// لایهٔ فهم زبان، دستور زبان و دستور نوشتار در همین مرز ورودی اعمال می‌شود.
+
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=436';
 
 const normalizeText = (value) => String(value ?? '')
   .normalize('NFKC')
-  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c|\u200d/g, ' ')
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\u200d/g, '')
   .replace(/\s+/g, ' ').trim();
 
 const hasAny = (text, pattern) => pattern.test(text);
@@ -149,6 +152,34 @@ function extractSubject(text) {
     .trim();
 }
 
+function buildLanguageUnderstanding(originalText, semantic) {
+  const text = String(originalText || '');
+  const q = semantic?.questionType || 'none';
+  const meaning = semantic?.semanticSummary || '';
+  const grammar = {
+    questionType: q,
+    speechAct: semantic?.speechAct || 'statement',
+    negation: !!semantic?.negated,
+    conditional: !!semantic?.conditional,
+    futureOrIntent: !!semantic?.futureOrIntent,
+    actionVerb: !!semantic?.hasActionVerb,
+    correction: semantic?.correctionTarget || '',
+    reference: semantic?.reference?.candidate || '',
+    subjects: semantic?.subjects || [],
+    relations: semantic?.relations || [],
+    constraints: semantic?.constraints || [],
+    temporalIntent: semantic?.temporalIntent || 'unspecified'
+  };
+  const writing = {
+    normalizedArabicLetters: text.replace(/[يىك]/g, m => ({'ي':'ی','ى':'ی','ك':'ک'}[m] || m)),
+    punctuation: /[؟?]$/.test(text) ? 'پرسشی' : 'خبری/دستوری',
+    hasHalfSpace: /\u200c/.test(text),
+    register: semantic?.conversationStyle || 'natural',
+    colloquial: !!semantic?.colloquialAction || /(?:میخوام|میشه|چیکار|چطوری|برام|واسه|یه|رو|مو|اونو|همونو)/i.test(text)
+  };
+  return { grammar, writing, meaning };
+}
+
 function buildSemanticInstruction(originalText, classification, normalizedText) {
   const intentMap = {
     identity_recall: 'پرسش درباره اطلاعات هویتی ذخیره‌شده کاربر',
@@ -195,6 +226,33 @@ export class InterfaceInputCore {
       ? classifyText(originalText)
       : { type: 'command', intent: mediaIntent(kind, originalText), confidence: 0.99 };
     const languageFeatures = colloquialFeatures(originalText);
+    // Deep semantic pass: grammar, writing rules, speech act, negation,
+    // references, constraints and meaning are extracted before Core #1 routes.
+    const semanticAnalysis = colloquialUnderstanding?.understand
+      ? colloquialUnderstanding.understand(originalText)
+      : null;
+    const languageUnderstanding = buildLanguageUnderstanding(originalText, semanticAnalysis);
+
+    // When the lightweight classifier is generic but the full language layer is
+    // confident, let the semantic layer provide the stronger intent signal.
+    if (semanticAnalysis?.confidence >= 0.82) {
+      const semanticIntentMap = {
+        identity_update: 'memory_or_reminder',
+        identity_recall: 'memory_or_reminder',
+        memory_save: 'memory_or_reminder',
+        memory_recall: 'memory_or_reminder',
+        search_or_find: 'live_web_or_news',
+        live_data: 'live_data',
+        action_request: 'action_request',
+        clarification: 'information_or_conversation',
+        question: 'information_or_conversation'
+      };
+      const mapped = semanticIntentMap[semanticAnalysis.intent];
+      if (mapped && (classification.intent === 'information_or_conversation' || classification.confidence < 0.85)) {
+        classification.intent = mapped;
+        classification.confidence = Math.max(classification.confidence || 0, semanticAnalysis.confidence);
+      }
+    }
 
     let normalizedText = originalText || ({
       image: 'ورودی تصویری کاربر برای تحلیل تصویر دریافت شد.',
@@ -222,7 +280,7 @@ export class InterfaceInputCore {
     if (subject) entities.push({ type: 'subject', value: subject });
 
     return Object.freeze({
-      version: 4,
+      version: 5,
       source: 'interface_input_core',
       inputType: kind,
       messageType: classification.type,
@@ -230,6 +288,18 @@ export class InterfaceInputCore {
       confidence: classification.confidence || 0,
       colloquial: !!classification.colloquial,
       languageFeatures,
+      languageUnderstanding,
+      semanticAnalysis: semanticAnalysis ? {
+        intent: semanticAnalysis.intent,
+        confidence: semanticAnalysis.confidence,
+        speechAct: semanticAnalysis.speechAct,
+        questionType: semanticAnalysis.questionType,
+        negated: semanticAnalysis.negated,
+        conditional: semanticAnalysis.conditional,
+        entities: semanticAnalysis.entities || [],
+        reference: semanticAnalysis.reference || null,
+        needsClarification: !!semanticAnalysis.needsClarification
+      } : null,
       originalText,
       normalizedText,
       semanticInstruction,
