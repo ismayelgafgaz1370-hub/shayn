@@ -85,7 +85,7 @@ const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then
 const interfaceInputCoreReady = import('./interfaceInputCore.js?v=282').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=435').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=436').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
@@ -2220,7 +2220,11 @@ async function handleUserInput(userInput, options = {}) {
           throw new Error((data?.diagnostics || []).map(d => d.error ? d.source + ': ' + d.error : d.source + ': بدون نتیجه').join(' | ') || 'موتور جست‌وجوی مستقل نتیجه زنده‌ای برنگرداند.');
         }
         const top=(data.results||[]).slice(0,8);
-        const reply=normalizeAssistantText(data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.');
+        const rawSearchReply=data.answer || top.map((r,i)=>(i+1)+'. '+(r.title||'')+' — '+(r.content||'')+' — '+(r.url||'')).join('\n\n') || 'چیزی قابل استفاده پیدا نکردم.';
+        const styledSearchReply=colloquialUnderstanding?.translateFromCore
+          ? colloquialUnderstanding.translateFromCore(rawSearchReply, originalUserInput)
+          : rawSearchReply;
+        const reply=normalizeAssistantText(styledSearchReply);
         renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
       } catch (error) {
@@ -2244,7 +2248,11 @@ async function handleUserInput(userInput, options = {}) {
       }
       if (coreResult !== null && coreResult !== undefined && coreResult !== false) {
         const isImageCoreResult = coreResult && typeof coreResult === 'object' && coreResult.type === 'image' && coreResult.display === true;
-        const coreReply = isImageCoreResult ? coreResult : normalizeAssistantText(typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult));
+        const rawCoreReply = typeof coreResult === 'string' ? coreResult : JSON.stringify(coreResult);
+        const conversationalCoreReply = !isImageCoreResult && colloquialUnderstanding?.translateFromCore
+          ? colloquialUnderstanding.translateFromCore(rawCoreReply, originalUserInput)
+          : rawCoreReply;
+        const coreReply = isImageCoreResult ? coreResult : normalizeAssistantText(conversationalCoreReply);
         renderMessages(coreReply, 'agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant', isImageCoreResult ? 'تصویر تولید و نمایش داده شد.' : coreReply);
         if (options.speakReply && voiceActive && !isImageCoreResult) speakShayn(coreReply);
