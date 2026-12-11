@@ -4,7 +4,7 @@ import { ltm } from './longTermMemory.js';
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
-import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=5';
+import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=6';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
 // Shayn Core capability services for Shayn.
