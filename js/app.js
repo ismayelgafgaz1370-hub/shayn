@@ -93,15 +93,31 @@ let memoryManagerReady = import('./memoryManager.js?v=279')
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
-let shaynCoreReady = import('./shaynCoreServices.js?v=426')
-  .then((module) => {
+let shaynCoreLoadError = null;
+const loadShaynCore = async (version = 427, retry = false) => {
+  try {
+    const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
+    if (!shaynServices?.execute) throw new Error('Shayn Core module loaded but shaynCore.execute is unavailable.');
+    shaynCoreLoadError = null;
+    window.shaynCoreLoadError = null;
     return shaynServices;
-  })
-  .catch((error) => {
-    console.error('Shayn Core failed to load; keeping interface controls active:', error);
+  } catch (error) {
+    shaynCoreLoadError = {
+      name: error?.name || 'Error',
+      message: String(error?.message || error),
+      stack: String(error?.stack || ''),
+      file: 'js/shaynCoreServices.js',
+      stage: 'ES module import / dependency graph',
+      at: new Date().toISOString()
+    };
+    window.shaynCoreLoadError = shaynCoreLoadError;
+    console.error('Shayn Core failed to load:', shaynCoreLoadError);
+    if (!retry) return loadShaynCore(version, true);
     return null;
-  });
+  }
+};
+let shaynCoreReady = loadShaynCore();
 
 const $ = (selector) => document.querySelector(selector);
 
