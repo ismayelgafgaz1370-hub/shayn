@@ -287,7 +287,7 @@ export class ShaynReasoningCore {
   calculate(expression) {
     // Deliberately restricted arithmetic evaluator: numbers and + - * / % ** and parentheses.
     const source = normalize(expression).replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '');
-    if (!/^[0-9+\\-*/%().\s*]+$/.test(source)) {
+    if (!/^[0-9+\-*/%().\s*]+$/.test(source)) {
       return { ok: false, error: 'unsupported-expression' };
     }
     try {
