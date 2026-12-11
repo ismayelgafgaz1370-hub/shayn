@@ -58,9 +58,11 @@ function ensureWorker(){
   },READY_TIMEOUT_MS);
   createWorker().then(w=>{
     worker=w;
-    worker.onmessage=(event)=>{
+    diag('worker_handlers_attached');
+    const onMessage=(event)=>{
       const d=event.data||{};
-      if(d.type==='sherpa-onnx-tts-ready'){
+      if(d.type==='sherpa-onnx-tts-progress') diag('worker_progress',{status:String(d.status||'')});
+      else if(d.type==='sherpa-onnx-tts-ready'){
         workerReady=true; diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
         clearTimeout(timeout);
         readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
@@ -70,11 +72,13 @@ function ensureWorker(){
         readyReject(new Error(lastError));
       }
     };
-    worker.onerror=(event)=>{
+    const onError=(event)=>{
       clearTimeout(timeout);
       lastError=String(event?.message||'kokoro_worker_error'); diag('worker_error',{error:lastError});
       readyReject(new Error(lastError));
     };
+    worker.addEventListener('message',onMessage);
+    worker.addEventListener('error',onError);
   }).catch(error=>{
     clearTimeout(timeout);
     lastError=String(error?.message||error); diag('worker_creation_error',{error:lastError});
