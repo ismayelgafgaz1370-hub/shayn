@@ -1091,15 +1091,13 @@ function bind(element, eventName, handler) {
 
 function normalizeAssistantText(message) {
   let text = String(message ?? '')
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\\\r/g, '')
     .replace(/\uFFFD/g, '')
-    .replace(/[□■◆◇★☆▪▫◼◻◾◽]/g, '');
-  // پاسخ چت فقط متن تمیز است؛ نشانی، منبع خام و بقایای Markdown/UI نباید وارد حباب شوند.
+    .replace(/[□■◆◇★☆▪▫◼◻◾]/g, '');
   text = text
     .replace(/https?:\/\/[^\s)]+/gi, '')
     .replace(/^[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
-    .replace(/^\s*(?:#{1,6}|\*{2,6}|_{2,6}|-{3,})\s*$/gm, '')
     .replace(/(?:^|\n)\s*#{1,6}\s*/g, '\n')
     .replace(/\bآواتار\s+شاین\b/gi, '')
     .replace(/\b(?:فارسی|English|Türkçe)\b\s*/gi, '')
@@ -1108,13 +1106,54 @@ function normalizeAssistantText(message) {
     .replace(/\n[ \t]*\n[ \t]*(?:منبع(?: داده)?|source|sources?|url)\s*[:：].*$/gim, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
-    .replace(/^\\s*(?:سطح پشتوانه|آخرین نتایج مرتبط|نتایج مرتبط|منابع?|روش جمع‌آوری|نحوه جمع‌آوری|جمع‌آوری شده از|از چند منبع).*$/gim, '')
-    .replace(/^\\s*\\+\\s*$/gm, '')
-    .replace(/\\n{3,}/g, '\\n\\n')
     .trim();
   return text;
 }
 
+function escapeAssistantHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatAssistantText(message) {
+  const text = normalizeAssistantText(message);
+  const lines = text.split('\n');
+  const out = [];
+  let list = false;
+  let table = false;
+  const closeList=()=>{if(list){out.push('</ul>');list=false;}};
+  const closeTable=()=>{if(table){out.push('</tbody></table>');table=false;}};
+  for (const raw of lines) {
+    const line=raw.trim();
+    if(!line){closeList();closeTable();out.push('<div class="msg__spacer"></div>');continue;}
+    if(/^\|.*\|$/.test(line)){
+      closeList();
+      const cells=line.slice(1,-1).split('|').map(x=>x.trim());
+      if(cells.every(x=>/^:?-{3,}:?$/.test(x))) continue;
+      if(!table){table=true;out.push('<table class="msg__table"><tbody>');}
+      out.push('<tr>'+cells.map(c=>'<td>'+escapeAssistantHtml(c)+'</td>').join('')+'</tr>');
+      continue;
+    }
+    closeTable();
+    const bullet=line.match(/^[-*•]\s+(.*)$/);
+    if(bullet){if(!list){list=true;out.push('<ul>');}out.push('<li>'+escapeAssistantHtml(bullet[1])+'</li>');continue;}
+    closeList();
+    const heading=line.match(/^#{1,6}\s+(.*)$/);
+    const safe=escapeAssistantHtml(heading?heading[1]:line);
+    out.push(heading?'<h4>'+safe+'</h4>':'<div>'+safe+'</div>');
+  }
+  closeList();closeTable();
+  return out.join('')
+    .replace(/\*\*(.+?)\*\*/gs,'<strong>$1</strong>')
+    .replace(/__(.+?)__/gs,'<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
+    .replace(/_([^_\n]+)_/g,'<em>$1</em>')
+    .replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>');
+}
 function localSearchTranslationFallback(input) {
   let text = String(input ?? '');
   const replacements = [
@@ -1373,7 +1412,7 @@ function renderMessages(message, type = 'assistant') {
     bubble.appendChild(image);
   } else {
     const rawText = typeof message === 'string' ? message : JSON.stringify(message);
-    bubble.textContent = type === 'user' ? String(rawText ?? '') : normalizeAssistantText(rawText);
+    if (type === 'user') bubble.textContent = String(rawText ?? ''); else bubble.innerHTML = formatAssistantText(rawText);
   }
 
   row.appendChild(bubble);
