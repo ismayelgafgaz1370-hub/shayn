@@ -82,7 +82,7 @@ let semanticIntentRouter = null;
 let interfaceInputCore = null;
 const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=279').then(m => m).catch(() => null);
 const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=281').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=282').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=435').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
