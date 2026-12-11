@@ -2632,6 +2632,20 @@ function extractDeclaredUserName(text) {
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
+    // Identity recall is deterministic: never let the general chat brain invent a name.
+    if (/^(?:اسم|نام)\s*(?:من|م)\s*(?:چیه|چیست|چی\s*بود|یادت(?:ه| مونده))\s*[؟?]?$/i.test(userText)) {
+      const memories = await memoryManager.listMemories('personal_knowledge', 5000).catch(() => ({ memories: [] }));
+      const identity = memories.memories
+        .filter(item => String(item.key || '') === 'user_identity:name')
+        .sort((a,b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0))[0];
+      if (identity) {
+        const raw = typeof identity.value === 'string' ? identity.value : '';
+        const name = raw.replace(/^نام کاربر:\s*/i, '').trim();
+        if (name) return 'اسم تو «' + name + '» است.';
+      }
+      return 'هنوز نامت را با اطمینان در حافظه ندارم.';
+    }
+
     // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
     // before any web search, cloud model, or external agent can be considered.
     const localReasoningResult = this.runLocalReasoning(userText);
