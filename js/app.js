@@ -477,25 +477,53 @@ function splitTtsText(text, maxLength = 180) {
 }
 
 async function speakWithIndependentTts(text) {
+  const value=String(text||'').replace(/\\s+/g,' ').trim();
+  if(!value) return false;
+
+  // اول TTS مستقل هسته یک شاین.
   const engine=window.ShaynVoiceEngineCore;
   if(engine?.speak) {
-    const result=await engine.speak(text,{lang:'fa-IR',rate:.92,pitch:1,volume:1});
-    if(result?.ok) return true;
+    try {
+      const result=await engine.speak(value,{lang:'fa-IR',rate:.92,pitch:1,volume:1});
+      if(result?.ok) return true;
+    } catch(_) {}
   }
-  // اگر TTS محلی شاین هنوز نصب نشده، پاسخ صوتی را با موتور داخلی مرورگر پخش کن.
-  if('speechSynthesis' in window) {
+
+  // اگر مدل TTS محلی هنوز نصب نیست، صدای مرورگر را با آماده‌سازی صریح صداها اجرا کن.
+  if('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+    const synth=window.speechSynthesis;
+    const waitForVoices=()=>new Promise(resolve=>{
+      const voices=synth.getVoices?.()||[];
+      if(voices.length) return resolve(voices);
+      let done=false;
+      const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',finish);resolve(synth.getVoices?.()||[]);};
+      synth.addEventListener?.('voiceschanged',finish);
+      setTimeout(finish,1200);
+    });
+    const voices=await waitForVoices();
+    const faVoice=voices.find(v=>/^fa(?:-|_)/i.test(v.lang)) || voices.find(v=>/persian|فارسی/i.test(v.name||'')) || null;
+
     await new Promise((resolve,reject)=>{
-      try {
-        window.speechSynthesis.cancel();
-        const utterance=new SpeechSynthesisUtterance(String(text||''));
-        utterance.lang='fa-IR';
-        utterance.rate=.92;
-        utterance.pitch=1;
-        utterance.volume=1;
-        utterance.onend=resolve;
-        utterance.onerror=reject;
-        window.speechSynthesis.speak(utterance);
-      } catch(error) { reject(error); }
+      let settled=false;
+      const finish=(error)=>{
+        if(settled)return;
+        settled=true;
+        clearTimeout(timer);
+        error?reject(error):resolve();
+      };
+      const utterance=new SpeechSynthesisUtterance(value);
+      utterance.lang='fa-IR';
+      if(faVoice) utterance.voice=faVoice;
+      utterance.rate=.92;
+      utterance.pitch=1;
+      utterance.volume=1;
+      utterance.onend=()=>finish();
+      utterance.onerror=(event)=>finish(new Error(event?.error||'browser_tts_error'));
+      const timer=setTimeout(()=>finish(new Error('browser_tts_timeout')),Math.max(8000,value.length*90));
+      synth.cancel();
+      synth.resume?.();
+      synth.speak(utterance);
+      setTimeout(()=>{ if(synth.paused) synth.resume?.(); },250);
     });
     return true;
   }
