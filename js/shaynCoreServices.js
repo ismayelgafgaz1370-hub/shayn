@@ -7,7 +7,7 @@ import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynL
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=282';
 import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
-import { shaynReasoningCore } from './shaynReasoningCore.js?v=2165';
+import { shaynReasoningCore } from './shaynReasoningCore.js?v=2166';
 // Shayn Core capability services for Shayn.
 // Browser-safe implementations; sensitive external actions always require explicit user approval.
 //
@@ -1461,7 +1461,7 @@ function solveLocalReasoningTask(userText = '') {
         constraints.push(order => order.indexOf(m[1]) < order.indexOf(m[2]));
       }
     });
-    const endpoints = [...text.matchAll(/([\p{L}]+)\s+در\s+یکی\s+از\s+دو\s+انتهای\s+صف\s+نیست/gu)];
+    const endpoints = [...text.matchAll(/([\p{L}]+)\s+(?:(?:در\s+یکی\s+از)|(?:در\s+هیچ(?:کدام|کدام)\s+از)|(?:در\s+هیچ(?:کدام|کدام)\s+یک\s+از))\s+دو\s+انتهای\s+صف\s+نیست/gu)];
     endpoints.forEach(m => {
       if (names.includes(m[1])) constraints.push(order => order[0] !== m[1] && order[order.length - 1] !== m[1]);
     });
@@ -1473,6 +1473,10 @@ function solveLocalReasoningTask(userText = '') {
         return a >= 0 && b >= 0 && d >= 0 && Math.abs(a - b) === Math.abs(b - d);
       });
     }
+    // هر قید صریح باید واقعاً parse شود؛ اگر قید انتهای صف شناخته نشد، حدس نمی‌زنیم.
+    const hasEndpointRule = /(?:در\s+یکی\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+از\s+دو|در\s+هیچ(?:کدام|کدام)\s+یک\s+از\s+دو)\s+انتهای\s+صف\s+نیست/.test(text);
+    const parsedEndpointNames = endpoints.map(m => m[1]).filter(name => names.includes(name));
+    if (hasEndpointRule && parsedEndpointNames.length === 0) return null;
     const solved = shaynReasoningCore.solveOrdering(names, constraints);
     if (solved?.valid?.length) {
       return 'ترتیب‌های ممکن از چپ به راست:\n' +
