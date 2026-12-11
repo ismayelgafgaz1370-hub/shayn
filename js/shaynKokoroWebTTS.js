@@ -34,12 +34,9 @@ async function createWorker(){
   diag('worker_source_loaded',{bytes:source.length});
   const base=MODEL_DIR.replace(/\\/g,'\\\\')+'/';
   const baseLiteral=JSON.stringify(base);
-  const voiceLiteral=JSON.stringify(MODEL_DIR+'/voices.bin');
   source=source
     .replace(/onRuntimeInitialized: function \(\) \{/,
       'onRuntimeInitialized: async function () {')
-    .replace(/console\.log\("Initializing tts \.\.\.\."\);\s*try \{/,
-      'console.log("Initializing tts ......");\n    try {\n      const vr=await fetch('+voiceLiteral+',{cache:"force-cache"});\n      if(!vr.ok) throw new Error("kokoro_voice_http_"+vr.status);\n      const vb=new Uint8Array(await vr.arrayBuffer());\n      if(!vb.length) throw new Error("kokoro_voice_empty");\n      if(!self.Module?.FS?.writeFile) throw new Error("kokoro_voice_fs_unavailable");\n      self.Module.FS.writeFile("/voices.bin",vb);')
     .replace(/importScripts\("sherpa-onnx-wasm-main-tts\.js"\)/g,
       'importScripts('+baseLiteral+'+"sherpa-onnx-wasm-main-tts.js")')
     .replace(/importScripts\("sherpa-onnx-tts\.js"\)/g,
