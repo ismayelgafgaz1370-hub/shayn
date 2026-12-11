@@ -58,7 +58,7 @@ jobs:
 
           cat > voice-assets/manifest.json <<'JSON'
           {
-            "version": "2217",
+            "version": "2218",
             "runtime": "sherpa-onnx",
             "runtimeVersion": "2.0.4",
             "networkAllowedAtRuntime": false,
@@ -109,18 +109,11 @@ jobs:
           s=s.replace("ruleFsts = './phone-zh.fst,./date-zh.fst,./number-zh.fst';", "ruleFsts = '';")
           p.write_text(s)
           PY
-          # Emscripten does not expose strtoll through kaldifst's current include set.
-          # Add the standard C declarations locally before compiling; do not modify the upstream repo.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('/tmp/sherpa-onnx/_deps/kaldifst-src/kaldifst/csrc/text-utils.h')
-          if p.exists():
-              s = p.read_text()
-              if '#include <cstdlib>' not in s:
-                  s = s.replace('#include <errno.h>', '#include <errno.h>\\n#include <cstdlib>')
-                  p.write_text(s)
-          PY
+          # Kaldifst's text-utils.h calls strtoll(), but Emscripten's C++ header
+          # visibility does not expose the declaration reliably. Force-include the
+          # C standard header for every translation unit in this local WASM build.
           cd /tmp/sherpa-onnx
+          export CXXFLAGS="${CXXFLAGS:-} -include stdlib.h"
           ./build-wasm-simd-tts.sh
           rm -rf "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
           mkdir -p "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa"
