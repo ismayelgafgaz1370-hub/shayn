@@ -1,164 +1,41 @@
 // Real Persian Kokoro/Ava-82M TTS adapter for Shayn Core 1.
-// GitHub Pages hosts the WASM runtime and model. The worker is created
-// from a same-origin Blob so browsers do not reject a cross-origin Worker.
-const MODEL_DIR="https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/";
-const RUNTIME_DIR="https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/";
-const WORKER_SOURCE_URL='embedded-sherpa-onnx-kokoro-fa-worker';
-let worker=null;
-let readyPromise=null;
-let readyResolve=null;
-let readyReject=null;
-let lastError=null;
-let workerReady=false;
-let diagnosticStage='idle';
-let diagnosticDetails={};
-const READY_TIMEOUT_MS=120000;
-function diag(stage,details={}){
-  diagnosticStage=stage; diagnosticDetails={...details};
-  try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic-stage',{detail:{stage,...details}}));}catch(_){}
-}
-function fault(stage,error,details={}){
-  const message=String(error?.message||error||'unknown');
-  const payload={
-    stage,
-    error:message,
-    file:'js/shaynKokoroWebTTS.js',
-    symbol:stage==='worker_fetch_start'||stage==='worker_fetch_failed'?'createWorker':'ensureWorker',
-    ...details
-  };
-  lastError=message;
-  diag(stage,payload);
-  return new Error(message);
-}
-async function createWorker(){
-  diag('worker_source_loaded',{source:'embedded',runtime:"https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/",model:"https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/",file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  const source="\nself.onerror=function(message,source,lineno,colno,error){self.postMessage({type:\"error\",message:\"Worker error: \"+String(message||error||\"unknown\")+\" @ \"+String(source||\"\")+\" :\"+String(lineno||0)+\":\"+String(colno||0)});};\nlet tts=null;\nconst RUNTIME_DIR=\"https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/\";\nconst MODEL_DIR=\"https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/\";\nconst MODEL_FILES=[\n  [\"model.int8.onnx\",MODEL_DIR+\"model.int8.onnx\"],\n  [\"voices.bin\",MODEL_DIR+\"voices.bin\"],\n  [\"tokens.txt\",MODEL_DIR+\"tokens.txt\"],\n  [\"lexicon.txt\",MODEL_DIR+\"lexicon.txt\"]\n];\nvar Module=self.Module={\n  locateFile:function(path,scriptDirectory=\"\"){return RUNTIME_DIR+path;},\n  setStatus:function(status){self.postMessage({type:\"sherpa-onnx-tts-progress\",status:String(status||\"\")});},\n  onRuntimeInitialized:async function(){\n    try{\n      self.postMessage({type:\"sherpa-onnx-tts-progress\",status:\"runtime_ready\"});\n      for(const [name,url] of MODEL_FILES){\n        const res=await fetch(url,{cache:\"force-cache\",mode:\"cors\"});\n        if(!res.ok) throw new Error(\"asset_http_\"+res.status+\"_\"+name);\n        const bytes=new Uint8Array(await res.arrayBuffer());\n        if(!bytes.length) throw new Error(\"asset_empty_\"+name);\n        if(self.Module.FS_analyzePath && self.Module.FS_analyzePath(\"/\"+name).exists){\n          try{self.Module.FS_unlink(\"/\"+name);}catch(_){}\n        }\n        if(self.Module.FS?.writeFile){self.Module.FS.writeFile(\"/\"+name,bytes);}else if(self.Module.FS_createDataFile){self.Module.FS_createDataFile(\"/\",name,bytes,true,true,true);}else{throw new Error(\"emscripten_fs_unavailable\");}\n        self.postMessage({type:\"sherpa-onnx-tts-progress\",status:\"asset_ready:\"+name+\":\"+bytes.byteLength});\n      }\n      const cfg={\n        offlineTtsModelConfig:{\n          offlineTtsKokoroModelConfig:{\n            model:\"./model.int8.onnx\",\n            voices:\"./voices.bin\",\n            tokens:\"./tokens.txt\",\n            dataDir:\"\",\n            lengthScale:1.0,\n            lexicon:\"./lexicon.txt\",\n            lang:\"fa\"\n          },\n          numThreads:1,\n          debug:1,\n          provider:\"cpu\"\n        },\n        ruleFsts:\"\",\n        ruleFars:\"\",\n        maxNumSentences:1\n      };\n      tts=createOfflineTts(self.Module,cfg);\n      self.postMessage({\n        type:\"sherpa-onnx-tts-ready\",\n        modelType:8,\n        usePhonemize:false,\n        numSpeakers:tts.numSpeakers,\n        lang:\"fa\"\n      });\n    }catch(e){\n      self.postMessage({type:\"error\",message:\"TTS Initialization failed: \"+(e?.message||String(e))});\n    }\n  }\n};\nimportScripts(RUNTIME_DIR+\"sherpa-onnx-wasm-main-tts.js\");\nimportScripts(RUNTIME_DIR+\"sherpa-onnx-tts.js\");\nfunction getErrorMessage(err){\n  if(err instanceof Error){return err.stack?err.message+\"\\\n\"+err.stack:err.message;}\n  return String(err);\n}\nself.onmessage=async(e)=>{\n  const d=e.data||{};\n  if(d.type===\"generate\"){\n    if(!tts)return;\n    try{\n      const audio=tts.generate({text:String(d.text||\"\"),sid:Number.isFinite(d.sid)?d.sid:0,speed:Number.isFinite(d.speed)?d.speed:1});\n      const samples=audio.samples;\n      self.postMessage({type:\"sherpa-onnx-tts-result\",samples,sampleRate:audio.sampleRate||tts.sampleRate},[samples.buffer]);\n    }catch(err){\n      self.postMessage({type:\"error\",message:\"Generation failed: \"+getErrorMessage(err)});\n    }\n  }\n};\n";
-  diag('runtime_script_fetch_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  const runtimeUrls=[
-    RUNTIME_DIR+'sherpa-onnx-wasm-main-tts.js',
-    RUNTIME_DIR+'sherpa-onnx-tts.js'
-  ];
-  const runtimeResponses=await Promise.all(runtimeUrls.map(async(url)=>{
-    const res=await fetch(url,{cache:'force-cache',mode:'cors'});
-    if(!res.ok) throw new Error('runtime_http_'+res.status+'_'+url.split('/').pop());
-    const code=await res.text();
-    if(!code.trim()) throw new Error('runtime_empty_'+url.split('/').pop());
-    return code;
-  }));
-  diag('runtime_script_fetch_ready',{files:['sherpa-onnx-wasm-main-tts.js','sherpa-onnx-tts.js'],bytes:runtimeResponses.map(x=>x.length),file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  const embeddedSource=source.replace(/importScripts\(RUNTIME_DIR\+"sherpa-onnx-wasm-main-tts\.js"\);\nimportScripts\(RUNTIME_DIR\+"sherpa-onnx-tts\.js"\);/,'');
-  const blob=new Blob([embeddedSource,'\n',runtimeResponses[0],'\n',runtimeResponses[1]],{type:'application/javascript'});
-  const url=URL.createObjectURL(blob);
-  try{
-    diag('worker_create_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-    return new Worker(url);
-  }catch(error){
-    throw fault('worker_create_failed',error,{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker'});
-  }finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
+const MODEL_DIR="https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/", RUNTIME_DIR="https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/";
+let worker=null,readyPromise=null,readyResolve=null,readyReject=null,lastError=null,workerReady=false,diagnosticStage='idle',diagnosticDetails={};
+const READY_TIMEOUT_MS=180000;
+function diag(stage,details={}){diagnosticStage=stage;diagnosticDetails={...details};try{window.dispatchEvent(new CustomEvent('shayn:tts-diagnostic-stage',{detail:{stage,...details}}));}catch(_){}}
+function fault(stage,error,details={}){const message=String(error?.message||error||'unknown');lastError=message;diag(stage,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',error:message,...details});return new Error(message);}
+function createWorker(){
+const source=`
+self.onerror=function(message,source,lineno,colno,error){self.postMessage({type:"error",message:"Worker error: "+String(message||error||"unknown")+" @ "+String(source||"")+" :"+String(lineno||0)+":"+String(colno||0)});};
+let tts=null;
+const RUNTIME_DIR="https://huggingface.co/datasets/jiangzhuo9357/sherpa-onnx-tts-models/resolve/main/wasm-kokoro/",MODEL_DIR="https://huggingface.co/shaynnnnnn1234/shayneeeee/resolve/main/";
+const MODEL_FILES=[["model.int8.onnx",MODEL_DIR+"model.int8.onnx"],["voices.bin",MODEL_DIR+"voices.bin"],["tokens.txt",MODEL_DIR+"tokens.txt"],["lexicon.txt",MODEL_DIR+"lexicon.txt"]];
+var Module=self.Module={locateFile:function(path){return RUNTIME_DIR+path;},setStatus:function(status){self.postMessage({type:"sherpa-onnx-tts-progress",status:String(status||"")});},monitorRunDependencies:function(left){self.postMessage({type:"sherpa-onnx-tts-progress",status:"dependencies:"+String(left)});},onRuntimeInitialized:async function(){
+try{
+self.postMessage({type:"sherpa-onnx-tts-progress",status:"runtime_ready"});
+for(const pair of MODEL_FILES){const name=pair[0],url=pair[1];self.postMessage({type:"sherpa-onnx-tts-progress",status:"asset_fetch:"+name});const res=await fetch(url,{cache:"force-cache",mode:"cors"});if(!res.ok)throw new Error("asset_http_"+res.status+"_"+name);const bytes=new Uint8Array(await res.arrayBuffer());if(!bytes.length)throw new Error("asset_empty_"+name);if(Module.FS_analyzePath&&Module.FS_analyzePath("/"+name).exists){try{Module.FS_unlink("/"+name);}catch(_){}}if(Module.FS?.writeFile)Module.FS.writeFile("/"+name,bytes);else if(Module.FS_createDataFile)Module.FS_createDataFile("/",name,bytes,true,true,true);else throw new Error("emscripten_fs_unavailable");self.postMessage({type:"sherpa-onnx-tts-progress",status:"asset_ready:"+name+":"+bytes.byteLength});}
+const cfg={offlineTtsModelConfig:{offlineTtsKokoroModelConfig:{model:"./model.int8.onnx",voices:"./voices.bin",tokens:"./tokens.txt",dataDir:"",lengthScale:1.0,lexicon:"./lexicon.txt",lang:"fa"},numThreads:1,debug:1,provider:"cpu"},ruleFsts:"",ruleFars:"",maxNumSentences:1};
+self.postMessage({type:"sherpa-onnx-tts-progress",status:"creating_tts"});tts=createOfflineTts(Module,cfg);self.postMessage({type:"sherpa-onnx-tts-ready",modelType:8,usePhonemize:false,numSpeakers:tts.numSpeakers,lang:"fa"});
+}catch(e){self.postMessage({type:"error",message:"TTS Initialization failed: "+(e?.message||String(e))});}}};
+self.postMessage({type:"sherpa-onnx-tts-progress",status:"worker_boot"});
+importScripts(RUNTIME_DIR+"sherpa-onnx-wasm-main-tts.js");
+self.postMessage({type:"sherpa-onnx-tts-progress",status:"wasm_glue_loaded"});
+importScripts(RUNTIME_DIR+"sherpa-onnx-tts.js");
+self.postMessage({type:"sherpa-onnx-tts-progress",status:"tts_api_loaded"});
+self.onmessage=function(e){const d=e.data||{};if(d.type==="generate"){if(!tts){self.postMessage({type:"error",message:"tts_not_ready"});return;}try{const audio=tts.generate({text:String(d.text||""),sid:Number.isFinite(d.sid)?d.sid:0,speed:Number.isFinite(d.speed)?d.speed:1});const samples=audio.samples;self.postMessage({type:"sherpa-onnx-tts-result",samples,sampleRate:audio.sampleRate||tts.sampleRate},[samples.buffer]);}catch(err){self.postMessage({type:"error",message:"Generation failed: "+String(err?.message||err)});}}};
+`;
+diag('worker_create_start',{file:'js/shaynKokoroWebTTS.js',symbol:'createWorker',runtime:RUNTIME_DIR});
+const blob=new Blob([source],{type:'application/javascript'});const url=URL.createObjectURL(blob);try{return new Worker(url);}catch(error){throw fault('worker_create_failed',error,{symbol:'createWorker'});}finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 async function ensureWorker(){
-  if(worker && readyPromise) return readyPromise;
-  diag('worker_waiting_ready',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-  readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
-  try{
-    const w=await createWorker();
-    worker=w;
-  }catch(error){
-    const e=fault('worker_creation_error',error,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    readyReject(e);
-    return readyPromise;
-  }
-  diag('worker_handlers_attached',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-  try{worker.postMessage({type:'tts_boot_probe'});}catch(_){}
-  const timeout=READY_TIMEOUT_MS>0?setTimeout(()=>{
-    if(workerReady)return;
-    const e=fault('worker_timeout',`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    try{worker?.terminate();}catch(_){}
-    worker=null;
-    readyReject(e);
-  },READY_TIMEOUT_MS):null;
-  const onMessage=(event)=>{
-    const d=event.data||{};
-    if(d.type==='sherpa-onnx-tts-progress') diag('worker_progress',{status:String(d.status||''),file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-    else if(d.type==='sherpa-onnx-tts-ready'){
-      workerReady=true;
-      diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa',file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
-      if(timeout)clearTimeout(timeout);
-      readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});
-    }else if(d.type==='error'){
-      const e=fault('worker_reported_error',d.message||'kokoro_tts_error',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',workerEvent:d});
-      if(timeout)clearTimeout(timeout);
-      readyReject(e);
-    }
-  };
-  const onError=(event)=>{
-    const message=String(event?.message||'kokoro_worker_error');
-    const e=fault('worker_runtime_error',message,{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',filename:event?.filename||'',lineno:event?.lineno||0,colno:event?.colno||0});
-    if(timeout)clearTimeout(timeout);
-    readyReject(e);
-  };
-  worker.addEventListener('message',onMessage);
-  worker.addEventListener('error',onError);
-
-  return readyPromise;
+if(worker&&readyPromise)return readyPromise;
+diag('worker_waiting_ready',{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});
+readyPromise=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
+try{worker=await createWorker();}catch(error){const e=fault('worker_creation_error',error);readyReject(e);return readyPromise;}
+const timeout=setTimeout(()=>{if(workerReady)return;const e=fault('worker_timeout',`kokoro_tts_ready_timeout_${READY_TIMEOUT_MS}ms`);try{worker?.terminate();}catch(_){}worker=null;readyReject(e);},READY_TIMEOUT_MS);
+worker.addEventListener('message',event=>{const d=event.data||{};if(d.type==='sherpa-onnx-tts-progress')diag('worker_progress',{status:String(d.status||''),file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});else if(d.type==='sherpa-onnx-tts-ready'){workerReady=true;clearTimeout(timeout);diag('tts_ready',{numSpeakers:d.numSpeakers||1,lang:d.lang||'fa',file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker'});readyResolve({ok:true,numSpeakers:d.numSpeakers||1,lang:d.lang||'fa'});}else if(d.type==='error'){clearTimeout(timeout);readyReject(fault('worker_reported_error',d.message||'kokoro_tts_error',{workerEvent:d}));}});
+worker.addEventListener('error',event=>{clearTimeout(timeout);readyReject(fault('worker_runtime_error',event?.message||'kokoro_worker_error',{filename:event?.filename||'',lineno:event?.lineno||0,colno:event?.colno||0}));});
+return readyPromise;
 }
-
-export const shaynKokoroWebTTS={
-  name:'Geode Ava-82M Persian int8',
-  version:'1.13.14-wasm-kokoro-fa-215',
-  async init(){return ensureWorker();},
-  status(){return{
-    name:this.name,
-    version:this.version,
-    ready:workerReady && !!worker && !lastError,
-    diagnosticStage,
-    diagnosticDetails,
-    model:'Ava-82M Persian',
-    precision:'int8',
-    localOnly:true,
-    sampleRate:24000,
-    speakerId:0,
-    error:lastError,
-    codeLocation:{
-      file:'js/shaynKokoroWebTTS.js',
-      symbol:diagnosticStage==='worker_fetch_start'||diagnosticStage==='worker_fetch_failed'?'createWorker':'ensureWorker',
-      stage:diagnosticStage
-    }
-  };},
-  async process({text,options={}}={}){
-    diag('synthesis_start',{textLength:String(text||'').trim().length,file:'js/shaynKokoroWebTTS.js',symbol:'process'});
-    const value=String(text||'').trim();
-    if(!value){diag('synthesis_failed',{error:'empty_text',file:'js/shaynKokoroWebTTS.js',symbol:'process'});return{ok:false,error:'empty_text'};}
-    await ensureWorker();
-    diag('synthesis_worker_ready',{file:'js/shaynKokoroWebTTS.js',symbol:'process'});
-    const sid=0;
-    const speed=Math.max(.5,Math.min(1.8,Number(options.rate||options.speed||.92)));
-    return new Promise((resolve,reject)=>{
-      const onMessage=(event)=>{
-        const d=event.data||{};
-        if(d.type==='sherpa-onnx-tts-result'){
-          worker.removeEventListener('message',onMessage);
-          const samples=Float32Array.from(d.samples||[]);
-          if(!samples.length){
-            const e=fault('generate_empty','kokoro_empty_audio',{file:'js/shaynKokoroWebTTS.js',symbol:'process'});
-            reject(e); return;
-          }
-          diag('generate_success',{samples:samples.length,sampleRate:Number(d.sampleRate||24000),file:'js/shaynKokoroWebTTS.js',symbol:'process'});
-          resolve({ok:true,samples,sampleRate:Number(d.sampleRate||24000),backend:'sherpa-onnx-kokoro-geode-fa-int8',model:'Ava-82M Persian int8',durationSec:samples.length/Number(d.sampleRate||24000)});
-        }else if(d.type==='error'){
-          worker.removeEventListener('message',onMessage);
-          const e=fault('generate_failed',d.message||'kokoro_generation_failed',{file:'js/shaynKokoroWebTTS.js',symbol:'process',workerEvent:d});
-          reject(e);
-        }
-      };
-      worker.addEventListener('message',onMessage);
-      try{worker.postMessage({type:'generate',text:value,sid,speed});diag('generate_sent',{speakerId:sid,speed,file:'js/shaynKokoroWebTTS.js',symbol:'process'});}
-      catch(error){const e=fault('generate_post_failed',error,{file:'js/shaynKokoroWebTTS.js',symbol:'process'});worker.removeEventListener('message',onMessage);reject(e);}
-    });
-  },
-  dispose(){
-    try{worker?.terminate();}catch(_){}
-    worker=null;readyPromise=null;lastError=null;workerReady=false;diagnosticStage='idle';diagnosticDetails={};
-  }
-};
+export const shaynKokoroWebTTS={name:'Geode Ava-82M Persian int8',version:'1.13.15-wasm-kokoro-fa-216',async init(){return ensureWorker();},status(){return{name:this.name,version:this.version,ready:workerReady&&!!worker&&!lastError,diagnosticStage,diagnosticDetails,model:'Ava-82M Persian',precision:'int8',localOnly:true,sampleRate:24000,speakerId:0,error:lastError,codeLocation:{file:'js/shaynKokoroWebTTS.js',symbol:'ensureWorker',stage:diagnosticStage}};},async process({text,options={}}={}){const value=String(text||'').trim();if(!value)return{ok:false,error:'empty_text'};await ensureWorker();const speed=Math.max(.5,Math.min(1.8,Number(options.rate||options.speed||.92)));return new Promise((resolve,reject)=>{const onMessage=event=>{const d=event.data||{};if(d.type==='sherpa-onnx-tts-result'){worker.removeEventListener('message',onMessage);const samples=Float32Array.from(d.samples||[]);if(!samples.length){reject(fault('generate_empty','kokoro_empty_audio'));return;}resolve({ok:true,samples,sampleRate:Number(d.sampleRate||24000),backend:'sherpa-onnx-kokoro-geode-fa-int8',model:'Ava-82M Persian int8',durationSec:samples.length/Number(d.sampleRate||24000)});}else if(d.type==='error'){worker.removeEventListener('message',onMessage);reject(fault('generate_failed',d.message||'kokoro_generation_failed',{workerEvent:d}));}};worker.addEventListener('message',onMessage);try{worker.postMessage({type:'generate',text:value,sid:0,speed});diag('generate_sent',{speakerId:0,speed,file:'js/shaynKokoroWebTTS.js',symbol:'process'});}catch(error){worker.removeEventListener('message',onMessage);reject(fault('generate_post_failed',error));}});},dispose(){try{worker?.terminate();}catch(_){}worker=null;readyPromise=null;lastError=null;workerReady=false;diagnosticStage='idle';diagnosticDetails={};}};
 if(typeof window!=='undefined')window.ShaynKokoroWebTTS=shaynKokoroWebTTS;
