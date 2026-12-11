@@ -1,6 +1,7 @@
-import { memoryManager } from './memoryManager.js?v=171';
-import { shaynMemoryCores } from './shaynMemoryCores.js?v=1';
-import { ltm } from './longTermMemory.js';
+// Local memory is intentionally out of circuit. Core #1 may operate without it.
+const memoryManager = null;
+const shaynMemoryCores = null;
+const ltm = null;
 import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=354';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
@@ -2164,12 +2165,16 @@ export class ShaynCore {
     // Maximum practical execution mode: use the full retry budget and allow learned
     // strategies to increase attempts (capped to keep the browser responsive).
     this.executionMode = 'maximum';
-    this.memory = memoryManager;
+    this.memory = null;
     this.learning = learningEngine;
-    this.memoryReady = memoryManager.ready;
+    this.memoryReady = false;
+    this.localMemoryEnabled = false;
     this.responsePipeline = SHAYN_RESPONSE_PIPELINE;
     // Core #1 is the sole owner/consumer of the local reasoning core.
     this.localReasoningCore = shaynReasoningCore;
+    // Local memory remains disconnected from the runtime circuit.
+    this.memory = null;
+    this.memoryReady = false;
   }
 
   runLocalReasoning(userText = '') {
