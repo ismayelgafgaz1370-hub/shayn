@@ -870,7 +870,7 @@ function sanitizeGeneratedShaynText(value) {
   // UI labels and architecture dumps are not assistant-answer content.
   const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|فارسی\s*English\s*Türkçe|استاندارد\s*بزرگ\s*کوچک|کاربرهسته\s+مترجم)/i);
   if (marker >= 0) text = text.slice(0, marker).trim();
-  text = text.replace(/[ \t]*\|[ \t]*$/, '').replace(/(?:\n\s*){3,}/g, '\n\n');
+  // Repair a common Persian generation glitch where the progressive prefix «می» is duplicated\n  // around an already-prefixed verb (e.g. «می می خوای» → «می‌خوای»).\n  text = text.replace(/می\s+می(?:‌|\s)+(?=[آ-ی])/g, 'می‌');\n  text = text.replace(/[ \\t]*\\|[ \\t]*$/, '').replace(/(?:\\n\\s*){3,}/g, '\\n\\n');
   return text.trim();
 }
 function fallbackSearchSummary(query, results, fallback = '') {
