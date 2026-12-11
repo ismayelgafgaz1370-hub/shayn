@@ -1,7 +1,7 @@
 // Shayn Voice Engine Core — strict local-only voice.
 // No SpeechRecognition, SpeechSynthesis, Google TTS, LiveKit, cloud API, or external fallback.
-import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=4';
-const VERSION='3.3.0';
+import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=5';
+const VERSION='3.4.0';
 let speaking=false,listening=false,mediaStream=null,recognition=null;
 const history=[]; const now=()=>new Date().toISOString();
 function push(event,data={}){const item={event,...data,at:now()};history.push(item);if(history.length>100)history.shift();try{window.dispatchEvent(new CustomEvent('shayn:voice-engine',{detail:item}));}catch(_){}return item;}
