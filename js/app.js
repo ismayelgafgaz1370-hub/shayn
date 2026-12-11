@@ -1831,8 +1831,18 @@ function openSettings(fromSidebar = true) {
   closeSidebar();
   const drawer = $('#settingsDrawer');
   if (!drawer) return;
+
+  // Keep the settings drawer in the top-level document stacking context.
+  // This prevents chat cards/logo/other parent stacking contexts from sitting above
+  // the drawer and intercepting clicks on its buttons.
+  if (drawer.parentElement !== document.body) document.body.appendChild(drawer);
+
   drawer.hidden = false;
-  requestAnimationFrame(() => drawer.classList.add('open'));
+  drawer.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(() => {
+    drawer.classList.add('open');
+    drawer.querySelector('.settings-drawer__panel')?.setAttribute('tabindex', '-1');
+  });
 }
 function backFromSettings() {
   const drawer = $('#settingsDrawer');
