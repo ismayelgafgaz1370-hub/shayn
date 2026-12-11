@@ -599,6 +599,36 @@ ul {
   border-top-right-radius: 16px;
 }
 
+.msg--assistant .msg__bubble {
+  white-space: normal;
+}
+.msg--assistant .msg__bubble h4 {
+  margin: 0 0 8px;
+  font-size: 1.05em;
+  line-height: 1.7;
+}
+.msg--assistant .msg__bubble ul {
+  margin: 4px 0 10px;
+  padding-right: 22px;
+}
+.msg--assistant .msg__bubble li {
+  margin: 3px 0;
+}
+.msg__spacer {
+  height: 7px;
+}
+.msg__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  font-size: .95em;
+}
+.msg__table td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
 .msg__time {
   font-size: 11px;
   color: var(--muted);
