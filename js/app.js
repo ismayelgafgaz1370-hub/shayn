@@ -511,7 +511,20 @@ async function speakWithIndependentTts(text) {
   const value=String(text||'').replace(/\\s+/g,' ').trim();
   if(!value) return false;
 
-  // اول TTS مستقل هسته یک شاین.
+  // در اندروید، اگر پل بومی صدا در دسترس باشد، مستقیماً از خروجی صوتی دستگاه استفاده کن.
+  const nativeTts=window.ShaynAndroid;
+  if(nativeTts?.speakText && nativeTts?.isTtsAvailable) {
+    try {
+      if(nativeTts.isTtsAvailable()) {
+        const gender=localStorage.getItem('shayn.voice_gender') || 'female';
+        if(nativeTts.speakText(value,gender)) return true;
+      }
+    } catch(error) {
+      console.warn('Shayn native Android TTS unavailable:',error);
+    }
+  }
+
+  // سپس TTS مستقل هسته یک شاین.
   const engine=window.ShaynVoiceEngineCore;
   if(engine?.speak) {
     try {
@@ -520,7 +533,7 @@ async function speakWithIndependentTts(text) {
     } catch(_) {}
   }
 
-  // اگر مدل TTS محلی هنوز نصب نیست، صدای مرورگر را با آماده‌سازی صریح صداها اجرا کن.
+  // اگر مدل TTS محلی آماده نیست، صدای مرورگر را با آماده‌سازی صریح اجرا کن.
   if('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
     const synth=window.speechSynthesis;
     if (!shaynTtsUnlocked) primeSpeechSynthesis();
