@@ -4156,3 +4156,39 @@ window.addEventListener('offline', () => notify('اتصال اینترنت قط�
   });
 })();
 
+
+
+// SHAYN_2222_DIRECT_CONTROL_ROUTER
+(() => {
+  const controlSelector = '#menuBtn,#powerBtn,#proxyBtn,#plusBtn,#sendBtn,#settingsBtn,#voiceBtn,#cameraBtn';
+  document.addEventListener('click', async (event) => {
+    const el = event.target?.closest?.(controlSelector);
+    if (!el) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    try {
+      switch (el.id) {
+        case 'menuBtn':
+          if ($('#sidebar')?.classList.contains('open')) closeSidebar(); else openSidebar();
+          break;
+        case 'powerBtn': toggleShaynPower(); break;
+        case 'proxyBtn': toggleProxyQuick?.(); break;
+        case 'plusBtn': togglePlusMenu(); break;
+        case 'sendBtn': if (!el.disabled) await sendMessage(); break;
+        case 'settingsBtn': openSettings(true); break;
+        case 'voiceBtn': await toggleVoiceConversation(); break;
+        case 'cameraBtn': {
+          const liveKit = await liveKitReady;
+          if (liveKit?.isConfigured?.()) await startLiveKitVideoConversation();
+          else await startVisionConversation();
+          break;
+        }
+      }
+      el.dataset.shaynDirectControlAt = String(Date.now());
+    } catch (error) {
+      console.error('Shayn direct control error:', error);
+      notify(error?.message || String(error), true);
+    }
+  }, true);
+})();
