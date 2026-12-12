@@ -7,8 +7,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=459';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
-import { interfaceInputCore } from './interfaceInputCore.js?v=464';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=464';
+import { interfaceInputCore } from './interfaceInputCore.js?v=465';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=465';
 import { shaynReasoningCore } from './shaynReasoningCore.js?v=2190';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
@@ -1592,9 +1592,10 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
     case 'exchange_directory':
       return exchangeDirectory.answer(userText);
     case 'web_search': {
-      // Brain-first policy: use Shayn's own reasoning and relevant memory before any external agent.
-      // Time-sensitive/external-data questions skip the internal answer and go straight to live sources.
-      if (!isLiveInformationQuestion(userText)) {
+      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه))/i.test(userText);
+      // Brain-first is for ordinary knowledge questions only. News must always go
+      // directly to the live federation so an offline/core placeholder cannot mask it.
+      if (!isLiveInformationQuestion(userText) && !isNewsRequest) {
         try {
           const coreAnswer = await askCoreBrainFirst(userText, memoryContext);
           if (coreAnswer) return coreAnswer;
@@ -1602,7 +1603,6 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Core brain answer failed; falling back to external agents:', coreError?.message || coreError);
         }
       }
-      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه))/i.test(userText);
       if (isLiveInformationQuestion(userText) && !isNewsRequest) {
         try {
           const live = await liveDataRouter.answer(userText);
