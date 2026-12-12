@@ -2921,10 +2921,10 @@ export class ShaynCore {
         const simple = /^(سلام|درود|ممنون|مرسی|خوبی|چطوری|چه خبر|اسم من|من کی هستم|تو کی هستی)\b/i.test(userText)
           || /^(?:\d+\s*[+\-*/]\s*\d+|\d+(?:\.\d+)?\s*(?:به|درصد)\s*\d+)/i.test(userText);
         const needsFresh = isLiveInformationQuestion(userText);
-        // Hybrid by default: for every non-trivial request, Shayn's own brain and
-        // its independent internet search are both part of the same answer pipeline.
-        // Simple greetings/arithmetic stay local to avoid unnecessary network work.
-        const needsWeb = !simple;
+        // Ordinary conversation stays local. Only explicitly time-sensitive/live
+        // questions are eligible for web retrieval; those are normally routed above.
+        // A weak or incomplete ordinary reply must not trigger an unsolicited search.
+        const needsWeb = needsFresh;
 
         let internalKnowledge = '';
         try {
@@ -3074,7 +3074,7 @@ export class ShaynCore {
 
         // If the local brain cannot answer confidently, perform an independent live search
         // and give the evidence back to the same Shayn brain for a second, evidence-grounded pass.
-        if (needsWebFallback && webCore?.search) {
+        if (needsFresh && needsWebFallback && webCore?.search) {
           try {
             const fallbackLive = await webCore.search(userText, { max_results: 40, cacheTtlMs: 0, forceLive: true });
             const fallbackEvidence = fallbackLive?.ok && Array.isArray(fallbackLive.results)
