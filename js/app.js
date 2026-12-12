@@ -1259,6 +1259,33 @@ function renderNewsDigest(bubble,digest){
   if(digest.summary){const box=document.createElement('section');box.className='shayn-news-digest__summary';const title=document.createElement('h4');title.textContent='جمع‌بندی';const body=document.createElement('p');body.textContent=cleanNewsDigestText(digest.summary,600);box.append(title,body);bubble.appendChild(box);}
   if(digest.note){const note=document.createElement('p');note.className='shayn-news-digest__note';note.textContent=cleanNewsDigestText(digest.note,260);bubble.appendChild(note);}
 }
+function renderImageGallery(bubble, gallery) {
+  bubble.classList.add('shayn-image-gallery');
+  bubble.dir = 'rtl';
+  const heading = document.createElement('h3');
+  heading.textContent = gallery.heading || 'تصاویر پیدا‌شده';
+  bubble.appendChild(heading);
+  const grid = document.createElement('div');
+  grid.className = 'shayn-image-gallery__grid';
+  (gallery.items || []).slice(0, 8).forEach(item => {
+    if (!/^https?:\/\//i.test(String(item?.src || ''))) return;
+    const card = document.createElement('a');
+    card.className = 'shayn-image-gallery__item';
+    card.href = item.url || item.src;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    const image = document.createElement('img');
+    image.src = item.src;
+    image.alt = item.title || 'تصویر';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => card.remove(), { once: true });
+    card.appendChild(image);
+    grid.appendChild(card);
+  });
+  bubble.appendChild(grid);
+}
 function renderMessages(message, type = 'assistant') {
   if (!messagesEl || message === null || message === undefined || message === '') return;
   $('#welcome')?.remove();
@@ -1270,6 +1297,7 @@ function renderMessages(message, type = 'assistant') {
   bubble.style.fontSize = getFontSize();
 
   if (typeof message === 'object' && message.display === true && message.type === 'news_digest' && type !== 'user') { renderNewsDigest(bubble,message); row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return; }
+  if (typeof message === 'object' && message.display === true && message.type === 'image_gallery' && type !== 'user') { renderImageGallery(bubble,message); row.appendChild(bubble); messagesEl.appendChild(row); messagesEl.scrollTop=messagesEl.scrollHeight; return; }
   const isSpecialAsset = typeof message === 'object' && message.display === true && ['image','video','audio','file','chart'].includes(message.type);
   if (isSpecialAsset && type !== 'user') {
     if (message.type === 'image') {
