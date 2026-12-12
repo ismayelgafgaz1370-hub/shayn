@@ -5,7 +5,7 @@ workers_dev = true
 
 [vars]
 RATE_LIMIT_PER_MINUTE = "30"
-# Set ALLOWED_ORIGINS to the exact Shayn web origin before deployment.
+ALLOWED_ORIGINS = "https://ismayelgafgaz1370-hub.github.io"
 # Never put provider API keys in this file; add them with wrangler secret put.
 
 # Optional bindings. Create these resources in Cloudflare and uncomment their IDs.
