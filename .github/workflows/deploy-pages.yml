@@ -190,8 +190,6 @@ jobs:
           test -s voice-assets/tts/kokoro-fa/lexicon.txt
 
       - name: Stamp unique runtime URLs and generate integrity manifest
-        env:
-          SHAYN_BUILD: "489"
         shell: bash
         run: |
           set -euo pipefail
@@ -201,7 +199,11 @@ jobs:
           from pathlib import Path
 
           release = os.environ["SHAYN_RELEASE"]
-          build = os.environ["SHAYN_BUILD"]
+          html = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r'<meta name="shayn-build" content="([^"]+)"', html)
+          if not match:
+              raise SystemExit("Shayn release marker is missing from index.html")
+          build = match.group(1)
           targets = [Path("index.html"), Path("preview.html"), Path("sw.js")]
           targets += sorted(Path("js").rglob("*.js"))
           for path in targets:
