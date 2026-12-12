@@ -38,21 +38,16 @@ let shaynFiveStarCapabilityCore = null;
 const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=488').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
 const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=488').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
-// Keep the center test marker synchronized with the active independent-search version.
-async function syncBuildMarkerToIndependentSearchVersion(){
-  try {
-    const core=shaynIndependentSearchCore || await shaynIndependentSearchReady;
-    const status=core?.status ? await core.status() : null;
-    const marker=document.getElementById('shaynBuildMarker');
-    if(marker && Number.isFinite(Number(status?.version))){
-      const version=String((String(document.querySelector('script[type="module"][src*="app.js"]')?.src||'').match(/[?&]v=(\d+)/)||[])[1] || status.version);
-      marker.textContent=version;
-      marker.setAttribute('aria-label','نسخه تست شاین '+version);
-      marker.setAttribute('title','نسخه موتور جست‌وجوی مستقل شاین '+version);
-    }
-  } catch (_) {}
+// The visible test marker is the release number in index.html, never a module/cache version.
+function syncBuildMarkerToRelease(){
+  const marker=document.getElementById('shaynBuildMarker');
+  const build=document.querySelector('meta[name="shayn-build"]')?.content || 'dev';
+  if(!marker) return;
+  marker.textContent=build;
+  marker.setAttribute('aria-label','نسخه تست شاین '+build);
+  marker.setAttribute('title','شماره انتشار شاین');
 }
-window.addEventListener('DOMContentLoaded', syncBuildMarkerToIndependentSearchVersion);
+window.addEventListener('DOMContentLoaded', syncBuildMarkerToRelease);
 
 
 
