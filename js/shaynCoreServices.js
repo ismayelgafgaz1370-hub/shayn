@@ -3153,8 +3153,8 @@ export class ShaynCore {
 
       // Final user-visible answer must still be a useful response, not an empty/null result.
       // Greetings are ordinary chat and must never expose an internal reasoning/fallback message.
-      if (/^(?:سلام|درود|hello|hi|hey)(?:[!！،,؟? .]*)$/i.test(String(userText || '').trim())) {
-        return 'سلام! چطور می‌تونم کمکت کنم؟';
+      if (/^(?:سلام|درود|hello|hi|hey)(?:[!！،,؟? .،؛:]*)(?:عشقم|عزیزم|رفیق|داداش|جان|جون|دوست من)?(?:[!！،,؟? .،؛:]*)$/i.test(String(userText || '').trim())) {
+        return 'سلام عشقم ❤️';
       }
       return 'در حال جمع‌بندی بهترین پاسخ ممکن بر اساس اطلاعات و استدلال موجود هستم.';
     }
