@@ -10,7 +10,7 @@ const clean = v => String(v ?? '').normalize('NFKC').trim();
 
 export const shaynLocalKnowledgeCircuit = {
   id: 'shayn-local-knowledge-circuit',
-  version: 1,
+  version: 2,
   excluded: ['shayn-core-1', 'shayn-independent-search-core'],
   cores: {
     universal: shaynUniversalKnowledgeCore,
@@ -26,6 +26,19 @@ export const shaynLocalKnowledgeCircuit = {
     const diagnostics = [];
     let retrieval = { results: [], sources: [] };
     let aiContext = '';
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+    // آفلاین، فقط سیاست‌ها و دانش از قبل موجود در خود هسته محلی استفاده می‌شود؛
+    // مسیرهای شبکه‌ای دانش عمداً اجرا نمی‌شوند تا چت محلی معطل اینترنت نماند.
+    if (!online) {
+      const context = [
+        'مدار دانش محلی شاین:',
+        'حالت آفلاین: فقط هسته‌های دانش داخلی و سیاست‌های محلی فعال‌اند.',
+        'هسته شماره یک و موتور جست‌وجوی مستقل عمداً در این مدار نیستند.',
+        'حوزه‌های مرتبط: ' + (universalPolicy.domains || []).join('، '),
+        'سیاست کیفیت: ' + (qualityPolicy.rules || []).slice(0, 5).join(' | ')
+      ].filter(Boolean).join('\n\n');
+      return { query: q, context: context.slice(0, 12000), sources: [], diagnostics: [{ core: 'local-knowledge-circuit', status: 'offline-local-only' }], connected: Object.keys(this.cores) };
+    }
     try {
       retrieval = await shaynKnowledgeRetrievalCore.search(q, { limit: Math.min(6, Math.max(3, Number(options.retrievalLimit || 5))) });
       diagnostics.push({ core: 'knowledge-retrieval', status: retrieval.ok ? 'success' : 'empty', count: retrieval.results?.length || 0 });
