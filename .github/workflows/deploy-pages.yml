@@ -208,7 +208,7 @@ jobs:
               if not path.exists():
                   continue
               source = path.read_text(encoding="utf-8")
-              source = re.sub(r"([?&]v=)\\d+", lambda m: m.group(1) + release, source)
+              source = re.sub(r"([?&]v=)\d+", lambda m: m.group(1) + release, source)
               path.write_text(source, encoding="utf-8")
 
           assets = [
@@ -236,7 +236,7 @@ jobs:
                   "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
                   "strategy": "per-commit module URLs + SHA-256 runtime verification",
                   "assets": rows
-              }, ensure_ascii=False, indent=2) + "\\n",
+              }, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8"
           )
           PY
