@@ -1637,6 +1637,34 @@ async function askCoreBrainFirst(userText, memoryContext = '') {
   }
 }
 
+async function directLiveNewsFallback(userText, limit = 10) {
+  const query = encodeURIComponent(String(userText || '').trim());
+  const urls = [
+    'https://api.gdeltproject.org/api/v2/doc/doc?query=' + query + '&mode=artlist&format=json&maxrecords=' + Math.min(20, limit) + '&sort=datedesc',
+    'https://api.gdeltproject.org/api/v2/doc/doc?query=' + encodeURIComponent(String(userText || '') + ' latest news') + '&mode=artlist&format=json&maxrecords=' + Math.min(20, limit) + '&sort=datedesc'
+  ];
+  for (const url of urls) {
+    try {
+      const data = await fetchJson(url, { timeoutMs: 9000 });
+      const articles = Array.isArray(data?.articles) ? data.articles : [];
+      const items = articles.map(a => ({
+        title: String(a?.title || '').trim(),
+        summary: String(a?.seendate || '').trim() + (a?.domain ? ' — ' + String(a.domain) : ''),
+        source: String(a?.domain || 'GDELT').trim(),
+        publishedAt: String(a?.seendate || '').trim(),
+        url: String(a?.url || '').trim()
+      })).filter(x => x.title && x.url).slice(0, 5);
+      if (items.length) return {
+        display: true, type: 'news_digest', heading: '📰 تازه‌ترین خبرها', sticker: '📰',
+        date: new Date().toLocaleDateString('fa-IR'), items,
+        summary: 'نتایج زنده از یک مسیر پشتیبان خبری جمع‌آوری شد.',
+        note: '🔎 این نتایج از مسیر پشتیبان زنده اینترنتی دریافت شده‌اند.'
+      };
+    } catch (error) { console.warn('Direct live news fallback failed:', error?.message || error); }
+  }
+  return null;
+}
+
 async function executeCoreIntent(intent, userText, memoryContext = '') {
   switch (intent) {
     case 'time': {
@@ -1672,11 +1700,19 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       // First pass: wide independent federation. News gets a larger evidence pool because
       // the final answer must be based on multiple fresh sources, not a single headline.
       const deepRequested = /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText);
-      const data = await shaynIndependentSearchCore.search(userText, {
-        max_results: isNewsRequest ? 80 : 60,
-        deepSearch: deepRequested || isNewsRequest,
-        cacheTtlMs: 0
-      });
+      let data;
+      try {
+        data = await shaynIndependentSearchCore.search(userText, {
+          max_results: isNewsRequest ? 80 : 60,
+          deepSearch: deepRequested || isNewsRequest,
+          cacheTtlMs: 0
+        });
+      } catch (searchError) {
+        console.warn('Independent live search failed; trying direct news fallback:', searchError?.message || searchError);
+        const fallback = isNewsRequest ? await directLiveNewsFallback(userText, 10) : null;
+        if (fallback) return fallback;
+        throw searchError;
+      }
 
       // Evidence hardening: if a news search returns too few items or too little
       // source diversity, force a second independent pass with a larger retrieval
