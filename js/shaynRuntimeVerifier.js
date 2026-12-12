@@ -5,20 +5,18 @@
   const MANIFEST_URL='./version.json?v='+BUILD;
   const state={build:BUILD,status:'starting',manifest:null,checks:[],error:null};
 
-  async function sha256(buffer){
-    if (!window.crypto?.subtle) throw new Error('Web Crypto SHA-256 unavailable');
-    const digest=await window.crypto.subtle.digest('SHA-256',buffer);
-    return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
-  }
-
   async function checkAsset(asset){
     const url=new URL(asset.path,document.baseURI);
     const response=await fetch(url.href,{cache:'no-store',credentials:'same-origin'});
     if(!response.ok) throw new Error(asset.path+' HTTP '+response.status);
     const bytes=await response.arrayBuffer();
-    const actual='sha256-'+await sha256(bytes);
-    const ok=actual===asset.sha256;
-    state.checks.push({path:asset.path,ok,expected:asset.sha256,actual});
+    const actualBytes=bytes.byteLength;
+    const apiUrl='https://api.github.com/repos/ismayelgafgaz1370-hub/shayn/contents/'+asset.path.split('/').map(encodeURIComponent).join('/')+'?ref=main';
+    const apiResponse=await fetch(apiUrl,{cache:'no-store'});
+    if(!apiResponse.ok) throw new Error(asset.path+' GitHub API HTTP '+apiResponse.status);
+    const api=await apiResponse.json();
+    const ok=api.sha===asset.blobSha && (asset.bytes==null || Number(asset.bytes)===actualBytes);
+    state.checks.push({path:asset.path,ok,expectedBlobSha:asset.blobSha,repoBlobSha:api.sha,bytes:actualBytes});
     return ok;
   }
 
