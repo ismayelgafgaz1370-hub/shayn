@@ -2174,7 +2174,49 @@ async function handleUserInput(userInput, options = {}) {
         renderMessages(reply || 'چیزی قابل استفاده پیدا نکردم.','agent');
         if (shaynCore) await shaynCore.rememberConversation('assistant',reply);
       } catch (error) {
-        renderMessages('موتور جست‌وجوی مستقل شاین فعلاً به منابع زنده وصل نشد.','system_error');
+        // مسیر جایگزین: شکست موتور مستقل نباید هسته اصلی را از پاسخ‌گویی خارج کند.
+        // ابتدا موتور وب قدیمی/ثانویه، سپس هسته محلی تلاش می‌کنند؛ فقط اگر همه شکست خوردند محدودیت شفاف اعلام می‌شود.
+        let fallbackReply = null;
+        const fallbackErrors = [String(error?.message || error)];
+        try {
+          const services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
+          const webEngine = services?.webSearchEngine;
+          if (webEngine?.search) {
+            const liveData = await webEngine.search(originalUserInput, { max_results: 40, cacheTtlMs: 0 });
+            fallbackReply = normalizeAssistantText(liveData?.answer || '');
+            if (fallbackReply) fallbackErrors.push('webSearchEngine: success');
+          }
+        } catch (fallbackError) {
+          fallbackErrors.push('webSearchEngine: ' + String(fallbackError?.message || fallbackError));
+        }
+        if (!fallbackReply && shaynLocalChatCore?.generate) {
+          try {
+            const core = shaynCore || await shaynCoreReady;
+            const memoryContext = await core?.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
+            const localResult = await shaynLocalChatCore.generate([
+              { role:'system', content:'تو هسته پشتیبان شاین هستی. برای درخواست «آخرین اخبار» ابتدا از دانش داخلی و حافظه استفاده کن، اما هرگز اطلاعات قدیمی را به‌عنوان خبر زنده جا نزن. اگر منابع زنده در دسترس نبودند، محدودیت را کوتاه و شفاف بگو و یک پاسخ مفید غیرزنده ارائه بده.' },
+              { role:'system', content:'حافظه مرتبط:\n' + String(memoryContext || 'ندارد') },
+              { role:'user', content: originalUserInput }
+            ], { max_new_tokens: 720, temperature: 0.62, top_p: 0.9 });
+            fallbackReply = normalizeShaynResult(localResult);
+            if (fallbackReply) fallbackErrors.push('localCore: success');
+          } catch (localError) {
+            fallbackErrors.push('localCore: ' + String(localError?.message || localError));
+          }
+        }
+        if (fallbackReply) {
+          renderMessages(normalizeAssistantText(fallbackReply), 'agent');
+          if (shaynCore) await shaynCore.rememberConversation('assistant', fallbackReply).catch(() => {});
+        } else {
+          saveDiagnosticReport({
+            title:'همه مسیرهای اخبار زنده ناموفق بودند',
+            message:fallbackErrors.join(' | '),
+            request:originalUserInput,
+            section:'Live News Fallback',
+            path:'js/app.js'
+          });
+          renderMessages('منابع زنده خبر فعلاً در دسترس نیستند؛ نمی‌خوام خبر قدیمی را به‌عنوان خبر امروز جا بزنم.','system_warning');
+        }
       } finally {
         renderTitle('گفتگوی جدید');
         renderAll();
