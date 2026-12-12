@@ -4,7 +4,7 @@ import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.j
 const shaynMemoryCores = shaynMemoryCore;
 const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=471';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=491';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=467';
