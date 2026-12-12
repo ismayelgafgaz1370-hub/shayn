@@ -1592,7 +1592,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
     case 'exchange_directory':
       return exchangeDirectory.answer(userText);
     case 'web_search': {
-      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه))/i.test(userText);
+      const isNewsRequest = /(?:آخرین|جدیدترین|تازه‌ترین|تازه ترین)\s+(?:خبر|اخبار|خبرهای)|(?:خبر|اخبار|خبرهای)\s+(?:امروز|جدید|تازه|مهم)(?:\s|$)|(?:خبر|اخبار|خبرهای)\s+(?:علم|علوم|ارز|ارزها|اقتصاد|بازار|فناوری|تکنولوژی|ورزش|ایران|جهان|سلامت|پزشکی|فضا|هوش مصنوعی)(?:\s|$)|(?:چه خبر|سرتیتر|headline|headlines|news|breaking|latest)(?:\s|$)/iu.test(String(userText || ''));
       // Brain-first is for ordinary knowledge questions only. News must always go
       // directly to the live federation so an offline/core placeholder cannot mask it.
       if (!isLiveInformationQuestion(userText) && !isNewsRequest) {
