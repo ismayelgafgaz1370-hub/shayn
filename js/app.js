@@ -84,7 +84,7 @@ let semanticIntentRouter = null;
 let interfaceInputCore = null;
 const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=279').then(m => m).catch(() => null);
 const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=465').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=466').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=437').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
@@ -2156,7 +2156,7 @@ async function handleUserInput(userInput, options = {}) {
     const semanticRoute = semanticRouter ? await semanticRouter.classify(originalUserInput, understood) : null;
     const semanticWebAllowed =
       explicitWebSearch ||
-      /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
+      /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|آخرین\s+اخبار|اخبار\s+(?:علم|علوم)|خبرهای?\s+(?:علم|علوم)|(?:علم|علوم)\s+(?:چی|چیه)?\s*(?:خبر|اخبار)|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
     if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
       renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
@@ -2238,7 +2238,7 @@ async function handleUserInput(userInput, options = {}) {
         let services = shaynServices || await shaynCoreReady.then(() => shaynServices).catch(() => null);
         if (!services?.webSearchEngine) {
           try {
-            services = await import('./shaynCoreServices.js?v=465');
+            services = await import('./shaynCoreServices.js?v=466');
           } catch (importError) {
             throw new Error('موتور جست‌وجوی وب هنوز آماده نشده است: ' + (importError?.message || 'خطای بارگذاری موتور وب'));
           }
