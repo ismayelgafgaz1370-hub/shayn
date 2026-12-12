@@ -1,7 +1,7 @@
-/* Shayn runtime/version verifier — build 229 */
+/* Shayn runtime/version verifier — build 488 */
 (function(){
   'use strict';
-  const BUILD='229';
+  const BUILD='488';
   const MANIFEST_URL='./version.json?v='+BUILD;
   const state={build:BUILD,status:'starting',manifest:null,checks:[],error:null};
 
