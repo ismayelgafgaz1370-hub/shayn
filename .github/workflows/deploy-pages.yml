@@ -248,6 +248,60 @@ jobs:
           set -e
           find js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
+      - name: Validate local module and asset references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          errors = []
+          import_pattern = re.compile(r'(?:from\\s*|import\\s*\\(|import\\s*)[\\\'"]((?:\\./|\\.\\./)[^\\\'"]+)[\\\'"]')
+          for source in Path("js").rglob("*.js"):
+              text = source.read_text(encoding="utf-8")
+              for match in import_pattern.finditer(text):
+                  target = match.group(1).split("?", 1)[0].split("#", 1)[0]
+                  if not target:
+                      continue
+                  resolved = (source.parent / target).resolve()
+                  if not resolved.is_file():
+                      errors.append(f"{source}: missing import {target}")
+              if "??v=" in text:
+                  errors.append(f"{source}: malformed double-question cache URL")
+
+          class AssetParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key in ("src", "href") and value:
+                          self.refs.append(value)
+
+          for html in (Path("index.html"), Path("preview.html")):
+              if not html.exists():
+                  continue
+              parser = AssetParser()
+              parser.feed(html.read_text(encoding="utf-8"))
+              for ref in parser.refs:
+                  parts = urlsplit(ref)
+                  if parts.scheme or ref.startswith(("#", "data:")):
+                      continue
+                  target = (html.parent / parts.path).resolve()
+                  if parts.path and not target.is_file():
+                      errors.append(f"{html}: missing asset {ref}")
+
+          if "??v=" in Path("sw.js").read_text(encoding="utf-8"):
+              errors.append("sw.js: malformed double-question cache URL")
+          if errors:
+              print("\\n".join(errors))
+              raise SystemExit(1)
+          print("Shayn local module and asset references: OK")
+          PY
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
