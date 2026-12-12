@@ -1,0 +1,28 @@
+{
+  "build": "228",
+  "verifiedAssetCommit": "34489a39505836f53747b40918ea96516fdab287",
+  "generatedFor": "GitHub Pages runtime verification",
+  "strategy": "GitHub blob SHA + no-store runtime fetch",
+  "assets": [
+    {
+      "path": "index.html",
+      "blobSha": "ab7ace13b6a5b274a4b972fd22ba97e80be570a3"
+    },
+    {
+      "path": "sw.js",
+      "blobSha": "3b76522b91815b4c7c177195e7f17c5cb57d16d3"
+    },
+    {
+      "path": "js/app.js",
+      "blobSha": "3ab3c678e3d05f462d2ae85feff50f9377ab66c0"
+    },
+    {
+      "path": "js/shaynCoreServices.js",
+      "blobSha": "3f13570895032cd60fe008f830700325709a6b2c"
+    },
+    {
+      "path": "js/shaynRuntimeVerifier.js",
+      "blobSha": "f9d1daec3056d7fb95193f4c3d49f3396e7043d8"
+    }
+  ]
+}
