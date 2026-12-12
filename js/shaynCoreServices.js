@@ -2873,7 +2873,7 @@ export class ShaynCore {
     if (earlyCorrections.length) {
       memoryContext += '\nاصلاحات یادگرفته‌شده مرتبط:\n' + earlyCorrections.map(x => '- اصلاح: ' + x.correctedText).join('\n');
     }
-    const requiresLiveData = isLiveInformationQuestion(userText);
+    const requiresLiveData = isLiveInformationQuestion(userText) || /(?:آخرین|جدیدترین|خبر|اخبار|خبرهای|چه خبر|سرتیتر|headline|headlines|news|breaking|latest)\b/i.test(userText);
     let decision = null;
     if (!requiresLiveData && looksLikeCapabilityRequest) {
       try {
