@@ -1,16 +1,16 @@
 {
-  "build": "228",
-  "verifiedAssetCommit": "34489a39505836f53747b40918ea96516fdab287",
+  "build": "229",
+  "verifiedAssetCommit": "0aea512ddff04f3936b400e3cc7498253408e3c9",
   "generatedFor": "GitHub Pages runtime verification",
-  "strategy": "GitHub blob SHA + no-store runtime fetch",
+  "strategy": "no-store fetch + client Git blob SHA + GitHub Contents SHA",
   "assets": [
     {
       "path": "index.html",
-      "blobSha": "ab7ace13b6a5b274a4b972fd22ba97e80be570a3"
+      "blobSha": "30b2cb853cd68246bf99e6aad866c2d34430e868"
     },
     {
       "path": "sw.js",
-      "blobSha": "3b76522b91815b4c7c177195e7f17c5cb57d16d3"
+      "blobSha": "0b351c0973d3137ec73132266a95ad5c3e8d3d18"
     },
     {
       "path": "js/app.js",
@@ -21,8 +21,12 @@
       "blobSha": "3f13570895032cd60fe008f830700325709a6b2c"
     },
     {
+      "path": "js/shayn98ReasoningCore.js",
+      "blobSha": "9c1fa161e505a01b20f592482a8dfa901b2770ca"
+    },
+    {
       "path": "js/shaynRuntimeVerifier.js",
-      "blobSha": "f9d1daec3056d7fb95193f4c3d49f3396e7043d8"
+      "blobSha": "15077beb87306d3d90a5f84e2efe450be77ad7ef"
     }
   ]
 }
