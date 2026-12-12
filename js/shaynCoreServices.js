@@ -4,7 +4,7 @@ import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.j
 const shaynMemoryCores = shaynMemoryCore;
 const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=459';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=471';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=467';
@@ -2931,11 +2931,14 @@ export class ShaynCore {
     const envelopeLiveIntent = inputEnvelope?.isLiveRequest === true ||
       ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.intent || '')) ||
       ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.colloquialIntent || ''));
-    const directLiveNewsIntent = /(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه)/i.test(userText);
+    // درخواست‌های خبر و اطلاعات روز باید در مرز رابط → Core 1 قطعی تشخیص داده شوند.
+    // به تشخیص یک مدل/Router یا \b روی حروف فارسی وابسته نباش؛ متن اصلی کاربر مرجع نهایی است.
+    const liveRequestText = String(rawUserText || inputEnvelope?.originalText || userText || '').trim();
+    const directLiveNewsIntent = /(?:آخرین|جدیدترین|تازه‌ترین|تازه ترین)\s+(?:خبر|اخبار|خبرهای)(?:\s+|$)|(?:خبر|اخبار|خبرهای)\s+(?:جدید|امروز|تازه|مهم)(?:\s+|$)|(?:خبر|اخبار|خبرهای)\s+(?:علم|علوم|ارز|ارزها|اقتصاد|بازار|فناوری|تکنولوژی|ورزش|ایران|جهان|سلامت|پزشکی|فضا|هوش مصنوعی)(?:\s|$)|(?:چه خبر|سرتیتر|headline|headlines|news|breaking|latest)(?:\s+|$)/iu.test(liveRequestText);
     const requiresLiveData = envelopeLiveIntent ||
-      isLiveInformationQuestion(userText) ||
+      isLiveInformationQuestion(liveRequestText) ||
       directLiveNewsIntent ||
-      /(?:آخرین|جدیدترین|خبر|اخبار|خبرهای|چه خبر|سرتیتر|headline|headlines|news|breaking|latest)\b/i.test(userText);
+      /(?:آخرین|جدیدترین|تازه‌ترین|تازه ترین)\s+(?:خبر|اخبار|خبرهای)|(?:خبر|اخبار|خبرهای)\s+(?:جدید|امروز|تازه|مهم)(?:\s|$)/iu.test(liveRequestText);
     let decision = null;
     if (!requiresLiveData && looksLikeCapabilityRequest) {
       try {
