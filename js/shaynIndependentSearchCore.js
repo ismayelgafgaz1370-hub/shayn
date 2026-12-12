@@ -46,13 +46,13 @@ async function allDocs(limit=5000){const db=await openDb();if(!db)return [];retu
 async function requestJson(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'application/json'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function requestText(url,timeoutMs=7000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',headers:{Accept:'text/html,text/plain,*/*'},signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}finally{clearTimeout(t)}}
 const PUBLIC_FETCH_GATEWAYS=[
-  u=>'https://r.jina.ai/http://'+String(u).replace(/^https?:\/\//i,''),
+  u=>'https://r.jina.ai/https://'+String(u).replace(/^https?:\/\//i,''),
   u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)
 ];
 async function requestTextPublic(url,timeoutMs=10000){
-  try{return await requestText(url,Math.min(timeoutMs,3500))}catch(primary){
+  try{return await requestText(url,Math.min(timeoutMs,9000))}catch(primary){
     const errors=[primary?.message||String(primary)];
-    const attempts=PUBLIC_FETCH_GATEWAYS.map(make=>requestText(make(url),Math.min(timeoutMs,2500)));
+    const attempts=PUBLIC_FETCH_GATEWAYS.map(make=>requestText(make(url),Math.min(timeoutMs,7000)));
     try{return await Promise.any(attempts)}catch(e){for(const item of (e?.errors||[]))errors.push(item?.message||String(item));}
     throw new Error('Direct fetch failed; public fetch gateways failed: '+errors.join(' | '));
   }
@@ -246,7 +246,7 @@ function isCorruptNewsRow(row){
  if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(visible))return true;
  return false;
 }
-function isNewsSource(row){return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Google News RSS|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block)$/i.test(String(row?.source||''));}
+function isNewsSource(row){const s=String(row?.source||'');return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Reuters|Associated Press|Google News RSS|Direct News Feeds|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block)$/i.test(s)||/\b(?:Reuters|Associated Press|BBC|TechCrunch|The Verge|Ars Technica|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block)\b/i.test(s+' '+String(row?.url||''));}
 async function directRssViaPublicGateway(url,source,n=20){return fetchRssFeed(url,source,n)}
 async function directNewsSources(q,n){
  const feeds=[
@@ -563,7 +563,7 @@ export const shaynIndependentSearchCore={
     if(!cryptoPriceIntent&&!dollarPriceIntent&&intent==='web'){addJob('Hacker News broad',()=>hackerNews(q,Math.min(40,Math.max(8,requested))));}
     if(!cryptoPriceIntent&&!dollarPriceIntent&&/نرخ|قیمت|داده|statistics|statistic|data/i.test(q)){addJob('Wikidata data',()=>wikidata(q,Math.min(60,Math.max(12,requested))));}
     const variants=adaptiveVariants(q);if(variants.length>1&&!news&&!imageIntent&&!cryptoPriceIntent&&!dollarPriceIntent){addJob('Multi-query Wikipedia',async()=>{const parts=await Promise.all(variants.slice(1,4).map(v=>wikipedia(v,12).catch(()=>[])));return parts.flat()});}if(variants.length>1&&news&&!cryptoPriceIntent){addJob('Multi-query GDELT',async()=>{const parts=await Promise.all(variants.slice(0,12).map(v=>gdelt(v,Math.min(50,Math.max(12,requested))).catch(()=>[])));return parts.flat()})}
-    const settled=await runParallelSearchJobs(jobs),live=[];
+    const settled=await runParallelSearchJobs(jobs,news?18000:6500),live=[];
     settled.forEach((x,i)=>{if(!x){diagnostics.push({source:jobs[i].name,status:'pending'});return;}if(x.status==='fulfilled'){const rows=Array.isArray(x.value)?x.value:[];live.push(...rows);diagnostics.push({source:jobs[i].name,status:'success',count:rows.length});}else diagnostics.push({source:jobs[i].name,status:'failed',error:x.reason?.message||String(x.reason)});});if(settled.timedOut)diagnostics.push({source:'search scheduler',status:'partial-results-deadline'});
     const local=await allDocs(5000);const corpusForDf=[...local,...live];rebuildTermDf(corpusForDf);await buildLocalIndex(local);const localIds=localCandidateIds(q);let normalized=normalizeRows([...live,...local],'Shayn').map(r=>({...r,url:canonicalUrl(r.url)}));if(news)normalized=normalized.filter(r=>isNewsSource(r)&&!isCorruptNewsRow(r)&&newsTopicMatch(r,q));domainStats(normalized);rebuildTermDf(normalized);
     const sourceGroups=[...new Set(normalized.map(r=>sourceGroup(r.source)))].map(g=>normalized.filter(r=>sourceGroup(r.source)===g)).filter(Boolean);
