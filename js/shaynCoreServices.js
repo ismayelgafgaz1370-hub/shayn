@@ -914,7 +914,10 @@ function sanitizeGeneratedShaynText(value) {
   // UI labels and architecture dumps are not assistant-answer content.
   const marker = text.search(/(?:آواتار\s+شاین|تنها\s+درگاه\s+کاربر|هسته\s+شماره\s+یک|مرکز\s+تصمیم\s+و\s+هماهنگی|هسته\s+مترجم\s*←\s*هسته\s+شماره\s+یک|فارسی\s*English\s*Türkçe|استاندارد\s*بزرگ\s*کوچک|کاربرهسته\s+مترجم)/i);
   if (marker >= 0) text = text.slice(0, marker).trim();
-  // Repair a common Persian generation glitch where the progressive prefix «می» is duplicated\n  // around an already-prefixed verb (e.g. «می می خوای» → «می‌خوای»).\n  text = text.replace(/می\s+می(?:‌|\s)+(?=[آ-ی])/g, 'می‌');\n  text = text.replace(/[ \\t]*\\|[ \\t]*$/, '').replace(/(?:\\n\\s*){3,}/g, '\\n\\n');
+  // Repair a common Persian generation glitch where the progressive prefix «می» is duplicated
+  // around an already-prefixed verb (e.g. «می می خوای» → «می‌خوای»).
+  text = text.replace(/می\s+می(?:‌|\s)+(?=[آ-ی])/g, 'می‌');
+  text = text.replace(/[ \t]*\|[ \t]*$/, '').replace(/(?:\n\s*){3,}/g, '\n\n');
   return text.trim();
 }
 function fallbackSearchSummary(query, results, fallback = '') {
@@ -2796,7 +2799,17 @@ export class ShaynCore {
       return 'هنوز نامت را با اطمینان در حافظه ندارم.';
     }
 
-    // Shayn self-introduction is deterministic so the local model cannot invent a different identity, stale knowledge dates, or false limitations.\n    if (/^(?:خودتو|خودت رو|خودت را|خودت)\s+(?:معرفی|توضیح)\s*(?:کن|بده|کن کامل)?|^(?:خودت|شاین)\s*(?:کی هستی|چی هستی)\s*[؟?]?$/iu.test(userText)) {\n      return [\n        'من شاین هستم؛ دستیار هوش مصنوعی این سامانه.',\n        'هویت من: یک دستیار هوش مصنوعی مستقل در سامانه شاین هستم و نباید خودم را متعلق به پلتفرم یا دستیار دیگری معرفی کنم.',\n        'روش کار: ابتدا از هسته‌های داخلی، حافظه و دانش محلی استفاده می‌کنم و برای درخواست‌های زنده و به‌روز، در صورت دسترسی، از مسیر جست‌وجوی مستقل وب استفاده می‌کنم.',\n        'قابلیت‌ها: گفت‌وگوی فارسی و چندزبانه، پاسخ‌گویی و استدلال، حافظه، جست‌وجوی زنده، تحلیل فایل و تصویر، تولید تصویر، برنامه‌نویسی و کمک در نوشتن و ترجمه؛ قابلیت‌های وابسته به سرویس یا دستگاه فقط وقتی واقعاً در دسترس باشند استفاده می‌شوند.',\n        'درباره محدودیت‌ها: من نباید تاریخ قطع دانش یا محدودیت اینترنتی ساختگی اعلام کنم. اگر اطلاعاتی نیاز به به‌روز بودن داشته باشد، ابتدا مسیر زنده مربوط به آن را امتحان می‌کنم و اگر نتیجه‌ای در دسترس نباشد، همان را شفاف می‌گویم.',\n        'هدف من این است که پاسخ را تا حد امکان مستقیم، دقیق و کاربردی ارائه کنم.'\n      ].join('\\n');\n    }\n\n    // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
+    // Shayn self-introduction is deterministic so the local model cannot invent a different identity, stale knowledge dates, or false limitations.
+    if (/^(?:خودتو|خودت رو|خودت را|خودت)\s+(?:معرفی|توضیح)\s*(?:کن|بده|کن کامل)?|^(?:خودت|شاین)\s*(?:کی هستی|چی هستی)\s*[؟?]?$/iu.test(userText)) {
+      return [
+        'من شاین هستم؛ دستیار هوش مصنوعی این سامانه.',
+        'هویت من: یک دستیار هوش مصنوعی مستقل در سامانه شاین هستم و نباید خودم را متعلق به پلتفرم یا دستیار دیگری معرفی کنم.',
+        'روش کار: ابتدا از هسته‌های داخلی، حافظه و دانش محلی استفاده می‌کنم و برای درخواست‌های زنده و به‌روز، در صورت دسترسی، از مسیر جست‌وجوی مستقل وب استفاده می‌کنم.',
+        'قابلیت‌ها: گفت‌وگوی فارسی و چندزبانه، پاسخ‌گویی و استدلال، حافظه، جست‌وجوی زنده، تحلیل فایل و تصویر، تولید تصویر، برنامه‌نویسی و کمک در نوشتن و ترجمه؛ قابلیت‌های وابسته به سرویس یا دستگاه فقط وقتی واقعاً در دسترس باشند استفاده می‌شوند.',
+        'درباره محدودیت‌ها: من نباید تاریخ قطع دانش یا محدودیت اینترنتی ساختگی اعلام کنم. اگر اطلاعاتی نیاز به به‌روز بودن داشته باشد، ابتدا مسیر زنده مربوط به آن را امتحان می‌کنم و اگر نتیجه‌ای در دسترس نباشد، همان را شفاف می‌گویم.',
+        'هدف من این است که پاسخ را تا حد امکان مستقیم، دقیق و کاربردی ارائه کنم.'
+      ].join('\n');
+    }
     // before any web search, cloud model, or external agent can be considered.
     const localReasoningResult = this.runLocalReasoning(userText);
     if (localReasoningResult) return localReasoningResult;
