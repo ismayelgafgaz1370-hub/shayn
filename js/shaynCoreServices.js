@@ -1509,7 +1509,23 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
       : /(?:علی|علیت|خلاف.?واقع)/i.test(text) ? 'causal'
       : /(?:حقوق|ادله|مغالطه)/i.test(text) ? 'legal' : '';
     if (mode) {
-      return 'این مسئله به مسیر استدلال پیشرفته شاین سپرده شد: ' + mode + '؛ قبل از پاسخ نهایی، بررسی سازگاری و راستی‌آزمایی انجام می‌شود.';
+      // Do not return a status-only message. That used to terminate Core #1
+      // before the response generator could answer the user's actual question.
+      // The advanced solver is consulted for a deterministic result; when the
+      // natural-language payload is insufficient, continue to the normal
+      // reasoning/answer pipeline instead of stopping at "سپرده شد".
+      try {
+        const solved = reasoningCore.solveAdvancedReasoning(mode, {});
+        const summary = solved && typeof solved === 'object'
+          ? (solved.summary || solved.conclusion || solved.result || solved.message || '')
+          : String(solved || '');
+        if (summary && !/unknown-reasoning-task/i.test(summary)) {
+          return 'نتیجه بررسی استدلالی: ' + summary;
+        }
+      } catch (reasoningError) {
+        console.warn('Advanced reasoning solver skipped:', reasoningError?.message || reasoningError);
+      }
+      return null;
     }
   }
 
