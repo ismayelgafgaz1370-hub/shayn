@@ -2862,6 +2862,14 @@ export class ShaynCore {
           ? decision.intent
           : deterministicIntent);
 
+    // Live internet/news requests take the dedicated search route directly from Core #1.
+    // This keeps the architecture explicit: input -> Core #1 intent detection -> independent search core -> results -> response.
+    if (requiresLiveData) {
+      const liveRouteResult = await executeCoreIntent('web_search', userText, memoryContext);
+      if (liveRouteResult) return liveRouteResult;
+      return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+    }
+
     // Shayn Core brain synthesis: combine internal knowledge/memory with live independent web evidence.
     // Cloud LLMs are not used on this path. The local Qwen brain is the final answer generator.
     const localOfflineChatEnabled = true; // local Shayn brain is enabled; web is the fallback when confidence/evidence is insufficient
