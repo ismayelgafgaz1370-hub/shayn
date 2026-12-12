@@ -87,7 +87,7 @@ const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then
 const interfaceInputCoreReady = import('./interfaceInputCore.js?v=467').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=468').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=469').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
@@ -96,7 +96,7 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 468, retry = false) => {
+const loadShaynCore = async (version = 469, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
@@ -2157,7 +2157,7 @@ async function handleUserInput(userInput, options = {}) {
     const semanticWebAllowed =
       explicitWebSearch ||
       /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|آخرین\s+اخبار|اخبار\s+(?:علم|علوم)|خبرهای?\s+(?:علم|علوم)|(?:علم|علوم)\s+(?:چی|چیه)?\s*(?:خبر|اخبار)|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
-    if (semanticRoute && semanticRoute.route === 'web_search' && semanticWebAllowed) {
+    if (semanticWebAllowed && (!semanticRoute || semanticRoute.route === 'web_search' || semanticRoute.route === 'search_or_find' || semanticRoute.route === 'live_web_or_news')) {
       renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
         const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
