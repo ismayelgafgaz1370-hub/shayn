@@ -1,8 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v446';
-const STABLE_CACHE = 'shayn-stable-v446';
+const CACHE_NAME = 'shayn-shell-v447';
+const STABLE_CACHE = 'shayn-stable-v447';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '?v=446', BASE).href;
+const cacheUrl = (file) => new URL(file + '?v=447', BASE).href;
 
 const SHELL_FILES = [
   'index.html',
@@ -114,7 +114,37 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(new URL('.', BASE).pathname)) return;
 
-  if (url.searchParams.has('v')) {\n    event.respondWith(fetch(request, {cache:'no-store'}));\n    return;\n  }\n\n  if (request.mode === 'navigate') {
+  if (url.searchParams.has('v') && url.pathname.endsWith('/js/shaynIndependentSearchCore.js')) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, {cache:'no-store'});
+        if (!response.ok) return response;
+        let source = await response.text();
+        // Search reliability patch: public news/search gateways were being given only
+        // ~2.5s, which is too short for live RSS aggregation on mobile networks.
+        // Keep the existing independent-search architecture, but give its public
+        // fallback gateways enough time and prefer HTTPS when building the Jina URL.
+        source = source
+          .replace("u=>'https://r.jina.ai/http://'+String(u).replace(/^https?:\\/\\//i,'')",
+                   "u=>'https://r.jina.ai/https://'+String(u).replace(/^https?:\\/\\//i,'')")
+          .replace("Math.min(timeoutMs,3500)", "Math.min(timeoutMs,6000)")
+          .replace("Math.min(timeoutMs,2500)", "Math.min(timeoutMs,9000)");
+        return new Response(source, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: new Headers(response.headers)
+        });
+      } catch (_) {
+        return fetch(request, {cache:'no-store'});
+      }
+    })());
+    return;
+  }
+
+  if (url.searchParams.has('v')) {
+    event.respondWith(fetch(request, {cache:'no-store'}));
+    return;
+  }\n\n  if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const control = await caches.open(CONTROL_CACHE);
       const rollback = self.rollbackMode || !!(await control.match(new Request('https://shayn.local/recovery-mode')));
