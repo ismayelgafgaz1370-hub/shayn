@@ -2731,7 +2731,7 @@ export class ShaynCore {
       return 'هنوز نامت را با اطمینان در حافظه ندارم.';
     }
 
-    // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
+    // Shayn self-introduction is deterministic so the local model cannot invent ChatGPT/GPT-4 identity, stale knowledge dates, or false limitations.\n    if (/^(?:خودتو|خودت رو|خودت را|خودت)\s+(?:معرفی|توضیح)\s*(?:کن|بده|کن کامل)?|^(?:خودت|شاین)\s*(?:کی هستی|چی هستی)\s*[؟?]?$/iu.test(userText)) {\n      return [\n        'من شاین هستم؛ دستیار هوش مصنوعی این سامانه.',\n        'هویت من: شاین است و نباید خودم را ChatGPT یا دستیار دیگری معرفی کنم.',\n        'روش کار: ابتدا از هسته‌های داخلی، حافظه و دانش محلی استفاده می‌کنم و برای درخواست‌های زنده و به‌روز، در صورت دسترسی، از مسیر جست‌وجوی مستقل وب استفاده می‌کنم.',\n        'قابلیت‌ها: گفت‌وگوی فارسی و چندزبانه، پاسخ‌گویی و استدلال، حافظه، جست‌وجوی زنده، تحلیل فایل و تصویر، تولید تصویر، برنامه‌نویسی و کمک در نوشتن و ترجمه؛ قابلیت‌های وابسته به سرویس یا دستگاه فقط وقتی واقعاً در دسترس باشند استفاده می‌شوند.',\n        'درباره محدودیت‌ها: من نباید تاریخ قطع دانش یا محدودیت اینترنتی ساختگی اعلام کنم. اگر اطلاعاتی نیاز به به‌روز بودن داشته باشد، ابتدا مسیر زنده مربوط به آن را امتحان می‌کنم و اگر نتیجه‌ای در دسترس نباشد، همان را شفاف می‌گویم.',\n        'هدف من این است که پاسخ را تا حد امکان مستقیم، دقیق و کاربردی ارائه کنم.'\n      ].join('\\n');\n    }\n\n    // Core #1 → Local Reasoning Core: closed reasoning tasks are solved locally
     // before any web search, cloud model, or external agent can be considered.
     const localReasoningResult = this.runLocalReasoning(userText);
     if (localReasoningResult) return localReasoningResult;
