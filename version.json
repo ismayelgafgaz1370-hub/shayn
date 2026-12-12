@@ -1,8 +1,8 @@
 {
   "build": "229",
-  "verifiedAssetCommit": "0aea512ddff04f3936b400e3cc7498253408e3c9",
+  "verifiedAssetCommit": "2c2b7f02a900f6d0ba2d7fabcdee37136bcf6a63",
   "generatedFor": "GitHub Pages runtime verification",
-  "strategy": "no-store fetch + client Git blob SHA + GitHub Contents SHA",
+  "strategy": "GitHub blob SHA + browser SHA-256 + no-store runtime fetch",
   "assets": [
     {
       "path": "index.html",
@@ -21,12 +21,20 @@
       "blobSha": "3f13570895032cd60fe008f830700325709a6b2c"
     },
     {
-      "path": "js/shayn98ReasoningCore.js",
-      "blobSha": "9c1fa161e505a01b20f592482a8dfa901b2770ca"
-    },
-    {
       "path": "js/shaynRuntimeVerifier.js",
       "blobSha": "15077beb87306d3d90a5f84e2efe450be77ad7ef"
+    },
+    {
+      "path": "js/shaynKokoroWebTTS.js",
+      "blobSha": "3e9bbf04e32c7658f51c1650e94205e69981b4e2"
+    },
+    {
+      "path": "js/shaynVoiceEngineCore.js",
+      "blobSha": "260406857ed7100c8b441ac185858f444a68f2a1"
+    },
+    {
+      "path": "js/shaynLocalVoiceAssets.js",
+      "blobSha": "97cbee23a20da1b02dea8c1f8bae7bebc433a9f2"
     }
   ]
 }
