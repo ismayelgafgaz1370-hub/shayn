@@ -189,8 +189,57 @@ jobs:
           test -s voice-assets/tts/kokoro-fa/tokens.txt
           test -s voice-assets/tts/kokoro-fa/lexicon.txt
 
-      - name: Stamp build version
-        run: sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" index.html
+      - name: Stamp unique runtime URLs and generate integrity manifest
+        env:
+          SHAYN_BUILD: "489"
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SHAYN_RELEASE="${GITHUB_SHA}"
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+
+          release = os.environ["SHAYN_RELEASE"]
+          build = os.environ["SHAYN_BUILD"]
+          targets = [Path("index.html"), Path("preview.html"), Path("sw.js")]
+          targets += sorted(Path("js").rglob("*.js"))
+          for path in targets:
+              if not path.exists():
+                  continue
+              source = path.read_text(encoding="utf-8")
+              source = re.sub(r"([?&]v=)\\d+", lambda m: m.group(1) + release, source)
+              path.write_text(source, encoding="utf-8")
+
+          assets = [
+              "styles.css", "sw.js", "js/app.js", "js/shaynRuntimeVerifier.js",
+              "js/shaynCoreServices.js", "js/shaynIndependentSearchCore.js",
+              "js/shaynLocalChatCore.js", "js/shaynLocalChatWorker.js",
+              "js/memoryManager.js", "js/intentRouter.js",
+              "js/shaynVoiceEngineCore.js", "js/shaynMultilingualCore.js"
+          ]
+          rows = []
+          for name in assets:
+              path = Path(name)
+              if not path.is_file():
+                  raise SystemExit("Required runtime asset missing: " + name)
+              data = path.read_bytes()
+              rows.append({
+                  "path": name,
+                  "bytes": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest()
+              })
+          Path("version.json").write_text(
+              json.dumps({
+                  "build": build,
+                  "release": release,
+                  "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+                  "strategy": "per-commit module URLs + SHA-256 runtime verification",
+                  "assets": rows
+              }, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8"
+          )
+          PY
 
       - name: Validate application JavaScript syntax
         run: |
