@@ -259,7 +259,7 @@ jobs:
           from urllib.parse import urlsplit
 
           errors = []
-          import_pattern = re.compile(r'(?:from\\s*|import\\s*\\(|import\\s*)[\\\'"]((?:\\./|\\.\\./)[^\\\'"]+)[\\\'"]')
+          import_pattern = re.compile(r"""(?:from\s*|import\s*(?:\(\s*)?)["']((?:\./|\.\./)[^"']+)["']""")
           for source in Path("js").rglob("*.js"):
               text = source.read_text(encoding="utf-8")
               for match in import_pattern.finditer(text):
@@ -297,7 +297,7 @@ jobs:
           if "??v=" in Path("sw.js").read_text(encoding="utf-8"):
               errors.append("sw.js: malformed double-question cache URL")
           if errors:
-              print("\\n".join(errors))
+              print("\n".join(errors))
               raise SystemExit(1)
           print("Shayn local module and asset references: OK")
           PY
