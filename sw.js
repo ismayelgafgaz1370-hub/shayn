@@ -1,8 +1,13 @@
-const CACHE_NAME = 'shayn-shell-v488';
-const STABLE_CACHE = 'shayn-stable-v488';
+const BUILD_VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+const CACHE_NAME = 'shayn-shell-v' + BUILD_VERSION;
+const STABLE_CACHE = 'shayn-stable-v' + BUILD_VERSION;
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '??v=488', BASE).href;
+const cacheUrl = (file) => {
+  const url = new URL(file, BASE);
+  url.searchParams.set('v', BUILD_VERSION);
+  return url.href;
+};
 
 const SHELL_FILES = [
   'index.html',
