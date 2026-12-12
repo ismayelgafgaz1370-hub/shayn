@@ -1,20 +1,20 @@
 {
   "build": "488",
-  "verifiedAssetCommit": "02dccbe508ead5d472fe87faf976f5db18fcf6b3",
+  "verifiedAssetCommit": "65912a91cd300f239e8af39469920618a931e0ce",
   "generatedFor": "GitHub Pages cache-coherent release 488",
-  "strategy": "GitHub blob SHA + browser SHA-256 + no-store fetch; unified release bootstrap; legacy service worker cleanup",
+  "strategy": "GitHub blob SHA + browser SHA-256 + no-store fetch; single service worker registration; network-first versioned assets; replace old caches on activation",
   "assets": [
     {
       "path": "index.html",
-      "blobSha": "7b9357d163aaeb6c5f299cc285a1087b15b18832"
+      "blobSha": "56a827472f6837c0aa1002d097c5750c078c48e2"
     },
     {
       "path": "sw.js",
-      "blobSha": "b56a418d724be5cac5b57c12f472d2c3adbed9af"
+      "blobSha": "0863c4fc9e1a5af55d14f03abdf26620cec7cbe4"
     },
     {
       "path": "js/app.js",
-      "blobSha": "02dccbe508ead5d472fe87faf976f5db18fcf6b3"
+      "blobSha": "e284e5b842036dcc14c6edd93a6b2676dc2c7306"
     },
     {
       "path": "js/shaynCoreServices.js",
