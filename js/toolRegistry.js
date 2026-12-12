@@ -1,48 +1,43 @@
-// Tool Registry: Maps capability names to actual executable tools.
+// Honest capability registry: only explicitly registered executable tools can run.
+// A capability label is not proof that an implementation exists.
 import { getCapabilityRegistry } from './capabilityRegistry.js';
-import { taskManager } from './taskManager.js';
 
-const toolRegistry = {};
+const toolRegistry = new Map();
 
-const registerTool = (name, toolImpl) => {
-  const registry = getCapabilityRegistry();
-  const capability = registry[name];
-
-  if (!capability || capability.status !== 'enabled') {
-    console.warn(`Tool ${name} cannot be registered: Capability is not enabled.`);
-    return false;
+export function registerTool(name, toolImpl, metadata = {}) {
+  const id = String(name || '').trim();
+  if (!id || typeof toolImpl !== 'function') {
+    throw new TypeError('ثبت ابزار به نام و تابع اجرایی واقعی نیاز دارد.');
   }
+  const capability = getCapabilityRegistry()[id];
+  if (!capability || capability.status !== 'enabled' || capability.enabled === false) return false;
 
-  toolRegistry[name] = {
+  toolRegistry.set(id, {
     ...capability,
-    execute: toolImpl,
-  };
+    ...metadata,
+    name: id,
+    execute: async (...args) => {
+      const result = await toolImpl(...args);
+      if (result === undefined) throw new Error('ابزار ' + id + ' خروجی قابل استفاده‌ای برنگرداند.');
+      if (result && typeof result === 'object' && (result.success === false || result.ok === false)) {
+        throw new Error(result.error || result.message || ('اجرای ابزار ' + id + ' ناموفق بود.'));
+      }
+      return result;
+    }
+  });
   return true;
-};
+}
 
-// --- Implementation of Real Tools ---
-// Chat Tool (uses existing logic)
-const chatTool = (input) => { return { result: "Chat response based on input." }; };
-// Translation Tool (uses existing logic)
-const translationTool = (input) => { return { result: "Translated response." }; };
-// Writing Tool (uses existing logic)
-const writingTool = (input) => { return { result: "Rewritten/Corrected text." }; };
-// Vision Tool (uses existing logic)
-const visionTool = (input) => { return { result: "Image analyzed successfully." }; };
-// File Tool (uses existing logic)
-const fileTool = (input) => { return { result: "File content extracted and analyzed." }; };
-// Location Tool (uses existing logic)
-const locationTool = (input) => { return { result: "Location data retrieved successfully." }; };
+export function unregisterTool(name) {
+  return toolRegistry.delete(String(name || '').trim());
+}
 
-// Registration
-registerTool('Chat', chatTool);
-registerTool('Translation', translationTool);
-registerTool('Writing', writingTool);
-registerTool('Vision', visionTool);
-registerTool('File', fileTool);
-registerTool('Location', locationTool);
-
-export { toolRegistry };
 export function getToolRegistry() {
-  return toolRegistry;
+  return Object.fromEntries(toolRegistry.entries());
+}
+
+export async function executeTool(name, ...args) {
+  const tool = toolRegistry.get(String(name || '').trim());
+  if (!tool) throw new Error('ابزار اجرایی واقعی برای «' + name + '» ثبت نشده است.');
+  return tool.execute(...args);
 }
