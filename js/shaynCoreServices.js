@@ -3151,12 +3151,11 @@ export class ShaynCore {
         console.warn('Shayn best-effort answer skipped:', bestEffortError?.message || bestEffortError);
       }
 
-      // Final user-visible answer must still be a useful response, not an empty/null result.
-      // Greetings are ordinary chat and must never expose an internal reasoning/fallback message.
-      if (/^(?:سلام|درود|hello|hi|hey)(?:[!！،,؟? .،؛:]*)(?:عشقم|عزیزم|رفیق|داداش|جان|جون|دوست من)?(?:[!！،,؟? .،؛:]*)$/i.test(String(userText || '').trim())) {
-        return 'سلام عشقم ❤️';
-      }
-      return 'در حال جمع‌بندی بهترین پاسخ ممکن بر اساس اطلاعات و استدلال موجود هستم.';
+      // Core #1 must never expose an internal progress/placeholder message as a final answer.
+      // Returning null is intentional: the caller then activates the appropriate local or
+      // online conversational fallback. This keeps the rule generic for every user input,
+      // rather than hard-coding individual greetings or phrases.
+      return null;
     }
 
     // Missing-input handling stays asset-aware; never default USD/EUR/USDT to Tether.
