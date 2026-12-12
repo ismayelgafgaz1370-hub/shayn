@@ -2755,3 +2755,37 @@ svg {
   max-width: none;
   box-sizing: border-box;
 }
+
+
+/* v462 — پیام‌های شاین بدون کادر و با استفاده از عرض کامل چت */
+.msg--assistant {
+  width: 100%;
+  max-width: 100%;
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.msg--assistant .msg__bubble {
+  width: 100%;
+  max-width: 100%;
+  padding: 10px 8px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  box-sizing: border-box;
+}
+
+.messages > .msg--assistant {
+  width: calc(100% - 16px);
+  max-width: none;
+  margin-right: 8px;
+  margin-left: 8px;
+}
+
+.messages > .msg--assistant .msg__bubble {
+  width: 100%;
+  max-width: none;
+  padding-left: 4px;
+  padding-right: 4px;
+}
