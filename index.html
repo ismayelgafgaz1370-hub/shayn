@@ -12,49 +12,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <link rel="stylesheet" href="styles.css?v=488" />
-  <script>
-  /* One release/cache policy: unregister the legacy worker, clear only Shayn caches,
-     and perform at most one clean reload for each published build. */
-  (async () => {
-    const build = document.querySelector('meta[name="shayn-build"]')?.content || '488';
-    const reloadKey = 'shayn-clean-reload-' + build;
-    const oldBuild = sessionStorage.getItem('shayn-client-build');
-    const isNewBuild = oldBuild !== build;
-    let hadController = !!navigator.serviceWorker?.controller;
-    try {
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.filter(reg =>
-          (reg.scope || '').includes('/shayn/') ||
-          (reg.active?.scriptURL || reg.waiting?.scriptURL || '').includes('/shayn/sw.js')
-        ).map(reg => reg.unregister()));
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.filter(key =>
-          key.startsWith('shayn-shell-') ||
-          key.startsWith('shayn-stable-') ||
-          key.startsWith('shayn-recovery-control-')
-        ).map(key => caches.delete(key)));
-      }
-    } catch (error) {
-      console.warn('[Shayn release] cache cleanup:', error);
-    }
-    sessionStorage.setItem('shayn-client-build', build);
-    if ((isNewBuild || hadController) && !sessionStorage.getItem(reloadKey)) {
-      sessionStorage.setItem(reloadKey, '1');
-      const url = new URL(location.href);
-      url.searchParams.set('__shayn_refresh', build);
-      location.replace(url.href);
-      return;
-    }
-    if (new URL(location.href).searchParams.has('__shayn_refresh')) {
-      const url = new URL(location.href);
-      url.searchParams.delete('__shayn_refresh');
-      history.replaceState(null, '', url.pathname + url.search + url.hash);
-    }
-  })();
-</script>
+  
   <script src="js/shaynRuntimeVerifier.js?v=488" defer></script>
 </head>
 <body>
@@ -562,7 +520,7 @@
     </div>
   </div>
 
-  <!-- Legacy Service Worker cleanup is handled once in the head release bootstrap. -->
+  
 <script src="js/secrets.js?v=488"></script>
   <script src="js/recoveryManager.js?v=488"></script>
   <script src="js/codeRepository.js?v=488"></script>
