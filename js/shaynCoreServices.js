@@ -7,8 +7,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=459';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
-import { interfaceInputCore } from './interfaceInputCore.js?v=463';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=463';
+import { interfaceInputCore } from './interfaceInputCore.js?v=464';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=464';
 import { shaynReasoningCore } from './shaynReasoningCore.js?v=2190';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
@@ -821,6 +821,15 @@ async function enrichSearchResultPages(results, limit = 6) {
   }));
   const byUrl = new Map(fetched.map(row => [String(row.url || '').toLowerCase(), row]));
   return (results || []).map(row => byUrl.get(String(row.url || '').toLowerCase()) || row);
+}
+
+function sanitizeNewsSummary(value) {
+  let text = String(value ?? '').replace(/\r/g, ' ').replace(/\n+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+  // Prevent a model/source glitch from turning one repeated word into a very long answer.
+  text = text.replace(/(^|[\s،؛:()«»“”"'—-])([^\s،؛:()«»“”"'—-]{2,})(?=[\s،؛:()«»“”"'—-]+\\2(?=[\s،؛:()«»“”"'—-]))/giu, '$1$2');
+  // Collapse direct consecutive repetitions such as «مأموریت مأموریت مأموریت».
+  text = text.replace(/(^|[\s،؛:()«»“”"'—-])([^\s،؛:()«»“”"'—-]{2,})(?:[\s،؛:()«»“”"'—-]+\2){2,}(?=\s|[،؛.!؟:()«»“”"'—-]|$)/giu, '$1$2');
+  return text.replace(/\s{2,}/g, ' ').trim().slice(0, 1800);
 }
 
 function sanitizeShaynText(value) {
@@ -1674,7 +1683,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
             url: r.url || '',
             imageUrl: r.imageUrl || ''
           })),
-          summary: composed || (!genericAnswer ? existingAnswer : ''),
+          summary: sanitizeNewsSummary(composed || (!genericAnswer ? existingAnswer : '')),
           note: '🔎 این خبرها از جستجوی زنده اینترنتی جمع‌آوری شده‌اند.'
         };
       }
