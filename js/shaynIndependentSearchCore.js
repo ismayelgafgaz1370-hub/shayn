@@ -226,6 +226,10 @@ function newsTopicTokens(q){
 }
 function newsTopicMatch(row,q){
  const s=clean(q).toLocaleLowerCase();
+ const sourceText=String(row?.source||'').toLocaleLowerCase()+' '+String(row?.url||'').toLocaleLowerCase();
+ const iranTopic=/ایران|iran|ایرانی/i.test(s);
+ const iranNewsSource=/irna|isna|mehr news|khabaronline|farsnews|tasnim|irinn|irna\.ir|isna\.ir|mehrnews\.com|khabaronline\.ir/i.test(sourceText);
+ if(iranTopic&&iranNewsSource)return true;
  const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
  const text=cleanNewsText([row.title,row.description,row.content].join(' ')).toLocaleLowerCase();
  const specific=tokens(text),wanted=new Set(newsTopicTokens(q));
