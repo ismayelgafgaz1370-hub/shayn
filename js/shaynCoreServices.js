@@ -2905,8 +2905,10 @@ export class ShaynCore {
     // This keeps the architecture explicit: input -> Core #1 intent detection -> independent search core -> results -> response.
     if (requiresLiveData) {
       const liveRouteResult = await executeCoreIntent('web_search', userText, memoryContext);
-      if (liveRouteResult) return liveRouteResult;
-      return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+      if (liveRouteResult && !/(?:نتیجه(?:‌| )?ای پیدا نشد|نتیجه قابل استفاده(?:‌| )?ای پیدا نکردم|نتیجه قابل استفاده پیدا نکردم|منبع جست‌وجوی وب در دسترس نیست)/i.test(String(liveRouteResult))) return liveRouteResult;
+      // Do not expose a search-engine failure as the user's final answer. Fall through
+      // to the normal chat brain so Shayn still gives the best available answer.
+      return null;
     }
 
     // Shayn Core brain synthesis: combine internal knowledge/memory with live independent web evidence.
@@ -2914,7 +2916,7 @@ export class ShaynCore {
     const localOfflineChatEnabled = true; // local Shayn brain is enabled; web is the fallback when confidence/evidence is insufficient
     if (intent === 'chat' && localOfflineChatEnabled) {
       try {
-        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=434');
+        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=455');
         const webCore = shaynIndependentSearchCore;
         const knowledgeCore = shaynKnowledgeRetrievalCore;
 
