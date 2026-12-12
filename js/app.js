@@ -91,7 +91,8 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=488').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 481, retry = false) => {
+const SHAYN_RUNTIME_VERSION = new URL(import.meta.url).searchParams.get('v') || document.querySelector('meta[name="shayn-build"]')?.content || 'dev';
+const loadShaynCore = async (version = SHAYN_RUNTIME_VERSION, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
