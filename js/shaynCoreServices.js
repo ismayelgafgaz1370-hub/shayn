@@ -1291,7 +1291,7 @@ async function classifyShaynIntent(userText, memoryContext = '') {
   const data = await response.json();
   const raw = data.choices?.[0]?.message?.content || '{}';
   const parsed = JSON.parse(raw);
-  const allowed = ['web_search','image_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision','translation','commerce','time'];
+  const allowed = ['web_search','research','shopping','travel','income','finance','exchange_directory','calendar','voice','image_generation','emergency_stop','chat','device_control','communication','file_management','vision','translation','commerce','time'];
   if (!allowed.includes(parsed.intent)) return null;
   const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 5).map((step, index) => ({
     title: String(step?.title || ('مرحله ' + (index + 1))).slice(0, 100),
@@ -1415,9 +1415,6 @@ function fallbackShaynIntent(text) {
   if (/(?:ترجمه کن|ترجمه|به انگلیسی|به فارسی|به ترکی|به آلمانی|به عربی|translate)/i.test(value)) return 'translation';
   if (/(?:خرید|بخر|سفارش|پرداخت|رزرو|هتل|رستوران|بلیت|بلیط)/i.test(value)) return 'commerce';
   if (/(با صدا بخوان|بلند بخوان|پخش صوتی کن)/.test(value)) return 'voice';
-  // Explicit web/image-search requests must be routed to the image-search brain before generation.
-  if (/(?:گوگل|Google)\s+(?:سرچ|search)|(?:جستجو|سرچ)\s+(?:کن|کن\s*)/iu.test(value) &&
-      /(?:عکس|تصویر|image|photo|picture)/iu.test(value)) return 'image_search';
   // Image intent fallback: natural requests such as «یه عکس موز سبز بده» must enter the image brain, not web search.
   if (/(?:یه|یک|ی|برایم|برام)?\s*(?:عکس|تصویر)\s+(?:از|برای|در مورد)?\s*.+\s*(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)?$/i.test(value) ||
       /(?:عکس|تصویر)\s+(?:بده|بساز|درست کن|ایجاد کن|تولید کن|نشون بده|نشان بده)/i.test(value) ||
@@ -1713,20 +1710,6 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       return composed || (!genericAnswer && existingAnswer) ||
         'چند نتیجه از اینترنت پیدا کردم، اما امکان جمع‌بندی مطمئن آن‌ها در حال حاضر فراهم نشد. نمی‌خواهم عنوان صفحات را به‌جای پاسخ به تو نشان بدهم.';
     }
-    case 'image_search': {
-      const query = String(userText || '')
-        .replace(/(?:تو\s+)?(?:گوگل|Google)\s+(?:سرچ|search)\s*(?:کن\s*)?/iu, '')
-        .replace(/(?:عکس|تصویر)\s+(?:از|برای|در مورد)?/iu, '')
-        .replace(/(?:بده|نشون بده|نشان بده|نمایش بده|بیار|پیدا کن)\s*$/iu, '')
-        .trim() || String(userText || '').trim();
-      const data = await shaynIndependentSearchCore.search(query, { max_results: 20, deepSearch: false, cacheTtlMs: 0 });
-      const items = (Array.isArray(data?.results) ? data.results : [])
-        .filter(item => item && item.type === 'image' && /^https?:\/\//i.test(String(item.imageUrl || '')))
-        .slice(0, 8)
-        .map(item => ({ title: item.title || 'تصویر', src: item.imageUrl, url: item.url || '', source: item.source || '' }));
-      if (!items.length) return 'برای این درخواست تصویر قابل نمایش پیدا نکردم؛ مسیر جستجوی تصویر را دوباره امتحان می‌کنم.';
-      return { display: true, type: 'image_gallery', heading: 'تصاویر پیدا‌شده', query, items };
-    }
     case 'research': {
       const job = await researchAgent.startResearch(userText, { memoryContext });
       if (job.status === 'failed') throw new Error(job.error || 'تحقیق ناموفق بود.');
@@ -1856,7 +1839,6 @@ export class ShaynToolExecutor {
   constructor() {
     this.registry = new Map([
       ['web_search', { name: '🌐 Web', execute: (text, context) => executeCoreIntent('web_search', text, context) }],
-      ['image_search', { name: '🖼️ Image Search', execute: (text, context) => executeCoreIntent('image_search', text, context) }],
       ['research', { name: '🔎 Research', execute: (text, context) => executeCoreIntent('research', text, context) }],
       ['shopping', { name: '🛒 Shopping', execute: (text, context) => executeCoreIntent('shopping', text, context) }],
       ['travel', { name: '✈️ Travel', execute: (text, context) => executeCoreIntent('travel', text, context) }],
@@ -2272,7 +2254,6 @@ export class ShaynMultiBrain {
   selectTools(intent, userText = '') {
     const map = {
       web_search: ['web_search'],
-      image_search: ['image_search'],
       time: ['time'],
       research: ['web_search', 'research'],
       shopping: ['web_search', 'shopping'],
@@ -2996,7 +2977,7 @@ export class ShaynCore {
         console.warn('Shayn Core classification fallback:', error?.message || error);
       }
     }
-    const allowedIntents = new Set(['web_search','image_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat','communication','device_control','file_management','vision','time']);
+    const allowedIntents = new Set(['web_search','research','shopping','travel','income','finance','calendar','voice','image_generation','emergency_stop','chat','communication','device_control','file_management','vision','time']);
     // Execution-first policy: never stop at a conversational refusal when a real capability
     // or a safe fallback can accomplish the user's goal. Planning must prefer an executable
     // route and only ask the user when required information/permission is genuinely missing.
