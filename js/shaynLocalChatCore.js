@@ -1,6 +1,8 @@
 // Shayn Local Neural Chat Core
 // Runs a chat model in the user's browser. No Groq/OpenAI/Gemini/API is used for normal chat.
 // The model is downloaded once from the public model repository and then cached by the browser.
+import { shaynLocalKnowledgeCircuit } from './shaynLocalKnowledgeCircuit.js?v=1';
+
 let worker = null;
 let requestId = 0;
 const pending = new Map();
@@ -41,6 +43,18 @@ export const shaynLocalChatCore = {
 
   async generate(messages, options = {}) {
     const id = ++requestId;
+    let connectedMessages = Array.isArray(messages) ? [...messages] : [];
+    try {
+      const userMessage = [...connectedMessages].reverse().find(m => m?.role === 'user' && String(m?.content || '').trim());
+      if (userMessage) {
+        const circuit = await shaynLocalKnowledgeCircuit.buildContext(String(userMessage.content || ''), { includeAIKnowledge: true });
+        if (circuit?.context) {
+          connectedMessages.unshift({ role: 'system', content: 'از مدار دانش محلی متصل به هسته گفت‌وگوی محلی برای زمینه و شواهد استفاده کن.\n\n' + circuit.context });
+        }
+      }
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('shayn:local-knowledge-circuit', { detail: { status: 'failed', error: error?.message || String(error) } }));
+    }
     const activeWorker = getWorker();
     const result = await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -55,7 +69,7 @@ export const shaynLocalChatCore = {
         activeWorker.postMessage({
           id,
           type: 'generate',
-          messages: Array.isArray(messages) ? messages : [],
+          messages: connectedMessages,
           options: {
             max_new_tokens: Math.min(1800, Math.max(64, Number(options.max_new_tokens || 720))),
             temperature: Math.min(1.0, Math.max(0.15, Number(options.temperature ?? 0.65))),
