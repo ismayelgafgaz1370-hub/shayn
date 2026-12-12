@@ -2737,6 +2737,16 @@ export class ShaynCore {
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
+    // Fast local conversation path: greetings and very short everyday chat must not
+    // wait for memory, security checks, semantic routing, web, or cloud models.
+    // This keeps ordinary conversation responsive while leaving substantive requests
+    // on the full Core #1 pipeline.
+    const fastChat = userText.trim().replace(/[؟?!.،]+$/g, '').trim();
+    if (/^(?:سلام|درود|های|هلو|hello|hi)$/iu.test(fastChat)) return 'سلام! 😊 در خدمتم، بگو ببینم چی کار می‌خوای انجام بدیم.';
+    if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/iu.test(fastChat)) return 'آره عشقم، خوبم 😊 تو چطوری؟';
+    if (/^(?:چیکار میکنی|چه کار میکنی|داری چیکار میکنی|الان چیکار میکنی|مشغول چیکار(?:ی|ی؟))$/iu.test(fastChat)) return 'اینجام و حواسم بهت هست 😊 بگو چی می‌خوای باهم انجام بدیم.';
+    if (/^(?:چه خبر|خبری هست)$/iu.test(fastChat)) return 'همه‌چی آماده‌ست 😊 بگو ببینم سراغ چی بریم.';
+
     // Identity recall is deterministic: never let the general chat brain invent a name.
     if (/^(?:(?:اسم|نام)\s*(?:من|م|تو|ت)\s*(?:چیه|چیست|چی\s*بود|یادت(?:ه| مونده))|اسمت\s*(?:چیه|چیست)|نامت\s*(?:چیه|چیست)|تو\s*کی\s*هستی)\s*[؟?]?$/i.test(userText)) {
       const memories = await memoryManager.listMemories('personal_knowledge', 5000).catch(() => ({ memories: [] }));
