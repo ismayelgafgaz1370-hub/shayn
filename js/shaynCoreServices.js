@@ -3069,13 +3069,14 @@ export class ShaynCore {
         finalText = this.applyFinalWritingReview(finalText, responsePlan, rawUserText);
         const needsWebFallback =
           !finalText ||
-          /(?:نمی(?:‌| )?دانم|اطلاعات کافی ندارم|اطلاعاتی در دسترس نیست|نمی(?:‌| )?توانم پاسخ|پاسخ قطعی ندارم|اطمینان ندارم|نیاز به جستجو|باید جستجو کنم)/i.test(finalText);
+          isIncompleteShaynOutput(finalText) ||
+          /(?:نمی(?:‌| )?دانم|اطلاعات کافی ندارم|اطلاعاتی در دسترس نیست|نمی(?:‌| )?توانم پاسخ|پاسخ قطعی ندارم|اطمینان ندارم|نیاز به جستجو|باید جستجو کنم|نتیجه قابل استفاده‌ای پیدا نکردم|نتیجه قابل استفاده پیدا نکردم|نمی(?:‌| )?شود پاسخ داد)/i.test(finalText);
 
         // If the local brain cannot answer confidently, perform an independent live search
         // and give the evidence back to the same Shayn brain for a second, evidence-grounded pass.
         if (needsWebFallback && webCore?.search) {
           try {
-            const fallbackLive = await webCore.search(userText, { max_results: 40 });
+            const fallbackLive = await webCore.search(userText, { max_results: 40, cacheTtlMs: 0, forceLive: true });
             const fallbackEvidence = fallbackLive?.ok && Array.isArray(fallbackLive.results)
               ? fallbackLive.results.slice(0, 16).map((r,i) =>
                   '[نتیجه وب '+(i+1)+'] '+[r.title,r.description,r.content].filter(Boolean).join(' — ') +
