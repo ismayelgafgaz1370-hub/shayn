@@ -2978,7 +2978,7 @@ export class ShaynCore {
     const localOfflineChatEnabled = true; // local Shayn brain is enabled; web is the fallback when confidence/evidence is insufficient
     if (intent === 'chat' && localOfflineChatEnabled) {
       try {
-        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=461');
+        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=468');
         const webCore = shaynIndependentSearchCore;
         const knowledgeCore = shaynKnowledgeRetrievalCore;
 
@@ -2989,6 +2989,14 @@ export class ShaynCore {
         // questions are eligible for web retrieval; those are normally routed above.
         // A weak or incomplete ordinary reply must not trigger an unsolicited search.
         const needsWeb = needsFresh;
+
+        // مکالمه طبیعی به زمینه چند نوبت اخیر هم نیاز دارد؛ فقط حافظه بلندمدت کافی نیست.
+        // این زمینه قبل از تولید پاسخ خوانده می‌شود تا «چطوری؟»، «آره»، «پس چی؟» و ادامه‌های
+        // محاوره‌ای مثل یک گفت‌وگوی واقعی به نوبت‌های قبلی متصل بمانند.
+        let shortTermConversation = '';
+        try {
+          shortTermConversation = await this.getShortTermContext(userText, 8).catch(() => '');
+        } catch (_) {}
 
         let internalKnowledge = '';
         try {
@@ -3019,6 +3027,8 @@ export class ShaynCore {
         }
 
         const evidence = [
+          '=== گفت‌وگوی اخیر ===',
+          shortTermConversation || 'نوبت قبلی مرتبطی در دسترس نیست.',
           '=== دانش و حافظه داخلی شاین ===',
           String(memoryContext || 'اطلاعات مرتبطی در حافظه داخلی پیدا نشد.'),
           internalKnowledge || 'دانش داخلی مرتبطی پیدا نشد.',
@@ -3031,7 +3041,10 @@ export class ShaynCore {
           'تو مغز اصلی شاین هستی و پاسخ نهایی را خودت تولید می‌کنی.',
           ...responsePlan.systemRules,
           'ساختار پیشنهادی پاسخ برای این درخواست: ' + responsePlan.responseShape.join(' ← '),
-          'سبک نوشتار باید دقیقاً شبیه یک دستیار حرفه‌ای و طبیعی مثل ChatGPT باشد: مستقیم، روشن، انسانی، دقیق و بدون عبارت‌های ماشینی.',
+          'سبک نوشتار باید دقیقاً شبیه یک انسانِ خوش‌برخورد در یک گفت‌وگوی واقعی باشد: طبیعی، گرم، کوتاه و متناسب با لحن کاربر؛ نه شبیه گزارش، مقاله یا پاسخ ماشینی.',
+          simple
+            ? 'این یک گفت‌وگوی عادی است. اگر کاربر سلام، احوال‌پرسی، شوخی، محبت، تشکر یا یک سؤال کوتاه دارد، خیلی طبیعی و خودمانی جواب بده؛ معمولاً ۱ تا ۳ جمله کافی است. تیتر، مقدمه رسمی، فهرست، جمع‌بندی، «در پاسخ به سؤال شما» و توضیح فرایند نده. اگر کاربر ایموجی یا لحن صمیمی دارد، می‌توانی به‌اندازه و طبیعی همان لحن را بازتاب بدهی؛ زیاده‌روی نکن.'
+            : 'در درخواست‌های جدی‌تر، لحن را متناسب با موضوع نگه دار و فقط وقتی ساختار لازم است از تیتر و فهرست استفاده کن.',
           'پاسخ را با مقدمه کوتاه شروع کن و بعد، فقط در صورت نیاز، از تیترهای کوتاه، پاراگراف‌های جدا، فهرست شماره‌دار یا بولت‌دار و جدول استفاده کن.',
           'از تکرار سؤال کاربر، تعارف اضافه، جمله‌های کلیشه‌ای، گزارش فرایند داخلی، برچسب نقش، و توضیح درباره اینکه «مدل» چگونه فکر می‌کند خودداری کن.',
           'برای پاسخ‌های علمی و فنی، ابتدا پاسخ روشن بده و سپس توضیح مرحله‌به‌مرحله، مثال، فرمول یا جدول را فقط وقتی به فهم کمک می‌کند اضافه کن.',
