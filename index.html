@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="224" />
+  <meta name="shayn-build" content="226" />
   <title>شاین</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -88,7 +88,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">224</div>
+        <div id="shaynBuildMarker">226</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -565,8 +565,8 @@ try {
   <script type="module" src="js/shaynCapabilityHardeningCore.js?v=1"></script>
   <script type="module">
     window.ShaynVoiceModuleStatus={assets:'loading',engine:'loading'};
-    import('./js/shaynVoiceEngineCore.js?v=224-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
-    import('./js/shaynLocalVoiceAssets.js?v=224-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
+    import('./js/shaynVoiceEngineCore.js?v=225-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
+    import('./js/shaynLocalVoiceAssets.js?v=225-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
   </script>
   <script type="module" src="js/app.js?v=2255"></script>
   <script type="module" src="js/walletSecurity.js"></script>
@@ -644,6 +644,39 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
         if(out?.ok)add('✅ پخش TTS موفق بود. backend: '+(out.backend||'نامشخص'));
         else add('❌ مشکل پیدا شد در پخش TTS: '+(out?.error||'خطای نامشخص'));
       }catch(e){add('❌ مشکل پیدا شد در پخش TTS: '+(e.message||e));}
+
+      add('📊 گزارش صفر تا صد TTS محلی:');
+      add('0٪ شروع → بررسی هسته و ماژول‌ها');
+      add('25٪ → بررسی Runtime و دسترسی شبکه');
+      add('50٪ → دریافت Runtime و تبدیل به Blob محلی');
+      add('75٪ → اجرای Worker و بارگذاری WASM/API');
+      add('90٪ → دریافت مدل‌های فارسی و ساخت Kokoro');
+      add('100٪ → آماده‌سازی و پخش صدای واقعی');
+      const ks0=window.ShaynKokoroWebTTS?.status?.();
+      if(ks0){
+        add('🧾 نسخه موتور TTS: '+String(ks0.version||'نامشخص'));
+        add('🧾 مدل: '+String(ks0.model||'نامشخص')+' | دقت: '+String(ks0.precision||'نامشخص'));
+        add('🧾 فقط محلی: '+(ks0.localOnly?'بله':'خیر'));
+        add('🧾 مرحله فعلی: '+String(ks0.diagnosticStage||'unknown'));
+        if(ks0.diagnosticDetails&&Object.keys(ks0.diagnosticDetails).length) add('🧾 جزئیات مرحله: '+JSON.stringify(ks0.diagnosticDetails));
+      }
+      add('🧪 نتیجه ماژول: engine='+(window.ShaynVoiceModuleStatus?.engine||'unknown')+' | assets='+(window.ShaynVoiceModuleStatus?.assets||'unknown'));
+      if(window.ShaynVoiceModuleStatus?.engineError) add('❌ خطای engine module: '+window.ShaynVoiceModuleStatus.engineError);
+      if(window.ShaynVoiceModuleStatus?.assetsError) add('❌ خطای assets module: '+window.ShaynVoiceModuleStatus.assetsError);
+      const probeUrls=[
+        'https://raw.githubusercontent.com/willwade/js-tts-wrapper-assets/main/sherpaonnx/tts/vocoder-models/sherpa-onnx-wasm-main-tts.js',
+        'https://raw.githubusercontent.com/willwade/js-tts-wrapper-assets/main/sherpaonnx/tts/vocoder-models/sherpa-onnx-tts.js',
+        'https://huggingface.co/Maximilian228/Geode-TTS-fa/resolve/main/model.int8.onnx?download=true'
+      ];
+      for(const u of probeUrls){
+        const started=Date.now();
+        try{
+          const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),12000);
+          const rr=await fetch(u,{method:'GET',cache:'no-store',mode:'cors',signal:ac.signal,headers:{'Range':'bytes=0-1023'}});
+          clearTimeout(tm);
+          add('🌐 بررسی مستقیم: '+u+' | HTTP '+rr.status+' | نوع '+String(rr.headers.get('content-type')||'نامشخص')+' | زمان '+(Date.now()-started)+'ms');
+        }catch(e){ add('🌐 شکست بررسی مستقیم: '+u+' | '+(e?.name||'Error')+' | '+String(e?.message||e)+' | زمان '+(Date.now()-started)+'ms'); }
+      }
       add('🛠️ آموزش رفع خطای پیدا‌شده:');
       const reportError=String(window.ShaynVoiceDiagnostic?.error||'');
       if(reportError.includes('importScripts')||reportError.includes('Failed to load')){
