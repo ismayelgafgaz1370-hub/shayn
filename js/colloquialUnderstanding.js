@@ -246,6 +246,8 @@ function detectIntent(text, contextText='') {
   if (/^(?:نه[،,]?\s*)?(?:اسمم|نامم|اسم من|نام من)\s+(?:این(?:ه| است| هست)?\s+)?[\u0600-\u06FF]{2,24}\s*$/i.test(canonical)) return { intent:'identity_update', confidence:0.99, candidates:['identity_update','memory_save','statement'] };
   if (/^(?:اسمم|نامم|اسم من|نام من)\s+(?:چیه|چیست|کجاست|یادت هست|یادت مونده|یادت میاد)\s*[؟?]?$/i.test(canonical)) return { intent:'identity_recall', confidence:0.99, candidates:['identity_recall','memory_recall','question'] };
   if (PRICE_SHORTHAND.test(canonical)) return { intent:'live_data', confidence:0.98, candidates:['live_data','question'] };
+  const liveNewsIntent = /(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه)/i.test(canonical);
+  if (liveNewsIntent) return { intent:'search_or_find', confidence:0.98, candidates:['search_or_find','live_web_or_news','question'] };
   const candidates = INTENTS.filter(([,p])=>p.test(canonical)).map(([name])=>name);
   if (candidates.length) {
     const priority = ['memory_save','memory_recall','cancel','clarification','search_or_find','action_request','comparison','live_data','capability_question','explanation','continue_previous'];
