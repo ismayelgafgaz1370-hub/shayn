@@ -2156,7 +2156,7 @@ async function handleUserInput(userInput, options = {}) {
     const semanticRoute = semanticRouter ? await semanticRouter.classify(originalUserInput, understood) : null;
     const semanticWebAllowed =
       explicitWebSearch ||
-      /(?:اخبار|خبرهای?\s+(?:جدید|امروز)|آخرین\s+خبر|آخرین\s+اخبار|اخبار\s+(?:علم|علوم)|خبرهای?\s+(?:علم|علوم)|(?:علم|علوم)\s+(?:چی|چیه)?\s*(?:خبر|اخبار)|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
+      /(?:آخرین\s+(?:خبر|اخبار)|(?:اخبار|خبرهای?)\s+(?:جدید|امروز|ارز|ارزها|اقتصاد|بازار|علم|علوم|فناوری|تکنولوژی|ورزش|ایران|جهان)|(?:ارز|ارزها|اقتصاد|بازار|علم|علوم|فناوری|تکنولوژی|ورزش|ایران|جهان)\s+(?:چی|چیه|چه)\s*(?:خبر|اخبار|میگه|می\s*گه)|جست(?:جو|‌وجو)ی\s+(?:اینترنت|وب))/i.test(originalUserInput);
     if (semanticWebAllowed && (!semanticRoute || semanticRoute.route === 'web_search' || semanticRoute.route === 'search_or_find' || semanticRoute.route === 'live_web_or_news')) {
       renderTitle('در حال جست‌وجوی زنده با موتور مستقل شاین...');
       try {
