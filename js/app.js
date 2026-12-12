@@ -1877,6 +1877,15 @@ async function shaynUnifiedBrainAnswer(userText, webData){
   return 'اطلاعات کافی برای پاسخ مطمئن پیدا نکردم.';
 }
 
+const normalizeShaynResult = (value) => {
+  if (value === null || value === undefined || value === false) return null;
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'object') {
+    return String(value.text ?? value.answer ?? value.content ?? value.output ?? value.response ?? '').trim() || null;
+  }
+  return String(value).trim();
+};
+
 async function handleUserInput(userInput, options = {}) {
   if (!userInput) return;
   renderMessages(userInput, 'user');
@@ -1933,14 +1942,6 @@ async function handleUserInput(userInput, options = {}) {
       throw new Error('هسته شماره یک شاین بارگذاری نشد. ' + detail);
     }
 
-    const normalizeShaynResult = (value) => {
-      if (value === null || value === undefined || value === false) return null;
-      if (typeof value === 'string') return value.trim();
-      if (typeof value === 'object') {
-        return String(value.text ?? value.answer ?? value.content ?? value.output ?? value.response ?? '').trim() || null;
-      }
-      return String(value).trim();
-    };
     // The main core decides whether the request needs memory, live data, search, or another capability.
     let result = normalizeShaynResult(await core.execute({ inputEnvelope, text: originalUserInput }));
 
@@ -1948,7 +1949,6 @@ async function handleUserInput(userInput, options = {}) {
     // هیچ عبارت خاصی مثل «سلام عشقم» هاردکد نشود و مسیر پاسخ واقعی ادامه پیدا کند.
     const isNonFinalShaynResponse = (value) => {
       const text = normalizeShaynResult(value) || '';
-      if (!text) return true;
       if (!text) return true;
       return /^(?:در حال (?:جمع‌بندی|پردازش|بررسی|آماده‌سازی|تلاش برای پاسخ|فراهم کردن).{0,180}|لطفاً صبر کنید|یک لحظه صبر کنید|در حال آماده‌سازی پاسخ)/i.test(text);
     };
