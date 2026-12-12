@@ -1,40 +1,5 @@
 {
-  "build": "488",
-  "verifiedAssetCommit": "65912a91cd300f239e8af39469920618a931e0ce",
-  "generatedFor": "GitHub Pages cache-coherent release 488",
-  "strategy": "GitHub blob SHA + browser SHA-256 + no-store fetch; single service worker registration; network-first versioned assets; replace old caches on activation",
-  "assets": [
-    {
-      "path": "index.html",
-      "blobSha": "56a827472f6837c0aa1002d097c5750c078c48e2"
-    },
-    {
-      "path": "sw.js",
-      "blobSha": "0863c4fc9e1a5af55d14f03abdf26620cec7cbe4"
-    },
-    {
-      "path": "js/app.js",
-      "blobSha": "e284e5b842036dcc14c6edd93a6b2676dc2c7306"
-    },
-    {
-      "path": "js/shaynCoreServices.js",
-      "blobSha": "4c3de0572840b4cb9182027bc1914b98271cba6d"
-    },
-    {
-      "path": "js/shaynRuntimeVerifier.js",
-      "blobSha": "f5b7c8a5034d2a8d53b8a85b00e8ca3d42787832"
-    },
-    {
-      "path": "js/shaynKokoroWebTTS.js",
-      "blobSha": "ff177ceba971c1c210abdf91f53560f87d25e5f8"
-    },
-    {
-      "path": "js/shaynVoiceEngineCore.js",
-      "blobSha": "ab2bda167910aebb455aee4d2fb46a9665f8d9c8"
-    },
-    {
-      "path": "js/shaynLocalVoiceAssets.js",
-      "blobSha": "24f34f065d34bfe51c90bf59c7dcdabb94b73dd9"
-    }
-  ]
+  "build": "489",
+  "release": "source",
+  "assets": []
 }
