@@ -4,7 +4,7 @@ import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.j
 const shaynMemoryCores = shaynMemoryCore;
 const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=495';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js??v=496';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=467';
@@ -2822,13 +2822,23 @@ export class ShaynCore {
     }
     // Persian colloquial typo normalization happens before intent detection, so a small
     // spelling mistake cannot divert a live-news request into the offline/refusal path.
-    const normalizeCommonPersianTypos = (value) => String(value ?? '')
-      .replace(/آخریزن/gu, 'آخرین')
-      .replace(/اخریزن/gu, 'آخرین')
-      .replace(/آخرین\s+اخبار/gu, 'آخرین اخبار')
-      .replace(/می\s*نویسه/gu, 'می‌نویسه')
-      .replace(/مینویسه/gu, 'می‌نویسه')
-      .trim();
+    // Normalize common Persian spelling/spacing mistakes before ANY routing decision.
+    // Keep the user's original text separately; the corrected form is only the working form.
+    const normalizeCommonPersianTypos = (value) => {
+      let text = String(value ?? '').replace(/[\u200c\u200d]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+      const replacements = [
+        [/آخریزن/gu, 'آخرین'], [/اخریزن/gu, 'آخرین'], [/آخریین/gu, 'آخرین'],
+        [/اخبارر/gu, 'اخبار'], [/اخبا‌ر/gu, 'اخبار'],
+        [/می\s*نویسه/gu, 'می‌نویسه'], [/مینویسه/gu, 'می‌نویسه'],
+        [/می\s*خوام/gu, 'می‌خوام'], [/میخوام/gu, 'می‌خوام'],
+        [/می\s*خوای/gu, 'می‌خوای'], [/میخوای/gu, 'می‌خوای'],
+        [/می\s*تونی/gu, 'می‌تونی'], [/میتونی/gu, 'می‌تونی'],
+        [/میشه/gu, 'می‌شه'], [/مي/gu, 'می'],
+        [/اخرین/gu, 'آخرین'], [/اخبار(?:\s+در\s+مورد)/gu, 'اخبار در مورد']
+      ];
+      for (const [pattern, replacement] of replacements) text = text.replace(pattern, replacement);
+      return text;
+    };
     const userText = normalizeCommonPersianTypos(sanitizeShaynText(inputEnvelope?.normalizedText || rawUserText));
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
