@@ -46,10 +46,20 @@ export const shaynLocalChatCore = {
     let connectedMessages = Array.isArray(messages) ? [...messages] : [];
     try {
       const userMessage = [...connectedMessages].reverse().find(m => m?.role === 'user' && String(m?.content || '').trim());
+      const currentYear = new Date().getFullYear();
+      connectedMessages.unshift({
+        role: 'system',
+        content:
+          'سیاست دانش شاین: این مدل نباید برای معرفی توانایی یا پاسخ به کاربر ادعا کند که دانشش در سال 2024 یا هر تاریخ قدیمی دیگری متوقف شده است. ' +
+          'برای واقعیت‌های وابسته به زمان، به‌ویژه اطلاعات 2025 و 2026، اگر شواهد زنده وب در پیام‌ها یا مدار دانش وجود دارد، همان شواهد را مبنا قرار بده و آن را با دانسته‌های داخلی ترکیب کن. ' +
+          'اگر سؤال به اطلاعات روز یا جدید مربوط است، بدون شواهد زنده تاریخ یا جزئیات جدید را حدس نزن. سال جاری سامانه: ' + currentYear + '.'
+      });
       if (userMessage) {
         const circuit = await shaynLocalKnowledgeCircuit.buildContext(String(userMessage.content || ''), { includeAIKnowledge: true });
         if (circuit?.context) {
-          connectedMessages.unshift({ role: 'system', content: 'از مدار دانش محلی متصل به هسته گفت‌وگوی محلی برای زمینه و شواهد استفاده کن.\n\n' + circuit.context });
+          connectedMessages.unshift({ role: 'system', content: 'از مدار دانش محلی متصل به هسته گفت‌وگوی محلی برای زمینه و شواهد استفاده کن.
+
+' + circuit.context });
         }
       }
     } catch (error) {
