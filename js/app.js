@@ -84,7 +84,7 @@ let semanticIntentRouter = null;
 let interfaceInputCore = null;
 const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=279').then(m => m).catch(() => null);
 const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=466').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=467').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
 let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=437').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
@@ -96,7 +96,7 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 2290, retry = false) => {
+const loadShaynCore = async (version = 467, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
