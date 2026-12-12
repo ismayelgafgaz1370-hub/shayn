@@ -1540,6 +1540,26 @@ function solveLocalReasoningTask(reasoningCore, userText = '') {
 
   return null;
 }
+function buildAdaptiveUserStyle(userText = '', conversationContext = '', memoryContext = '') {
+  const text = [conversationContext, memoryContext, userText].filter(Boolean).join('\n').slice(-14000);
+  const style = {
+    formality: /(?:لطفاً|لطفا|خواهشمندم|می‌فرمایید|ممنونم)/iu.test(text) ? 'نسبتاً رسمی' : 'محاوره‌ای',
+    warmth: /(?:عشقم|عزیزم|عشق|❤|❤️|😍|😘|🥰|🌹|جانم)/iu.test(text) ? 'گرم و صمیمی' : 'خنثی و دوستانه',
+    brevity: /(?:فقط|کوتاه|خلاصه|مختصر|یه جمله|یک جمله)/iu.test(userText) ? 'کوتاه' : 'متناسب با نیاز',
+    directness: /(?:مستقیم|رو راست|رک|همین الان|فقط جواب)/iu.test(text) ? 'مستقیم و بی‌حاشیه' : 'طبیعی و مستقیم',
+    emoji: /(?:😀|😃|😄|😁|😂|🤣|😊|😍|😘|🥰|❤|❤️|🌹|🔥|👍|🙏)/u.test(text) ? 'در صورت مناسب بودن، ایموجی کم و طبیعی' : 'بدون ایموجی مگر لازم',
+    detail: /(?:کامل|جزئیات|مفصل|دقیق|ریشه‌ای)/iu.test(userText) ? 'جزئیات بیشتر' : 'متناسب با درخواست'
+  };
+  return [
+    'پروفایل رفتاری تطبیقی کاربر:',
+    'لحن: ' + style.formality + '؛ ' + style.warmth,
+    'طول پاسخ: ' + style.brevity + '؛ جزئیات: ' + style.detail,
+    'شیوه بیان: ' + style.directness + '؛ ایموجی: ' + style.emoji,
+    'این پروفایل از رفتار و ترجیحات همین گفتگو استنباط شده و باید در پاسخ‌های بعدی نرم و تدریجی تنظیم شود.',
+    'با کاربر هم‌لحن شو، اما ناسزا، توهین، تهدید، تبعیض، رفتار خطرناک یا نقض قوانین را تقلید یا تقویت نکن؛ صمیمیت و احترام هم‌زمان حفظ شود.'
+  ].join('\n');
+}
+
 function getPersonalMemoryContext(memoryContext = '') {
   return String(memoryContext).split('\n')
     .filter(line => line.includes('[personal_knowledge]') || line.includes('[learning_correction]'))
@@ -3040,8 +3060,10 @@ export class ShaynCore {
           webDiagnostics ? '=== وضعیت جستجو ===\n'+webDiagnostics : ''
         ].filter(Boolean).join('\n\n');
 
+        const adaptiveUserStyle = buildAdaptiveUserStyle(userText, shortTermConversation, memoryContext);
         const system = [
           'تو مغز اصلی شاین هستی و پاسخ نهایی را خودت تولید می‌کنی.',
+          adaptiveUserStyle,
           ...responsePlan.systemRules,
           'ساختار پیشنهادی پاسخ برای این درخواست: ' + responsePlan.responseShape.join(' ← '),
           'سبک نوشتار باید دقیقاً شبیه یک انسانِ خوش‌برخورد در یک گفت‌وگوی واقعی باشد: طبیعی، گرم، کوتاه و متناسب با لحن کاربر؛ نه شبیه گزارش، مقاله یا پاسخ ماشینی.',
