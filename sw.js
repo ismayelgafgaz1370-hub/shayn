@@ -57,18 +57,20 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const previousCaches = (await caches.keys()).filter(key => key.startsWith('shayn-shell-') && key !== CACHE_NAME);
-    if (previousCaches.length) {
-      const previous = await caches.open(previousCaches.sort().slice(-1)[0]);
-      const stable = await caches.open(STABLE_CACHE);
-      const requests = await previous.keys();
-      await Promise.all(requests.map(async request => {
-        const response = await previous.match(request);
-        if (response) await stable.put(request, response.clone());
-      }));
-    }
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('shayn-shell-') && key !== CACHE_NAME && key !== STABLE_CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key =>
+      (key.startsWith('shayn-shell-') && key !== CACHE_NAME) ||
+      (key.startsWith('shayn-stable-') && key !== STABLE_CACHE)
+    ).map(key => caches.delete(key)));
+    const current = await caches.open(CACHE_NAME);
+    const stable = await caches.open(STABLE_CACHE);
+    await caches.delete(STABLE_CACHE);
+    const freshStable = await caches.open(STABLE_CACHE);
+    const requests = await current.keys();
+    await Promise.all(requests.map(async request => {
+      const response = await current.match(request);
+      if (response) await freshStable.put(request, response.clone());
+    }));
     await self.clients.claim();
   })());
 });
@@ -142,7 +144,18 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.searchParams.has('v')) {
-    event.respondWith(fetch(request, {cache:'no-store'}));
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, {cache:'no-store'});
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match(request)) || Response.error();
+      }
+    })());
     return;
   }
 
