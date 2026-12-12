@@ -1,6 +1,7 @@
 // Shayn Voice Engine Core — strict local-only voice.
 // No browser SpeechSynthesis, cloud TTS, LiveKit, or external voice fallback.
 import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.2';
+import { shaynKnowledgeCore } from './shaynKnowledgeCore.js?v=1.0.0';
 
 let shaynKokoroWebTTS = null;
 let kokoroLoadPromise = null;
@@ -38,7 +39,7 @@ function codeFault(file, symbol, message, stage = 'runtime') {
 async function loadKokoro() {
   if (shaynKokoroWebTTS) return shaynKokoroWebTTS;
   if (!kokoroLoadPromise) {
-    kokoroLoadPromise = import('./shaynKokoroWebTTS.js?v=224-kokoro')
+    kokoroLoadPromise = import('./shaynKokoroWebTTS.js?v=225-kokoro')
       .then((module) => {
         if (!module || !module.shaynKokoroWebTTS) {
           throw new Error('kokoro_export_missing');
@@ -154,8 +155,12 @@ export const shaynVoiceEngineCore = {
   },
 
   capabilities() {
-    return { ...this.status(), voices: shaynLocalVoiceRuntime.voices() };
+    return { ...this.status(), voices: shaynLocalVoiceRuntime.voices(), knowledge: shaynKnowledgeCore.status() };
   },
+
+  knowledge() { return shaynKnowledgeCore; },
+
+  async searchKnowledge(query, options = {}) { return shaynKnowledgeCore.retrieve(query, options); },
 
   getVoices() {
     return shaynLocalVoiceRuntime.voices();
