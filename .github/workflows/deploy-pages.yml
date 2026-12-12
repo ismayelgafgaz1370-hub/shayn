@@ -288,7 +288,7 @@ jobs:
               parser.feed(html.read_text(encoding="utf-8"))
               for ref in parser.refs:
                   parts = urlsplit(ref)
-                  if parts.scheme or ref.startswith(("#", "data:")):
+                  if parts.scheme or parts.netloc or ref.startswith(("#", "data:")):
                       continue
                   target = (html.parent / parts.path).resolve()
                   if parts.path and not target.is_file():
