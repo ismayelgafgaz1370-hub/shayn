@@ -4,7 +4,7 @@ import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.j
 const shaynMemoryCores = shaynMemoryCore;
 const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=494';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=495';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=467';
@@ -2820,7 +2820,16 @@ export class ShaynCore {
         meaningEnvelope: translated.meaningEnvelope || inputEnvelope.meaningEnvelope || null
       };
     }
-    const userText = sanitizeShaynText(inputEnvelope?.normalizedText || rawUserText);
+    // Persian colloquial typo normalization happens before intent detection, so a small
+    // spelling mistake cannot divert a live-news request into the offline/refusal path.
+    const normalizeCommonPersianTypos = (value) => String(value ?? '')
+      .replace(/آخریزن/gu, 'آخرین')
+      .replace(/اخریزن/gu, 'آخرین')
+      .replace(/آخرین\s+اخبار/gu, 'آخرین اخبار')
+      .replace(/می\s*نویسه/gu, 'می‌نویسه')
+      .replace(/مینویسه/gu, 'می‌نویسه')
+      .trim();
+    const userText = normalizeCommonPersianTypos(sanitizeShaynText(inputEnvelope?.normalizedText || rawUserText));
     const semanticInstruction = String(inputEnvelope?.semanticInstruction || '').trim();
     if (!userText) return null;
 
@@ -2829,8 +2838,8 @@ export class ShaynCore {
     // This keeps ordinary conversation responsive while leaving substantive requests
     // on the full Core #1 pipeline.
     const fastChat = userText.trim().replace(/[؟?!.،]+$/g, '').trim();
-    if (/^(?:سلام|درود|های|هلو|hello|hi)$/iu.test(fastChat)) return 'سلام! 😊 در خدمتم، بگو ببینم چی کار می‌خوای انجام بدیم.';
-    if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه)$/iu.test(fastChat)) return 'آره عشقم، خوبم 😊 تو چطوری؟';
+    if (/^(?:سلام|درود|های|هلو|hello|hi)$/iu.test(fastChat)) return 'در خدمتم عشقم 😊 بگو ببینم چی کار می‌خوای انجام بدیم.';
+    if (/^(?:خوبی|خوبی شاین|حالت چطوره|حالت خوبه|سلامتی(?:s+ازs+تو)?(?:s+چهs+خبر)?)$/iu.test(fastChat)) return 'مرسی عشقم، خوبم 😊 از تو چه خبر؟';
     if (/^(?:چیکار میکنی|چه کار میکنی|داری چیکار میکنی|الان چیکار میکنی|مشغول چیکار(?:ی|ی؟))$/iu.test(fastChat)) return 'اینجام و حواسم بهت هست 😊 بگو چی می‌خوای باهم انجام بدیم.';
     if (/^(?:چه خبر|خبری هست)$/iu.test(fastChat)) return 'همه‌چی آماده‌ست 😊 بگو ببینم سراغ چی بریم.';
 
