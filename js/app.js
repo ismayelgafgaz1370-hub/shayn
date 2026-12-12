@@ -13,14 +13,14 @@ if ('serviceWorker' in navigator) {
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
         }
-        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=491', { updateViaCache: 'none' });
+        const registration = await navigator.serviceWorker.register('/shayn/sw.js?v=492', { updateViaCache: 'none' });
         await registration.update().catch(() => {});
         if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       } catch (_) {}
     })();
   });
 }
-let shaynChartRendererReady = import('./shaynChartRenderer.js?v=491').then(m=>m).catch(()=>null);
+let shaynChartRendererReady = import('./shaynChartRenderer.js?v=492').then(m=>m).catch(()=>null);
 let llmRouter = null;
 let shaynLocalChatCore = null;
 let shaynCognitiveOrchestrator = null;
@@ -30,13 +30,13 @@ let shayn98ReasoningCore = null;
 let shaynHumanConceptualCore = null;
 let shayn98KnowledgeCore = null;
 let shaynUniversalKnowledgeCore = null;
-const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=491').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
+const shaynUniversalKnowledgeReady = import('./shaynUniversalKnowledgeCore.js?v=492').then(m=>{ shaynUniversalKnowledgeCore=m.shaynUniversalKnowledgeCore; window.shaynUniversalKnowledgeCore=shaynUniversalKnowledgeCore; return shaynUniversalKnowledgeCore; }).catch(()=>null);
 let shaynSpiderArchitecture = null;
 let shaynFrontierCapabilityLayer = null;
 let shaynIndependentSearchCore = null;
 let shaynFiveStarCapabilityCore = null;
-const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=491').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
-const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=491').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
+const shaynFiveStarCapabilityReady = import('./shaynFiveStarCapabilityCore.js?v=492').then(m=>{ shaynFiveStarCapabilityCore=m.shaynFiveStarCapabilityCore; return shaynFiveStarCapabilityCore; }).catch(()=>null);
+const shaynIndependentSearchReady = import('./shaynIndependentSearchCore.js?v=492').then(m=>{ shaynIndependentSearchCore=m.shaynIndependentSearchCore; window.shaynIndependentSearchCore=shaynIndependentSearchCore; return shaynIndependentSearchCore; }).catch(err=>{ window.shaynIndependentSearchLoadError=err; window.shaynIndependentSearchLoadDiagnostics={name:err?.name||'Error',message:String(err?.message||err),stack:String(err?.stack||''),file:'js/shaynIndependentSearchCore.js',stage:'ES module import / JavaScript parser'}; throw err; });
 
 // The visible test marker is the release number in index.html, never a module/cache version.
 function syncBuildMarkerToRelease(){
@@ -51,45 +51,45 @@ window.addEventListener('DOMContentLoaded', syncBuildMarkerToRelease);
 
 
 
-const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=491').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
-const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=491').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
-const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=491').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
-const shaynHumanConceptualReady = import('./shaynHumanConceptualCore.js?v=491').then(m=>{ shaynHumanConceptualCore=m.shaynHumanConceptualCore; window.shaynHumanConceptualCore=shaynHumanConceptualCore; return shaynHumanConceptualCore; }).catch(()=>null);
-const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=491').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
-const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=491').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
-const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=491').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
-const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=491').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=491')
+const shaynFrontierCapabilityReady = import('./shaynFrontierCapabilityLayer.js?v=492').then(m=>{ shaynFrontierCapabilityLayer=m.shaynFrontierCapabilityLayer; return shaynFrontierCapabilityLayer; }).catch(()=>null);
+const shaynSpiderArchitectureReady = import('./shaynSpiderArchitecture.js?v=492').then(m=>{ shaynSpiderArchitecture=m.shaynSpiderArchitecture; return shaynSpiderArchitecture; }).catch(()=>null);
+const shayn98KnowledgeReady = import('./shayn98KnowledgeCore.js?v=492').then(m=>{ shayn98KnowledgeCore=m.shayn98KnowledgeCore; return shayn98KnowledgeCore; }).catch(()=>null);
+const shaynHumanConceptualReady = import('./shaynHumanConceptualCore.js?v=492').then(m=>{ shaynHumanConceptualCore=m.shaynHumanConceptualCore; window.shaynHumanConceptualCore=shaynHumanConceptualCore; return shaynHumanConceptualCore; }).catch(()=>null);
+const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=492').then(m=>{ shayn98ReasoningCore=m.shayn98ReasoningCore; return shayn98ReasoningCore; }).catch(()=>null);
+const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=492').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
+const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=492').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
+const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=492').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=492')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
 // Agent routing is temporarily isolated from the user/Shayn path.
 let multiAgentOrchestrator = null;
-const voicePipelineReady = import('./voicePipeline.js?v=491').then(m => m.shaynVoicePipeline || null).catch(() => null);
-const llmRouterReady = import('./llmRouter.js?v=491')
+const voicePipelineReady = import('./voicePipeline.js?v=492').then(m => m.shaynVoicePipeline || null).catch(() => null);
+const llmRouterReady = import('./llmRouter.js?v=492')
   .then((module) => { llmRouter = module.llmRouter; return llmRouter; })
   .catch((error) => { console.error('LLM Router failed to load:', error); return null; });
-const proxyPoolReady = import('./proxyPool.js?v=491').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
+const proxyPoolReady = import('./proxyPool.js?v=492').then(module => { shaynProxyPool = module.shaynProxyPool; return shaynProxyPool; }).catch(() => null);
 const multiAgentOrchestratorReady = Promise.resolve(null);
 let shaynLocalIntelligence = null;
-const localIntelligenceReady = import('./localIntelligenceCore.js?v=491')
+const localIntelligenceReady = import('./localIntelligenceCore.js?v=492')
   .then((module) => { shaynLocalIntelligence = module.localIntelligenceCore; return shaynLocalIntelligence; })
   .catch((error) => { console.warn('Local intelligence unavailable; chat continues:', error); return null; });
 let semanticIntentRouter = null;
 let interfaceInputCore = null;
-const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=491').then(m => m).catch(() => null);
-const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=491').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=491').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
-const semanticIntentRouterReady = import('./intentRouter.js?v=491').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
+const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=492').then(m => m).catch(() => null);
+const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=492').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=492').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const semanticIntentRouterReady = import('./intentRouter.js?v=492').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=491').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
-let memoryManagerReady = import('./memoryManager.js?v=491')
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=492').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let memoryManagerReady = import('./memoryManager.js?v=492')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
 // Agent transports are temporarily disabled; local Shayn paths remain available.
 let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
-let visionAgentReady = import('./visionAgent.js?v=491').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
+let visionAgentReady = import('./visionAgent.js?v=492').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
 const SHAYN_RUNTIME_VERSION = new URL(import.meta.url).searchParams.get('v') || document.querySelector('meta[name="shayn-build"]')?.content || 'dev';
 const loadShaynCore = async (version = SHAYN_RUNTIME_VERSION, retry = false) => {
@@ -975,6 +975,17 @@ function bind(element, eventName, handler) {
       notify(error?.message || 'اجرای این فرمان ناموفق بود.', true);
     }
   });
+}
+
+function stripUnwantedGreeting(message, userInput = '') {
+  const source = String(message ?? '');
+  const request = String(userInput ?? '').trim().replace(/[؟?!.،]+$/g, '').trim();
+  if (/^(?:سلام|درود|های|هلو|hello|hi)(?:\\s|[!،,؛:：-]|$)/iu.test(request)) return source;
+  const cleaned = source
+    .replace(/^\\s*(?:(?:سلام|درود|های|هلو)\\s*(?:[!،,،؛:：-]+)?\\s*)+/iu, '')
+    .replace(/^\\s*(?:hello|hi)\\s*(?:[!,.?;:：-]+)?\\s*/i, '')
+    .trim();
+  return cleaned || source;
 }
 
 function normalizeAssistantText(message) {
@@ -2041,7 +2052,7 @@ async function handleUserInput(userInput, options = {}) {
           : String(result))
       : result;
     const reply = typeof outputText === 'string'
-      ? normalizeAssistantText(await translateSearchReply(outputText))
+      ? stripUnwantedGreeting(normalizeAssistantText(await translateSearchReply(outputText)), originalUserInput)
       : outputText;
     renderMessages(reply, 'agent');
     if (core?.rememberConversation) {
