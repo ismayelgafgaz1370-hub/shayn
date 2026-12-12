@@ -4,47 +4,58 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="487" />
+  <meta name="shayn-build" content="488" />
   <title>شاین</title>
-  <link rel="icon" type="image/png" sizes="96x96" href="assets/shayn-icon.png?v=240" />
-  <link rel="apple-touch-icon" href="assets/shayn-icon.png?v=240" />
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/shayn-icon.png?v=488" />
+  <link rel="apple-touch-icon" href="assets/shayn-icon.png?v=488" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=487" />
+  <link rel="stylesheet" href="styles.css?v=488" />
   <script>
-    // Force stale browser/service-worker caches to stop masking a newer Shayn build.
-    (async()=>{try{
-      const build = document.querySelector('meta[name="shayn-build"]')?.content || '';
-      const key = 'shayn-last-build';
-      const previous = sessionStorage.getItem(key);
-      if (previous !== build) {
-        sessionStorage.setItem(key, build);
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.filter(k=>k.startsWith('shayn-shell-') || k.startsWith('shayn-stable-')).map(k=>caches.delete(k)));
-        }
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          for (const reg of regs) {
-            if ((reg.scope||'').includes('/shayn/')) {
-              try { await reg.update(); } catch (_) {}
-              if (reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
-            }
-          }
-        }
-        // One controlled reload makes the new HTML/CSS/JS set replace any stale page instance.
-        const reloadKey = 'shayn-build-reloaded-' + build;
-        if (!sessionStorage.getItem(reloadKey)) {
-          sessionStorage.setItem(reloadKey, '1');
-          location.reload();
-          return;
-        }
+  /* One release/cache policy: unregister the legacy worker, clear only Shayn caches,
+     and perform at most one clean reload for each published build. */
+  (async () => {
+    const build = document.querySelector('meta[name="shayn-build"]')?.content || '488';
+    const reloadKey = 'shayn-clean-reload-' + build;
+    const oldBuild = sessionStorage.getItem('shayn-client-build');
+    const isNewBuild = oldBuild !== build;
+    let hadController = !!navigator.serviceWorker?.controller;
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.filter(reg =>
+          (reg.scope || '').includes('/shayn/') ||
+          (reg.active?.scriptURL || reg.waiting?.scriptURL || '').includes('/shayn/sw.js')
+        ).map(reg => reg.unregister()));
       }
-    }catch(_) {}}
-    )();
-  </script>
-  <script src="js/shaynRuntimeVerifier.js?v=239" defer></script>
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key =>
+          key.startsWith('shayn-shell-') ||
+          key.startsWith('shayn-stable-') ||
+          key.startsWith('shayn-recovery-control-')
+        ).map(key => caches.delete(key)));
+      }
+    } catch (error) {
+      console.warn('[Shayn release] cache cleanup:', error);
+    }
+    sessionStorage.setItem('shayn-client-build', build);
+    if ((isNewBuild || hadController) && !sessionStorage.getItem(reloadKey)) {
+      sessionStorage.setItem(reloadKey, '1');
+      const url = new URL(location.href);
+      url.searchParams.set('__shayn_refresh', build);
+      location.replace(url.href);
+      return;
+    }
+    if (new URL(location.href).searchParams.has('__shayn_refresh')) {
+      const url = new URL(location.href);
+      url.searchParams.delete('__shayn_refresh');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  })();
+</script>
+  <script src="js/shaynRuntimeVerifier.js?v=488" defer></script>
 </head>
 <body>
   <div class="app" id="app">
@@ -103,7 +114,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">487</div>
+        <div id="shaynBuildMarker">488</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -551,40 +562,25 @@
     </div>
   </div>
 
-  <script>
-/* Shayn hard SW bypass v241 */
-try {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations().then(regs => {
-      regs.forEach(reg => {
-        const u = (reg.active && reg.active.scriptURL) || (reg.waiting && reg.waiting.scriptURL) || (reg.installing && reg.installing.scriptURL) || '';
-        if (u.indexOf('/shayn/') !== -1) reg.unregister();
-      });
-    }).catch(()=>{});
-  }
-  if ('caches' in window) {
-    caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(()=>{});
-  }
-} catch (_) {}
-</script>
-<script src="js/secrets.js"></script>
-  <script src="js/recoveryManager.js"></script>
-  <script src="js/codeRepository.js"></script>
-<script src="js/selfModifier.js"></script>
-  <script type="module" src="js/hybridBridge.js"></script>
-  <script src="js/shaynAvatar.js"></script>
-  <script type="module" src="js/shaynAndroidBridge.js?v=1"></script>
-<script type="module" src="js/shaynMultilingualCore.js?v=2"></script>
-<script type="module" src="js/shaynCommerceCore.js?v=1"></script>
-  <script type="module" src="js/shaynDeviceToolRegistry.js?v=2"></script>
-  <script type="module" src="js/shaynCapabilityHardeningCore.js?v=1"></script>
+  <!-- Legacy Service Worker cleanup is handled once in the head release bootstrap. -->
+<script src="js/secrets.js?v=488"></script>
+  <script src="js/recoveryManager.js?v=488"></script>
+  <script src="js/codeRepository.js?v=488"></script>
+<script src="js/selfModifier.js?v=488"></script>
+  <script type="module" src="js/hybridBridge.js?v=488"></script>
+  <script src="js/shaynAvatar.js?v=488"></script>
+  <script type="module" src="js/shaynAndroidBridge.js?v=488"></script>
+<script type="module" src="js/shaynMultilingualCore.js?v=488"></script>
+<script type="module" src="js/shaynCommerceCore.js?v=488"></script>
+  <script type="module" src="js/shaynDeviceToolRegistry.js?v=488"></script>
+  <script type="module" src="js/shaynCapabilityHardeningCore.js?v=488"></script>
   <script type="module">
     window.ShaynVoiceModuleStatus={assets:'loading',engine:'loading'};
     import('./js/shaynVoiceEngineCore.js?v=239-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
     import('./js/shaynLocalVoiceAssets.js?v=239-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
   </script>
-  <script type="module" src="js/app.js?v=487"></script>
-  <script type="module" src="js/walletSecurity.js"></script>
+  <script type="module" src="js/app.js?v=488"></script>
+  <script type="module" src="js/walletSecurity.js?v=488"></script>
 <script>
   try {
     const p = new URLSearchParams(location.search);
