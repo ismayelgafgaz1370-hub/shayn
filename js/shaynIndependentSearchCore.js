@@ -230,10 +230,7 @@ function newsTopicMatch(row,q){
  const sourceText=String(row?.source||'').toLocaleLowerCase()+' '+String(row?.url||'').toLocaleLowerCase();
  const iranTopic=/ایران|iran|ایرانی/i.test(s);
  const iranNewsSource=/irna|isna|mehr news|khabaronline|farsnews|tasnim|irinn|irna\.ir|isna\.ir|mehrnews\.com|khabaronline\.ir/i.test(sourceText);
- const scienceTopic=/علم|علوم|science|scientific|دانش/i.test(s);
- const scienceNewsSource=/(?:science news|science\.org|sciencedaily|nature|scientific american|new scientist|nasa science)/i.test(sourceText);
  if(iranTopic&&iranNewsSource)return true;
- if(scienceTopic&&scienceNewsSource)return true;
  const crypto=/ارز دیجیتال|رمزارز|رمز ارز|cryptocurrency|crypto|bitcoin|بیت.?کوین|ethereum|اتریوم|تتر|stablecoin|بلاک.?چین/i.test(s);
  const text=cleanNewsText([row.title,row.description,row.content].join(' ')).toLocaleLowerCase();
  const specific=tokens(text),wanted=new Set(newsTopicTokens(q));
@@ -254,13 +251,13 @@ function isCorruptNewsRow(row){
  if(/(?:Ã.|Â.|â€|ðŸ|ï¿½)/.test(visible))return true;
  return false;
 }
-function isNewsSource(row){const s=String(row?.source||'');return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Reuters|Associated Press|Google News RSS|Direct News Feeds|Science News|Science|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block|ScienceDaily|Nature|Scientific American|New Scientist|NASA Science)$/i.test(s)||/\b(?:Reuters|Associated Press|BBC|TechCrunch|The Verge|Ars Technica|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block|ScienceDaily|Nature|Scientific American|New Scientist|NASA)\b/i.test(s+' '+String(row?.url||''));}
+function isNewsSource(row){const s=String(row?.source||'');return /^(GDELT|IRNA|ISNA|Mehr News|Khabaronline|TechCrunch|Ars Technica|The Verge|BBC Technology|Reuters|Associated Press|Google News RSS|Direct News Feeds|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block|ScienceDaily|Nature|Scientific American|New Scientist|NASA Science)$/i.test(s)||/\b(?:Reuters|Associated Press|BBC|TechCrunch|The Verge|Ars Technica|CoinDesk|Cointelegraph|Decrypt|Blockworks|Bitcoin Magazine|The Block|ScienceDaily|Nature|Scientific American|New Scientist|NASA)\b/i.test(s+' '+String(row?.url||''));}
 async function directRssViaPublicGateway(url,source,n=20){return fetchRssFeed(url,source,n)}
 async function directNewsSources(q,n){
  const feeds=[
  ['IRNA','https://www.irna.ir/rss'],['ISNA','https://www.isna.ir/rss'],['Mehr News','https://www.mehrnews.com/rss'],['Khabaronline','https://www.khabaronline.ir/rss'],
  ['TechCrunch','https://techcrunch.com/feed/'],['Ars Technica','https://feeds.arstechnica.com/arstechnica/index'],['The Verge','https://www.theverge.com/rss/index.xml'],['BBC Technology','https://feeds.bbci.co.uk/news/technology/rss.xml'],
- ['Science News','https://www.sciencenews.org/feed'],['Science','https://www.science.org/rss/news_current.xml'],['ScienceDaily','https://www.sciencedaily.com/rss/all.xml'],['Nature','https://www.nature.com/nature.rss'],['Scientific American','https://rss.sciam.com/ScientificAmerican-Global'],['New Scientist','https://www.newscientist.com/feed/home/'],['NASA Science','https://science.nasa.gov/feed/'],
+ ['ScienceDaily','https://www.sciencedaily.com/rss/all.xml'],['Nature','https://www.nature.com/nature.rss'],['Scientific American','https://rss.sciam.com/ScientificAmerican-Global'],['New Scientist','https://www.newscientist.com/feed/home/'],['NASA Science','https://science.nasa.gov/feed/'],
  ['CoinDesk','https://www.coindesk.com/arc/outboundfeeds/rss/'],['Cointelegraph','https://cointelegraph.com/rss'],['Decrypt','https://decrypt.co/feed'],['Blockworks','https://blockworks.co/feed'],['Bitcoin Magazine','https://bitcoinmagazine.com/.rss/full/'],['The Block','https://www.theblock.co/rss.xml']
  ];
  const settled=await Promise.allSettled(feeds.map(async([name,url])=>fetchRssFeed(url,name,Math.max(25,n))));
