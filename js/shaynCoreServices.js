@@ -654,7 +654,7 @@ export class LiveDataRouter {
             const priceCandidates = [];
             for (const row of candidates) {
               const haystack = String((row?.title || '') + ' ' + (row?.content || ''));
-              const matches = haystack.match(/(?:دلار(?:s+آزاد)?|USD)[^0-9]{0,100}([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})/i);
+              const matches = haystack.match(/(?:دلار(?:\s+آزاد)?|USD)[^0-9]{0,100}([0-9]{2,3}(?:[٬,،][0-9]{3})+|[0-9]{5,})/i);
               if (!matches) continue;
               const n = Number(String(matches[1]).replace(/[٬,،]/g, ''));
               if (Number.isFinite(n) && n >= 100000 && n <= 1000000) {
