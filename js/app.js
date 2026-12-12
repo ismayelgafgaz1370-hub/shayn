@@ -84,10 +84,10 @@ let semanticIntentRouter = null;
 let interfaceInputCore = null;
 const shaynMemoryLearningReady = import('./shaynMemoryLearningCores.js?v=279').then(m => m).catch(() => null);
 const shaynArchiveMemoryReady = import('./shaynArchiveMemoryCore.js?v=279').then(m => m.shaynArchiveMemoryCore || null).catch(() => null);
-const interfaceInputCoreReady = import('./interfaceInputCore.js?v=467').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
+const interfaceInputCoreReady = import('./interfaceInputCore.js?v=471').then(m => { interfaceInputCore = m.interfaceInputCore; return interfaceInputCore; }).catch(() => null);
 const semanticIntentRouterReady = import('./intentRouter.js?v=279').then(m => { semanticIntentRouter = m.semanticIntentRouter; return semanticIntentRouter; }).catch(() => null);
 let shaynServices = null;
-let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=469').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
+let colloquialUnderstandingReady = import('./colloquialUnderstanding.js?v=471').then(m=>m.colloquialUnderstanding||null).catch(()=>null);
 let memoryManagerReady = import('./memoryManager.js?v=279')
   .then((module) => module.memoryManager || null)
   .catch((error) => { console.error('Direct memory manager failed to load:', error); return null; });
@@ -96,7 +96,7 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 469, retry = false) => {
+const loadShaynCore = async (version = 471, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
