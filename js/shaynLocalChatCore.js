@@ -57,9 +57,7 @@ export const shaynLocalChatCore = {
       if (userMessage) {
         const circuit = await shaynLocalKnowledgeCircuit.buildContext(String(userMessage.content || ''), { includeAIKnowledge: true });
         if (circuit?.context) {
-          connectedMessages.unshift({ role: 'system', content: 'از مدار دانش محلی متصل به هسته گفت‌وگوی محلی برای زمینه و شواهد استفاده کن.
-
-' + circuit.context });
+          connectedMessages.unshift({ role: 'system', content: 'از مدار دانش محلی متصل به هسته گفت‌وگوی محلی برای زمینه و شواهد استفاده کن.\\n\\n' + circuit.context });
         }
       }
     } catch (error) {
