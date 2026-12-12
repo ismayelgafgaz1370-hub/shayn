@@ -1,8 +1,8 @@
-const CACHE_NAME = 'shayn-shell-v481';
-const STABLE_CACHE = 'shayn-stable-v481';
+const CACHE_NAME = 'shayn-shell-v488';
+const STABLE_CACHE = 'shayn-stable-v488';
 const CONTROL_CACHE = 'shayn-recovery-control-v1';
 const BASE = new URL('./', self.location);
-const cacheUrl = (file) => new URL(file + '?v=481', BASE).href;
+const cacheUrl = (file) => new URL(file + '??v=488', BASE).href;
 
 const SHELL_FILES = [
   'index.html',
@@ -144,7 +144,9 @@ self.addEventListener('fetch', event => {
   if (url.searchParams.has('v')) {
     event.respondWith(fetch(request, {cache:'no-store'}));
     return;
-  }\n\n  if (request.mode === 'navigate') {
+  }
+
+  if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const control = await caches.open(CONTROL_CACHE);
       const rollback = self.rollbackMode || !!(await control.match(new Request('https://shayn.local/recovery-mode')));
