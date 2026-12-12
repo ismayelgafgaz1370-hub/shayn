@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#212121" />
-  <meta name="shayn-build" content="488" />
+  <meta name="shayn-build" content="489" />
   <title>شاین</title>
-  <link rel="icon" type="image/png" sizes="96x96" href="assets/shayn-icon.png?v=488" />
-  <link rel="apple-touch-icon" href="assets/shayn-icon.png?v=488" />
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/shayn-icon.png?v=489" />
+  <link rel="apple-touch-icon" href="assets/shayn-icon.png?v=489" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=488" />
+  <link rel="stylesheet" href="styles.css?v=489" />
   
-  <script src="js/shaynRuntimeVerifier.js?v=488" defer></script>
+  <script src="js/shaynRuntimeVerifier.js?v=489" defer></script>
 </head>
 <body>
   <div class="app" id="app">
@@ -72,7 +72,7 @@
           
         </button>
         <div class="topbar__title" id="topbarTitle">گفتگوی جدید</div>
-        <div id="shaynBuildMarker">488</div>
+        <div id="shaynBuildMarker">489</div>
         <div class="shayn-datetime" id="shaynDateTime" aria-label="تاریخ و ساعت شاین" title="تاریخ و ساعت فعلی دستگاه"></div>
         <div class="proxy-quick" id="proxyQuick" hidden>
           <div class="proxy-quick__title">پروکسی شاین</div>
@@ -521,24 +521,24 @@
   </div>
 
   
-<script src="js/secrets.js?v=488"></script>
-  <script src="js/recoveryManager.js?v=488"></script>
-  <script src="js/codeRepository.js?v=488"></script>
-<script src="js/selfModifier.js?v=488"></script>
-  <script type="module" src="js/hybridBridge.js?v=488"></script>
-  <script src="js/shaynAvatar.js?v=488"></script>
-  <script type="module" src="js/shaynAndroidBridge.js?v=488"></script>
-<script type="module" src="js/shaynMultilingualCore.js?v=488"></script>
-<script type="module" src="js/shaynCommerceCore.js?v=488"></script>
-  <script type="module" src="js/shaynDeviceToolRegistry.js?v=488"></script>
-  <script type="module" src="js/shaynCapabilityHardeningCore.js?v=488"></script>
+<script src="js/secrets.js?v=489"></script>
+  <script src="js/recoveryManager.js?v=489"></script>
+  <script src="js/codeRepository.js?v=489"></script>
+<script src="js/selfModifier.js?v=489"></script>
+  <script type="module" src="js/hybridBridge.js?v=489"></script>
+  <script src="js/shaynAvatar.js?v=489"></script>
+  <script type="module" src="js/shaynAndroidBridge.js?v=489"></script>
+<script type="module" src="js/shaynMultilingualCore.js?v=489"></script>
+<script type="module" src="js/shaynCommerceCore.js?v=489"></script>
+  <script type="module" src="js/shaynDeviceToolRegistry.js?v=489"></script>
+  <script type="module" src="js/shaynCapabilityHardeningCore.js?v=489"></script>
   <script type="module">
     window.ShaynVoiceModuleStatus={assets:'loading',engine:'loading'};
-    import('./js/shaynVoiceEngineCore.js?v=239-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
-    import('./js/shaynLocalVoiceAssets.js?v=239-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
+    import('./js/shaynVoiceEngineCore.js?v=489-engine').then(()=>{window.ShaynVoiceModuleStatus.engine='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.engine='error';window.ShaynVoiceModuleStatus.engineError=String(e?.message||e);window.ShaynVoiceModuleError=window.ShaynVoiceModuleStatus.engineError;});
+    import('./js/shaynLocalVoiceAssets.js?v=489-assets').then(()=>{window.ShaynVoiceModuleStatus.assets='loaded';}).catch(e=>{window.ShaynVoiceModuleStatus.assets='error';window.ShaynVoiceModuleStatus.assetsError=String(e?.message||e);});
   </script>
-  <script type="module" src="js/app.js?v=488"></script>
-  <script type="module" src="js/walletSecurity.js?v=488"></script>
+  <script type="module" src="js/app.js?v=489"></script>
+  <script type="module" src="js/walletSecurity.js?v=489"></script>
 <script>
   try {
     const p = new URLSearchParams(location.search);
@@ -557,7 +557,7 @@ if(new URLSearchParams(location.search).get('diagnoseVoice')==='1' || new URLSea
       if(!engine){
         add('🧪 تست بارگذاری مستقیم هسته صوتی — 208');
         try{
-          await import('./js/shaynVoiceEngineCore.js?v=208-direct');
+          await import('./js/shaynVoiceEngineCore.js?v=489-direct');
           engine=window.ShaynVoiceEngineCore;
         }catch(e){
           window.ShaynVoiceModuleError={file:'js/shaynVoiceEngineCore.js',error:String(e?.message||e)};
