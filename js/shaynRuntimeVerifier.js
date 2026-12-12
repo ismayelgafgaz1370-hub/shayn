@@ -31,7 +31,7 @@
     for(const asset of (manifest.assets||[])) await checkAsset(asset);
     const failed=state.checks.filter(x=>!x.ok);
     state.status=failed.length?'mismatch':'verified';
-    state.error=failed.length?('SHA-256 mismatch: '+failed.map(x=>x.path).join(', ')):null;
+    state.error=failed.length?('GitHub blob mismatch: '+failed.map(x=>x.path).join(', ')):null;
     window.ShaynRuntimeVerification=state;
     window.dispatchEvent(new CustomEvent('shayn:runtime-verified',{detail:state}));
     if(failed.length) console.error('[ShaynRuntime] VERSION MISMATCH',state);
