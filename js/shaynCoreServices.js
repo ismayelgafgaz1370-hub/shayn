@@ -1302,7 +1302,7 @@ export function isLiveInformationQuestion(text) {
   const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی|الان)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر)\s*(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)\s*(?:به|to)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)/i;
   const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
   const weather = /(?:آب[‌ ]?و[‌ ]?هوای|هوای|دما|درجه هوا|بارش|وضعیت هوا).{0,35}(?:امروز|الان|فردا|این هفته|فعلی|چطوره|چگونه است|چند درجه)?|(?:امروز|الان|فردا).{0,25}(?:هوا|باران|برف|دما)/i;
-  const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i;
+  const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه))/i;
   const sports = /(?:نتیجه بازی|نتیجه مسابقه|بازی امروز|بازی امشب|جدول لیگ|جدول رده[‌ ]?بندی|نتیجه زنده|بازی چند چند|چند چند شد)/i;
   const live = /(?:الان|همین الان|در حال حاضر|لحظه[‌ ]?ای|امروز|امشب|این هفته).{0,30}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|دلار|ارز|طلا|سکه|بیت ?کوین|بورس)|(?:قیمت|نرخ).{0,35}(?:طلا|سکه|بیت ?کوین|اتریوم|سولانا|sol|بورس|سهام).{0,20}(?:چنده|چقدر|امروز|الان|فعلی)?/i;
   return currency.test(value) || currentPrice.test(value) || weather.test(value) || news.test(value) || sports.test(value) || live.test(value);
@@ -2848,6 +2848,32 @@ export class ShaynCore {
       if (shortTermContext) {
         memoryContext = '=== حافظه کوتاه‌مدت گفتگو ===\n' + shortTermContext + '\n\n' + memoryContext;
       }
+      // ادامهٔ مستقیم یک درخواست زنده: «آره/بله/اوکی» نباید دوباره به چت عمومی برگردد.
+      // اگر نوبت قبلی شاین برای دریافت خبر/اطلاعات از اینترنت تأیید خواسته بود،
+      // درخواست قبلی کاربر را به‌عنوان مأموریت زندهٔ ادامه‌دار نگه می‌داریم.
+      const liveFollowUp = /^(?:آره|اره|بله|بلی|اوکی|باشه|حتماً|حتما|آره بگو|بگو|ادامه بده)\s*[.!؟?]*$/iu.test(userText) &&
+        /(?:اینترنت|وب|خبر|اخبار|آخرین اخبار|اخبار علمی|اخبار علم|جست(?:جو|‌وجو)|می‌خوای|می‌خوایم|دریافت کنم|دریافت کنیم)/iu.test(shortTermContext || '');
+      if (liveFollowUp) {
+        const previousUser = String(shortTermContext || '')
+          .split(/\n+/)
+          .filter(line => /(?:کاربر|user)\s*[:：-]/iu.test(line))
+          .map(line => line.replace(/^(?:کاربر|user)\s*[:：-]\s*/iu, '').trim())
+          .filter(Boolean)
+          .slice(-2)
+          .find(text => !/^(?:آره|اره|بله|بلی|اوکی|باشه|حتماً|حتما|بگو|ادامه بده)\s*[.!؟?]*$/iu.test(text));
+        if (previousUser) {
+          inputEnvelope = {
+            ...inputEnvelope,
+            originalText: previousUser,
+            normalizedText: previousUser,
+            canonicalText: previousUser,
+            intent: 'live_web_or_news',
+            colloquialIntent: 'live_web_or_news',
+            isLiveRequest: true,
+            semanticInstruction: [inputEnvelope.semanticInstruction, 'ادامهٔ درخواست زندهٔ قبلی؛ همان موضوع را از اینترنت بررسی کن.'].filter(Boolean).join('\n')
+          };
+        }
+      }
     } catch (shortTermError) {
       console.warn('Shayn short-term context retrieval skipped:', shortTermError?.message || shortTermError);
     }
@@ -2873,7 +2899,14 @@ export class ShaynCore {
     if (earlyCorrections.length) {
       memoryContext += '\nاصلاحات یادگرفته‌شده مرتبط:\n' + earlyCorrections.map(x => '- اصلاح: ' + x.correctedText).join('\n');
     }
-    const requiresLiveData = isLiveInformationQuestion(userText) || /(?:آخرین|جدیدترین|خبر|اخبار|خبرهای|چه خبر|سرتیتر|headline|headlines|news|breaking|latest)\b/i.test(userText);
+    const envelopeLiveIntent = inputEnvelope?.isLiveRequest === true ||
+      ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.intent || '')) ||
+      ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.colloquialIntent || ''));
+    const directLiveNewsIntent = /(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه)/i.test(userText);
+    const requiresLiveData = envelopeLiveIntent ||
+      isLiveInformationQuestion(userText) ||
+      directLiveNewsIntent ||
+      /(?:آخرین|جدیدترین|خبر|اخبار|خبرهای|چه خبر|سرتیتر|headline|headlines|news|breaking|latest)\b/i.test(userText);
     let decision = null;
     if (!requiresLiveData && looksLikeCapabilityRequest) {
       try {
@@ -2916,7 +2949,7 @@ export class ShaynCore {
     const localOfflineChatEnabled = true; // local Shayn brain is enabled; web is the fallback when confidence/evidence is insufficient
     if (intent === 'chat' && localOfflineChatEnabled) {
       try {
-        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=455');
+        const { shaynLocalChatCore } = await import('./shaynLocalChatCore.js?v=461');
         const webCore = shaynIndependentSearchCore;
         const knowledgeCore = shaynKnowledgeRetrievalCore;
 
