@@ -5,7 +5,7 @@ if ('serviceWorker' in navigator) {
     (async () => {
       try {
         const SHAYN_PERF_FASTPATH={cacheTtlMs:120000,maxParallelSources:6,skipHeavySearchForSimple:true};
- registrations = await navigator.serviceWorker.getRegistrations();
+ const registrations = await navigator.serviceWorker.getRegistrations();
         for (const reg of registrations) {
           const url = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
           if (url.includes('/shayn/sw.js')) {
@@ -4179,7 +4179,6 @@ window.addEventListener('beforeunload', () => { stopVisionConversation(); stopVo
 
 window.addEventListener('online', () => { notify('اتصال اینترنت برقرار شد؛ درخواست‌های ذخیره‌شده دوباره اجرا می‌شوند.'); setTimeout(flushOfflineQueue, 500); });
 window.addEventListener('offline', () => notify('اتصال اینترنت قطع شد؛ درخواست‌های بعدی در صف آفلاین ذخیره می‌شوند.', true));
-if ('serviceWorker' in navigator) { window.addEventListener('load', async () => { try { const registration = await navigator.serviceWorker.register('./sw.js?v=488', { updateViaCache: 'none' }); await registration.update(); } catch (_) {} }); }
 
 
 
