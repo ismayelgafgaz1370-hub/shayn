@@ -4,7 +4,7 @@ import { shaynMemoryCore, shaynLearningCore } from './shaynMemoryLearningCores.j
 const shaynMemoryCores = shaynMemoryCore;
 const ltm = shaynMemoryCore;
 import { learningEngine } from './learningEngine.js?v=170';
-import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=491';
+import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=493';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
 import { interfaceInputCore } from './interfaceInputCore.js?v=467';
@@ -1746,7 +1746,16 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
         return true;
       }).slice(0, isNewsRequest ? 10 : 7);
 
-      if (!results.length && !data.answer) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+      if (!results.length && !data.answer) {
+        if (isNewsRequest) {
+          const fallback = await directLiveNewsFallback(userText, 10).catch(error => {
+            console.warn('Direct news fallback after empty federation result failed:', error?.message || error);
+            return null;
+          });
+          if (fallback) return fallback;
+        }
+        return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
+      }
       // Never expose raw search snippets or repeated SEO titles as the assistant's answer.
       const evidence = results.map((r, i) =>
         '[' + (i + 1) + '] ' + String(r.title || '') + '\n' + String(r.content || '').slice(0, 1200)
