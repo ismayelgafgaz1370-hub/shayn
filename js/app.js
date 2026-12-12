@@ -1954,9 +1954,37 @@ async function handleUserInput(userInput, options = {}) {
     };
     if (isNonFinalShaynResponse(result)) result = null;
 
+    // درخواست‌های زنده هرگز نباید بعد از شکست جست‌وجو به مدل عمومی/دانش قدیمی سپرده شوند؛
+    // در غیر این صورت «آخرین اخبار» ممکن است با داده قدیمی مثل ژوئن ۲۰۲۴ پاسخ داده شود.
+    const requiresFreshUserAnswer = /(?:آخرین|جدیدترین|تازه‌ترین|تازه ترین)\\s+(?:خبر|اخبار|خبرهای)|(?:خبر|اخبار|خبرهای)\\s+(?:جدید|امروز|تازه|مهم)(?:\\s|$)|(?:اخبار|خبرهای?)\\s+(?:علم|علوم|فناوری|تکنولوژی|هوش مصنوعی|اقتصاد|ارز|ورزش|ایران|جهان|سلامت|پزشکی|فضا)(?:\\s|$)|(?:الان|همین الان|امروز|امشب|در حال حاضر).{0,35}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|اخبار)/iu.test(originalUserInput);
+
     // آفلاین: گفت‌وگوی عادی نباید به هیچ موتور ابری وابسته باشد.
     // آنلاین: Core #1 مسیر اصلی است و تصمیم جست‌وجو/داده زنده را خودش انجام می‌دهد.
     if (result === null || result === undefined || result === false) {
+      if (requiresFreshUserAnswer) {
+        // مسیر جست‌وجوی مستقل را یک‌بار مستقیم دوباره امتحان کن.
+        // مهم: اگر شکست خورد، هرگز مدل عمومی را برای تولید «خبر زنده» صدا نزن.
+        try {
+          const independent = shaynIndependentSearchCore || await shaynIndependentSearchReady;
+          const live = independent?.search
+            ? await independent.search(originalUserInput, { max_results: 40 })
+            : null;
+          if (live?.ok && Array.isArray(live.results) && live.results.length) {
+            const answer = String(live.answer || live.results.slice(0, 8).map((item, index) =>
+              (index + 1) + '. ' + [item.title, item.description, item.content].filter(Boolean).join(' — ')
+            ).join('\\n\\n')).trim();
+            if (answer) result = answer;
+          }
+        } catch (liveFallbackError) {
+          console.warn('Shayn live-search fallback failed:', liveFallbackError?.message || liveFallbackError);
+        }
+
+        // اگر همه مسیرهای زنده شکست خوردند، محدودیت واقعی را شفاف اعلام کن.
+        // این شاخه عمداً قبل از llmRouter قرار دارد تا دانش قدیمی به‌عنوان «آخرین خبر» نمایش داده نشود.
+        if (!result) {
+          result = 'منابع زنده خبر فعلاً در دسترس نیستند؛ نمی‌خواهم اطلاعات قدیمی را به‌عنوان آخرین خبر امروز ارائه کنم.';
+        }
+      } else if (!navigator.onLine && shaynLocalChatCore?.generate) {
       if (!navigator.onLine && shaynLocalChatCore?.generate) {
         try {
           const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
