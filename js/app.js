@@ -64,7 +64,7 @@ const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=291').then(m=>
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
 const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=360').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
 const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=285')
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=450')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
