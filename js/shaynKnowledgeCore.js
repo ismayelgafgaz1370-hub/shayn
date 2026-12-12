@@ -33,5 +33,45 @@ async function retrieve(query,{limit=12,live=true,includeBooks=true}={}){
  for(const s of sources.slice(0,4)){try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),7000);const r=await fetch(s.url,{mode:'cors',cache:'no-store',signal:c.signal});clearTimeout(tm);out.results.push({id:s.id,url:s.url,http:r.status,reachable:r.ok});}catch(e){out.results.push({id:s.id,url:s.url,reachable:false,error:String(e?.message||e||'fetch_failed')});}}
  out.live=out.results.some(x=>x.reachable);return out;
 }
-export const shaynKnowledgeCore={version:'1.4.0',sources:SOURCES,programmingSciences:PROGRAMMING_SCIENCES,languages:LANGUAGES,computerScienceTopics:TOPICS,advancedPatterns:ADVANCED_PATTERNS,engineeringChecklist:ENGINEERING_CHECKLIST,failureModes:FAILURE_MODES,analyzeProgrammingProblem,rank,retrieve,search:retrieve,bookCatalog:{programming:'https://github.com/EbookFoundation/free-programming-books',subjects:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-subjects.md',languages:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-langs.md',openDocuments:'https://github.com/44bits/awesome-opensource-documents',freeTechBooks:'https://freetechbooks.org/'},status(){return{ready:true,sourceCount:SOURCES.length,liveRetrieval:true,bookCatalogReady:true,programmingSciencesReady:true,programmingScienceCount:PROGRAMMING_SCIENCES.length,languageCount:LANGUAGES.length,computerScienceTopicCount:TOPICS.length,advancedPatternCount:ADVANCED_PATTERNS.length,failureModeCount:FAILURE_MODES.length,engineeringChecks:ENGINEERING_CHECKLIST.length,programmingBookIndex:'Ebook Foundation',policy:'public-or-authorized sources; copyrighted books are referenced, not copied'};}};
+
+const PROGRAMMING_DEEP_KNOWLEDGE={
+  algorithms:['binary search','two pointers','sliding window','prefix sum','difference array','union find','BFS','DFS','topological sort','Dijkstra','Bellman-Ford','Floyd-Warshall','A*','minimum spanning tree','Kruskal','Prim','max flow','min cut','KMP','Rabin-Karp','Trie','segment tree','Fenwick tree','sparse table','monotonic stack','monotonic queue','heap','hash table','backtracking','branch and bound','divide and conquer','meet in the middle','bitmask DP','interval DP','digit DP','tree DP'],
+  languages:['lexical analysis','parsing','AST','type systems','type inference','generics','traits','ownership','borrowing','lifetimes','closures','coroutines','async/await','iterators','reflection','macros','metaprogramming','FFI','ABI','calling conventions','linking','dynamic loading'],
+  runtime:['process','thread','event loop','scheduler','stack','heap','virtual memory','paging','memory mapping','syscall','IPC','signals','file descriptors','locks','atomics','memory ordering','cache locality','NUMA','SIMD','JIT','GC','reference counting'],
+  web:['DOM','CSSOM','render tree','layout','paint','compositing','event propagation','Web Workers','Service Worker','Cache API','IndexedDB','WebSocket','WebRTC','CORS','CSP','cookies','sessions','OAuth','OpenID Connect','HTTP caching','ETag','Content Security Policy','Subresource Integrity'],
+  backend:['REST','idempotency','pagination','rate limiting','authentication','authorization','RBAC','ABAC','sessions','JWT','webhooks','queues','workers','connection pooling','transactions','dead-letter queue','backpressure','circuit breaker','distributed tracing'],
+  databases:['B-tree','LSM-tree','indexes','query planner','query optimizer','execution plan','ACID','WAL','MVCC','locks','deadlocks','isolation levels','replication','partitioning','sharding','backup','point-in-time recovery','schema migration'],
+  security:['threat modeling','least privilege','defense in depth','zero trust','input validation','output encoding','parameterized queries','CSRF','XSS','SSRF','SQL injection','command injection','path traversal','prototype pollution','supply-chain security','secret management','key rotation','secure headers'],
+  testing:['unit testing','integration testing','end-to-end testing','contract testing','smoke testing','regression testing','load testing','stress testing','soak testing','chaos testing','snapshot testing','mocking','stubbing','test doubles','coverage','mutation testing','property-based testing','fuzz testing'],
+  debugging:['reproduction','minimal reproduction','binary search over commits','git bisect','stack trace','breakpoint','watch expression','network trace','request correlation','source map','runtime version probe','dependency graph','cache invalidation','service worker inspection','feature flag inspection','race detection','memory profiling','CPU profiling'],
+  architecture:['modular monolith','microservices','hexagonal architecture','ports and adapters','clean architecture','event-driven architecture','CQRS','event sourcing','saga','outbox','anti-corruption layer','strangler pattern','bulkhead','cell-based architecture','zero-downtime deployment','blue-green deployment','canary deployment'],
+  engineering:['semantic versioning','dependency pinning','lockfiles','reproducible builds','artifact integrity','content hashing','source maps','CI gates','static analysis','linting','formatting','code review','documentation','migration strategy','rollback strategy','observability','SLO','SLI','SLA','incident response','postmortem']
+};
+
+const PROGRAMMING_REASONING_RULES=[
+ 'اول مسئله را دقیق تعریف کن و معیار موفقیت را مشخص کن',
+ 'فرضیات، ورودی‌ها، خروجی‌ها و محدودیت‌ها را جدا کن',
+ 'قبل از تغییر کد، خطا را قابل تکرار و حداقل‌سازی کن',
+ 'نسخه واقعی کدی که اجرا شده را با build marker، URL، commit و content hash تطبیق بده',
+ 'در خطاهای مرورگر Cache، Service Worker، dynamic import و query-string versioning را جداگانه بررسی کن',
+ 'در خطاهای شبکه status، content-type، redirect، CORS، timeout و cache را ثبت کن',
+ 'در خطاهای همزمانی race condition، ordering، lock و atomicity را بررسی کن',
+ 'در خطاهای داده consistency، transaction، isolation و idempotency را بررسی کن',
+ 'هر اصلاح باید کوچک، قابل اندازه‌گیری و قابل rollback باشد',
+ 'بعد از اصلاح، همان مسیر شکست را دوباره اجرا و نتیجه را با نسخه قبل مقایسه کن',
+ 'اگر شواهد کافی نیست، علت را حدس قطعی اعلام نکن؛ evidence جمع کن',
+ 'راه‌حل را همراه با دلیل، مراحل اجرا، تست و معیار پذیرش ارائه کن'
+];
+
+function deepProgrammingKnowledge(query=''){
+ const q=norm(query);
+ const matched={};
+ for(const [area,items] of Object.entries(PROGRAMMING_DEEP_KNOWLEDGE)){
+   const hits=items.filter(x=>q.includes(norm(x))||norm(x).split(' ').some(w=>w.length>3&&q.includes(w))).slice(0,20);
+   if(hits.length)matched[area]=hits;
+ }
+ return {query,matched,reasoningRules:PROGRAMMING_REASONING_RULES,areas:Object.keys(PROGRAMMING_DEEP_KNOWLEDGE)};
+}
+
+export const shaynKnowledgeCore={version:'1.5.0',sources:SOURCES,programmingSciences:PROGRAMMING_SCIENCES,languages:LANGUAGES,computerScienceTopics:TOPICS,advancedPatterns:ADVANCED_PATTERNS,engineeringChecklist:ENGINEERING_CHECKLIST,failureModes:FAILURE_MODES,deepProgrammingKnowledge,programmingDeepKnowledge:PROGRAMMING_DEEP_KNOWLEDGE,programmingReasoningRules:PROGRAMMING_REASONING_RULES,analyzeProgrammingProblem,rank,retrieve,search:retrieve,bookCatalog:{programming:'https://github.com/EbookFoundation/free-programming-books',subjects:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-subjects.md',languages:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-langs.md',openDocuments:'https://github.com/44bits/awesome-opensource-documents',freeTechBooks:'https://freetechbooks.org/'},status(){return{ready:true,sourceCount:SOURCES.length,liveRetrieval:true,bookCatalogReady:true,programmingSciencesReady:true,programmingScienceCount:PROGRAMMING_SCIENCES.length,languageCount:LANGUAGES.length,computerScienceTopicCount:TOPICS.length,advancedPatternCount:ADVANCED_PATTERNS.length,failureModeCount:FAILURE_MODES.length,deepKnowledgeAreas:Object.keys(PROGRAMMING_DEEP_KNOWLEDGE).length,deepKnowledgeItemCount:Object.values(PROGRAMMING_DEEP_KNOWLEDGE).reduce((n,x)=>n+x.length,0),reasoningRuleCount:PROGRAMMING_REASONING_RULES.length,engineeringChecks:ENGINEERING_CHECKLIST.length,programmingBookIndex:'Ebook Foundation',policy:'public-or-authorized sources; copyrighted books are referenced, not copied'};}};
 if(typeof window!=='undefined')window.ShaynKnowledgeCore=shaynKnowledgeCore;
