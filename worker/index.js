@@ -1,6 +1,7 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 96 * 1024;
 const DEFAULT_TIMEOUT_MS = 25000;
+const LOCAL_RATE_BUCKETS = new Map();
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extraHeaders } });
@@ -66,13 +67,29 @@ async function callProvider(provider, payload, timeoutMs = DEFAULT_TIMEOUT_MS) {
   } finally { clearTimeout(timer); }
 }
 async function enforceRateLimit(request, env) {
-  if (!env.CACHE) return true;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = "rate:" + ip;
-  const current = Number(await env.CACHE.get(key) || 0);
   const limit = Math.max(5, Number(env.RATE_LIMIT_PER_MINUTE) || 30);
-  if (current >= limit) return false;
-  await env.CACHE.put(key, String(current + 1), { expirationTtl: 60 });
+  if (env.CACHE) {
+    const key = "rate:" + ip;
+    const current = Number(await env.CACHE.get(key) || 0);
+    if (current >= limit) return false;
+    await env.CACHE.put(key, String(current + 1), { expirationTtl: 60 });
+    return true;
+  }
+  // Best-effort per-isolate fallback when a KV binding has not been provisioned.
+  const now = Date.now();
+  let bucket = LOCAL_RATE_BUCKETS.get(ip);
+  if (!bucket || now - bucket.startedAt >= 60000) {
+    bucket = { startedAt: now, count: 0 };
+    LOCAL_RATE_BUCKETS.set(ip, bucket);
+  }
+  if (bucket.count >= limit) return false;
+  bucket.count += 1;
+  if (LOCAL_RATE_BUCKETS.size > 5000) {
+    for (const [key, value] of LOCAL_RATE_BUCKETS) {
+      if (now - value.startedAt >= 60000) LOCAL_RATE_BUCKETS.delete(key);
+    }
+  }
   return true;
 }
 async function recordEvent(env, event) {
@@ -84,13 +101,14 @@ async function recordEvent(env, event) {
 }
 async function handleChat(request, env) {
   if (!isAllowedOrigin(request, env)) return json({ error: "origin_not_allowed" }, 403, corsHeaders(request, env));
+  if (!env.SHAYN_GATEWAY_TOKEN) return json({ error: "gateway_auth_not_configured" }, 503, corsHeaders(request, env));
   if (env.SHAYN_GATEWAY_TOKEN) {
     const supplied = request.headers.get("Authorization") || "";
     if (supplied !== "Bearer " + env.SHAYN_GATEWAY_TOKEN) return json({ error: "unauthorized" }, 401, corsHeaders(request, env));
   }
   if (!(await enforceRateLimit(request, env))) return json({ error: "rate_limit_exceeded" }, 429, corsHeaders(request, env));
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ error: "request_too_large" }, 413, corsHeaders(request, env));
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: "request_too_large" }, 413, corsHeaders(request, env));
   let input;
   try { input = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400, corsHeaders(request, env)); }
   if (!Array.isArray(input.messages) || input.messages.length < 1 || input.messages.length > 40) return json({ error: "invalid_messages" }, 400, corsHeaders(request, env));
