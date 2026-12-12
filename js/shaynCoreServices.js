@@ -178,25 +178,60 @@ export class AccessManager {
 export const accessManager = new AccessManager();
 
 export class UserApprovalCenter {
-  constructor() { this.pending = new Map(); }
-  async requestApproval(request={}) {
-    const sensitive=!!request.sensitive || /purchase|payment|delete|transfer|send|financial/i.test(request.operation||'');
-    if (!sensitive) return {granted:true,automatic:true};
-    const approvalId=makeId('approval'); this.pending.set(approvalId,{approvalId,...request,status:'pending',createdAt:stamp()});
-    return {granted:false,pending:true,approvalId,message:'تأیید کاربر برای این عملیات لازم است.'};
+  constructor() {
+    const saved = read('shayn.pending_approvals', []);
+    this.pending = new Map(Array.isArray(saved) ? saved.filter(x => x?.approvalId).map(x => [x.approvalId, x]) : []);
   }
-  approve(id) { const x=this.pending.get(id); if(!x)return false; x.status='approved'; this.pending.delete(id); return true; }
-  reject(id) { const x=this.pending.get(id); if(!x)return false; x.status='rejected'; this.pending.delete(id); return true; }
+  _persist() { write('shayn.pending_approvals', [...this.pending.values()]); }
+  async requestApproval(request={}) {
+    const operation = String(request.operation || request.action || '').toLowerCase();
+    const sensitive = !!request.sensitive || /purchase|buy|payment|delete|transfer|send|financial|withdraw|trade|order|reservation|booking|book|reserve|sms|email|call/i.test(operation);
+    if (!sensitive) return {granted:true,automatic:true};
+    const approvalId=makeId('approval');
+    this.pending.set(approvalId,{approvalId,...request,status:'pending',createdAt:stamp()});
+    this._persist();
+    return {granted:false,pending:true,approvalId,message:'تأیید صریح کاربر برای این عملیات لازم است.'};
+  }
+  approve(id) {
+    const x=this.pending.get(id); if(!x || x.status!=='pending') return false;
+    x.status='approved'; x.approvedAt=stamp(); this.pending.set(id,x); this._persist(); return true;
+  }
+  reject(id) {
+    const x=this.pending.get(id); if(!x) return false;
+    x.status='rejected'; x.rejectedAt=stamp(); this.pending.delete(id); this._persist(); return true;
+  }
   cancel(id) { return this.reject(id); }
-  getPendingApprovals() { return [...this.pending.values()]; }
+  getPendingApprovals() { return [...this.pending.values()].filter(x => x.status==='pending'); }
   getApprovalDetails(id) { return this.pending.get(id)||null; }
 }
 export const userApprovalCenter = new UserApprovalCenter();
 
 export class EmergencyStop {
-  constructor() { this.active=false; this.reason=null; this.at=null; }
-  activateEmergencyStop(reason='User requested stop') { this.active=true; this.reason=reason; this.at=stamp(); return this.getEmergencyStopStatus(); }
-  releaseEmergencyStop() { this.active=false; this.reason=null; this.at=stamp(); return true; }
+  constructor() {
+    const saved = read('shayn.emergency_stop', {});
+    this.active = !!saved?.active;
+    this.reason = saved?.reason || null;
+    this.at = saved?.at || null;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', event => {
+        if (event.key !== 'shayn.emergency_stop') return;
+        const state = (() => { try { return JSON.parse(event.newValue || '{}'); } catch (_) { return {}; } })();
+        this.active = !!state.active;
+        this.reason = state.reason || null;
+        this.at = state.at || null;
+      });
+    }
+  }
+  activateEmergencyStop(reason='User requested stop') {
+    this.active=true; this.reason=reason; this.at=stamp();
+    write('shayn.emergency_stop',{active:true,reason:this.reason,at:this.at});
+    return this.getEmergencyStopStatus();
+  }
+  releaseEmergencyStop() {
+    this.active=false; this.reason=null; this.at=stamp();
+    write('shayn.emergency_stop',{active:false,reason:null,at:this.at});
+    return true;
+  }
   isEmergencyStopped() { return this.active; }
   stopActivity(taskId) { return activityMonitor.updateActivityStatus(taskId,'stopped',{reason:this.reason}); }
   getEmergencyStopStatus() { return {active:this.active,reason:this.reason,at:this.at}; }
