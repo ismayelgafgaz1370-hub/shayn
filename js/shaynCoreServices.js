@@ -7,8 +7,8 @@ import { learningEngine } from './learningEngine.js?v=170';
 import { shaynIndependentSearchCore } from './shaynIndependentSearchCore.js?v=459';
 import { shaynLocalImageGeneration, shaynLocalImageCapabilities } from './shaynLocalImageCore.js?v=5';
 import { shaynGpuPoolManager } from './shaynGpuPoolManager.js?v=8';
-import { interfaceInputCore } from './interfaceInputCore.js?v=284';
-import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=437';
+import { interfaceInputCore } from './interfaceInputCore.js?v=463';
+import { colloquialUnderstanding } from './colloquialUnderstanding.js?v=463';
 import { shaynReasoningCore } from './shaynReasoningCore.js?v=2190';
 import { shaynHumanConceptualCore } from './shaynHumanConceptualCore.js?v=2';
 import { shaynRhetoricWritingCore } from './shaynRhetoricWritingCore.js?v=1';
@@ -1302,7 +1302,7 @@ export function isLiveInformationQuestion(text) {
   const currency = /(?:قیمت|نرخ)\s*(?:(?:لحظه[‌ ]?ای|امروز|روز|فعلی|الان)\s*)?(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)|(?:دلار|یورو|پوند|درهم|لیر|تتر|بیت ?کو(?:یی|ی?ن)|اتریوم|سولانا|sol)\s*(?:(?:امروز|الان|فعلی|لحظه[‌ ]?ای)\s*)?(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:دلار|یورو|پوند|درهم|لیر|ارز|تتر)\s*(?:چنده|چند است|چقدر(?:ه| است)?|قیمتش چنده)|(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)\s*(?:به|to)\s*(?:دلار|یورو|پوند|لیر|فرانک|ین|usd|eur|gbp|try|chf|jpy)/i;
   const currentPrice = /(?:قیمت|نرخ)\s+.{2,45}\s+(?:الان|امروز|فعلی|لحظه[‌ ]?ای|چنده|چقدر(?:ه| است)?)/i;
   const weather = /(?:آب[‌ ]?و[‌ ]?هوای|هوای|دما|درجه هوا|بارش|وضعیت هوا).{0,35}(?:امروز|الان|فردا|این هفته|فعلی|چطوره|چگونه است|چند درجه)?|(?:امروز|الان|فردا).{0,25}(?:هوا|باران|برف|دما)/i;
-  const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه))/i;
+  const news = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه))/i;
   const sports = /(?:نتیجه بازی|نتیجه مسابقه|بازی امروز|بازی امشب|جدول لیگ|جدول رده[‌ ]?بندی|نتیجه زنده|بازی چند چند|چند چند شد)/i;
   const live = /(?:الان|همین الان|در حال حاضر|لحظه[‌ ]?ای|امروز|امشب|این هفته).{0,30}(?:قیمت|نرخ|وضعیت|نتیجه|خبر|دلار|ارز|طلا|سکه|بیت ?کوین|بورس)|(?:قیمت|نرخ).{0,35}(?:طلا|سکه|بیت ?کوین|اتریوم|سولانا|sol|بورس|سهام).{0,20}(?:چنده|چقدر|امروز|الان|فعلی)?/i;
   return currency.test(value) || currentPrice.test(value) || weather.test(value) || news.test(value) || sports.test(value) || live.test(value);
@@ -1593,7 +1593,7 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Core brain answer failed; falling back to external agents:', coreError?.message || coreError);
         }
       }
-      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز)/i.test(userText);
+      const isNewsRequest = /(?:آخرین اخبار|اخبار امروز|خبرهای امروز|خبرهای جدید|چه خبر(?:ه)? از|آخرین خبرها|اتفاقات امروز|(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه))/i.test(userText);
       if (isLiveInformationQuestion(userText) && !isNewsRequest) {
         try {
           const live = await liveDataRouter.answer(userText);
@@ -1658,6 +1658,26 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
       }
       const existingAnswer = String(data.answer || '').trim();
       const genericAnswer = /^(?:نتایج جست.?وجوی وب|نتایج جست.?وجوی اینترنت|نتایج جست.?وجوی وب از منابع عمومی دریافت شد)[.!؟: ]*$/i.test(existingAnswer);
+      if (isNewsRequest && results.length) {
+        const scienceNews = /(?:علم|علوم)/i.test(userText);
+        return {
+          display: true,
+          type: 'news_digest',
+          heading: scienceNews ? '🧪 تازه‌ترین خبرهای علم' : '📰 تازه‌ترین خبرها',
+          sticker: scienceNews ? '🧪' : '📰',
+          date: new Date().toLocaleDateString('fa-IR'),
+          items: results.slice(0, 5).map(r => ({
+            title: r.title || 'خبر بدون عنوان',
+            summary: String(r.content || r.description || '').slice(0, 420),
+            source: r.source || 'منبع خبری',
+            publishedAt: r.publishedAt || '',
+            url: r.url || '',
+            imageUrl: r.imageUrl || ''
+          })),
+          summary: composed || (!genericAnswer ? existingAnswer : ''),
+          note: '🔎 این خبرها از جستجوی زنده اینترنتی جمع‌آوری شده‌اند.'
+        };
+      }
       return composed || (!genericAnswer && existingAnswer) ||
         'چند نتیجه از اینترنت پیدا کردم، اما امکان جمع‌بندی مطمئن آن‌ها در حال حاضر فراهم نشد. نمی‌خواهم عنوان صفحات را به‌جای پاسخ به تو نشان بدهم.';
     }
@@ -2902,7 +2922,7 @@ export class ShaynCore {
     const envelopeLiveIntent = inputEnvelope?.isLiveRequest === true ||
       ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.intent || '')) ||
       ['live_web_or_news', 'live_data'].includes(String(inputEnvelope?.colloquialIntent || ''));
-    const directLiveNewsIntent = /(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه)/i.test(userText);
+    const directLiveNewsIntent = /(?:خبر|اخبار|خبرهای|اخبارِ?)\s+(?:علم|علوم)(?:\s+(?:چی|چیه|چه)\s*(?:میگه|می\s*گه|مگه)?)?|(?:علم|علوم)\s+(?:چی|چیه)\s*(?:خبر|میگه|می\s*گه|مگه)/i.test(userText);
     const requiresLiveData = envelopeLiveIntent ||
       isLiveInformationQuestion(userText) ||
       directLiveNewsIntent ||
