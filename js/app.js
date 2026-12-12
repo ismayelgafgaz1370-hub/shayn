@@ -1985,7 +1985,6 @@ async function handleUserInput(userInput, options = {}) {
           result = 'منابع زنده خبر فعلاً در دسترس نیستند؛ نمی‌خواهم اطلاعات قدیمی را به‌عنوان آخرین خبر امروز ارائه کنم.';
         }
       } else if (!navigator.onLine && shaynLocalChatCore?.generate) {
-      if (!navigator.onLine && shaynLocalChatCore?.generate) {
         try {
           const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
           const localResult = await shaynLocalChatCore.generate([
