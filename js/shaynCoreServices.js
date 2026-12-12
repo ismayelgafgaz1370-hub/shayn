@@ -2718,7 +2718,7 @@ export class ShaynCore {
     if (!userText) return null;
 
     // Identity recall is deterministic: never let the general chat brain invent a name.
-    if (/^(?:اسم|نام)\s*(?:من|م)\s*(?:چیه|چیست|چی\s*بود|یادت(?:ه| مونده))\s*[؟?]?$/i.test(userText)) {
+    if (/^(?:(?:اسم|نام)\s*(?:من|م|تو|ت)\s*(?:چیه|چیست|چی\s*بود|یادت(?:ه| مونده))|اسمت\s*(?:چیه|چیست)|نامت\s*(?:چیه|چیست)|تو\s*کی\s*هستی)\s*[؟?]?$/i.test(userText)) {
       const memories = await memoryManager.listMemories('personal_knowledge', 5000).catch(() => ({ memories: [] }));
       const identity = memories.memories
         .filter(item => String(item.key || '') === 'user_identity:name')
