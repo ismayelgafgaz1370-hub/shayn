@@ -2741,3 +2741,17 @@ svg {
   max-width: 100%;
   box-sizing: border-box;
 }
+
+/* Assistant messages span the full chat content area, including the messages container padding. */
+.messages > .msg--assistant {
+  width: calc(100% + 32px);
+  max-width: none;
+  margin-right: -16px;
+  margin-left: -16px;
+  box-sizing: border-box;
+}
+.messages > .msg--assistant .msg__bubble {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
