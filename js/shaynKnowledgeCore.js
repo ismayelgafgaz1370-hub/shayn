@@ -73,5 +73,50 @@ function deepProgrammingKnowledge(query=''){
  return {query,matched,reasoningRules:PROGRAMMING_REASONING_RULES,areas:Object.keys(PROGRAMMING_DEEP_KNOWLEDGE)};
 }
 
-export const shaynKnowledgeCore={version:'1.5.0',sources:SOURCES,programmingSciences:PROGRAMMING_SCIENCES,languages:LANGUAGES,computerScienceTopics:TOPICS,advancedPatterns:ADVANCED_PATTERNS,engineeringChecklist:ENGINEERING_CHECKLIST,failureModes:FAILURE_MODES,deepProgrammingKnowledge,programmingDeepKnowledge:PROGRAMMING_DEEP_KNOWLEDGE,programmingReasoningRules:PROGRAMMING_REASONING_RULES,analyzeProgrammingProblem,rank,retrieve,search:retrieve,bookCatalog:{programming:'https://github.com/EbookFoundation/free-programming-books',subjects:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-subjects.md',languages:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-langs.md',openDocuments:'https://github.com/44bits/awesome-opensource-documents',freeTechBooks:'https://freetechbooks.org/'},status(){return{ready:true,sourceCount:SOURCES.length,liveRetrieval:true,bookCatalogReady:true,programmingSciencesReady:true,programmingScienceCount:PROGRAMMING_SCIENCES.length,languageCount:LANGUAGES.length,computerScienceTopicCount:TOPICS.length,advancedPatternCount:ADVANCED_PATTERNS.length,failureModeCount:FAILURE_MODES.length,deepKnowledgeAreas:Object.keys(PROGRAMMING_DEEP_KNOWLEDGE).length,deepKnowledgeItemCount:Object.values(PROGRAMMING_DEEP_KNOWLEDGE).reduce((n,x)=>n+x.length,0),reasoningRuleCount:PROGRAMMING_REASONING_RULES.length,engineeringChecks:ENGINEERING_CHECKLIST.length,programmingBookIndex:'Ebook Foundation',policy:'public-or-authorized sources; copyrighted books are referenced, not copied'};}};
+
+const CODING_SKILLS={
+  fundamentals:['problem decomposition','requirements analysis','pseudocode','flowcharts','control flow','functions','modules','data types','error handling','input validation','output formatting','complexity analysis','recursion','iteration','state management'],
+  code_quality:['clean code','readability','naming','cohesion','coupling','refactoring','DRY','KISS','YAGNI','SOLID','code smells','technical debt','API design','documentation','comments','style guides'],
+  algorithms:['searching','sorting','hashing','trees','graphs','dynamic programming','greedy algorithms','backtracking','string algorithms','geometry algorithms','randomized algorithms','approximation algorithms','complexity optimization'],
+  languages:['C','C++','C#','Java','Kotlin','Swift','Objective-C','Go','Rust','Python','Ruby','PHP','JavaScript','TypeScript','Dart','Scala','Haskell','Elixir','Erlang','Lua','Perl','R','Julia','Fortran','COBOL','Ada','Pascal','Prolog','SQL','Bash','PowerShell','Solidity','Zig','Nim','OCaml','F#','Groovy','VHDL','Verilog','CUDA','WebAssembly','Assembly'],
+  frontend:['HTML','CSS','JavaScript','TypeScript','DOM','CSS architecture','responsive design','accessibility','internationalization','localization','state management','component architecture','React','Vue','Angular','Svelte','Web Components','performance optimization','browser APIs'],
+  backend:['HTTP','REST','GraphQL','gRPC','WebSocket','Webhooks','API gateways','authentication','authorization','sessions','caching','queues','workers','background jobs','file processing','streaming','rate limiting','pagination','validation','service design'],
+  databases:['SQL','schema design','normalization','denormalization','indexes','query optimization','transactions','ACID','MVCC','replication','partitioning','sharding','migrations','backup','recovery','NoSQL','key-value','document','graph databases','data warehousing'],
+  systems:['operating systems','processes','threads','IPC','syscalls','memory management','virtual memory','file systems','network programming','concurrency','parallelism','atomics','locks','schedulers','CPU architecture','cache locality','SIMD','embedded programming','real-time systems'],
+  devops:['Git','branching','merging','rebase','cherry-pick','bisect','CI/CD','Docker','Kubernetes','Linux','shell scripting','reverse proxy','DNS','TLS','load balancing','infrastructure as code','deployment','blue-green deployment','canary deployment','rollback','monitoring'],
+  testing:['unit testing','integration testing','end-to-end testing','system testing','contract testing','regression testing','smoke testing','load testing','stress testing','soak testing','fuzzing','mutation testing','property-based testing','test doubles','coverage','test automation'],
+  debugging:['reproduction','logging','stack traces','breakpoints','profiling','memory profiling','CPU profiling','network inspection','source maps','dependency tracing','binary search','git bisect','minimal reproduction','runtime instrumentation','cache debugging','service worker debugging','race detection','deadlock analysis'],
+  security:['secure coding','threat modeling','least privilege','input validation','output encoding','XSS','CSRF','SSRF','SQL injection','command injection','path traversal','authentication security','authorization security','cryptography','key management','secret management','dependency security','supply-chain security','security testing'],
+  architecture:['modular design','layered architecture','MVC','MVVM','clean architecture','hexagonal architecture','domain-driven design','microservices','modular monolith','event-driven architecture','CQRS','event sourcing','saga','outbox','distributed systems','fault tolerance','high availability'],
+  ai:['machine learning','deep learning','neural networks','NLP','computer vision','speech processing','LLM applications','RAG','embeddings','vector search','model evaluation','prompt engineering','inference optimization','MLOps','data pipelines'],
+  tools:['GitHub','GitHub Actions','npm','pnpm','yarn','pip','Poetry','Cargo','Maven','Gradle','CMake','Make','GCC','Clang','MSVC','GDB','LLDB','Valgrind','Chrome DevTools','VS Code','Docker CLI','kubectl'],
+  engineering:['code review','design review','architecture review','dependency management','semantic versioning','reproducible builds','artifact integrity','observability','SLO','SLI','incident response','postmortems','performance engineering','capacity planning','disaster recovery','migration planning','rollback planning'],
+  professional:['reading unfamiliar code','understanding legacy systems','API integration','SDK integration','library selection','technical research','documentation research','writing technical specifications','estimating work','risk analysis','trade-off analysis','pair programming','mentoring','knowledge transfer']
+};
+const CODING_SKILL_METHODS=[
+'تحلیل مسئله و تبدیل نیازمندی به طراحی قابل اجرا',
+'انتخاب الگوریتم، ساختمان داده و معماری مناسب',
+'نوشتن کد از صفر و تکمیل کد ناقص',
+'خواندن و فهمیدن کدهای ناشناخته و قدیمی',
+'دیباگ مرحله‌به‌مرحله و پیدا کردن علت ریشه‌ای',
+'تست، بازتولید خطا و ساخت حداقل نمونه قابل تکرار',
+'Refactor بدون تغییر رفتار مورد انتظار',
+'بهینه‌سازی زمان، حافظه، شبکه و I/O',
+'طراحی API و قرارداد بین اجزا',
+'بررسی امنیت و آسیب‌پذیری قبل از انتشار',
+'کار با Git و بازگردانی امن تغییرات',
+'طراحی CI/CD و استقرار قابل rollback',
+'مستندسازی تصمیمات و روش تعمیر',
+'اعتبارسنجی نتیجه با تست و شواهد، نه حدس'
+];
+function codingSkills(query=''){
+ const q=norm(query); const matched={};
+ for(const [area,items] of Object.entries(CODING_SKILLS)){
+   const h=items.filter(x=>q.includes(norm(x))||norm(x).split(' ').some(w=>w.length>3&&q.includes(w)));
+   if(h.length)matched[area]=h.slice(0,30);
+ }
+ return {query,skillAreas:Object.keys(CODING_SKILLS),matched,methods:CODING_SKILL_METHODS};
+}
+
+export const shaynKnowledgeCore={version:'1.6.0',sources:SOURCES,programmingSciences:PROGRAMMING_SCIENCES,languages:LANGUAGES,computerScienceTopics:TOPICS,advancedPatterns:ADVANCED_PATTERNS,engineeringChecklist:ENGINEERING_CHECKLIST,failureModes:FAILURE_MODES,deepProgrammingKnowledge,programmingDeepKnowledge:PROGRAMMING_DEEP_KNOWLEDGE,programmingReasoningRules:PROGRAMMING_REASONING_RULES,codingSkills:CODING_SKILLS,codingSkillMethods:CODING_SKILL_METHODS,codingSkillsSearch:codingSkills,analyzeProgrammingProblem,rank,retrieve,search:retrieve,bookCatalog:{programming:'https://github.com/EbookFoundation/free-programming-books',subjects:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-subjects.md',languages:'https://github.com/EbookFoundation/free-programming-books/blob/main/books/free-programming-books-langs.md',openDocuments:'https://github.com/44bits/awesome-opensource-documents',freeTechBooks:'https://freetechbooks.org/'},status(){return{ready:true,sourceCount:SOURCES.length,liveRetrieval:true,bookCatalogReady:true,programmingSciencesReady:true,programmingScienceCount:PROGRAMMING_SCIENCES.length,languageCount:LANGUAGES.length,computerScienceTopicCount:TOPICS.length,advancedPatternCount:ADVANCED_PATTERNS.length,failureModeCount:FAILURE_MODES.length,deepKnowledgeAreas:Object.keys(PROGRAMMING_DEEP_KNOWLEDGE).length,deepKnowledgeItemCount:Object.values(PROGRAMMING_DEEP_KNOWLEDGE).reduce((n,x)=>n+x.length,0),codingSkillAreaCount:Object.keys(CODING_SKILLS).length,codingSkillCount:Object.values(CODING_SKILLS).reduce((n,x)=>n+x.length,0),reasoningRuleCount:PROGRAMMING_REASONING_RULES.length,engineeringChecks:ENGINEERING_CHECKLIST.length,programmingBookIndex:'Ebook Foundation',policy:'public-or-authorized sources; copyrighted books are referenced, not copied'};}};
 if(typeof window!=='undefined')window.ShaynKnowledgeCore=shaynKnowledgeCore;
