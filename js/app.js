@@ -1933,11 +1933,6 @@ async function handleUserInput(userInput, options = {}) {
       throw new Error('هسته شماره یک شاین بارگذاری نشد. ' + detail);
     }
 
-    // The main core decides whether the request needs memory, live data, search, or another capability.
-    let result = normalizeShaynResult(await core.execute({ inputEnvelope, text: originalUserInput }));
-
-    // هر پیام پردازشی/placeholder پاسخ نهایی نیست. این تشخیص عمداً عمومی است تا
-    // هیچ عبارت خاصی مثل «سلام عشقم» هاردکد نشود و مسیر پاسخ واقعی ادامه پیدا کند.
     const normalizeShaynResult = (value) => {
       if (value === null || value === undefined || value === false) return null;
       if (typeof value === 'string') return value.trim();
@@ -1946,6 +1941,11 @@ async function handleUserInput(userInput, options = {}) {
       }
       return String(value).trim();
     };
+    // The main core decides whether the request needs memory, live data, search, or another capability.
+    let result = normalizeShaynResult(await core.execute({ inputEnvelope, text: originalUserInput }));
+
+    // هر پیام پردازشی/placeholder پاسخ نهایی نیست. این تشخیص عمداً عمومی است تا
+    // هیچ عبارت خاصی مثل «سلام عشقم» هاردکد نشود و مسیر پاسخ واقعی ادامه پیدا کند.
     const isNonFinalShaynResponse = (value) => {
       const text = normalizeShaynResult(value) || '';
       if (!text) return true;
