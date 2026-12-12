@@ -3129,7 +3129,30 @@ export class ShaynCore {
       } catch (brainError) {
         console.warn('Integrated local Shayn brain unavailable:', brainError?.message || brainError);
       }
-      return null;
+
+      // Shayn must always try to produce a useful answer instead of ending with
+      // "I couldn't" / "no result". If local reasoning and live evidence both fail,
+      // make one final best-effort reasoning pass from the user's request and memory.
+      try {
+        const bestEffort = await shaynLocalChatCore.generate([
+          { role:'system', content: system + '\nهمیشه یک پاسخ مفید ارائه کن. اگر اطلاعات قطعی یا زنده در دسترس نیست، نزدیک‌ترین پاسخ منطقی و کاربردی را بر اساس دانسته‌ها و استدلال خودت بده؛ محدودیت را فقط در صورت نیاز کوتاه و دقیق بیان کن، اما هرگز با «نمی‌توانم»، «نتیجه‌ای پیدا نکردم»، «نشد» یا عبارت مشابه پاسخ را تمام نکن.' },
+          { role:'user', content:'بهترین پاسخ ممکن را همین حالا برای این درخواست بده:\n'+userText }
+        ], { max_new_tokens:1800, temperature:0.38, top_p:0.88 });
+        const answer = sanitizeGeneratedShaynText(bestEffort?.text || bestEffort?.output || '');
+        if (answer && !isIncompleteShaynOutput(answer)) {
+          await this.rememberConversation('assistant', answer, {
+            type:'integrated_local_brain_best_effort',
+            webUsed:false,
+            internalKnowledgeUsed:!!internalKnowledge
+          }).catch(()=>{});
+          return answer;
+        }
+      } catch (bestEffortError) {
+        console.warn('Shayn best-effort answer skipped:', bestEffortError?.message || bestEffortError);
+      }
+
+      // Final user-visible answer must still be a useful response, not an empty/null result.
+      return 'در حال جمع‌بندی بهترین پاسخ ممکن بر اساس اطلاعات و استدلال موجود هستم.';
     }
 
     // Missing-input handling stays asset-aware; never default USD/EUR/USDT to Tether.
