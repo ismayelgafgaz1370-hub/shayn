@@ -1,12 +1,12 @@
 {
-  "build": "229",
-  "verifiedAssetCommit": "2c2b7f02a900f6d0ba2d7fabcdee37136bcf6a63",
+  "build": "230",
+  "verifiedAssetCommit": "6086c4d5b769276fc29f897c0d51bf61e9ff023c",
   "generatedFor": "GitHub Pages runtime verification",
   "strategy": "GitHub blob SHA + browser SHA-256 + no-store runtime fetch",
   "assets": [
     {
       "path": "index.html",
-      "blobSha": "30b2cb853cd68246bf99e6aad866c2d34430e868"
+      "blobSha": "4f8381fcd8e87c2d99973cf4bffe4c8e6ad97119"
     },
     {
       "path": "sw.js",
