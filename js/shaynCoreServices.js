@@ -1602,8 +1602,47 @@ async function executeCoreIntent(intent, userText, memoryContext = '') {
           console.warn('Live data direct route failed; falling back to web search:', liveError?.message || liveError);
         }
       }
-      const data = await shaynIndependentSearchCore.search(userText, { max_results: 50, deepSearch: /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText), cacheTtlMs: 0 });
-      const results = (data.results || []).slice(0, 7);
+      // First pass: wide independent federation. News gets a larger evidence pool because
+      // the final answer must be based on multiple fresh sources, not a single headline.
+      const deepRequested = /(?:آخرین|جدیدترین|اخبار|خبر|جامع|عمیق|همه منابع|تمام منابع)/i.test(userText);
+      const data = await shaynIndependentSearchCore.search(userText, {
+        max_results: isNewsRequest ? 80 : 60,
+        deepSearch: deepRequested || isNewsRequest,
+        cacheTtlMs: 0
+      });
+
+      // Evidence hardening: if a news search returns too few items or too little
+      // source diversity, force a second independent pass with a larger retrieval
+      // budget before Shayn writes the answer. This prevents a single weak source
+      // from becoming the whole "latest news" answer.
+      let mergedResults = Array.isArray(data.results) ? [...data.results] : [];
+      if (isNewsRequest) {
+        const firstSources = new Set(mergedResults.slice(0, 12).map(r => String(r.source || '').trim()).filter(Boolean));
+        const needsSecondPass = mergedResults.length < 6 || firstSources.size < 2;
+        if (needsSecondPass) {
+          try {
+            const second = await shaynIndependentSearchCore.search(userText, {
+              max_results: 120,
+              deepSearch: true,
+              cacheTtlMs: 0
+            });
+            mergedResults = mergedResults.concat(Array.isArray(second?.results) ? second.results : []);
+          } catch (secondPassError) {
+            console.warn('Independent news verification pass failed:', secondPassError?.message || secondPassError);
+          }
+        }
+      }
+
+      // Final local deduplication before synthesis: canonical URL first, then title.
+      const seenEvidence = new Set();
+      const results = mergedResults.filter(r => {
+        const key = String(r?.url || '').trim().toLowerCase().replace(/#.*$/, '') ||
+          String(r?.title || '').trim().toLocaleLowerCase();
+        if (!key || seenEvidence.has(key)) return false;
+        seenEvidence.add(key);
+        return true;
+      }).slice(0, isNewsRequest ? 10 : 7);
+
       if (!results.length && !data.answer) return 'برای این سؤال نتیجه قابل استفاده‌ای پیدا نکردم.';
       // Never expose raw search snippets or repeated SEO titles as the assistant's answer.
       const evidence = results.map((r, i) =>
