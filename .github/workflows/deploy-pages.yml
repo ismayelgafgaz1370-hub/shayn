@@ -151,6 +151,7 @@ jobs:
           find "$GITHUB_WORKSPACE/voice-assets/tts/kokoro-fa" -type f -printf '%p %s bytes\\n' | sort
 
       - name: Prepare Shayn local voice manifest
+        if: ${{ false }}
         shell: bash
         run: |
           set -euo pipefail
