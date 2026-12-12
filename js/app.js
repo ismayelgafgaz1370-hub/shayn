@@ -64,7 +64,7 @@ const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=291').then(m=>
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
 const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=360').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
 const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=456')
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=481')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
@@ -96,7 +96,7 @@ let liveKitReady = Promise.resolve(null);
 let voiceAgentReady = Promise.resolve(null);
 let visionAgentReady = import('./visionAgent.js?v=433').then(module => module?.visionAgent ? module : null).catch((error) => { console.error('Vision core failed to load:', error); return null; });
 let shaynCoreLoadError = null;
-const loadShaynCore = async (version = 480, retry = false) => {
+const loadShaynCore = async (version = 481, retry = false) => {
   try {
     const module = await import('./shaynCoreServices.js?v=' + version + (retry ? '&retry=' + Date.now() : ''));
     shaynServices = module.shaynCore || null;
