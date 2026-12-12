@@ -1934,12 +1934,21 @@ async function handleUserInput(userInput, options = {}) {
     }
 
     // The main core decides whether the request needs memory, live data, search, or another capability.
-    let result = await core.execute({ inputEnvelope, text: originalUserInput });
+    let result = normalizeShaynResult(await core.execute({ inputEnvelope, text: originalUserInput }));
 
     // هر پیام پردازشی/placeholder پاسخ نهایی نیست. این تشخیص عمداً عمومی است تا
     // هیچ عبارت خاصی مثل «سلام عشقم» هاردکد نشود و مسیر پاسخ واقعی ادامه پیدا کند.
+    const normalizeShaynResult = (value) => {
+      if (value === null || value === undefined || value === false) return null;
+      if (typeof value === 'string') return value.trim();
+      if (typeof value === 'object') {
+        return String(value.text ?? value.answer ?? value.content ?? value.output ?? value.response ?? '').trim() || null;
+      }
+      return String(value).trim();
+    };
     const isNonFinalShaynResponse = (value) => {
-      const text = String(value || '').replace(/\\s+/g, ' ').trim();
+      const text = normalizeShaynResult(value) || '';
+      if (!text) return true;
       if (!text) return true;
       return /^(?:در حال (?:جمع‌بندی|پردازش|بررسی|آماده‌سازی|تلاش برای پاسخ|فراهم کردن).{0,180}|لطفاً صبر کنید|یک لحظه صبر کنید|در حال آماده‌سازی پاسخ)/i.test(text);
     };
@@ -1959,7 +1968,7 @@ async function handleUserInput(userInput, options = {}) {
             { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
             { role: 'user', content: originalUserInput }
           ], { max_new_tokens: 720, temperature: 0.65, top_p: 0.9 });
-          result = localResult?.text || localResult?.answer || null;
+          result = normalizeShaynResult(localResult);
         } catch (localError) {
           console.warn('Shayn offline local chat failed:', localError?.message || localError);
         }
@@ -1977,7 +1986,7 @@ async function handleUserInput(userInput, options = {}) {
             { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
             { role: 'user', content: originalUserInput }
           ], { disableEnsemble: true });
-          result = generated?.text || generated?.answer || null;
+          result = normalizeShaynResult(generated);
           if (isNonFinalShaynResponse(result)) result = null;
         }
       }
