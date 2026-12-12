@@ -64,7 +64,7 @@ const shayn98ReasoningReady = import('./shayn98ReasoningCore.js?v=291').then(m=>
 const shaynAIKnowledgeReady = import('./shaynAIKnowledgeIngestionCore.js?v=284').then(m=>{ shaynAIKnowledgeIngestionCore=m.shaynAIKnowledgeIngestionCore; return shaynAIKnowledgeIngestionCore; }).catch(()=>null);
 const shaynKnowledgeRetrievalReady = import('./shaynKnowledgeRetrievalCore.js?v=360').then(m=>{ shaynKnowledgeRetrievalCore=m.shaynKnowledgeRetrievalCore; return shaynKnowledgeRetrievalCore; }).catch(()=>null);
 const shaynCognitiveOrchestratorReady = import('./shaynCognitiveOrchestrator.js?v=285').then(m=>{ shaynCognitiveOrchestrator=m.shaynCognitiveOrchestrator; return shaynCognitiveOrchestrator; }).catch(()=>null);
-const localChatCoreReady = import('./shaynLocalChatCore.js?v=450')
+const localChatCoreReady = import('./shaynLocalChatCore.js?v=451')
   .then((module) => { shaynLocalChatCore = module.shaynLocalChatCore; return shaynLocalChatCore; })
   .catch((error) => { console.error('Internal generative model failed to load:', error); return null; });
 let shaynProxyPool = null;
@@ -1936,21 +1936,40 @@ async function handleUserInput(userInput, options = {}) {
     // The main core decides whether the request needs memory, live data, search, or another capability.
     let result = await core.execute({ inputEnvelope, text: originalUserInput });
 
-    // Ordinary conversation remains on the central architecture and only reaches
-    // the configured cloud router when Core #1 explicitly has no specialized result.
+    // آفلاین: گفت‌وگوی عادی نباید به هیچ موتور ابری وابسته باشد.
+    // آنلاین: Core #1 مسیر اصلی است و تصمیم جست‌وجو/داده زنده را خودش انجام می‌دهد.
     if (result === null || result === undefined || result === false) {
-      const router = llmRouter || await llmRouterReady;
-      if (router?.generate) {
-        const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
-        const generated = await router.generate([
-          {
-            role: 'system',
-            content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین انجام شده باشد. وفاداری سراسری به دستور کاربر الزامی است: هدف و متن اصلی را حفظ کن؛ همه شرط‌ها، ترتیب، تعداد، سوژه و قالب صریح را رعایت کن؛ چیزی را خودسرانه جایگزین یا حذف نکن؛ فقط کار واقعاً انجام‌شده را موفق اعلام کن؛ محدودیت‌های واقعی و بخش‌های انجام‌نشده را شفاف بگو؛ در ابهامِ مانع اجرا سؤال کوتاه بپرس.'
-          },
-          { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
-          { role: 'user', content: originalUserInput }
-        ], { disableEnsemble: true });
-        result = generated?.text || generated?.answer || null;
+      if (!navigator.onLine && shaynLocalChatCore?.generate) {
+        try {
+          const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
+          const localResult = await shaynLocalChatCore.generate([
+            {
+              role: 'system',
+              content: 'تو شاین هستی. اینترنت قطع است؛ فقط با دانش داخلی، حافظه و استدلال محلی پاسخ بده. اگر موضوع به اطلاعات لحظه‌ای نیاز دارد، صادقانه بگو که اطلاعات لحظه‌ای در دسترس نیست؛ اما برای سؤال‌های معمولی و دانشی حتماً با دانش خودت گفتگو را ادامه بده.'
+            },
+            { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
+            { role: 'user', content: originalUserInput }
+          ], { max_new_tokens: 720, temperature: 0.65, top_p: 0.9 });
+          result = localResult?.text || localResult?.answer || null;
+        } catch (localError) {
+          console.warn('Shayn offline local chat failed:', localError?.message || localError);
+        }
+      } else {
+        // اینترنت وصل است؛ Core #1 قبل از این نقطه درخواست را بررسی کرده و
+        // در صورت نیاز باید از مسیر جست‌وجوی آنلاین خودش استفاده کند.
+        const router = llmRouter || await llmRouterReady;
+        if (router?.generate) {
+          const memoryContext = await core.getUnifiedMemoryContext?.(originalUserInput, { maxItems: 20 }).catch?.(() => '') || '';
+          const generated = await router.generate([
+            {
+              role: 'system',
+              content: 'تو دستیار اصلی شاین هستی. پاسخ طبیعی، مستقیم و فارسی بده. حافظه مرتبط را در نظر بگیر. اگر اطلاعات زنده یا ابزار لازم بود، تصمیم آن باید در هسته اصلی شاین و مسیر جست‌وجوی آنلاین انجام شده باشد. وفاداری سراسری به دستور کاربر الزامی است: هدف و متن اصلی را حفظ کن؛ همه شرط‌ها، ترتیب، تعداد، سوژه و قالب صریح را رعایت کن؛ چیزی را خودسرانه جایگزین یا حذف نکن؛ فقط کار واقعاً انجام‌شده را موفق اعلام کن؛ محدودیت‌های واقعی و بخش‌های انجام‌نشده را شفاف بگو؛ در ابهامِ مانع اجرا سؤال کوتاه بپرس.'
+            },
+            { role: 'system', content: 'حافظه مرتبط شاین:\n' + String(memoryContext || 'ندارد') },
+            { role: 'user', content: originalUserInput }
+          ], { disableEnsemble: true });
+          result = generated?.text || generated?.answer || null;
+        }
       }
     }
 
