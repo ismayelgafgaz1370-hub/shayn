@@ -1,8 +1,8 @@
 // Shayn local voice asset bootstrap.
 // The Pages build packages the Persian Geode/Ava-82M Kokoro model and the
 // sherpa-onnx WASM runtime. No runtime cloud TTS is used.
-import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=1.4.1';
-import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=224-kokoro';
+import { shaynLocalVoiceRuntime } from './shaynLocalVoiceRuntime.js?v=229';
+import { shaynKokoroWebTTS } from './shaynKokoroWebTTS.js?v=229-kokoro';
 
 if (typeof window !== 'undefined') {
   window.ShaynLocalVoiceAssets = Object.freeze({ok:false, tts:{ok:false,error:'tts_initializing'}, pending:true});
